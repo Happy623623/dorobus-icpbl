@@ -1,0 +1,469 @@
+<title>대관람차 한 대</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --ink: #2B3245; --ink-2: #6B7689; --ink-3: #98A2B5;
+    --line: #DDE3EC; --line-soft: #EBF0F7;
+    --surface: #FFFFFF; --ground: #F4F7FC;
+    --brand: #2F6BFF; --brand-soft: #E8F0FE;
+    --glow: #E8940F; --glow-soft: #FCF1DE;
+    --leaf: #3F7A55; --leaf-soft: #E4F0E8;
+    --dim: #B9C2D2; --night: #101828; --night-2: #39435A;
+    --shadow: 0 1px 2px rgb(43 50 69 / 6%), 0 8px 24px rgb(43 50 69 / 7%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #E7ECF5; --ink-2: #9BA6BA; --ink-3: #74809A;
+      --line: #313B50; --line-soft: #27303F;
+      --surface: #1B2231; --ground: #131825;
+      --brand: #7BA3FF; --brand-soft: #23314F;
+      --glow: #FFB648; --glow-soft: #3A2D16;
+      --leaf: #79B58F; --leaf-soft: #1E3327;
+      --dim: #414D64; --night: #0B1020; --night-2: #2B3449;
+      --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 34%);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #E7ECF5; --ink-2: #9BA6BA; --ink-3: #74809A;
+    --line: #313B50; --line-soft: #27303F;
+    --surface: #1B2231; --ground: #131825;
+    --brand: #7BA3FF; --brand-soft: #23314F;
+    --glow: #FFB648; --glow-soft: #3A2D16;
+    --leaf: #79B58F; --leaf-soft: #1E3327;
+    --dim: #414D64; --night: #0B1020; --night-2: #2B3449;
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 34%);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--ground); color: var(--ink);
+    font-family: "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    font-size: 16px; line-height: 1.6; letter-spacing: -0.015em;
+    padding-inline: 20px; padding-block: 0;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+
+  .head { padding-block: 66px 36px; }
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  h1 { font-size: clamp(30px, 5.2vw, 46px); font-weight: 700; line-height: 1.12; letter-spacing: -0.035em; margin: 18px 0 0; text-wrap: balance; }
+  .lede { margin: 18px 0 0; max-width: 60ch; font-size: 17px; color: var(--ink-2); }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  section { padding-block: 46px; border-top: 1px solid var(--line); }
+  h2 { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); margin: 0 0 8px; }
+  .h2sub { font-size: clamp(21px, 3.2vw, 28px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.25; margin: 0 0 6px; text-wrap: balance; }
+  .h2note { margin: 0 0 24px; font-size: 15px; color: var(--ink-2); max-width: 64ch; }
+  .h2note b { color: var(--ink); font-weight: 600; }
+
+  /* 짓기 전후 */
+  .ba { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0; align-items: stretch; }
+  .col { background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 18px; }
+  .col h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: -0.025em; }
+  .col .sub { margin: 0 0 14px; font-size: 12px; color: var(--ink-3); }
+  .col ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+  .col li { font-size: 13.5px; color: var(--ink-2); padding-left: 16px; position: relative; }
+  .col li::before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 999px; background: var(--dim); }
+  .col.after li::before { background: var(--glow); }
+  .col.after li b { color: var(--ink); font-weight: 600; }
+  .arrow { display: grid; place-items: center; padding: 0 14px; }
+  .arrow svg { display: block; }
+
+  /* 미션 화면 공통 */
+  .board { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .board-head { display: flex; align-items: center; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+  .board-head h3 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.025em; }
+  .badge {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); letter-spacing: 0.03em;
+  }
+  .badge.when { margin-left: auto; background: transparent; color: var(--ink-3); }
+
+  /* 각도 미션 */
+  .angle { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .angle .viz { background: var(--night); }
+  .angle .viz svg { display: block; width: 100%; height: auto; }
+  .angle .side { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .kv { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .kv b { margin-left: auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--ink); font-size: 15px; font-weight: 600; }
+  .kv b.hot { color: var(--glow); }
+  .eff { border: 1px solid var(--line); border-radius: 10px; padding: 13px; }
+  .eff .t { font-size: 12px; color: var(--ink-3); margin-bottom: 7px; }
+  .eff .bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .eff .bar span { display: block; height: 100%; width: 88%; background: var(--glow); border-radius: 999px; }
+  .eff .n { margin-top: 7px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--glow); }
+  .eff .n small { font-size: 11px; color: var(--ink-3); font-weight: 500; margin-left: 4px; }
+  .boardcard {
+    border: 1px dashed var(--brand); border-radius: 10px; padding: 12px 13px; background: var(--brand-soft);
+    display: flex; gap: 11px; align-items: flex-start;
+  }
+  .boardcard svg { flex: none; margin-top: 2px; }
+  .boardcard p { margin: 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; }
+  .boardcard p b { display: block; color: var(--ink); font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+
+  /* 배분 미션 */
+  .alloc { padding: 18px; }
+  .alloc-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .alloc-top .amt { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; color: var(--glow); line-height: 1; }
+  .alloc-top .lbl { font-size: 13px; color: var(--ink-2); }
+  .presets { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .presets button {
+    font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    background: var(--surface); color: var(--ink-2); border: 1px solid var(--line);
+  }
+  .presets button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 600; }
+
+  .lanes { display: grid; gap: 10px; }
+  .lane { border: 1px solid var(--line); border-radius: 11px; padding: 13px 14px; display: grid; grid-template-columns: 116px minmax(0,1fr) 92px; gap: 14px; align-items: center; }
+  .lane .nm { font-size: 13.5px; font-weight: 600; letter-spacing: -0.02em; }
+  .lane .nm span { display: block; font-size: 11px; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+  .lane .track { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .lane .track i { display: block; height: 100%; border-radius: 999px; transition: width 260ms ease-out; }
+  .lane.h .track i { background: var(--glow); }
+  .lane.s .track i { background: var(--brand); }
+  .lane.f .track i { background: var(--leaf); }
+  .lane .val { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .lane .meta { grid-column: 2 / -1; font-size: 11.5px; color: var(--ink-3); margin-top: -4px; }
+  .lane .meta b { color: var(--ink-2); font-weight: 500; }
+
+  .outcome { margin-top: 14px; border-radius: 11px; padding: 14px 15px; background: var(--ground); border: 1px solid var(--line); }
+  .outcome .row { display: flex; gap: 10px; align-items: baseline; font-size: 13.5px; }
+  .outcome .row + .row { margin-top: 7px; }
+  .outcome .tag2 { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-3); min-width: 54px; }
+  .outcome .row.now .tag2 { color: var(--glow); }
+  .outcome .row.later .tag2 { color: var(--leaf); }
+  .outcome p { margin: 0; color: var(--ink-2); }
+  .outcome p b { color: var(--ink); font-weight: 600; }
+  .agree { margin-top: 12px; display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--ink-2); flex-wrap: wrap; }
+  .faces { display: flex; }
+  .faces i { width: 20px; height: 20px; border-radius: 999px; background: var(--brand-soft); box-shadow: 0 0 0 2px var(--surface); margin-left: -6px; display: block; }
+  .faces i:first-child { margin-left: 0; }
+
+  /* 연쇄 타임라인 */
+  .chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .step { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .step.open { border-color: var(--leaf); }
+  .step .pic { background: var(--night); }
+  .step .pic svg { display: block; width: 100%; height: auto; }
+  .step .cap { padding: 11px 12px 13px; }
+  .step .day { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600; color: var(--ink-3); letter-spacing: 0.04em; }
+  .step.open .day { color: var(--leaf); }
+  .step .txt { font-size: 12.5px; color: var(--ink-2); margin: 4px 0 0; }
+  .step .txt b { color: var(--ink); font-weight: 600; }
+
+  /* 설정값 표 */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .tbl th, .tbl td { text-align: left; padding: 11px 13px; border-bottom: 1px solid var(--line-soft); }
+  .tbl th { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: var(--ink-3); text-transform: uppercase; }
+  .tbl td { color: var(--ink-2); }
+  .tbl td:first-child { color: var(--ink); font-weight: 600; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .tblwrap { background: var(--surface); border: 1px solid var(--line); border-radius: 13px; overflow-x: auto; }
+
+  footer { padding-block: 34px 60px; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); }
+  footer p { margin: 0 0 6px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (max-width: 860px) {
+    .ba { grid-template-columns: 1fr; gap: 10px; }
+    .arrow { padding: 0; transform: rotate(90deg); }
+    .angle { grid-template-columns: 1fr; }
+    .chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .lane { grid-template-columns: 1fr 64px; }
+    .lane .track { grid-column: 1 / -1; }
+    .lane .meta { grid-column: 1 / -1; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="head">
+    <div class="eyebrow">도로버스 IC-PBL · 데베이야 · 시안 3</div>
+    <h1>대관람차 한 대</h1>
+    <p class="lede">건물을 지으면 편의 기능이 붙는 게 아니라 <strong>그 건물에만 있는 새 놀이가 열린다.</strong> 랜드마크마다 고유 자원이 있고, 그 자원을 어디에 쓸지가 미션이 된다. 한 대를 끝까지 판 예시다.</p>
+  </header>
+
+  <section>
+    <h2>짓기의 보상</h2>
+    <p class="h2sub">지어지면 미션 세 개가 열린다</p>
+    <p class="h2note">사파리 구역이 셀 3,000을 모아 대관람차를 세운다. 근거는 1장에서 자일로가 한 소개다. <b>"관람차는 태양광을 모아 전기를 만들어 나무와 식물에게 빛과 물을 주고."</b></p>
+
+    <div class="ba">
+      <div class="col">
+        <h3>짓기 전</h3>
+        <p class="sub">사파리 구역에서 할 수 있는 일</p>
+        <ul>
+          <li>이상 현상이 뜨면 고친다</li>
+          <li>지도 조각을 찾는다</li>
+          <li>그게 전부다</li>
+        </ul>
+      </div>
+      <div class="arrow">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 13h18M16 7l6 6-6 6" fill="none" stroke="#98A2B5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="col after">
+        <h3>짓고 나면</h3>
+        <p class="sub">대관람차가 매일 전기를 만든다</p>
+        <ul>
+          <li><b>패널 각도 맞추기</b> · 주 1회, 계절이 바뀔 때</li>
+          <li><b>전기 배분</b> · 매일 1분</li>
+          <li><b>회로 수리</b> · 가끔</li>
+          <li>전기가 쌓이면 또 다른 미션이 열린다</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>미션 A</h2>
+    <p class="h2sub">패널 각도 맞추기</p>
+    <p class="h2note">정답과 오답이 아니라 효율로 나온다. 빛이 비스듬히 오면 같은 면적에 닿는 양이 준다는 걸 몸으로 안다. 정한 각도는 <b>설정값으로 저장되어</b> 계절이 바뀔 때까지 매일 그 효율로 전기를 만든다.</p>
+
+    <div class="board">
+      <div class="board-head">
+        <h3>사파리 대관람차 · 태양광 패널</h3>
+        <span class="badge">컴퓨팅</span>
+        <span class="badge when">가을 · 주 1회</span>
+      </div>
+      <div class="angle">
+        <div class="viz">
+          <svg viewBox="0 0 400 240" role="img" aria-label="태양 고도 38도에 맞춰 패널 각도를 52도로 세운 모습">
+            <rect width="400" height="240" fill="#101828"/>
+            <circle cx="336" cy="46" r="17" fill="#E8940F"/>
+            <g stroke="#E8940F" stroke-width="1.6" opacity="0.5">
+              <path d="M316 62 L214 142"/><path d="M330 72 L228 152"/><path d="M344 82 L242 162"/>
+            </g>
+            <g stroke="#E8940F" stroke-width="2.4" opacity="0.95">
+              <path d="M322 68 L222 147"/>
+            </g>
+            <path d="M222 147 l-7 -1 l3 6 z" fill="#E8940F"/>
+            <g stroke="#39435A" stroke-width="1.4" fill="none" stroke-dasharray="4 4"><path d="M150 182 H330"/></g>
+            <path d="M214 182 a56 56 0 0 1 22 -44" fill="none" stroke="#6B7689" stroke-width="1.4"/>
+            <text x="244" y="172" font-family="IBM Plex Mono, monospace" font-size="12" fill="#98A2B5">38°</text>
+            <g>
+              <rect x="176" y="112" width="12" height="74" rx="3" fill="#6B7689"/>
+              <g transform="rotate(-52 182 112)">
+                <rect x="140" y="104" width="84" height="15" rx="3" fill="#2F6BFF"/>
+                <g stroke="#101828" stroke-width="1.4"><path d="M161 104 V119 M182 104 V119 M203 104 V119"/></g>
+              </g>
+              <path d="M182 112 a40 40 0 0 1 28 12" fill="none" stroke="#E8940F" stroke-width="1.6"/>
+              <text x="196" y="106" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#E8940F">52°</text>
+            </g>
+            <g fill="#39435A">
+              <circle cx="72" cy="150" r="34" fill="none" stroke="#39435A" stroke-width="3"/>
+              <circle cx="72" cy="150" r="5"/>
+              <g stroke="#39435A" stroke-width="2"><path d="M72 116 V184 M38 150 H106 M48 126 L96 174 M96 126 L48 174"/></g>
+              <rect x="68" y="150" width="8" height="36"/>
+            </g>
+            <g fill="#E8940F"><circle cx="72" cy="116" r="3.5"/><circle cx="106" cy="150" r="3.5"/><circle cx="72" cy="184" r="3.5"/><circle cx="38" cy="150" r="3.5"/></g>
+            <rect y="186" width="400" height="54" fill="#2B3449"/>
+          </svg>
+        </div>
+        <div class="side">
+          <div class="kv">오늘 정오 태양 고도 <b>38°</b></div>
+          <div class="kv">내가 정한 패널 각도 <b class="hot">52°</b></div>
+          <div class="eff">
+            <div class="t">이 각도로 받는 빛</div>
+            <div class="bar"><span></span></div>
+            <div class="n">88<small>% · 전기 88</small></div>
+          </div>
+          <div class="boardcard">
+            <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><rect x="2" y="4" width="13" height="9" rx="2" fill="none" stroke="#2F6BFF" stroke-width="1.4"/><circle cx="8.5" cy="8.5" r="2.2" fill="#2F6BFF"/><path d="M5 16h7" stroke="#2F6BFF" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <p><b>내 보드로 재서 넣기</b>DORO 보드 광센서로 창가의 빛을 재어 넣으면 보너스 전기를 받는다. 화면 속 관람차와 책상 위 보드가 같은 값으로 움직인다.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>미션 B</h2>
+    <p class="h2sub">오늘 만든 전기를 어디에 보낼까</p>
+    <p class="h2note">셋 다 할 수 없다. 오늘 밝아지는 쪽과 몇 주 뒤 큰 것을 얻는 쪽이 다르다. <b>세 버튼을 눌러 보면 결과가 어떻게 갈리는지 보인다.</b> 구역 공동 결정이라 도로톡에서 의논이 생긴다.</p>
+
+    <div class="board">
+      <div class="board-head">
+        <h3>사파리 구역 · 오늘의 전기</h3>
+        <span class="badge">윤리 · 전략</span>
+        <span class="badge when">매일 1분</span>
+      </div>
+      <div class="alloc">
+        <div class="alloc-top">
+          <span class="amt" id="amt">88</span>
+          <span class="lbl">오늘 대관람차가 만든 전기</span>
+          <span class="presets" role="group" aria-label="배분 방식 고르기">
+            <button type="button" id="p-now" aria-pressed="false">오늘 밝게</button>
+            <button type="button" id="p-even" aria-pressed="true">골고루</button>
+            <button type="button" id="p-forest" aria-pressed="false">숲에 투자</button>
+          </span>
+        </div>
+
+        <div class="lanes">
+          <div class="lane h">
+            <span class="nm">하모니아<span>오늘 출력</span></span>
+            <span class="track"><i id="t-h" style="width:34%"></i></span>
+            <span class="val" id="v-h">30</span>
+            <span class="meta">전기 10당 출력 +1 · <b>쌓이지 않는다. 오늘만 밝다</b></span>
+          </div>
+          <div class="lane s">
+            <span class="nm">전광판<span>예보 정확도</span></span>
+            <span class="track"><i id="t-s" style="width:34%"></i></span>
+            <span class="val" id="v-s">30</span>
+            <span class="meta">누적 <b id="n-s">600 / 2,000</b> · 다 차면 이상 현상을 3일 전에 알려준다</span>
+          </div>
+          <div class="lane f">
+            <span class="nm">숲<span>녹지</span></span>
+            <span class="track"><i id="t-f" style="width:32%"></i></span>
+            <span class="val" id="v-f">28</span>
+            <span class="meta">누적 <b id="n-f">840 / 3,000</b> · 다 차면 동물이 돌아온다</span>
+          </div>
+        </div>
+
+        <div class="outcome">
+          <div class="row now"><span class="tag2">오늘</span><p id="o-now">사파리 출력 <b>+3</b>. 도로랜드가 조금 밝아진다.</p></div>
+          <div class="row later"><span class="tag2">나중</span><p id="o-later">이대로 가면 전광판은 <b>16일</b>, 숲은 <b>27일</b> 뒤에 채워진다.</p></div>
+        </div>
+
+        <div class="agree">
+          <span class="faces"><i></i><i></i><i></i><i></i></span>
+          <span>사파리 구역 4명이 오늘 배분을 봤다 · 바꾸려면 다시 제안하면 된다</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>연쇄</h2>
+    <p class="h2sub">오늘의 선택이 한 달 뒤 새 미션을 연다</p>
+    <p class="h2note">숲에 꾸준히 보내면 녹지가 자라고, 녹지가 차면 <b>동물이 돌아와 사파리에 없던 미션이 생긴다.</b> 복구는 원상복구지만 이쪽은 쌓이기만 하고 줄지 않는다.</p>
+
+    <div class="chain">
+      <div class="step">
+        <div class="pic"><svg viewBox="0 0 160 96" role="img" aria-label="1일차, 메마른 사파리">
+          <rect width="160" height="96" fill="#101828"/><rect y="78" width="160" height="18" fill="#2B3449"/>
+          <g fill="#39435A"><rect x="36" y="64" width="4" height="16"/><rect x="104" y="66" width="4" height="14"/></g>
+          <circle cx="128" cy="26" r="9" fill="#E8940F" opacity="0.5"/>
+        </svg></div>
+        <div class="cap"><div class="day">1일차</div><p class="txt">메마른 땅. 나무 두 그루</p></div>
+      </div>
+      <div class="step">
+        <div class="pic"><svg viewBox="0 0 160 96" role="img" aria-label="10일차, 풀이 돋기 시작한 사파리">
+          <rect width="160" height="96" fill="#101828"/><rect y="78" width="160" height="18" fill="#2B3449"/>
+          <g fill="#3F7A55" opacity="0.5"><path d="M0 78 q26 -8 52 -2 q30 -7 56 1 q28 -6 52 2 v-0 H0 Z"/></g>
+          <g fill="#39435A"><rect x="36" y="58" width="4" height="22"/><circle cx="38" cy="55" r="7" fill="#3F7A55" opacity="0.7"/><rect x="104" y="62" width="4" height="18"/><circle cx="106" cy="59" r="6" fill="#3F7A55" opacity="0.7"/></g>
+          <circle cx="128" cy="26" r="9" fill="#E8940F" opacity="0.55"/>
+        </svg></div>
+        <div class="cap"><div class="day">10일차</div><p class="txt">풀이 돋는다</p></div>
+      </div>
+      <div class="step">
+        <div class="pic"><svg viewBox="0 0 160 96" role="img" aria-label="20일차, 숲이 우거진 사파리">
+          <rect width="160" height="96" fill="#101828"/><rect y="78" width="160" height="18" fill="#2B3449"/>
+          <g fill="#3F7A55"><path d="M0 78 q26 -12 52 -4 q30 -11 56 1 q28 -9 52 3 v0 H0 Z"/></g>
+          <g><rect x="30" y="50" width="5" height="30" fill="#39435A"/><circle cx="32.5" cy="46" r="12" fill="#3F7A55"/>
+             <rect x="72" y="58" width="4" height="22" fill="#39435A"/><circle cx="74" cy="55" r="9" fill="#3F7A55"/>
+             <rect x="112" y="54" width="5" height="26" fill="#39435A"/><circle cx="114.5" cy="50" r="11" fill="#3F7A55"/></g>
+          <circle cx="132" cy="24" r="9" fill="#E8940F" opacity="0.6"/>
+        </svg></div>
+        <div class="cap"><div class="day">20일차</div><p class="txt">숲이 우거진다</p></div>
+      </div>
+      <div class="step open">
+        <div class="pic"><svg viewBox="0 0 160 96" role="img" aria-label="30일차, 동물이 돌아온 사파리">
+          <rect width="160" height="96" fill="#101828"/>
+          <ellipse cx="80" cy="84" rx="70" ry="16" fill="#E8940F" opacity="0.12"/>
+          <rect y="78" width="160" height="18" fill="#2B3449"/>
+          <g fill="#3F7A55"><path d="M0 78 q26 -14 52 -5 q30 -13 56 1 q28 -10 52 4 v0 H0 Z"/></g>
+          <g><rect x="26" y="46" width="5" height="34" fill="#6B7689"/><circle cx="28.5" cy="42" r="14" fill="#3F7A55"/>
+             <rect x="70" y="54" width="5" height="26" fill="#6B7689"/><circle cx="72.5" cy="50" r="11" fill="#3F7A55"/>
+             <rect x="116" y="50" width="5" height="30" fill="#6B7689"/><circle cx="118.5" cy="46" r="13" fill="#3F7A55"/></g>
+          <g fill="#E8940F">
+            <ellipse cx="90" cy="70" rx="11" ry="7"/><circle cx="100" cy="64" r="4.5"/><path d="M83 74 l2 6 M96 74 l2 6" stroke="#E8940F" stroke-width="2"/>
+          </g>
+          <circle cx="134" cy="22" r="9" fill="#E8940F" opacity="0.7"/>
+        </svg></div>
+        <div class="cap"><div class="day">30일차 · 열림</div><p class="txt"><b>동물 관찰</b> 미션이 새로 생긴다</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>남는 것</h2>
+    <p class="h2sub">내가 정한 값이 계속 작동한다</p>
+    <p class="h2note">잘 만들면 몇 주가 편하고 대충 만들면 계속 아쉽다. 품질에 의미가 생긴다. 대신 저절로 낡지는 않는다. <b>바깥 조건이 바뀌어 다시 생각할 거리가 생길 뿐이다.</b></p>
+
+    <div class="tblwrap">
+      <table class="tbl">
+        <thead><tr><th>미션</th><th>남는 값</th><th>하는 일</th><th>다시 볼 때</th></tr></thead>
+        <tbody>
+          <tr><td>패널 각도</td><td>52°</td><td>매일의 전기 생산량을 정한다</td><td>계절이 바뀌어 태양 고도가 달라질 때</td></tr>
+          <tr><td>성부 작곡</td><td>우리 구역 멜로디</td><td>다른 아이가 구역에 들어오면 들린다</td><td>시즌이 바뀌어 하모니아의 노래가 바뀔 때</td></tr>
+          <tr><td>감지 시스템</td><td>감지 조건</td><td>다음 이상 현상을 자동으로 막는다</td><td>숲이 우거져 새 동물이 올 때</td></tr>
+          <tr><td>수로 경로</td><td>물이 흐르는 길</td><td>어느 구역에 맑은 물이 가는지 정한다</td><td>시설이 늘어날 때</td></tr>
+          <tr><td>전광판 패턴</td><td>표시 문구</td><td>도로랜드에 계속 떠 있다</td><td>다음 사건이 생길 때</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <p>화면은 시안이며 실제 도로버스 화면 구성과 색을 따랐다. 수치와 이름은 설명을 위한 예시다.</p>
+    <p>근거: IC-PBL 안내서, 도로랜드 스토리 소개 영상 자막 전문, 체험판 학생 계정 화면 조사.</p>
+  </footer>
+
+</div>
+
+<script>
+  (function () {
+    var total = 88;
+    var modes = {
+      now:    { h: 68, s: 10, f: 10, label: "p-now" },
+      even:   { h: 30, s: 30, f: 28, label: "p-even" },
+      forest: { h: 8,  s: 20, f: 60, label: "p-forest" }
+    };
+    var baseS = 600, needS = 2000, baseF = 840, needF = 3000;
+    var ids = { h: "t-h", s: "t-s", f: "t-f" };
+    var vals = { h: "v-h", s: "v-s", f: "v-f" };
+
+    function fmt(n) { return n.toLocaleString("en-US"); }
+
+    function apply(key) {
+      var m = modes[key];
+      ["h", "s", "f"].forEach(function (k) {
+        document.getElementById(ids[k]).style.width = Math.round(m[k] / total * 100) + "%";
+        document.getElementById(vals[k]).textContent = m[k];
+      });
+      document.getElementById("n-s").textContent = fmt(baseS) + " / " + fmt(needS);
+      document.getElementById("n-f").textContent = fmt(baseF) + " / " + fmt(needF);
+
+      var out = Math.round(m.h / 10);
+      document.getElementById("o-now").innerHTML =
+        out > 0 ? "사파리 출력 <b>+" + out + "</b>. 도로랜드가 " + (out >= 6 ? "확실히" : "조금") + " 밝아진다."
+                : "오늘은 밝아지지 않는다. 전부 나중을 위해 쓴다.";
+
+      var dayS = m.s > 0 ? Math.ceil((needS - baseS) / m.s) : null;
+      var dayF = m.f > 0 ? Math.ceil((needF - baseF) / m.f) : null;
+      var parts = [];
+      parts.push(dayS ? "전광판은 <b>" + dayS + "일</b>" : "전광판은 <b>영영</b>");
+      parts.push(dayF ? "숲은 <b>" + dayF + "일</b>" : "숲은 <b>영영</b>");
+      document.getElementById("o-later").innerHTML =
+        "이대로 가면 " + parts.join(", ") + " 뒤에 채워진다.";
+
+      Object.keys(modes).forEach(function (k) {
+        var b = document.getElementById(modes[k].label);
+        b.setAttribute("aria-pressed", k === key ? "true" : "false");
+      });
+    }
+
+    Object.keys(modes).forEach(function (k) {
+      document.getElementById(modes[k].label).addEventListener("click", function () { apply(k); });
+    });
+
+    apply("even");
+  })();
+</script>
