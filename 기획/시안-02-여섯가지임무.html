@@ -1,0 +1,407 @@
+<title>여섯 가지 임무</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --ink: #2B3245; --ink-2: #6B7689; --ink-3: #98A2B5;
+    --line: #DDE3EC; --line-soft: #EBF0F7;
+    --surface: #FFFFFF; --ground: #F4F7FC;
+    --brand: #2F6BFF; --brand-soft: #E8F0FE;
+    --glow: #E8940F; --glow-soft: #FCF1DE;
+    --dim: #B9C2D2; --night: #101828; --night-2: #39435A;
+    --shadow: 0 1px 2px rgb(43 50 69 / 6%), 0 8px 24px rgb(43 50 69 / 7%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #E7ECF5; --ink-2: #9BA6BA; --ink-3: #74809A;
+      --line: #313B50; --line-soft: #27303F;
+      --surface: #1B2231; --ground: #131825;
+      --brand: #7BA3FF; --brand-soft: #23314F;
+      --glow: #FFB648; --glow-soft: #3A2D16;
+      --dim: #414D64; --night: #0B1020; --night-2: #2B3449;
+      --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 34%);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #E7ECF5; --ink-2: #9BA6BA; --ink-3: #74809A;
+    --line: #313B50; --line-soft: #27303F;
+    --surface: #1B2231; --ground: #131825;
+    --brand: #7BA3FF; --brand-soft: #23314F;
+    --glow: #FFB648; --glow-soft: #3A2D16;
+    --dim: #414D64; --night: #0B1020; --night-2: #2B3449;
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 34%);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--ground); color: var(--ink);
+    font-family: "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    font-size: 16px; line-height: 1.6; letter-spacing: -0.015em;
+    padding-inline: 20px; padding-block: 0;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+
+  .head { padding-block: 68px 40px; }
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  h1 { font-size: clamp(30px, 5.2vw, 46px); font-weight: 700; line-height: 1.12; letter-spacing: -0.035em; margin: 18px 0 0; text-wrap: balance; }
+  .lede { margin: 18px 0 0; max-width: 60ch; font-size: 17px; color: var(--ink-2); }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  section { padding-block: 48px; border-top: 1px solid var(--line); }
+  h2 { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); margin: 0 0 8px; }
+  .h2sub { font-size: clamp(21px, 3.2vw, 28px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.25; margin: 0 0 6px; text-wrap: balance; }
+  .h2note { margin: 0 0 26px; font-size: 15px; color: var(--ink-2); max-width: 62ch; }
+
+  /* 미션 그리드 */
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .card-top { display: flex; align-items: center; gap: 8px; padding: 13px 15px 10px; }
+  .card-top h3 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
+  .tag {
+    margin-left: auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px;
+    font-weight: 600; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand);
+  }
+  .tag.eth { background: var(--glow-soft); color: var(--glow); }
+  .screen { margin: 0 15px; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--ground); padding: 11px; min-height: 108px; display: flex; flex-direction: column; justify-content: center; }
+  .card-foot { padding: 12px 15px 15px; }
+  .card-foot p { margin: 0 0 7px; font-size: 13.5px; color: var(--ink-2); }
+  .src { font-size: 11.5px; color: var(--ink-3); display: block; padding-top: 7px; border-top: 1px dashed var(--line); }
+
+  /* 미션별 미니 화면 */
+  .dots-mini { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+  .dots-mini i { display: block; aspect-ratio: 1; border-radius: 1.5px; background: var(--line); }
+  .dots-mini i.on { background: var(--glow); }
+  .dots-mini i.off { background: var(--dim); }
+  .mini-code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px; color: var(--ink-3); margin: 8px 0 0; }
+  .mini-code b { color: var(--brand); font-weight: 500; }
+
+  .screen svg { display: block; width: 100%; height: auto; }
+
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 66px; }
+  .bars .b { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; height: 100%; }
+  .bars .b span { display: block; background: var(--dim); border-radius: 3px 3px 0 0; }
+  .bars .b.pick span { background: var(--glow); }
+  .bars .b em { font-style: normal; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 9.5px; color: var(--ink-3); text-align: center; }
+  .bars .b.pick em { color: var(--glow); font-weight: 600; }
+
+  .notes { display: flex; gap: 5px; align-items: flex-end; height: 58px; }
+  .notes i { flex: 1; border-radius: 3px; background: var(--brand-soft); display: block; }
+  .notes i.set { background: var(--brand); }
+  .slot-label { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px; color: var(--ink-3); margin-top: 8px; }
+
+  .choice { display: grid; gap: 7px; }
+  .choice button {
+    font: inherit; text-align: left; cursor: default; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font-size: 12px; color: var(--ink);
+  }
+  .choice button.hl { border-color: var(--glow); background: var(--glow-soft); }
+  .choice .tally { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px; color: var(--ink-3); }
+
+  /* 건물 단계 */
+  .stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .stage { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .stage .pic { background: var(--night); }
+  .stage .pic svg { display: block; width: 100%; height: auto; }
+  .stage .cap { padding: 10px 11px 12px; }
+  .stage .pct { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .stage.done .pct { color: var(--glow); }
+  .stage .txt { font-size: 12px; color: var(--ink-2); margin: 3px 0 0; }
+
+  /* 협동 */
+  .coop { display: grid; grid-template-columns: minmax(0,1fr) 54px minmax(0,1fr); gap: 0; align-items: center; }
+  .half { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
+  .half .who { font-size: 12px; color: var(--ink-3); margin: 0 0 9px; }
+  .half .who b { color: var(--ink); font-weight: 600; font-size: 13px; }
+  .plus { display: grid; place-items: center; }
+  .plus svg { display: block; }
+  .memo { background: var(--ground); border-radius: 8px; padding: 11px 12px; font-size: 12.5px; color: var(--ink); line-height: 1.55; }
+  .memo em { font-style: normal; color: var(--glow); font-weight: 600; }
+  .coop-out {
+    margin-top: 14px; background: var(--surface); border: 1px solid var(--glow); border-radius: 12px;
+    padding: 15px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .coop-out .lbl { font-size: 13px; font-weight: 600; letter-spacing: -0.02em; }
+  .coop-out .notes { flex: 1; min-width: 160px; height: 46px; }
+  .coop-out .notes i { background: var(--glow); opacity: 0.35; }
+  .coop-out .notes i.set { opacity: 1; }
+  .quote {
+    margin-top: 18px; padding: 14px 16px; background: var(--brand-soft); border-radius: 10px;
+    font-size: 14px; color: var(--ink-2);
+  }
+  .quote b { color: var(--ink); font-weight: 600; }
+
+  /* 도감 */
+  .codex { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .codex-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line-soft); }
+  .codex-head h3 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.025em; }
+  .codex-head .cnt { margin-left: auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .codex-head .cnt b { color: var(--glow); font-weight: 600; }
+  .shelf { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; padding: 16px; }
+  .item { text-align: center; }
+  .item .box { border: 1px solid var(--line); border-radius: 10px; background: var(--ground); padding: 8px; }
+  .item.locked .box { border-style: dashed; }
+  .item .box svg { display: block; width: 100%; height: auto; }
+  .item .nm { font-size: 10.5px; color: var(--ink-2); margin-top: 6px; line-height: 1.35; }
+  .item.locked .nm { color: var(--ink-3); }
+  .codex-foot { padding: 0 16px 16px; font-size: 12.5px; color: var(--ink-2); }
+  .codex-foot b { color: var(--ink); font-weight: 600; }
+
+  footer { padding-block: 36px 60px; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); }
+  footer p { margin: 0 0 6px; }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .grid { grid-template-columns: 1fr; }
+    .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .coop { grid-template-columns: 1fr; gap: 10px; }
+    .plus { transform: rotate(90deg); }
+    .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="head">
+    <div class="eyebrow">도로버스 IC-PBL · 데베이야 · 시안 2</div>
+    <h1>여섯 가지 임무</h1>
+    <p class="lede">고치는 일만 있으면 2주면 질린다. 그래서 <strong>도로랜드 캠프에서 아이들이 실제로 했던 행위</strong>를 되살려 임무를 여섯 갈래로 나눴다. 오늘은 찾기, 내일은 맞히기다. 여섯이 디지털·인공지능·메이킹·컴퓨팅과 윤리에 고르게 걸린다.</p>
+  </header>
+
+  <section>
+    <h2>임무</h2>
+    <p class="h2sub">매일 다른 종류가 뜬다</p>
+    <p class="h2note">각 임무가 화면에서 어떻게 생겼는지 축소해 그렸다. 아래 괄호 안은 그 행위가 나온 챕터 장면이다.</p>
+
+    <div class="grid">
+
+      <article class="card">
+        <div class="card-top"><h3>고치기</h3><span class="tag">컴퓨팅</span></div>
+        <div class="screen">
+          <div class="dots-mini">
+            <i class="on"></i><i></i><i class="on"></i><i class="off"></i><i></i><i class="on"></i><i class="off"></i><i></i><i class="on"></i><i></i>
+            <i></i><i class="on"></i><i class="off"></i><i></i><i class="on"></i><i></i><i class="on"></i><i class="off"></i><i></i><i class="on"></i>
+            <i class="off"></i><i></i><i class="on"></i><i class="on"></i><i class="off"></i><i></i><i></i><i class="on"></i><i class="off"></i><i></i>
+          </div>
+          <p class="mini-code"><b>for</b> (led of 전광판) led.줄(2).켜기()</p>
+        </div>
+        <div class="card-foot">
+          <p>꺼진 LED를 코드로 되살린다. 눌렀을 때 바로 결과가 보이는 즉시 성취형.</p>
+          <span class="src">1장 · 전광판에 도로랜드 대신 이상한 기호가 떴다</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h3>찾기</h3><span class="tag">디지털</span></div>
+        <div class="screen">
+          <svg viewBox="0 0 240 104" role="img" aria-label="안개 낀 사파리 지도에서 조각을 찾는 화면">
+            <rect width="240" height="104" rx="5" fill="#E8EEF7"/>
+            <path d="M0 76 q30 -22 60 -6 q28 -18 52 2 q30 -14 60 4 q34 -10 68 6 v22 H0 Z" fill="#C7D6E8"/>
+            <circle cx="46" cy="42" r="11" fill="#A8BFD8"/><circle cx="120" cy="30" r="8" fill="#A8BFD8"/>
+            <rect x="160" y="46" width="22" height="14" rx="2" fill="#A8BFD8"/>
+            <g fill="#8FA6C2" opacity="0.92"><rect x="84" y="0" width="60" height="104"/><rect x="186" y="0" width="54" height="104"/></g>
+            <g fill="#E8940F"><path d="M40 60 l7 -12 l7 12 z"/><circle cx="47" cy="66" r="2.5"/></g>
+            <g fill="none" stroke="#E8940F" stroke-width="2"><circle cx="207" cy="44" r="9"/><path d="M214 51 l7 7"/></g>
+            <text x="8" y="16" font-family="IBM Plex Mono, monospace" font-size="10" fill="#6B7689">조각 3 / 5</text>
+          </svg>
+        </div>
+        <div class="card-foot">
+          <p>안개를 걷으며 흩어진 조각과 단서를 찾는다. 어디를 볼지 스스로 정한다.</p>
+          <span class="src">1장 · 폭풍에 날아간 사파리 지도 조각 모으기</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h3>맞히기</h3><span class="tag">인공지능</span></div>
+        <div class="screen">
+          <div class="bars">
+            <div class="b"><span style="height:38%"></span><em>온도</em></div>
+            <div class="b pick"><span style="height:88%"></span><em>진동</em></div>
+            <div class="b"><span style="height:24%"></span><em>습도</em></div>
+            <div class="b"><span style="height:46%"></span><em>소리</em></div>
+          </div>
+          <p class="mini-code">어느 센서가 먼저 튀었나?</p>
+        </div>
+        <div class="card-foot">
+          <p>센서 기록을 보고 원인을 추리한다. 정답 대신 근거를 고르게 한다.</p>
+          <span class="src">3장 · 큐브와 일기장을 해석하는 리코의 역할</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h3>만들기</h3><span class="tag">메이킹</span></div>
+        <div class="screen">
+          <div class="notes">
+            <i class="set" style="height:46%"></i><i class="set" style="height:70%"></i><i class="set" style="height:34%"></i>
+            <i style="height:58%"></i><i style="height:26%"></i><i class="set" style="height:82%"></i>
+            <i style="height:40%"></i><i style="height:64%"></i>
+          </div>
+          <p class="slot-label">빈 칸 4개 · 하모니아 부저로 연주된다</p>
+        </div>
+        <div class="card-foot">
+          <p>멜로디를 짓거나 회로를 조립한다. 정답이 여럿인 창작형.</p>
+          <span class="src">2장 · 사라진 악보를 복원하고 제1회 하모니아 콩쿠르를 열다</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h3>지키기</h3><span class="tag">컴퓨팅</span></div>
+        <div class="screen">
+          <svg viewBox="0 0 240 104" role="img" aria-label="하모니아 이상 감지 레이더 화면">
+            <rect width="240" height="104" rx="5" fill="#101828"/>
+            <g fill="none" stroke="#39435A" stroke-width="1"><circle cx="120" cy="56" r="14"/><circle cx="120" cy="56" r="27"/><circle cx="120" cy="56" r="40"/></g>
+            <path d="M120 56 L120 16 A40 40 0 0 1 154 36 Z" fill="#E8940F" opacity="0.2"/>
+            <circle cx="120" cy="56" r="4" fill="#E8940F"/>
+            <circle cx="148" cy="38" r="4.5" fill="#E8940F"/>
+            <circle cx="88" cy="72" r="3.5" fill="#6B7689"/>
+            <rect x="8" y="8" width="52" height="15" rx="4" fill="#39435A"/>
+            <text x="15" y="19" font-family="IBM Plex Mono, monospace" font-size="9" fill="#E8940F">00:12</text>
+            <text x="176" y="96" font-family="IBM Plex Mono, monospace" font-size="9" fill="#98A2B5">신호 2</text>
+          </svg>
+        </div>
+        <div class="card-foot">
+          <p>정해진 시간 안에 들어오는 이상 신호를 막는다. 유일하게 시간이 흐르는 임무.</p>
+          <span class="src">2장 · 자일로가 제안한 하모니아 이상 감지 시스템</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h3>고르기</h3><span class="tag eth">윤리</span></div>
+        <div class="screen">
+          <div class="choice">
+            <button type="button" class="hl">숲을 비켜 길을 돌린다<br><span class="tally">우리 구역 62%</span></button>
+            <button type="button">길을 곧게 내고 나무를 옮겨 심는다<br><span class="tally">우리 구역 38%</span></button>
+          </div>
+        </div>
+        <div class="card-foot">
+          <p>정답이 없다. 고르면 구역 전체의 선택이 익명으로 집계되어 보인다.</p>
+          <span class="src">3장 · "무엇을 기준으로 선택했는지가 더 중요할 때도 있어요" · 5장 코덱스의 선택</span>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>협동</h2>
+    <p class="h2sub">혼자서는 못 푸는 임무</p>
+    <p class="h2note">둘에게 서로 다른 절반이 주어진다. 도로톡으로 각자 가진 것을 말해야 답이 나온다. 같은 것을 나눠 가지면 협동이 아니라 분업이 된다.</p>
+
+    <div class="coop">
+      <div class="half">
+        <p class="who"><b>지안</b> · 신호탑</p>
+        <div class="memo">내가 기억하는 하모니아는 <em>조용하고 따뜻했어.</em><br>느린 3박자였던 것 같아.</div>
+      </div>
+      <div class="plus">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3v16M3 11h16" stroke="#98A2B5" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="half">
+        <p class="who"><b>서준</b> · 사파리</p>
+        <div class="memo">아닌데, 나한텐 <em>신나고 빨랐어.</em><br>높은 음이 두 번 튀었어.</div>
+      </div>
+    </div>
+    <div class="coop-out">
+      <span class="lbl">합치면 복원</span>
+      <div class="notes">
+        <i class="set" style="height:44%"></i><i class="set" style="height:72%"></i><i class="set" style="height:38%"></i>
+        <i class="set" style="height:86%"></i><i class="set" style="height:52%"></i><i class="set" style="height:66%"></i>
+        <i class="set" style="height:30%"></i><i class="set" style="height:78%"></i>
+      </div>
+    </div>
+
+    <p class="quote">2장 원문에 설계가 그대로 있다. 리코의 말. <b>"기억은 다르지만 들었던 노래는 분명 같았을 거야. 각자의 기억을 모으면 원래 하모니아의 음악을 되살릴 수 있을 거야."</b></p>
+  </section>
+
+  <section>
+    <h2>짓기</h2>
+    <p class="h2sub">건물은 매일 한 칸씩 자란다</p>
+    <p class="h2note">구역이 셀을 모아 세운다. 완성된 뒤에만 보이면 짓는 동안 들어올 이유가 없으므로, 진행률에 따라 첫 화면 풍경이 바뀐다. 유지비는 없고 한 번 서면 영구히 남는다.</p>
+
+    <div class="stages">
+      <div class="stage">
+        <div class="pic"><svg viewBox="0 0 120 84" role="img" aria-label="공사 안내판만 서 있는 단계">
+          <rect width="120" height="84" fill="#101828"/><rect y="70" width="120" height="14" fill="#2B3449"/>
+          <rect x="50" y="48" width="4" height="24" fill="#39435A"/><rect x="38" y="40" width="30" height="14" rx="2" fill="#39435A"/>
+        </svg></div>
+        <div class="cap"><div class="pct">0%</div><p class="txt">안내판만 섰다</p></div>
+      </div>
+      <div class="stage">
+        <div class="pic"><svg viewBox="0 0 120 84" role="img" aria-label="기초와 비계가 올라간 단계">
+          <rect width="120" height="84" fill="#101828"/><rect y="70" width="120" height="14" fill="#2B3449"/>
+          <rect x="34" y="62" width="52" height="9" fill="#39435A"/>
+          <g stroke="#39435A" stroke-width="2" fill="none"><path d="M38 62 V44 M60 62 V40 M82 62 V46 M38 52 H82"/></g>
+        </svg></div>
+        <div class="cap"><div class="pct">30%</div><p class="txt">기초와 비계</p></div>
+      </div>
+      <div class="stage">
+        <div class="pic"><svg viewBox="0 0 120 84" role="img" aria-label="골조가 올라간 단계">
+          <rect width="120" height="84" fill="#101828"/><rect y="70" width="120" height="14" fill="#2B3449"/>
+          <rect x="34" y="62" width="52" height="9" fill="#39435A"/>
+          <rect x="40" y="34" width="40" height="28" fill="#39435A"/>
+          <g stroke="#2B3449" stroke-width="2"><path d="M40 48 H80 M60 34 V62"/></g>
+        </svg></div>
+        <div class="cap"><div class="pct">70%</div><p class="txt">골조가 올라간다</p></div>
+      </div>
+      <div class="stage">
+        <div class="pic"><svg viewBox="0 0 120 84" role="img" aria-label="거의 완성됐지만 아직 불이 안 들어온 단계">
+          <rect width="120" height="84" fill="#101828"/><rect y="70" width="120" height="14" fill="#2B3449"/>
+          <rect x="34" y="62" width="52" height="9" fill="#39435A"/>
+          <rect x="40" y="34" width="40" height="28" fill="#39435A"/>
+          <path d="M36 34 L60 20 L84 34 Z" fill="#39435A"/>
+          <rect x="47" y="44" width="10" height="10" fill="#2B3449"/><rect x="63" y="44" width="10" height="10" fill="#2B3449"/>
+        </svg></div>
+        <div class="cap"><div class="pct">99%</div><p class="txt">아직 불은 안 들어왔다</p></div>
+      </div>
+      <div class="stage done">
+        <div class="pic"><svg viewBox="0 0 120 84" role="img" aria-label="완성되어 불이 켜진 전망대">
+          <rect width="120" height="84" fill="#101828"/>
+          <ellipse cx="60" cy="74" rx="52" ry="18" fill="#E8940F" opacity="0.16"/>
+          <rect y="70" width="120" height="14" fill="#2B3449"/>
+          <rect x="34" y="62" width="52" height="9" fill="#6B7689"/>
+          <rect x="40" y="34" width="40" height="28" fill="#6B7689"/>
+          <path d="M36 34 L60 20 L84 34 Z" fill="#6B7689"/>
+          <rect x="47" y="44" width="10" height="10" fill="#E8940F"/><rect x="63" y="44" width="10" height="10" fill="#E8940F"/>
+          <circle cx="60" cy="18" r="3.5" fill="#E8940F"/>
+        </svg></div>
+        <div class="cap"><div class="pct">100%</div><p class="txt">사파리 전망대 · 이름이 새겨진다</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>받는 것</h2>
+    <p class="h2sub">그 사건에서만 나오는 물건</p>
+    <p class="h2note">셀은 언제든 번다. 아이를 오늘 오게 하는 건 오늘 아니면 못 얻는 물건이다. 마이룸에 놓이고 친구가 놀러 오면 본다. 도감에 묶어 목록이 끝나지 않게 한다.</p>
+
+    <div class="codex">
+      <div class="codex-head">
+        <h3>사파리 기록</h3>
+        <span class="cnt">모은 것 <b>4</b> / 7</span>
+      </div>
+      <div class="shelf">
+        <div class="item"><div class="box"><svg viewBox="0 0 48 44" aria-hidden="true"><rect x="16" y="10" width="16" height="22" rx="3" fill="#E8940F"/><rect x="20" y="4" width="8" height="6" rx="2" fill="#6B7689"/><path d="M18 32 h12" stroke="#6B7689" stroke-width="2"/></svg></div><p class="nm">폭풍의 밤 랜턴</p></div>
+        <div class="item"><div class="box"><svg viewBox="0 0 48 44" aria-hidden="true"><rect x="8" y="12" width="32" height="20" rx="3" fill="#6B7689"/><rect x="13" y="17" width="6" height="6" fill="#E8940F"/><rect x="22" y="17" width="6" height="6" fill="#E8940F"/><rect x="31" y="17" width="6" height="6" fill="#E8940F"/></svg></div><p class="nm">고쳐진 전광판</p></div>
+        <div class="item"><div class="box"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M10 34 q14 -20 28 -4" fill="none" stroke="#6B7689" stroke-width="3"/><circle cx="17" cy="26" r="4" fill="#E8940F"/><circle cx="31" cy="24" r="4" fill="#E8940F"/></svg></div><p class="nm">급수관 조각</p></div>
+        <div class="item"><div class="box"><svg viewBox="0 0 48 44" aria-hidden="true"><rect x="12" y="8" width="24" height="28" rx="2" fill="#6B7689"/><path d="M17 16 h14 M17 22 h14 M17 28 h8" stroke="#E8940F" stroke-width="2"/></svg></div><p class="nm">사파리 일지</p></div>
+        <div class="item locked"><div class="box"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M16 12 h16 v20 h-16 z" fill="#B9C2D2" opacity="0.4"/><circle cx="24" cy="22" r="5" fill="#B9C2D2" opacity="0.6"/></svg></div><p class="nm">아직 못 얻음</p></div>
+        <div class="item locked"><div class="box"><svg viewBox="0 0 48 44" aria-hidden="true"><circle cx="24" cy="22" r="11" fill="#B9C2D2" opacity="0.4"/></svg></div><p class="nm">아직 못 얻음</p></div>
+        <div class="item locked"><div class="box"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M24 9 l13 24 h-26 z" fill="#B9C2D2" opacity="0.4"/></svg></div><p class="nm">아직 못 얻음</p></div>
+      </div>
+      <p class="codex-foot"><b>한 세트를 다 모으면</b> 칭호가 열린다. 시즌이 끝나면 그 시즌 물건은 더 이상 나오지 않고 도감에만 남는다.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>화면은 시안이며 실제 도로버스 화면 구성과 색을 따랐다. 수치와 이름은 설명을 위한 예시다.</p>
+    <p>근거: IC-PBL 안내서, 도로랜드 스토리 소개 영상 자막 전문, 체험판 학생 계정 화면 조사.</p>
+  </footer>
+
+</div>

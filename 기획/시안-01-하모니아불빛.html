@@ -1,0 +1,679 @@
+<title>하모니아 불빛</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --ink: #2B3245;
+    --ink-2: #6B7689;
+    --ink-3: #98A2B5;
+    --line: #DDE3EC;
+    --line-soft: #EBF0F7;
+    --surface: #FFFFFF;
+    --ground: #F4F7FC;
+    --brand: #2F6BFF;
+    --brand-soft: #E8F0FE;
+    --glow: #E8940F;
+    --glow-bright: #F5AC33;
+    --glow-soft: #FCF1DE;
+    --dim: #B9C2D2;
+    --shadow: 0 1px 2px rgb(43 50 69 / 6%), 0 8px 24px rgb(43 50 69 / 7%);
+    --shadow-lift: 0 2px 4px rgb(43 50 69 / 8%), 0 16px 40px rgb(43 50 69 / 12%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #E7ECF5;
+      --ink-2: #9BA6BA;
+      --ink-3: #74809A;
+      --line: #313B50;
+      --line-soft: #27303F;
+      --surface: #1B2231;
+      --ground: #131825;
+      --brand: #7BA3FF;
+      --brand-soft: #23314F;
+      --glow: #FFB648;
+      --glow-bright: #FFC96E;
+      --glow-soft: #3A2D16;
+      --dim: #414D64;
+      --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 34%);
+      --shadow-lift: 0 2px 4px rgb(0 0 0 / 34%), 0 16px 40px rgb(0 0 0 / 46%);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #E7ECF5;
+    --ink-2: #9BA6BA;
+    --ink-3: #74809A;
+    --line: #313B50;
+    --line-soft: #27303F;
+    --surface: #1B2231;
+    --ground: #131825;
+    --brand: #7BA3FF;
+    --brand-soft: #23314F;
+    --glow: #FFB648;
+    --glow-bright: #FFC96E;
+    --glow-soft: #3A2D16;
+    --dim: #414D64;
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 34%);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 34%), 0 16px 40px rgb(0 0 0 / 46%);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    letter-spacing: -0.015em;
+    padding-inline: 20px;
+    padding-block: 0;
+  }
+
+  .wrap { max-width: 980px; margin: 0 auto; }
+
+  /* ---- 머리 ---- */
+  .head { padding-block: 72px 44px; border-bottom: 1px solid var(--line); }
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px; font-weight: 500; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-3);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  h1 {
+    font-size: clamp(30px, 5.2vw, 48px); font-weight: 700; line-height: 1.12;
+    letter-spacing: -0.035em; margin: 18px 0 0; text-wrap: balance;
+  }
+  .lede {
+    margin: 20px 0 0; max-width: 58ch; font-size: 17px; color: var(--ink-2);
+  }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  section { padding-block: 56px; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: 0; }
+  h2 {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    color: var(--brand); margin: 0 0 8px;
+  }
+  .h2sub {
+    font-size: clamp(22px, 3.4vw, 30px); font-weight: 700; letter-spacing: -0.03em;
+    line-height: 1.25; margin: 0 0 24px; text-wrap: balance;
+  }
+  p { margin: 0 0 14px; }
+  p:last-child { margin-bottom: 0; }
+
+  /* ---- 층 단면 ---- */
+  .layers { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+  .layer-art { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+  .layer-art svg { display: block; width: 100%; height: auto; }
+  .layer-notes dl { margin: 0; display: grid; gap: 18px; }
+  .layer-notes dt {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-weight: 600;
+    letter-spacing: 0.06em; color: var(--ink-3); margin-bottom: 4px;
+  }
+  .layer-notes dd { margin: 0; font-size: 15px; color: var(--ink-2); }
+  .layer-notes dd b { color: var(--ink); font-weight: 600; }
+  .quote {
+    margin-top: 26px; padding: 14px 16px; background: var(--brand-soft);
+    border-radius: 10px; font-size: 14px; color: var(--ink-2);
+  }
+  .quote b { color: var(--ink); font-weight: 600; }
+
+  /* ---- 장면 ---- */
+  .scene { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .scene + .scene { margin-top: 52px; padding-top: 52px; border-top: 1px dashed var(--line); }
+  .scene-meta { position: sticky; top: 24px; }
+  .clock {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 26px; font-weight: 600;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--glow);
+    line-height: 1; margin-bottom: 10px;
+  }
+  .scene-title { font-size: 18px; font-weight: 600; letter-spacing: -0.025em; margin: 0 0 8px; }
+  .scene-note { font-size: 14px; color: var(--ink-2); margin: 0; }
+
+  /* ---- 브라우저 목업 ---- */
+  .frame {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .chrome {
+    display: flex; align-items: center; gap: 12px; padding: 9px 12px;
+    background: var(--line-soft); border-bottom: 1px solid var(--line);
+  }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 9px; height: 9px; border-radius: 999px; background: var(--dim); display: block; }
+  .addr {
+    flex: 1; background: var(--surface); border-radius: 6px; padding: 3px 10px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; color: var(--ink-3);
+  }
+  .topbar {
+    display: flex; align-items: center; gap: 10px; padding: 11px 16px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .logo { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; letter-spacing: -0.02em; color: var(--brand); }
+  .logo svg { display: block; }
+  .topbar .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600;
+    font-variant-numeric: tabular-nums; background: var(--brand-soft); color: var(--brand);
+  }
+  .pill.cell { background: var(--glow-soft); color: var(--glow); }
+  .avatar { width: 24px; height: 24px; border-radius: 999px; background: var(--brand-soft); display: block; }
+  .mail-btn { position: relative; display: flex; }
+  .mail-btn .badge {
+    position: absolute; top: -2px; right: -2px; width: 7px; height: 7px;
+    border-radius: 999px; background: var(--glow); display: block;
+  }
+  .tabs {
+    display: flex; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--line-soft);
+    font-size: 12.5px; color: var(--ink-3); overflow-x: auto;
+  }
+  .tabs span { padding: 10px 0; white-space: nowrap; }
+  .tabs span.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
+  .body-pad { padding: 18px 16px 20px; background: var(--surface); }
+
+  /* ---- 스카이라인 패널 ---- */
+  .sky {
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--ground);
+  }
+  .sky-head {
+    display: flex; align-items: baseline; gap: 10px; padding: 12px 14px 8px;
+  }
+  .sky-head h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+  .sky-head .count {
+    margin-left: auto; font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2);
+  }
+  .sky-head .count b { color: var(--glow); font-weight: 600; }
+  .sky svg { display: block; width: 100%; height: auto; }
+  .sky-labels {
+    display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .sky-labels div {
+    padding: 7px 4px; text-align: center; font-size: 10.5px; color: var(--ink-3);
+    border-right: 1px solid var(--line-soft);
+  }
+  .sky-labels div:last-child { border-right: 0; }
+  .sky-labels div.mine { color: var(--ink); font-weight: 600; }
+  .sky-labels div.out { color: var(--glow); font-weight: 600; }
+
+  .alert {
+    display: flex; gap: 11px; align-items: flex-start; margin-top: 14px;
+    padding: 13px 14px; border-radius: 10px; background: var(--glow-soft);
+  }
+  .alert svg { flex: none; margin-top: 1px; }
+  .alert p { margin: 0; font-size: 13px; color: var(--ink-2); }
+  .alert p b { display: block; color: var(--ink); font-size: 14px; font-weight: 600; margin-bottom: 2px; letter-spacing: -0.02em; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 13px; flex-wrap: wrap; }
+  .btn {
+    padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    background: var(--glow); color: #FFFFFF; letter-spacing: -0.02em;
+  }
+  .btn.ghost { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+
+  .mini-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 13px; }
+  .mini {
+    border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px;
+  }
+  .mini .k { font-size: 11px; color: var(--ink-3); margin-bottom: 5px; }
+  .mini .v {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 19px; font-weight: 600;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+  }
+  .mini .v small { font-size: 11px; font-weight: 500; color: var(--ink-3); margin-left: 3px; }
+  .mini .v em { font-style: normal; color: var(--glow); }
+
+  /* ---- 우편함 모달 ---- */
+  .modal-stage {
+    background: var(--ground); padding: 24px 16px; display: flex; justify-content: center;
+  }
+  .modal {
+    width: 100%; max-width: 420px; background: var(--surface); border-radius: 14px;
+    box-shadow: var(--shadow-lift); overflow: hidden; border: 1px solid var(--line);
+  }
+  .modal-head {
+    display: flex; align-items: center; gap: 10px; padding: 13px 15px; border-bottom: 1px solid var(--line-soft);
+  }
+  .modal-head h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+  .modal-head .n {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px;
+    padding: 2px 8px; border-radius: 999px; background: var(--glow-soft); color: var(--glow); font-weight: 600;
+  }
+  .letter { padding: 15px; }
+  .from { display: flex; align-items: center; gap: 9px; margin-bottom: 11px; }
+  .from .face { width: 32px; height: 32px; border-radius: 999px; background: var(--brand-soft); display: grid; place-items: center; flex: none; }
+  .from .who { font-size: 13px; font-weight: 600; letter-spacing: -0.02em; }
+  .from .role { font-size: 11px; color: var(--ink-3); }
+  .letter blockquote {
+    margin: 0; padding: 13px 14px; background: var(--ground); border-radius: 10px;
+    font-size: 13.5px; line-height: 1.65; color: var(--ink);
+  }
+  .reward {
+    display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px;
+    border-top: 1px dashed var(--line); font-size: 12px; color: var(--ink-2); flex-wrap: wrap;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+    background: var(--glow-soft); color: var(--glow); font-weight: 600; font-size: 11.5px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums;
+  }
+  .chip.plain { background: var(--brand-soft); color: var(--brand); font-family: inherit; }
+
+  /* ---- 공작소 ---- */
+  .studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .panel { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .panel h4 {
+    margin: 0; padding: 9px 12px; font-size: 11px; font-weight: 600; color: var(--ink-3);
+    letter-spacing: 0.04em; border-bottom: 1px solid var(--line-soft);
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  .panel .pbody { padding: 12px; }
+  .matrix { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+  .matrix i { display: block; aspect-ratio: 1; border-radius: 1.5px; background: var(--line); }
+  .matrix i.on { background: var(--glow); }
+  .matrix i.bad { background: var(--dim); }
+  .code {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px; line-height: 1.8;
+    color: var(--ink-2); margin: 0; white-space: pre; overflow-x: auto;
+  }
+  .code b { color: var(--brand); font-weight: 500; }
+  .code em { color: var(--glow); font-style: normal; }
+  .together {
+    display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 11px 13px;
+    border-radius: 10px; border: 1px solid var(--line); flex-wrap: wrap;
+  }
+  .faces { display: flex; }
+  .faces i {
+    width: 21px; height: 21px; border-radius: 999px; background: var(--brand-soft);
+    box-shadow: 0 0 0 2px var(--surface); margin-left: -6px; display: block;
+  }
+  .faces i:first-child { margin-left: 0; }
+  .together .t { font-size: 12.5px; color: var(--ink-2); }
+  .together .t b { color: var(--ink); font-weight: 600; }
+  .meter { flex: 1; min-width: 120px; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .meter span { display: block; height: 100%; width: 61%; background: var(--glow); border-radius: 999px; }
+  .meter-val {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-weight: 600;
+    font-variant-numeric: tabular-nums; color: var(--glow);
+  }
+
+  /* ---- 마이룸 3D ---- */
+  .room {
+    position: relative; background: #2A2418; min-height: 260px; padding: 18px;
+    display: flex; align-items: flex-end; gap: 18px; overflow: hidden;
+  }
+  .room .floor {
+    position: absolute; inset: 42% 0 0; background: #6B5233;
+  }
+  .window {
+    position: relative; z-index: 1; width: 58%; border-radius: 8px; overflow: hidden;
+    box-shadow: 0 0 0 5px #4A3A22, 0 0 44px rgb(245 172 51 / 28%);
+    background: #101828;
+  }
+  .window svg { display: block; width: 100%; height: auto; }
+  .room-figure { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .nametag {
+    background: #2A2418; color: #F1E6D2; font-size: 11px; font-weight: 600;
+    padding: 3px 10px; border-radius: 6px; letter-spacing: -0.02em;
+  }
+  .toast {
+    position: absolute; left: 18px; bottom: 18px; z-index: 2; display: flex; align-items: center; gap: 9px;
+    background: var(--surface); border-radius: 10px; padding: 10px 13px; box-shadow: var(--shadow-lift);
+    max-width: calc(100% - 36px);
+  }
+  .toast p { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+  .toast p b { color: var(--ink); font-weight: 600; }
+
+  /* ---- 원칙 ---- */
+  .rules { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .rule { background: var(--surface); padding: 20px 22px; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 16px; }
+  .rule .num {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-weight: 600;
+    color: var(--glow); font-variant-numeric: tabular-nums; padding-top: 3px;
+  }
+  .rule h3 { margin: 0 0 5px; font-size: 16px; font-weight: 600; letter-spacing: -0.025em; }
+  .rule p { font-size: 14px; color: var(--ink-2); margin: 0; }
+  .rule p .src { color: var(--ink-3); }
+
+  footer { padding-block: 40px 64px; font-size: 13px; color: var(--ink-3); }
+  footer p { margin: 0 0 6px; }
+
+  @media (max-width: 860px) {
+    .layers { grid-template-columns: 1fr; gap: 28px; }
+    .scene { grid-template-columns: 1fr; gap: 16px; }
+    .scene-meta { position: static; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .clock { margin-bottom: 0; font-size: 20px; }
+  }
+  @media (max-width: 560px) {
+    .studio { grid-template-columns: 1fr; }
+    .mini-row { grid-template-columns: 1fr; }
+    .room { flex-direction: column; align-items: stretch; min-height: 0; }
+    .window { width: 100%; }
+    .room .floor { inset: 60% 0 0; }
+    .toast { position: static; margin-top: 12px; max-width: none; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="head">
+    <div class="eyebrow">도로버스 IC-PBL · 데베이야</div>
+    <h1>아이는 이 화면을 이렇게 만난다</h1>
+    <p class="lede">하모니아는 <strong>메타버스 바깥에 따로 있는 사이트가 아니다.</strong> 도로버스는 3D 캔버스가 항상 깔려 있고 그 위에 일반 웹 화면이 덮이는 구조다. 불빛은 두 층 모두에 나타난다. 웹 층에서는 도로랜드의 밤 풍경으로, 3D 층에서는 방 창문 너머로.</p>
+  </header>
+
+  <section class="layers">
+    <div class="layer-art">
+      <svg viewBox="0 0 520 250" role="img" aria-label="도로버스의 두 층 구조 단면도">
+        <defs>
+          <linearGradient id="lay1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2F6BFF" stop-opacity="0.14"/>
+            <stop offset="1" stop-color="#2F6BFF" stop-opacity="0.04"/>
+          </linearGradient>
+        </defs>
+        <path d="M60 176 L282 176 L372 128 L150 128 Z" fill="#101828" opacity="0.9"/>
+        <path d="M60 176 L282 176 L372 128 L150 128 Z" fill="none" stroke="#E8940F" stroke-width="1.5"/>
+        <circle cx="196" cy="150" r="4" fill="#F5AC33"/>
+        <circle cx="232" cy="158" r="3" fill="#F5AC33" opacity="0.7"/>
+        <circle cx="272" cy="146" r="3" fill="#F5AC33" opacity="0.5"/>
+        <path d="M60 96 L282 96 L372 48 L150 48 Z" fill="url(#lay1)"/>
+        <path d="M60 96 L282 96 L372 48 L150 48 Z" fill="none" stroke="#2F6BFF" stroke-width="1.5"/>
+        <rect x="120" y="62" width="76" height="9" rx="2.5" fill="#2F6BFF" opacity="0.55"/>
+        <rect x="120" y="76" width="130" height="7" rx="2.5" fill="#2F6BFF" opacity="0.3"/>
+        <rect x="216" y="62" width="44" height="9" rx="2.5" fill="#2F6BFF" opacity="0.3"/>
+        <path d="M60 96 L60 176 M282 96 L282 176 M372 48 L372 128 M150 48 L150 128" stroke="#98A2B5" stroke-width="1" stroke-dasharray="3 4"/>
+        <text x="392" y="70" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#2F6BFF">위층</text>
+        <text x="392" y="86" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="#6B7689">HTML 화면</text>
+        <text x="392" y="150" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#E8940F">아래층</text>
+        <text x="392" y="166" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="#6B7689">3D 공간</text>
+        <path d="M96 112 C 86 118, 86 128, 96 134" fill="none" stroke="#98A2B5" stroke-width="1.2"/>
+        <path d="M96 134 l -5 -2 l 1 5 z" fill="#98A2B5"/>
+        <text x="36" y="216" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="#6B7689">마이룸에 들어가면 위층이 걷히고 아래층이 드러난다</text>
+      </svg>
+    </div>
+    <div class="layer-notes">
+      <h2>구조</h2>
+      <p class="h2sub">한 창 안의 두 층</p>
+      <dl>
+        <dt>위층</dt>
+        <dd><b>대시보드 · 우편함 · 공작소 · 미니게임.</b> 평범한 웹 화면이다. 아이가 가장 많이 보는 곳이고, 불빛도 여기서 먼저 본다.</dd>
+        <dt>아래층</dt>
+        <dd><b>마이룸.</b> 3D 공간이다. 위층이 걷히면 드러나고, 같은 세션이라 로그인도 재접속도 없다.</dd>
+      </dl>
+      <p class="quote">안내서 개발 스택 문단에 이미 적혀 있다. <b>“상시 세션 — 수업·마이룸·상점이 한 세션에서 이어짐”</b>, <b>“화면 UI는 캔버스 위에 HTML·CSS로 구성”</b>. 새 구조를 만드는 게 아니라 있는 구조를 쓰는 것이다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>동선</h2>
+    <p class="h2sub">수업 없는 화요일 저녁, 22분</p>
+
+    <div class="scene">
+      <div class="scene-meta">
+        <div class="clock">19:02</div>
+        <h3 class="scene-title">들어오자마자</h3>
+        <p class="scene-note">숫자를 읽기 전에 어둠을 먼저 본다. 다섯 구역 중 하나가 꺼져 있다.</p>
+      </div>
+      <div class="frame">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="addr">dorobus.com</div></div>
+        <div class="topbar">
+          <span class="logo"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="4" width="16" height="10" rx="3" fill="#2F6BFF"/><circle cx="5.5" cy="14" r="1.8" fill="#2F6BFF"/><circle cx="12.5" cy="14" r="1.8" fill="#2F6BFF"/></svg>DOROBUS</span>
+          <span class="spacer"></span>
+          <span class="pill cell">셀 1,240</span>
+          <span class="pill">Lv.3</span>
+          <span class="mail-btn"><svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><rect x="1.5" y="3.5" width="14" height="10" rx="2" fill="none" stroke="#6B7689" stroke-width="1.4"/><path d="M2 5l6.5 4.5L15 5" fill="none" stroke="#6B7689" stroke-width="1.4"/></svg><span class="badge"></span></span>
+          <span class="avatar"></span>
+        </div>
+        <div class="tabs"><span class="on">대시보드</span><span>내 수업</span><span>공작소</span><span>미니게임</span><span>마이룸</span></div>
+        <div class="body-pad">
+          <div class="sky">
+            <div class="sky-head">
+              <h3>오늘의 도로랜드</h3>
+              <span class="count">불 켜진 구역 <b>4</b> / 5</span>
+            </div>
+            <svg viewBox="0 0 600 120" role="img" aria-label="도로랜드 다섯 구역의 밤 풍경, 사파리 구역만 불이 꺼져 있다">
+              <rect width="600" height="120" fill="#101828"/>
+              <g fill="#F5AC33" opacity="0.13">
+                <ellipse cx="180" cy="104" rx="66" ry="30"/><ellipse cx="300" cy="104" rx="66" ry="30"/>
+                <ellipse cx="420" cy="104" rx="66" ry="30"/><ellipse cx="540" cy="104" rx="66" ry="30"/>
+              </g>
+              <g stroke="#414D64" stroke-width="1"><path d="M120 24 V104 M240 24 V104 M360 24 V104 M480 24 V104"/></g>
+              <g fill="#39435A">
+                <path d="M10 104 q22 -26 44 -2 q16 -16 32 4 v6 H10 Z"/>
+                <rect x="34" y="62" width="5" height="34"/><circle cx="36.5" cy="58" r="13"/>
+                <rect x="80" y="70" width="4" height="26"/><circle cx="82" cy="66" r="10"/>
+              </g>
+              <g fill="#6B7689">
+                <path d="M160 104 L200 104 L192 46 L168 46 Z"/><circle cx="180" cy="38" r="11" fill="#F5AC33"/>
+                <path d="M144 70 a38 38 0 0 1 24 -26" fill="none" stroke="#F5AC33" stroke-width="2" opacity="0.7"/>
+                <path d="M216 70 a38 38 0 0 0 -24 -26" fill="none" stroke="#F5AC33" stroke-width="2" opacity="0.7"/>
+              </g>
+              <g fill="#6B7689">
+                <rect x="296" y="52" width="8" height="52"/>
+                <rect x="264" y="30" width="72" height="26" rx="3"/>
+                <path d="M300 30 V14" stroke="#6B7689" stroke-width="2"/>
+                <circle cx="300" cy="11" r="3.5" fill="#F5AC33"/>
+              </g>
+              <g fill="#F5AC33"><rect x="272" y="38" width="6" height="6"/><rect x="284" y="38" width="6" height="6"/><rect x="308" y="38" width="6" height="6"/><rect x="320" y="38" width="6" height="6"/><rect x="296" y="46" width="6" height="6"/></g>
+              <g fill="#6B7689">
+                <path d="M370 104 q30 -44 60 -30 q22 10 30 30 Z"/>
+                <path d="M398 104 a16 20 0 0 1 32 0 Z" fill="#101828"/>
+                <circle cx="414" cy="92" r="4" fill="#F5AC33"/>
+              </g>
+              <g fill="#6B7689">
+                <rect x="500" y="62" width="58" height="42"/>
+                <path d="M496 62 L529 40 L562 62 Z"/>
+                <rect x="546" y="30" width="9" height="16"/>
+              </g>
+              <g fill="#F5AC33"><rect x="512" y="74" width="12" height="12"/><rect x="534" y="74" width="12" height="12"/></g>
+              <rect x="0" y="112" width="120" height="8" fill="#414D64"/>
+              <rect x="120" y="112" width="120" height="8" fill="#F5AC33"/>
+              <rect x="240" y="112" width="120" height="8" fill="#F5AC33"/>
+              <rect x="360" y="112" width="120" height="8" fill="#F5AC33"/>
+              <rect x="480" y="112" width="120" height="8" fill="#F5AC33"/>
+            </svg>
+            <div class="sky-labels">
+              <div class="out">사파리 · 꺼짐</div><div>하모니아 광장</div><div class="mine">신호탑 · 나</div><div>탐사대</div><div>공방</div>
+            </div>
+          </div>
+
+          <div class="alert">
+            <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><circle cx="8.5" cy="8.5" r="7" fill="none" stroke="#E8940F" stroke-width="1.5"/><path d="M8.5 4.8v4.6" stroke="#E8940F" stroke-width="1.7" stroke-linecap="round"/><circle cx="8.5" cy="12.2" r="1" fill="#E8940F"/></svg>
+            <p><b>사파리 구역의 불이 꺼졌어요</b>밤사이 폭풍으로 급수 장치가 멈췄습니다. 지금 사파리 신입사원 두 명이 고치고 있어요.</p>
+          </div>
+          <div class="btn-row">
+            <span class="btn">사파리 도우러 가기</span>
+            <span class="btn ghost">내 구역 보기</span>
+          </div>
+          <div class="mini-row">
+            <div class="mini"><div class="k">내 구역 · 신호탑</div><div class="v">82<small>출력</small></div></div>
+            <div class="mini"><div class="k">오늘 내가 올린 출력</div><div class="v"><em>+6</em></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scene">
+      <div class="scene-meta">
+        <div class="clock">19:03</div>
+        <h3 class="scene-title">우편함이 부른다</h3>
+        <p class="scene-note">알림이 시스템 문구가 아니라 자일로의 말투로 온다. 이름이 불리면 아이는 맡는다.</p>
+      </div>
+      <div class="frame">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="addr">dorobus.com</div></div>
+        <div class="modal-stage">
+          <div class="modal">
+            <div class="modal-head">
+              <h3>우편함</h3><span class="n">새 편지 1</span>
+            </div>
+            <div class="letter">
+              <div class="from">
+                <span class="face"><svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><circle cx="8.5" cy="8.5" r="3.4" fill="none" stroke="#2F6BFF" stroke-width="1.5"/><path d="M8.5 1.6v2.4M8.5 13v2.4M1.6 8.5h2.4M13 8.5h2.4M3.6 3.6l1.7 1.7M11.7 11.7l1.7 1.7M13.4 3.6l-1.7 1.7M5.3 11.7l-1.7 1.7" stroke="#2F6BFF" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+                <span><span class="who">자일로</span><br><span class="role">도로랜드 총책임자</span></span>
+              </div>
+              <blockquote>신호탑 신입사원, 사파리 전광판에 또 이상한 기호가 떴습니다. 도트 매트릭스 쪽인 것 같은데 한번 봐 주시겠어요? 급수 장치는 사파리 팀이 맡았으니 표지판만 살려 주면 됩니다. 그거 좋은데요?</blockquote>
+              <div class="reward">
+                받는 것
+                <span class="chip">셀 120</span>
+                <span class="chip plain">신호 복구 기록</span>
+              </div>
+              <div class="btn-row"><span class="btn">맡겠습니다</span><span class="btn ghost">나중에</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scene">
+      <div class="scene-meta">
+        <div class="clock">19:11</div>
+        <h3 class="scene-title">공작소에서 고친다</h3>
+        <p class="scene-note">챕터 1에서 아이들이 캠프에서 실제로 한 활동이다. 도트 매트릭스 패턴을 코드로 되살린다.</p>
+      </div>
+      <div class="frame">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="addr">dorobus.com</div></div>
+        <div class="topbar">
+          <span class="logo"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="4" width="16" height="10" rx="3" fill="#2F6BFF"/><circle cx="5.5" cy="14" r="1.8" fill="#2F6BFF"/><circle cx="12.5" cy="14" r="1.8" fill="#2F6BFF"/></svg>DOROBUS</span>
+          <span class="spacer"></span>
+          <span class="pill cell">셀 1,240</span>
+          <span class="pill">Lv.3</span>
+          <span class="avatar"></span>
+        </div>
+        <div class="tabs"><span>대시보드</span><span>내 수업</span><span class="on">공작소</span><span>미니게임</span><span>마이룸</span></div>
+        <div class="body-pad">
+          <div class="studio">
+            <div class="panel">
+              <h4>사파리 전광판 · 지금 상태</h4>
+              <div class="pbody">
+                <div class="matrix">
+                  <i class="on"></i><i></i><i class="on"></i><i class="bad"></i><i></i><i class="on"></i><i class="bad"></i><i></i><i class="on"></i><i></i><i class="bad"></i><i class="on"></i>
+                  <i></i><i class="on"></i><i class="bad"></i><i></i><i class="on"></i><i></i><i class="on"></i><i class="bad"></i><i></i><i class="on"></i><i></i><i class="bad"></i>
+                  <i class="bad"></i><i></i><i class="on"></i><i class="on"></i><i class="bad"></i><i></i><i></i><i class="on"></i><i class="bad"></i><i></i><i class="on"></i><i></i>
+                  <i></i><i class="bad"></i><i></i><i class="on"></i><i></i><i class="on"></i><i class="bad"></i><i></i><i class="on"></i><i class="bad"></i><i></i><i class="on"></i>
+                </div>
+                <p class="code" style="margin-top:12px">읽히는 글자: <em>없음</em>
+회색 칸 = 꺼진 LED 11개</p>
+              </div>
+            </div>
+            <div class="panel">
+              <h4>내 코드</h4>
+              <div class="pbody">
+                <p class="code"><b>for</b> (led <b>of</b> 전광판) {
+  <b>if</b> (led.줄 === <em>2</em>)
+    led.켜기(<em>"사파리"</em>);
+}
+<b>보내기</b>(사파리.전광판);</p>
+              </div>
+            </div>
+          </div>
+          <div class="together">
+            <span class="faces"><i></i><i></i><i></i></span>
+            <span class="t"><b>지금 3명이 함께 고치는 중</b> · 혼자 하면 40분, 셋이면 12분</span>
+            <span class="meter"><span></span></span>
+            <span class="meter-val">61%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scene">
+      <div class="scene-meta">
+        <div class="clock">19:24</div>
+        <h3 class="scene-title">방으로 돌아간다</h3>
+        <p class="scene-note">아래층이 드러난다. 창밖 사파리에 불이 들어와 있고, 책상 위 업무일지가 한 장 늘었다.</p>
+      </div>
+      <div class="frame">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="addr">dorobus.com</div></div>
+        <div class="room">
+          <div class="floor"></div>
+          <div class="window">
+            <svg viewBox="0 0 320 150" role="img" aria-label="마이룸 창밖으로 보이는 도로랜드, 사파리 구역에 불이 다시 들어왔다">
+              <rect width="320" height="150" fill="#101828"/>
+              <circle cx="262" cy="30" r="13" fill="#F1E6D2" opacity="0.85"/>
+              <g fill="#F5AC33" opacity="0.18"><ellipse cx="60" cy="124" rx="58" ry="28"/><ellipse cx="170" cy="124" rx="52" ry="26"/><ellipse cx="272" cy="124" rx="52" ry="26"/></g>
+              <g fill="#39435A">
+                <path d="M6 124 q26 -30 52 -2 q18 -18 38 4 v8 H6 Z"/>
+                <rect x="36" y="78" width="5" height="40"/><circle cx="38.5" cy="74" r="14" fill="#39435A"/>
+                <circle cx="38.5" cy="74" r="14" fill="#F5AC33" opacity="0.22"/>
+              </g>
+              <g fill="#F5AC33"><rect x="24" y="100" width="7" height="7"/><rect x="48" y="104" width="7" height="7"/><rect x="72" y="98" width="7" height="7"/></g>
+              <g fill="#6B7689">
+                <path d="M154 124 L188 124 L182 74 L160 74 Z"/><circle cx="171" cy="67" r="10" fill="#F5AC33"/>
+                <rect x="252" y="90" width="42" height="34"/><path d="M248 90 L273 72 L298 90 Z"/>
+              </g>
+              <g fill="#F5AC33"><rect x="261" y="99" width="9" height="9"/><rect x="278" y="99" width="9" height="9"/></g>
+              <rect x="0" y="142" width="320" height="8" fill="#F5AC33"/>
+            </svg>
+          </div>
+          <div class="room-figure">
+            <span class="nametag">지안</span>
+            <svg width="58" height="80" viewBox="0 0 58 80" role="img" aria-label="마이룸 안의 내 아바타">
+              <ellipse cx="29" cy="76" rx="20" ry="4" fill="#3A2C18"/>
+              <rect x="14" y="26" width="30" height="34" rx="14" fill="#7FD6B0"/>
+              <rect x="17" y="50" width="24" height="22" rx="10" fill="#6FC9A2"/>
+              <rect x="27" y="10" width="3" height="14" fill="#4FBF8C"/>
+              <circle cx="28.5" cy="8" r="3.5" fill="#4FBF8C"/>
+              <rect x="8" y="46" width="6" height="16" rx="3" fill="#4FBF8C"/>
+              <rect x="44" y="46" width="6" height="16" rx="3" fill="#4FBF8C"/>
+            </svg>
+          </div>
+          <div class="toast">
+            <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><rect x="3" y="2" width="11" height="13" rx="2" fill="none" stroke="#E8940F" stroke-width="1.4"/><path d="M5.8 6h5.4M5.8 8.8h5.4M5.8 11.6h3" stroke="#E8940F" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <p><b>업무일지 9쪽</b> · 사파리 전광판을 고쳤다. 컴퓨팅 +2</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>규칙</h2>
+    <p class="h2sub">아이에게 다가가는 다섯 가지</p>
+    <div class="rules">
+      <div class="rule">
+        <span class="num">01</span>
+        <div>
+          <h3>숫자가 아니라 빛으로 말한다</h3>
+          <p>출력 82는 작게 두고 풍경을 크게 둔다. 초등학생은 퍼센트보다 어둠을 먼저 읽는다. <span class="src">주가 화면이 아니라 밤 풍경인 이유.</span></p>
+        </div>
+      </div>
+      <div class="rule">
+        <span class="num">02</span>
+        <div>
+          <h3>3초 안에 무슨 일이 생겼는지 안다</h3>
+          <p>들어오자마자 첫 화면에 꺼진 구역이 보인다. 메뉴를 뒤지게 하지 않는다. 할 일이 없는 날은 다섯 구역이 모두 밝고, 그 자체로 기분이 좋다.</p>
+        </div>
+      </div>
+      <div class="rule">
+        <span class="num">03</span>
+        <div>
+          <h3>혼자서도 되지만 같이 하면 빨라진다</h3>
+          <p>혼자 40분, 셋이 12분. 막는 게 아니라 당긴다. <span class="src">자일로의 말 — “누구 하나의 힘이 아니라 모두의 작은 역할들이 연결되어 완성된 것”.</span></p>
+        </div>
+      </div>
+      <div class="rule">
+        <span class="num">04</span>
+        <div>
+          <h3>실패해도 벌점은 없다, 불만 꺼진다</h3>
+          <p>못 고치면 불이 하루 더 꺼져 있을 뿐이다. 점수를 깎거나 등수를 떨어뜨리지 않는다. 다음 날 다시 오면 아직 자리가 있다.</p>
+        </div>
+      </div>
+      <div class="rule">
+        <span class="num">05</span>
+        <div>
+          <h3>나간 뒤에도 남는다</h3>
+          <p>고친 일은 업무일지 한 쪽이 되고 역량 막대가 한 칸 오른다. <span class="src">회사 자료의 문장 — “결과물이 남고 스스로 설명할 수 있는 교육 경험”.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>화면은 시안이며 실제 도로버스 화면 구성과 색을 따랐다. 수치와 이름은 설명을 위한 예시다.</p>
+    <p>근거: IC-PBL 안내서, 도로랜드 스토리 소개 영상, 체험판 학생 계정 화면 조사.</p>
+  </footer>
+
+</div>
