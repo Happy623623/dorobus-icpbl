@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+/* check.mjs — 저장소 전체 빠른 검사 (브라우저 시험은 --e2e 를 붙일 때만: 크롬 · 인터넷 필요, 몇 분 걸림)
+ *   node check.mjs          판정 · 키트 · 묶음 · 장소 · ER · 서버 · 고장공방
+ *   node check.mjs --e2e    + 크롬 시험 (오프라인 키트 · 서버 셋 · 이어 하기)
+ * 하나라도 실패하면 1 로 끝난다. 커밋 전에 돌린다. */
+import { spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const R = dirname(fileURLToPath(import.meta.url));
+const P = join(R, '프로토타입');
+const steps = [
+  ['고장 판정 (공작소 · 공통)', 'node', [join(P, 'tests/faults.test.js')]],
+  ['커리큘럼 키트 엔진', 'node', [join(P, 'tests/kits.test.js')]],
+  ['고장 묶음 = JSON', 'node', [join(P, 'tools/pack-faults.mjs'), '--check']],
+  ['장소 이름 = 회사 지도', 'node', [join(P, 'tools/check-places.mjs')]],
+  ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],
+  ['서버 (규칙 · 소켓 · 부하)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs')]],
+  ['고장공방 (파이썬)', 'python3', ['-c', "import os,sys,unittest; os.chdir(sys.argv[1]); sys.path.insert(0,sys.argv[1]); r=unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.discover('tests')); sys.exit(0 if r.wasSuccessful() else 1)", join(R, '고장공방')]]
+];
+if (process.argv.includes('--e2e')) {
+  steps.push(['크롬: 오프라인 키트 판', 'node', [join(P, 'tests/e2e/kits.e2e.mjs')]]);
+  steps.push(['크롬: 서버 + 셋', 'node', [join(P, 'tests/e2e/live.e2e.mjs')]]);
+  steps.push(['크롬: 이어 하기', 'node', [join(P, 'tests/e2e/handoff.e2e.mjs')]]);
+}
+
+let failed = 0;
+for (const [name, cmd, args] of steps) {
+  const t0 = Date.now();
+  const r = spawnSync(cmd, args, { encoding: 'utf8', env: { ...process.env, SHOTS: process.env.SHOTS || join(P, 'tests/e2e/shots') } });
+  const out = (r.stdout || '') + (r.stderr || '');
+  const tally = (out.match(/결과: \d+개 통과, \d+개 실패/) || out.match(/ℹ pass \d+/) || out.match(/# pass \d+[\s\S]*?# fail \d+/) || out.match(/Ran \d+ tests?/) || out.match(/최신[^\n]*|어긋남 \d+개/) || [''])[0].replace(/\n#/g, ' ·');
+  const ok = r.status === 0;
+  if (!ok) failed += 1;
+  console.log((ok ? '  ok   ' : '  FAIL ') + name + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + '초) ' + tally);
+  if (!ok) console.log(out.split('\n').filter((l) => /FAIL|not ok|Error|error/.test(l)).slice(0, 8).map((l) => '       ' + l).join('\n'));
+}
+console.log(failed ? '\n실패 ' + failed + '개' : '\n모두 통과');
+process.exit(failed ? 1 : 0);
