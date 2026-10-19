@@ -48,7 +48,7 @@
 
 **바로 가는 주소** (점검·시연용, `main.js`): `?screen=` 뒤에 `dashboard` · `room` · `island` · `repair` · `result` · `banner` · `ride` · `season` · `answers` · `journey` · `operator`(페이지, `&section=c3`처럼 칸으로 바로). 함께 붙일 수 있는 것: `&stage=2`(관람차 단계), `&panel=faults`(오늘의 고장 · `stages` · `I` · `T` · `R`), `&demo=day`(`stage` · `season`), `&tools=open`(시연 도구 펼침).
 
-**조작**: WASD·방향키 또는 땅 클릭으로 걷기, E 또는 클릭으로 쓰기·앉기, I 인벤토리 · T 칭호북 · R 랭킹 · V 감정표현(섬). 멘토 답·운영자 화면은 위 띠의 **닫기**나 Esc로 닫습니다.
+**조작**: WASD·방향키 또는 땅 클릭으로 걷기, E 또는 클릭으로 쓰기·앉기, I 인벤토리 · T 칭호북 · R 랭킹 · V 감정표현(섬). M 섬 지도(장소를 누르면 걸어감). 섬은 회사 챕터5 지도 크기(장소 40곳, 기획/23) — 넓히기 전 섬은 주소 끝에 `?island=small`. 멘토 답·운영자 화면은 위 띠의 **닫기**나 Esc로 닫습니다.
 
 ## 파일 지도
 
