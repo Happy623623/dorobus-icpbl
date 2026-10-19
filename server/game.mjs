@@ -66,6 +66,16 @@ export class Game {
     return { me: this.publicPlayer(p), channel: p.channel, snapshot: this.snapshot(p.channel), chat: this.chatLog.get(p.channel) || [] };
   }
 
+  // '이 개념 배웠어요' 표시 · 레벨 (짝 찾기의 레벨 섞기에 쓴다)
+  updateProfile(pid, info = {}) {
+    const p = this.players.get(pid);
+    if (!p) return { ok: false };
+    if (Number.isInteger(info.dlsLevel) && info.dlsLevel >= 1 && info.dlsLevel <= 8) p.dlsLevel = info.dlsLevel;
+    if (Array.isArray(info.learned)) p.learned = new Set(info.learned.filter((x) => typeof x === 'string' && x.length <= 40).slice(0, 40));
+    if (this.store && this.store.saveProfile) this.store.saveProfile({ id: p.id, name: p.name, dlsLevel: p.dlsLevel, learned: [...p.learned] });
+    return { ok: true, learned: [...p.learned] };
+  }
+
   pickChannel() {
     let n = 1;
     for (;;) {

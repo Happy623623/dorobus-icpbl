@@ -549,3 +549,8 @@ body.is-repair .demo-pill{width:40px;padding:0;justify-content:center;font-size:
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
 .wheel-blink{animation:blink 1.1s ease-in-out infinite}
+/* 채팅 신고 (서버에 붙었을 때 다른 아이 글에만) — 평소엔 조용히, 마우스·키보드가 오면 보인다 */
+.msg-report{margin-left:6px;padding:0 6px;height:20px;border:0;border-radius:6px;background:transparent;color:var(--ink-3);font:inherit;font-size:11px;opacity:0;cursor:pointer;transition:opacity .15s}
+.msg:hover .msg-report,.msg-report:focus-visible{opacity:1}
+.msg-report:hover{background:#FDECEB;color:#B23A33}
+.msg-report:focus-visible{outline:2px solid var(--dorobus-deep);outline-offset:1px}

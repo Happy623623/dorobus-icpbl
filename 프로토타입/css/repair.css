@@ -889,3 +889,13 @@
   .kb-aim, .kb-train { transition: none; }
   .rp.kb-flicker .rp-led-lens { animation: none; fill: var(--light); }
 }
+.kb-card-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kb-card-learn {
+  height: 40px; padding: 0 14px;
+  border-radius: 10px; border: 1px solid var(--line, #DCE3F0);
+  background: var(--paper, #fff); color: var(--ink-2, #4A5372);
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.kb-card-learn:hover { background: var(--mist, #F2F5FB); }
+.kb-card-learn.is-on { border-color: var(--leaf, #4FB46B); background: #EDF8F0; color: #2E7F45; font-weight: 700; }
+.kb-card-learn:focus-visible { outline: 2px solid var(--dorobus-deep, #3F6FD8); outline-offset: 2px; }

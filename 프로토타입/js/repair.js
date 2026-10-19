@@ -90,6 +90,7 @@
     return { has: false, rieul: false };
   }
   function eun(w) { return w + (tail(w).has ? '은' : '는'); }
+  function ga(w) { return w + (tail(w).has ? '이' : '가'); }
   function ro(w) { var t = tail(w); return w + (t.has && !t.rieul ? '으로' : '로'); }
   function iya(w) { return w + (tail(w).has ? '이야' : '야'); }
 
@@ -2180,7 +2181,7 @@
       S.meter.probe = false; S.meter.asked = false;
       hideLead(); renderMeter();
     });
-    n.on('meter:asked', function () { circuitHint(S.partner.name + '가 측정기를 달래요 · 측정기 넘기기를 눌러요'); });
+    n.on('meter:asked', function () { circuitHint(ga(S.partner.name) + ' 측정기를 달래요 · 측정기 넘기기를 눌러요'); });
     n.on('point', function (p) {
       var c = p.k && p.k.indexOf('area:') !== 0 ? centerOf(p.k) : null;
       if (!c && p.k) { var pane = p.k === 'area:circuit' ? S.el.circuitPane : p.k === 'area:code' ? S.el.codePane : null; c = pane ? elCenter(pane) : null; }
@@ -2193,14 +2194,14 @@
       setMate({ id: 'empty', name: '빈자리' });
       S.el.cursor.classList.remove('is-on');
       renderReady(); renderMeter();
-      emit('chat:post', { from: 'system', text: p.name + '가 자리에서 일어났어요. 빈자리에 다른 친구가 오면 이어서 같이 고쳐요', kind: 'system' });
+      emit('chat:post', { from: 'system', text: ga(p.name) + ' 자리에서 일어났어요. 빈자리에 다른 친구가 오면 이어서 같이 고쳐요', kind: 'system' });
     });
     n.on('partner:joined', function (p) {
       S.alone = false;
       setMate(p.partner);
       cursorHome(true);
       renderReady();
-      emit('chat:post', { from: 'system', text: p.partner.name + '가 빈자리에 앉았어요. 같이 고쳐요!', kind: 'system' });
+      emit('chat:post', { from: 'system', text: ga(p.partner.name) + ' 빈자리에 앉았어요. 같이 고쳐요!', kind: 'system' });
     });
     S.offs.push(function () { n.close(); });
   }

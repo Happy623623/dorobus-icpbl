@@ -673,7 +673,7 @@
     var S = c.S, f = S.fault, h = c.h, el = S.el;
     var p = (DL.state && DL.state.player) || {};
     var tag = '';
-    if (typeof p.dlsLevel === 'number' && f.level) tag = p.dlsLevel >= f.level ? '복습' : '미리 보기';
+    if (typeof p.dlsLevel === 'number' && f.level) tag = p.dlsLevel >= f.level || (p.learned || []).indexOf(f.conceptId) >= 0 ? '복습' : '미리 보기';
     var btn = h('button', { class: 'kb-lv', type: 'button', 'aria-haspopup': 'dialog', onclick: function () { openCard(c); } },
       h('b', { text: 'L' + f.level }), h('span', { text: f.concept }),
       tag ? h('i', { class: 'kb-lv-tag' + (tag === '복습' ? ' is-review' : ''), text: tag }) : null);
@@ -697,13 +697,30 @@
     var lines = h('ul', { class: 'kb-card-lines' });
     f.card.lines.forEach(function (t) { lines.appendChild(h('li', { text: t })); });
     var ok = h('button', { class: 'kb-card-ok', type: 'button', onclick: close }, first ? '알겠어요, 고치러 가요' : '닫기');
+    // '수업에서 배웠어요' — 짝 찾기가 배운 아이와 안 배운 아이를 먼저 묶는다(레벨 섞기). 도로버스가 레벨을 주면 필요 없다
+    var pl = (DL.state && DL.state.player) || {};
+    var learned = (pl.learned || []).indexOf(f.conceptId) >= 0;
+    var learn = h('button', { class: 'kb-card-learn' + (learned ? ' is-on' : ''), type: 'button', 'aria-pressed': learned ? 'true' : 'false', onclick: function () {
+      var p = DL.state && DL.state.player;
+      if (!p) return;
+      p.learned = p.learned || [];
+      var i = p.learned.indexOf(f.conceptId);
+      if (i >= 0) p.learned.splice(i, 1); else p.learned.push(f.conceptId);
+      var on = i < 0;
+      learn.classList.toggle('is-on', on);
+      learn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      learn.textContent = on ? '수업에서 배웠어요 · 표시함' : '수업에서 배웠어요';
+      var tagEl = el.lvBtn && el.lvBtn.querySelector('.kb-lv-tag');
+      if (tagEl) { tagEl.textContent = on || (pl.dlsLevel >= f.level) ? '복습' : '미리 보기'; tagEl.classList.toggle('is-review', on || pl.dlsLevel >= f.level); }
+      if (DL.Net && DL.Net.online) DL.Net.profile();
+    } }, learned ? '수업에서 배웠어요 · 표시함' : '수업에서 배웠어요');
     el.card = h('div', { class: 'kb-card', role: 'dialog', 'aria-modal': 'false', 'aria-label': '개념 카드 · ' + f.card.title },
       h('div', { class: 'kb-card-head' },
         h('small', { text: '개념 카드 · ' + f.card.kitName }),
         h('b', { text: f.card.title })),
       lines,
       h('p', { class: 'kb-card-foot', text: first ? '수업에서 아직 안 배웠어도 괜찮아요. 막히면 짝과 네이티가 도와줘요.' : '' }),
-      ok);
+      h('div', { class: 'kb-card-acts' }, ok, learn));
     el.stage.appendChild(el.card);
     c.later(30, function () { if (el.card) ok.focus(); });
   }

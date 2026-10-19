@@ -223,8 +223,19 @@
     if (kind === 'emote') {
       return el('div', { 'class': 'msg emote' }, dot, el('b', { 'class': 'msg-name' }, name), text);
     }
-    return el('div', { 'class': 'msg' + (from === 'me' ? ' me' : '') + (kind === 'quick' ? ' quick' : '') },
+    if (p.fromId && DL.Net && DL.Net.isMuted && DL.Net.isMuted(p.fromId)) return el('div', { 'class': 'msg', hidden: true });
+    var line = el('div', { 'class': 'msg' + (from === 'me' ? ' me' : '') + (kind === 'quick' ? ' quick' : '') },
       dot, el('b', { 'class': 'msg-name' }, name), el('span', { 'class': 'msg-text' }, text));
+    line.__fromId = p.fromId || null;
+    // 서버에서 온 다른 아이의 글: 신고 (net.js). 신고하면 그 아이 글은 내 화면에서 가린다
+    if (p.fromId && DL.Net && DL.Net.online && from !== 'me') {
+      line.appendChild(el('button', { type: 'button', 'class': 'msg-report', 'aria-label': name + ' 글 신고', onclick: function () {
+        DL.Net.report(p.fromId, p.id, '채팅').then(function () {
+          UI.toast('신고했어요', { sub: '선생님이 확인해요. ' + name + '의 글은 내 화면에서 가려요.' });
+        });
+      } }, '신고'));
+    }
+    return line;
   }
 
   function chatAppend(p) {

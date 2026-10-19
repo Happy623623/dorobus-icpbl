@@ -123,6 +123,15 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
           [m.id, channel, m.fromId, m.text, m.masked, new Date(m.at).toISOString()]);
       }));
     },
+    saveProfile(p) {
+      return later('배웠어요', () => db.tx(async (t) => {
+        await upsertStudent(t, p);
+        for (const c of p.learned) {
+          const ok = (await t.query('SELECT 1 FROM concept WHERE id = $1', [c])).rows.length;
+          if (ok) await t.query("INSERT INTO student_concept (student_id, concept_id, source) VALUES ($1, $2, 'self') ON CONFLICT DO NOTHING", [p.id, c]);
+        }
+      }));
+    },
     saveReport(r) {
       return later('신고', () => db.tx(async (t) => {
         await upsertStudent(t, { id: r.by, name: '신고자' });
@@ -180,7 +189,7 @@ function memoryStore() {
     loadIsland: async () => island,
     saveIsland(s) { island = JSON.parse(JSON.stringify(s)); },
     saveRecord(r) { records.push(r); },
-    saveHandoff() {}, saveChat() {}, saveReport() {},
+    saveHandoff() {}, saveChat() {}, saveReport() {}, saveProfile() {},
     recentRecords: async (n) => records.slice(-n).reverse(),
     close: async () => {}
   };

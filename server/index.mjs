@@ -85,6 +85,7 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
     on('say:quick', (m) => game.quick(pid, m.sessionId, m.text));
     on('chat:send', (m) => game.chat(pid, m.text));
     on('help:ask', (m) => game.helpAsk(pid, m.faultId));
+    on('profile:update', (m) => game.updateProfile(pid, m));
     on('report', (m) => game.report(pid, m.targetId, m.messageId, m.reason));
     sock.on('disconnect', () => {
       if (!pid) return;

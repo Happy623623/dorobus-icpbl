@@ -560,6 +560,11 @@ body.is-repair .demo-pill{width:40px;padding:0;justify-content:center;font-size:
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
 .wheel-blink{animation:blink 1.1s ease-in-out infinite}
+/* 채팅 신고 (서버에 붙었을 때 다른 아이 글에만) — 평소엔 조용히, 마우스·키보드가 오면 보인다 */
+.msg-report{margin-left:6px;padding:0 6px;height:20px;border:0;border-radius:6px;background:transparent;color:var(--ink-3);font:inherit;font-size:11px;opacity:0;cursor:pointer;transition:opacity .15s}
+.msg:hover .msg-report,.msg-report:focus-visible{opacity:1}
+.msg-report:hover{background:#FDECEB;color:#B23A33}
+.msg-report:focus-visible{outline:2px solid var(--dorobus-deep);outline-offset:1px}
 
 </style>
 <style data-src="css/repair.css">
@@ -1454,6 +1459,16 @@ body.is-repair .demo-pill{width:40px;padding:0;justify-content:center;font-size:
   .kb-aim, .kb-train { transition: none; }
   .rp.kb-flicker .rp-led-lens { animation: none; fill: var(--light); }
 }
+.kb-card-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kb-card-learn {
+  height: 40px; padding: 0 14px;
+  border-radius: 10px; border: 1px solid var(--line, #DCE3F0);
+  background: var(--paper, #fff); color: var(--ink-2, #4A5372);
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.kb-card-learn:hover { background: var(--mist, #F2F5FB); }
+.kb-card-learn.is-on { border-color: var(--leaf, #4FB46B); background: #EDF8F0; color: #2E7F45; font-weight: 700; }
+.kb-card-learn:focus-visible { outline: 2px solid var(--dorobus-deep, #3F6FD8); outline-offset: 2px; }
 
 </style>
 <style data-src="css/pages.css">
@@ -8088,6 +8103,7 @@ void main(void){
     return { has: false, rieul: false };
   }
   function eun(w) { return w + (tail(w).has ? '은' : '는'); }
+  function ga(w) { return w + (tail(w).has ? '이' : '가'); }
   function ro(w) { var t = tail(w); return w + (t.has && !t.rieul ? '으로' : '로'); }
   function iya(w) { return w + (tail(w).has ? '이야' : '야'); }
 
@@ -10178,7 +10194,7 @@ void main(void){
       S.meter.probe = false; S.meter.asked = false;
       hideLead(); renderMeter();
     });
-    n.on('meter:asked', function () { circuitHint(S.partner.name + '가 측정기를 달래요 · 측정기 넘기기를 눌러요'); });
+    n.on('meter:asked', function () { circuitHint(ga(S.partner.name) + ' 측정기를 달래요 · 측정기 넘기기를 눌러요'); });
     n.on('point', function (p) {
       var c = p.k && p.k.indexOf('area:') !== 0 ? centerOf(p.k) : null;
       if (!c && p.k) { var pane = p.k === 'area:circuit' ? S.el.circuitPane : p.k === 'area:code' ? S.el.codePane : null; c = pane ? elCenter(pane) : null; }
@@ -10191,14 +10207,14 @@ void main(void){
       setMate({ id: 'empty', name: '빈자리' });
       S.el.cursor.classList.remove('is-on');
       renderReady(); renderMeter();
-      emit('chat:post', { from: 'system', text: p.name + '가 자리에서 일어났어요. 빈자리에 다른 친구가 오면 이어서 같이 고쳐요', kind: 'system' });
+      emit('chat:post', { from: 'system', text: ga(p.name) + ' 자리에서 일어났어요. 빈자리에 다른 친구가 오면 이어서 같이 고쳐요', kind: 'system' });
     });
     n.on('partner:joined', function (p) {
       S.alone = false;
       setMate(p.partner);
       cursorHome(true);
       renderReady();
-      emit('chat:post', { from: 'system', text: p.partner.name + '가 빈자리에 앉았어요. 같이 고쳐요!', kind: 'system' });
+      emit('chat:post', { from: 'system', text: ga(p.partner.name) + ' 빈자리에 앉았어요. 같이 고쳐요!', kind: 'system' });
     });
     S.offs.push(function () { n.close(); });
   }
@@ -10905,7 +10921,7 @@ void main(void){
     var S = c.S, f = S.fault, h = c.h, el = S.el;
     var p = (DL.state && DL.state.player) || {};
     var tag = '';
-    if (typeof p.dlsLevel === 'number' && f.level) tag = p.dlsLevel >= f.level ? '복습' : '미리 보기';
+    if (typeof p.dlsLevel === 'number' && f.level) tag = p.dlsLevel >= f.level || (p.learned || []).indexOf(f.conceptId) >= 0 ? '복습' : '미리 보기';
     var btn = h('button', { class: 'kb-lv', type: 'button', 'aria-haspopup': 'dialog', onclick: function () { openCard(c); } },
       h('b', { text: 'L' + f.level }), h('span', { text: f.concept }),
       tag ? h('i', { class: 'kb-lv-tag' + (tag === '복습' ? ' is-review' : ''), text: tag }) : null);
@@ -10929,13 +10945,30 @@ void main(void){
     var lines = h('ul', { class: 'kb-card-lines' });
     f.card.lines.forEach(function (t) { lines.appendChild(h('li', { text: t })); });
     var ok = h('button', { class: 'kb-card-ok', type: 'button', onclick: close }, first ? '알겠어요, 고치러 가요' : '닫기');
+    // '수업에서 배웠어요' — 짝 찾기가 배운 아이와 안 배운 아이를 먼저 묶는다(레벨 섞기). 도로버스가 레벨을 주면 필요 없다
+    var pl = (DL.state && DL.state.player) || {};
+    var learned = (pl.learned || []).indexOf(f.conceptId) >= 0;
+    var learn = h('button', { class: 'kb-card-learn' + (learned ? ' is-on' : ''), type: 'button', 'aria-pressed': learned ? 'true' : 'false', onclick: function () {
+      var p = DL.state && DL.state.player;
+      if (!p) return;
+      p.learned = p.learned || [];
+      var i = p.learned.indexOf(f.conceptId);
+      if (i >= 0) p.learned.splice(i, 1); else p.learned.push(f.conceptId);
+      var on = i < 0;
+      learn.classList.toggle('is-on', on);
+      learn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      learn.textContent = on ? '수업에서 배웠어요 · 표시함' : '수업에서 배웠어요';
+      var tagEl = el.lvBtn && el.lvBtn.querySelector('.kb-lv-tag');
+      if (tagEl) { tagEl.textContent = on || (pl.dlsLevel >= f.level) ? '복습' : '미리 보기'; tagEl.classList.toggle('is-review', on || pl.dlsLevel >= f.level); }
+      if (DL.Net && DL.Net.online) DL.Net.profile();
+    } }, learned ? '수업에서 배웠어요 · 표시함' : '수업에서 배웠어요');
     el.card = h('div', { class: 'kb-card', role: 'dialog', 'aria-modal': 'false', 'aria-label': '개념 카드 · ' + f.card.title },
       h('div', { class: 'kb-card-head' },
         h('small', { text: '개념 카드 · ' + f.card.kitName }),
         h('b', { text: f.card.title })),
       lines,
       h('p', { class: 'kb-card-foot', text: first ? '수업에서 아직 안 배웠어도 괜찮아요. 막히면 짝과 네이티가 도와줘요.' : '' }),
-      ok);
+      h('div', { class: 'kb-card-acts' }, ok, learn));
     el.stage.appendChild(el.card);
     c.later(30, function () { if (el.card) ok.focus(); });
   }
@@ -11719,8 +11752,19 @@ void main(void){
     if (kind === 'emote') {
       return el('div', { 'class': 'msg emote' }, dot, el('b', { 'class': 'msg-name' }, name), text);
     }
-    return el('div', { 'class': 'msg' + (from === 'me' ? ' me' : '') + (kind === 'quick' ? ' quick' : '') },
+    if (p.fromId && DL.Net && DL.Net.isMuted && DL.Net.isMuted(p.fromId)) return el('div', { 'class': 'msg', hidden: true });
+    var line = el('div', { 'class': 'msg' + (from === 'me' ? ' me' : '') + (kind === 'quick' ? ' quick' : '') },
       dot, el('b', { 'class': 'msg-name' }, name), el('span', { 'class': 'msg-text' }, text));
+    line.__fromId = p.fromId || null;
+    // 서버에서 온 다른 아이의 글: 신고 (net.js). 신고하면 그 아이 글은 내 화면에서 가린다
+    if (p.fromId && DL.Net && DL.Net.online && from !== 'me') {
+      line.appendChild(el('button', { type: 'button', 'class': 'msg-report', 'aria-label': name + ' 글 신고', onclick: function () {
+        DL.Net.report(p.fromId, p.id, '채팅').then(function () {
+          UI.toast('신고했어요', { sub: '선생님이 확인해요. ' + name + '의 글은 내 화면에서 가려요.' });
+        });
+      } }, '신고'));
+    }
+    return line;
   }
 
   function chatAppend(p) {
@@ -14310,8 +14354,8 @@ void main(void){
       sock.on('disconnect', function () { Net.online = false; DL.emit('net:offline', {}); });
       sock.on('presence', function (p) { if (p && typeof p.total === 'number') DL.set('online', p.total); });
       sock.on('chat:post', function (m) {
-        if (!m || (Net.me && m.fromId === Net.me.id)) return;
-        DL.emit('chat:post', { from: m.from, text: m.text, kind: m.kind === 'quick' || m.kind === 'help' ? m.kind : 'chat', machine: m.machine });
+        if (!m || (Net.me && m.fromId === Net.me.id) || muted[m.fromId]) return;
+        DL.emit('chat:post', { from: m.from, text: m.text, kind: m.kind === 'quick' || m.kind === 'help' ? m.kind : 'chat', machine: m.machine, fromId: m.fromId, id: m.id });
       });
       sock.on('island:bulb', onRemoteBulb);
       sock.on('player:reward', function (p) { DL.emit('net:reward', p); });
@@ -14382,6 +14426,21 @@ void main(void){
   Net.alone = function (faultId, role) { return waitMatch(function () { return call('alone:start', { faultId: faultId, role: role }); }); };
   Net.cancel = function () { return call('match:cancel', {}); };
   Net.chat = function (text) { return call('chat:send', { text: text }); };
+  var muted = {};
+  Net.isMuted = function (id) { return !!muted[id]; };
+  // 신고: 서버에 남기고, 그 아이 글은 내 화면에서 가린다
+  Net.report = function (targetId, messageId, reason) {
+    muted[targetId] = true;
+    try {
+      document.querySelectorAll('.chat-log .msg').forEach(function (n) { if (n.__fromId === targetId) n.remove(); });
+    } catch (e) { /* */ }
+    return call('report', { targetId: targetId, messageId: messageId, reason: reason });
+  };
+  // '이 개념 배웠어요' · 레벨 — 짝 찾기의 레벨 섞기에 쓴다 (도로버스가 레벨을 주면 그걸로)
+  Net.profile = function () {
+    var p = (DL.state && DL.state.player) || {};
+    return call('profile:update', { dlsLevel: p.dlsLevel, learned: p.learned || [] });
+  };
 
   /* 판 어댑터 (repair.js 가 받는다) */
   Net.session = function (m) {
@@ -14759,7 +14818,8 @@ void main(void){
   function openOnline(fault, seatId, m) {
     var partner = m.partner || { id: 'empty', name: '빈자리' };
     if (m.handoff && m.handoff.from) {
-      DL.emit('chat:post', { from: 'system', text: m.handoff.live ? m.handoff.from + '가 고치던 판에 앉았어요' : m.handoff.from + '가 남겨 둔 판을 이어 받았어요. 고치면 둘 이름이 함께 남아요', kind: 'system' });
+      var who = m.handoff.from + particle(m.handoff.from);
+      DL.emit('chat:post', { from: 'system', text: m.handoff.live ? who + ' 고치던 판에 앉았어요' : who + ' 남겨 둔 판을 이어 받았어요. 고치면 둘 이름이 함께 남아요', kind: 'system' });
     }
     var def = DL.FAULTS && DL.FAULTS[fault.id];
     if (m.alone && !(def && def.practice)) DL.emit('chat:post', { from: 'system', text: '내 쪽부터 고쳐 둬요. 같은 고장을 고르는 친구가 오면 빈자리에 앉아요', kind: 'system' });

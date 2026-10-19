@@ -261,3 +261,24 @@ test('채널 채팅은 채널에만, 최근 30개를 접속할 때 준다', () =
   assert.equal(r.chat.length, 30);
   assert.equal(out.filter((o) => o.ev === 'chat:post')[0].to.channel, '가상의 섬 1채널');
 });
+
+test("'이 개념 배웠어요' 표시가 레벨 섞기에 쓰인다", () => {
+  const { g, last } = setup();
+  g.join('x', { name: '배움', dlsLevel: 1 });
+  g.join('y', { name: '처음', dlsLevel: 1 });
+  g.join('z', { name: '셋째', dlsLevel: 1 });
+  g.updateProfile('x', { learned: ['light-sensor'] });
+  g.findMatch('x', 'wheel-3-10', 'circuit');
+  g.findMatch('y', 'wheel-3-10', 'circuit');
+  // 셋째(안 배움)는 먼저 온 '처음'보다 '배움'과 묶인다
+  g.findMatch('z', 'wheel-3-10', 'code');
+  assert.equal(last('z', 'match:found').partner.name, '배움');
+});
+
+test('신고는 남고, 메시지 id · 사유 길이가 제한된다', () => {
+  const { g } = setup();
+  g.join('a');
+  const r = g.report('a', 'b', 'm1', '가'.repeat(100));
+  assert.ok(r.ok);
+  assert.equal(g.reports[0].reason.length, 40);
+});

@@ -68,8 +68,8 @@
       sock.on('disconnect', function () { Net.online = false; DL.emit('net:offline', {}); });
       sock.on('presence', function (p) { if (p && typeof p.total === 'number') DL.set('online', p.total); });
       sock.on('chat:post', function (m) {
-        if (!m || (Net.me && m.fromId === Net.me.id)) return;
-        DL.emit('chat:post', { from: m.from, text: m.text, kind: m.kind === 'quick' || m.kind === 'help' ? m.kind : 'chat', machine: m.machine });
+        if (!m || (Net.me && m.fromId === Net.me.id) || muted[m.fromId]) return;
+        DL.emit('chat:post', { from: m.from, text: m.text, kind: m.kind === 'quick' || m.kind === 'help' ? m.kind : 'chat', machine: m.machine, fromId: m.fromId, id: m.id });
       });
       sock.on('island:bulb', onRemoteBulb);
       sock.on('player:reward', function (p) { DL.emit('net:reward', p); });
@@ -140,6 +140,21 @@
   Net.alone = function (faultId, role) { return waitMatch(function () { return call('alone:start', { faultId: faultId, role: role }); }); };
   Net.cancel = function () { return call('match:cancel', {}); };
   Net.chat = function (text) { return call('chat:send', { text: text }); };
+  var muted = {};
+  Net.isMuted = function (id) { return !!muted[id]; };
+  // 신고: 서버에 남기고, 그 아이 글은 내 화면에서 가린다
+  Net.report = function (targetId, messageId, reason) {
+    muted[targetId] = true;
+    try {
+      document.querySelectorAll('.chat-log .msg').forEach(function (n) { if (n.__fromId === targetId) n.remove(); });
+    } catch (e) { /* */ }
+    return call('report', { targetId: targetId, messageId: messageId, reason: reason });
+  };
+  // '이 개념 배웠어요' · 레벨 — 짝 찾기의 레벨 섞기에 쓴다 (도로버스가 레벨을 주면 그걸로)
+  Net.profile = function () {
+    var p = (DL.state && DL.state.player) || {};
+    return call('profile:update', { dlsLevel: p.dlsLevel, learned: p.learned || [] });
+  };
 
   /* 판 어댑터 (repair.js 가 받는다) */
   Net.session = function (m) {

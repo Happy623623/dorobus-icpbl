@@ -350,7 +350,8 @@
   function openOnline(fault, seatId, m) {
     var partner = m.partner || { id: 'empty', name: '빈자리' };
     if (m.handoff && m.handoff.from) {
-      DL.emit('chat:post', { from: 'system', text: m.handoff.live ? m.handoff.from + '가 고치던 판에 앉았어요' : m.handoff.from + '가 남겨 둔 판을 이어 받았어요. 고치면 둘 이름이 함께 남아요', kind: 'system' });
+      var who = m.handoff.from + particle(m.handoff.from);
+      DL.emit('chat:post', { from: 'system', text: m.handoff.live ? who + ' 고치던 판에 앉았어요' : who + ' 남겨 둔 판을 이어 받았어요. 고치면 둘 이름이 함께 남아요', kind: 'system' });
     }
     var def = DL.FAULTS && DL.FAULTS[fault.id];
     if (m.alone && !(def && def.practice)) DL.emit('chat:post', { from: 'system', text: '내 쪽부터 고쳐 둬요. 같은 고장을 고르는 친구가 오면 빈자리에 앉아요', kind: 'system' });
