@@ -46,7 +46,9 @@ export class Game {
     this.seq = 0;
   }
 
-  id(prefix) { this.seq += 1; return prefix + this.seq.toString(36); }
+  id(prefix) { this.seq += 1; return prefix + this.now().toString(36) + this.seq.toString(36); }
+  // 지표 기록은 저장소로 (없으면 버림). 규칙은 기다리지 않는다
+  log(kind, data) { if (this.store && this.store.event) this.store.event(kind, data); }
 
   /* ───────── 접속 · 채널 ───────── */
   join(pid, info = {}) {
@@ -126,6 +128,10 @@ export class Game {
     if (role && !ROLES.includes(role)) role = null;
     this.cancelMatch(pid, true);
     const knows = this.knows(p, fault);
+    // 짝 찾기 한 번 = 기록 한 줄 (지표: 30초 안 짝 만남)
+    const tid = this.id('t');
+    this.log('ticketOpen', { id: tid, pid, name: p.name, faultId, role, knows, at: this.now() });
+    const done = (sessionId) => this.log('ticketDone', { id: tid, sessionId, waitedMs: 0, at: this.now() });
 
     for (const s of this.sessions.values()) {
       if (!s.open || s.solved || s.faultId !== faultId) continue;
@@ -133,6 +139,7 @@ export class Game {
       if (!empty || (role && role !== empty) || this.roleOf(s, pid)) continue;
       s.mixed = s.mixed || this.knows(this.players.get(s.seats[other(empty)]), fault) !== knows;
       this.joinOpenSeat(pid, s);
+      done(s.id);
       return { ok: true, sessionId: s.id, live: true };
     }
 
@@ -140,6 +147,7 @@ export class Game {
     if (ho) {
       this.handoffs.splice(this.handoffs.indexOf(ho), 1);
       const s = this.openSession(fault, { [ho.role]: null, [other(ho.role)]: pid }, { st: ho.st, from: { ...ho.by, role: ho.role }, version: ho.version, handoffId: ho.id });
+      done(s.id);
       return { ok: true, sessionId: s.id, handoff: true };
     }
 
@@ -150,13 +158,16 @@ export class Game {
       this.removeTicket(t);
       const seats = role ? { [role]: pid, [other(role)]: t.pid } : t.role ? { [t.role]: t.pid, [other(t.role)]: pid } : { circuit: t.pid, code: pid };
       const s = this.openSession(fault, seats, { mixed: t.knows !== knows });
+      done(s.id);
+      this.log('ticketDone', { id: t.id, sessionId: s.id, waitedMs: this.now() - t.at, at: this.now() });
       return { ok: true, sessionId: s.id };
     }
 
-    const ticket = { pid, faultId, role, knows, at: this.now() };
+    const ticket = { id: tid, pid, faultId, role, knows, at: this.now() };
     ticket.timer = this.timer(() => {
       if (!this.tickets.includes(ticket)) return;
       this.removeTicket(ticket);
+      this.log('ticketDone', { id: tid, sessionId: null, expired: true, waitedMs: this.matchWaitMs, at: this.now() });
       this.emit({ player: pid }, 'match:timeout', { faultId, waitedMs: this.matchWaitMs });
     }, this.matchWaitMs);
     this.tickets.push(ticket);
@@ -176,6 +187,7 @@ export class Game {
   cancelMatch(pid, silent) {
     const p = this.players.get(pid);
     if (!p || !p.ticket) return false;
+    this.log('ticketDone', { id: p.ticket.id, sessionId: null, cancelled: true, waitedMs: this.now() - p.ticket.at, at: this.now() });
     this.removeTicket(p.ticket);
     if (!silent) this.emit({ player: pid }, 'match:cancelled', {});
     return true;
@@ -210,6 +222,7 @@ export class Game {
     };
     if (opt.from) s.credit.push(opt.from);
     this.sessions.set(s.id, s);
+    this.log('sessionOpen', { s, people: ROLES.filter((r) => s.seats[r]).map((r) => { const q = this.players.get(s.seats[r]); return { id: q.id, name: q.name, dlsLevel: q.dlsLevel, role: r }; }) });
     for (const r of ROLES) {
       const pid = s.seats[r];
       if (!pid) continue;
@@ -435,6 +448,7 @@ export class Game {
       return { ok: true, kept: 'partner' };
     }
     this.sessions.delete(s.id);
+    if (!s.solved) this.log('sessionClose', { s, outcome: s.touched[role] || s.from ? 'handoff' : 'left', at: this.now() });
     if (!s.solved && (s.touched[role] || s.from)) {
       const ho = { id: this.id('h'), faultId: s.faultId, st: clone(s.st), role, by: { id: p.id, name: p.name }, at: this.now(), version: s.version };
       this.handoffs.push(ho);
@@ -453,6 +467,7 @@ export class Game {
     s.ready = { circuit: false, code: false };
     const p = this.players.get(pid);
     p.sessionId = s.id;
+    this.log('seatJoin', { s, person: { id: p.id, name: p.name, dlsLevel: p.dlsLevel, role: empty } });
     const mateId = s.seats[other(empty)];
     const mate = this.players.get(mateId);
     this.emit({ player: pid }, 'match:found', {

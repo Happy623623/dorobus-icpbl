@@ -82,7 +82,8 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
         for (const r of rewards) await upsertStudent(t, r);
         const at = new Date(record.at).toISOString();
         await t.query('INSERT INTO channel (name) VALUES ($1) ON CONFLICT DO NOTHING', [s.channel || '가상의 섬 1채널']);
-        await t.query('INSERT INTO repair_session (id, template_id, channel_name, opened_at, closed_at, outcome, mixed_levels) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        await t.query('INSERT INTO repair_session (id, template_id, channel_name, opened_at, closed_at, outcome, mixed_levels) VALUES ($1, $2, $3, $4, $5, $6, $7) ' +
+          'ON CONFLICT (id) DO UPDATE SET closed_at = $5, outcome = $6, mixed_levels = $7',
           [s.id, s.faultId, s.channel || '가상의 섬 1채널', new Date(s.openedAt).toISOString(), at, 'solved', !!s.mixed]);
         for (const r of rewards) await t.query('INSERT INTO session_seat (session_id, student_id, role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [s.id, r.id, r.role || 'code']);
         for (const a of s.rounds) {
@@ -139,6 +140,60 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
           [r.id, r.by, r.target, msg ? r.messageId : null, r.reason, new Date(r.at).toISOString()]);
       }));
     },
+    // 지표용 사건 (game.log) — 짝 찾기 · 판 열고 닫기
+    event(kind, d) {
+      return later('사건 ' + kind, () => db.tx(async (t) => {
+        if (kind === 'ticketOpen') {
+          await upsertStudent(t, { id: d.pid, name: d.name });
+          await t.query('INSERT INTO match_ticket (id, student_id, template_id, role_wanted, knows_concept, created_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING',
+            [d.id, d.pid, d.faultId, d.role, !!d.knows, iso(d.at)]);
+        } else if (kind === 'ticketDone') {
+          await t.query('UPDATE match_ticket SET session_id = $2, waited_ms = $3, expired_at = $4, cancelled = $5 WHERE id = $1',
+            [d.id, d.sessionId || null, Math.max(0, Math.round(d.waitedMs || 0)), d.expired ? iso(d.at) : null, !!d.cancelled]);
+        } else if (kind === 'sessionOpen') {
+          const s = d.s;
+          for (const p of d.people) await upsertStudent(t, p);
+          await t.query('INSERT INTO channel (name) VALUES ($1) ON CONFLICT DO NOTHING', [s.channel || '가상의 섬 1채널']);
+          await t.query('INSERT INTO repair_session (id, template_id, channel_name, opened_at, mixed_levels) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING',
+            [s.id, s.faultId, s.channel || '가상의 섬 1채널', iso(s.openedAt), !!s.mixed]);
+          for (const p of d.people) await t.query('INSERT INTO session_seat (session_id, student_id, role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [s.id, p.id, p.role]);
+        } else if (kind === 'seatJoin') {
+          await upsertStudent(t, d.person);
+          await t.query('INSERT INTO session_seat (session_id, student_id, role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [d.s.id, d.person.id, d.person.role]);
+          await t.query('UPDATE repair_session SET mixed_levels = $2 WHERE id = $1', [d.s.id, !!d.s.mixed]);
+        } else if (kind === 'sessionClose') {
+          await t.query('UPDATE repair_session SET closed_at = $2, outcome = $3 WHERE id = $1 AND outcome IS NULL', [d.s.id, iso(d.at), d.outcome]);
+        }
+      }));
+    },
+    // 하루 접속: 들어온 때 ~ 나간 때를 그날 체류 시간에 더한다
+    visit(p, from, to) {
+      return later('접속', () => db.tx(async (t) => {
+        await upsertStudent(t, p);
+        const day = new Date(from).toISOString().slice(0, 10);
+        const sec = Math.max(0, Math.round((to - from) / 1000));
+        await t.query('INSERT INTO visit (student_id, day, first_at, last_at, seconds) VALUES ($1, $2, $3, $4, $5) ' +
+          'ON CONFLICT (student_id, day) DO UPDATE SET last_at = $4, seconds = visit.seconds + $5', [p.id, day, iso(from), iso(to), sec]);
+      }));
+    },
+    // 지표 5개 (기획/17 11절). 잴 수 없는 건 '못 잼'과 까닭을 함께
+    async metrics() {
+      await q;
+      const one = async (sql) => (await db.query(sql)).rows[0];
+      const tk = await one("SELECT count(*) FILTER (WHERE NOT cancelled AND (session_id IS NOT NULL OR expired_at IS NOT NULL))::int AS done, count(*) FILTER (WHERE session_id IS NOT NULL AND (waited_ms IS NULL OR waited_ms <= 30000))::int AS met, count(*) FILTER (WHERE expired_at IS NOT NULL)::int AS timeout FROM match_ticket");
+      const ss = await one("SELECT count(*) FILTER (WHERE outcome IS NOT NULL)::int AS closed, count(*) FILTER (WHERE outcome = 'solved')::int AS solved, count(*) FILTER (WHERE outcome = 'handoff')::int AS handoff, count(*) FILTER (WHERE mixed_levels)::int AS mixed, count(*)::int AS opened FROM repair_session");
+      const cl = await one('SELECT COALESCE(sum(delta) FILTER (WHERE delta > 0), 0)::int AS earned, COALESCE(-sum(delta) FILTER (WHERE delta < 0), 0)::int AS spent FROM cell_ledger');
+      const vs = await one('SELECT count(*)::int AS days, COALESCE(round(avg(seconds)), 0)::int AS avg_sec, count(DISTINCT student_id)::int AS kids FROM visit');
+      const nc = await one('SELECT count(*)::int AS known FROM student WHERE class_weekday IS NOT NULL');
+      const rate = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+      return {
+        '짝 만남': { 정의: '짝 찾기 중 30초 안에 짝이 생긴 비율', 목표: 60, 값: rate(tk.met, tk.done), 분자: tk.met, 분모: tk.done, 시간끝: tk.timeout },
+        '한 판 완료율': { 정의: '닫힌 판 중 통과', 목표: 70, 값: rate(ss.solved, ss.closed), 분자: ss.solved, 분모: ss.closed, 이어하기로남김: ss.handoff, 레벨섞기판: ss.mixed },
+        '셀 순환': { 정의: '얻은 셀 중 쓴 비율', 목표: 50, 값: cl.earned ? rate(cl.spent, cl.earned) : null, 얻음: cl.earned, 씀: cl.spent, 메모: cl.spent ? null : '못 잼 — 셀 쓰는 곳(꾸미기 상점)이 아직 서버에 안 붙음' },
+        '체류': { 정의: '하루 접속 시간 평균(초)', 목표: '600~1200', 값: vs.avg_sec, 접속일: vs.days, 아이: vs.kids },
+        '수업 없는 날 접속': { 정의: '주 1회 수업 외 접속일이 주 2일 이상인 아이 비율', 목표: 40, 값: null, 메모: nc.known ? null : '못 잼 — 아이별 수업 요일이 없음 (도로버스 연동 또는 반 시범 때 받음). 접속일은 visit 표에 쌓이는 중' }
+      };
+    },
     async recentRecords(n = 20) {
       await q;
       const r = await db.query(
@@ -151,6 +206,8 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
     async close() { await q; await db.close(); }
   };
 }
+
+function iso(ms) { return new Date(ms).toISOString(); }
 
 async function upsertStudent(t, p) {
   const lv = Number.isInteger(p.dlsLevel) ? p.dlsLevel : null;
@@ -188,7 +245,8 @@ function memoryStore() {
     loadIsland: async () => island,
     saveIsland(s) { island = JSON.parse(JSON.stringify(s)); },
     saveRecord(r) { records.push(r); },
-    saveHandoff() {}, saveChat() {}, saveReport() {}, saveProfile() {},
+    saveHandoff() {}, saveChat() {}, saveReport() {}, saveProfile() {}, event() {}, visit() {},
+    metrics: async () => ({ 메모: '메모리 저장 — 지표는 PGlite/PostgreSQL 에서' }),
     recentRecords: async (n) => records.slice(-n).reverse(),
     close: async () => {}
   };

@@ -21,6 +21,7 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
   app.get('/health', (req, res) => res.json({ ok: true, online: game.onlineCount(), sessions: game.sessions.size, waiting: game.tickets.length, store: store.kind }));
   app.get('/api/island', (req, res) => res.json(game.snapshot()));
   app.get('/api/records', async (req, res) => res.json(await store.recentRecords(20)));
+  app.get('/api/metrics', async (req, res) => res.json(await store.metrics()));
   app.use(express.static(PROTO_DIR, { index: 'index.html', extensions: ['html'] }));
 
   const http = createServer(app);
@@ -66,6 +67,7 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
       for (const s of io.sockets.sockets.values()) if (s !== sock && s.data.pid === token) s.disconnect(true);
       pid = token;
       sock.data.pid = pid;
+      sock.data.since = Date.now();
       const r = game.join(pid, m);
       sock.join('p:' + pid);
       sock.join('c:' + r.channel);
@@ -89,6 +91,8 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
     on('report', (m) => game.report(pid, m.targetId, m.messageId, m.reason));
     sock.on('disconnect', () => {
       if (!pid) return;
+      const pl = game.players.get(pid);
+      if (pl && sock.data.since) store.visit({ id: pid, name: pl.name, dlsLevel: pl.dlsLevel }, sock.data.since, Date.now());
       // 다른 탭이 같은 아이로 이미 들어왔으면 그대로 둔다
       for (const s of io.sockets.sockets.values()) if (s.data.pid === pid) return;
       game.leave(pid);

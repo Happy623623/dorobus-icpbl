@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS student (
   id           text PRIMARY KEY,                         -- 도로버스 학생 계정 id (시안은 기기 토큰)
   display_name text NOT NULL,
   dls_level    smallint REFERENCES level(level),         -- 지금 듣는 레벨. 모르면 NULL → '배웠어요' 표시로 대신
+  class_weekday smallint CHECK (class_weekday BETWEEN 0 AND 6), -- DLS 수업 요일(0=일). 도로버스 연동 전엔 NULL
   created_at   timestamptz NOT NULL DEFAULT now(),
   last_seen_at timestamptz
 );
@@ -149,15 +150,25 @@ CREATE TABLE IF NOT EXISTS cell_ledger (                  -- 셀 장부: 얻은 
 );
 
 -- ⑦ 짝 찾기 · 이어 하기 · 안전
-CREATE TABLE IF NOT EXISTS match_ticket (
-  id            bigserial PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS match_ticket (                 -- 짝 찾기 한 번 (지표: 30초 안 짝 만남 비율)
+  id            text PRIMARY KEY,
   student_id    text NOT NULL REFERENCES student(id) ON DELETE CASCADE,
   template_id   text NOT NULL REFERENCES fault_template(id),
   role_wanted   text CHECK (role_wanted IN ('circuit', 'code')),
   knows_concept boolean NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
   session_id    text REFERENCES repair_session(id),     -- 묶였으면 그 판
-  expired_at    timestamptz                             -- 30초 안에 못 묶이면
+  waited_ms     int CHECK (waited_ms >= 0),
+  expired_at    timestamptz,                            -- 30초 안에 못 묶이면
+  cancelled     boolean NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS visit (                        -- 하루 접속 (지표: 수업 없는 날 접속 · 체류 시간)
+  student_id text REFERENCES student(id) ON DELETE CASCADE,
+  day        date NOT NULL,
+  first_at   timestamptz NOT NULL,
+  last_at    timestamptz NOT NULL,
+  seconds    int NOT NULL DEFAULT 0 CHECK (seconds >= 0),
+  PRIMARY KEY (student_id, day)
 );
 CREATE TABLE IF NOT EXISTS handoff (                      -- 내 쪽만 고쳐 두고 일어난 판 (다음 아이가 이어 받음)
   id               text PRIMARY KEY,

@@ -101,8 +101,14 @@ test('짝이 없으면 시간 끝 → 혼자 시작(이어 하기) → 일어나
     await srv.store.flush();
     const relay = await srv.store.db.query("SELECT count(*)::int AS n FROM student_title WHERE title_id = 'relay'");
     assert.equal(relay.rows[0].n, 1);
-    const seats = await srv.store.db.query('SELECT role FROM session_seat ORDER BY role');
+    const seats = await srv.store.db.query("SELECT ss.role FROM session_seat ss JOIN repair_session rs ON rs.id = ss.session_id WHERE rs.outcome = 'solved' ORDER BY ss.role");
     assert.deepEqual(seats.rows.map((r) => r.role), ['circuit', 'code']);
+    const left = await srv.store.db.query("SELECT count(*)::int AS n FROM repair_session WHERE outcome = 'handoff'");
+    assert.equal(left.rows[0].n, 1, '혼자 고쳐 두고 일어난 판도 기록');
+    const m = await (await fetch('http://localhost:' + srv.port + '/api/metrics')).json();
+    assert.equal(m['짝 만남'].분모, 2);        // 지안: 시간 끝 · 서윤: 이어 받음
+    assert.equal(m['짝 만남'].분자, 1);
+    assert.equal(m['한 판 완료율'].값, 50);     // 닫힌 판 2 (남김 1 · 통과 1)
   } finally {
     a.s.close(); b.s.close();
     await srv.close();
