@@ -1303,6 +1303,8 @@
       faultId: S.fault.id, machine: S.fault.machine,
       line: tgt && tgt.line ? tgt.line : S.fault.line, bulb: tgt && tgt.bulb ? tgt.bulb : S.fault.bulb,
       signal: tgt && tgt.index != null ? tgt.index + 1 : S.fault.signal, online: !!S.net,
+      helper: !!(S.net && DL.Net && DL.Net.lastReward && DL.Net.lastReward.faultId === S.fault.id && DL.Net.lastReward.helper),
+      relay: !!(S.net && S.net.handoff && !S.net.handoff.live),
       partner: { id: S.partner.id, name: S.partner.name },
       role: S.role,
       seconds: Math.max(1, Math.round((clock() - S.openedAt) / 1000)),

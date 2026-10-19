@@ -72,7 +72,7 @@
         DL.emit('chat:post', { from: m.from, text: m.text, kind: m.kind === 'quick' || m.kind === 'help' ? m.kind : 'chat', machine: m.machine, fromId: m.fromId, id: m.id });
       });
       sock.on('island:bulb', onRemoteBulb);
-      sock.on('player:reward', function (p) { DL.emit('net:reward', p); });
+      sock.on('player:reward', function (p) { Net.lastReward = p; DL.emit('net:reward', p); });
       SESSION_EVENTS.concat(MATCH_EVENTS).forEach(function (ev) { sock.on(ev, function (p) { fire(ev, p); }); });
       setTimeout(function () { if (first) { first = false; resolve(false); } }, 6000);
     });

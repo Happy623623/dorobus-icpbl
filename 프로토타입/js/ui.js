@@ -20,6 +20,7 @@
     pad: '<path d="M7 8h10a4 4 0 0 1 4 4.2l-.3 3.6a2.3 2.3 0 0 1-4 1.3L15 15H9l-1.7 2.1a2.3 2.3 0 0 1-4-1.3L3 12.2A4 4 0 0 1 7 8z"/><path d="M8 10.5v3.2M6.4 12.1h3.2"/><circle cx="15.5" cy="11.2" r=".7" fill="currentColor"/><circle cx="17.2" cy="13" r=".7" fill="currentColor"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     bag: '<path d="M5 8.5h14l-1.1 11.5H6.1z" fill="currentColor" stroke="none"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
+    cards: '<rect x="3.5" y="6" width="11" height="14" rx="2" fill="currentColor" stroke="none"/><path d="M8.5 4h10a2 2 0 0 1 2 2v12" fill="none"/>',
     book: '<path d="M6 3.5h10.5A2.5 2.5 0 0 1 19 6v14.5H8.5A2.5 2.5 0 0 1 6 18z" fill="currentColor" stroke="none"/><path d="M9.5 8h6M9.5 11h4" stroke="#A3ABBA"/>',
     trophy: '<path d="M8 4h8v5.5a4 4 0 0 1-8 0z" fill="currentColor" stroke="none"/><path d="M8 6H5.2a3 3 0 0 0 3 4.4M16 6h2.8a3 3 0 0 1-3 4.4"/><path d="M12 13.5v4M8.5 20.5h7"/>',
     smile: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M8.6 13.8a4 4 0 0 0 6.8 0" stroke="#A3ABBA"/><circle cx="9.2" cy="10" r="1" fill="#A3ABBA" stroke="none"/><circle cx="14.8" cy="10" r="1" fill="#A3ABBA" stroke="none"/>',
@@ -572,7 +573,9 @@
       'first-light': Math.min(1, recs.length),
       'five-partners': Math.min(5, Object.keys(partners).length),
       'keep-testing': recs.some(function (r) { return r.attempts > 5; }) ? 1 : 0,
-      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0
+      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0,
+      'helper': recs.some(function (r) { return r.helper; }) ? 1 : 0,
+      'relay': recs.some(function (r) { return r.relay; }) ? 1 : 0
     };
   }
 
@@ -584,6 +587,7 @@
           el('div', { 'class': 'sheet-list' },
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('I'); } }, icon('bag'), '인벤토리', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'I')),
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('T'); } }, icon('book'), '칭호북', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'T')),
+            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('B'); } }, icon('cards'), '개념 도감', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'B')),
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('R'); } }, icon('trophy'), '랭킹', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'R')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: hud.space !== 'island', onclick: function () { closeTop(); UI.openEmote(); } }, icon('smile'), '감정표현', el('span', { 'class': 'sp' }), hud.space !== 'island' ? el('small', null, '섬에서') : null, el('span', { 'class': 'k' }, 'V')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: true }, icon('paw'), '펫', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'P')),
@@ -616,6 +620,49 @@
             el('div', { 'class': 'bar' }, el('i', { style: { width: Math.round(p / t.goal * 100) + '%' } })),
             el('div', { 'class': 'ttl-st' }, el('span', null, p + '/' + t.goal), has ? el('b', null, '받았어요') : el('span', null, '이번 주')));
         })));
+    },
+
+    /* 개념 도감 — 고친 고장의 개념이 커리큘럼 레벨별로 모인다 (기획/20 5단계 · DB 의 concept_book 뷰와 같은 계산) */
+    B: function () {
+      var st = S(), p = st.player;
+      var C = DL.CONCEPTS || { levels: [] };
+      var F = DL.FAULTS || {};
+      var got = {};       // conceptId → { n, first, partners }
+      p.records.forEach(function (r) {
+        var f = F[r.faultId];
+        var cid = f && f.conceptId;
+        if (!cid || r.practice) return;
+        var g = got[cid] = got[cid] || { n: 0, first: r.dateLabel, partners: {} };
+        g.n += 1;
+        if (r.partner && r.partner.name) g.partners[r.partner.name] = 1;
+      });
+      var onIsland = {};  // conceptId → 기계 이름
+      Object.keys(F).forEach(function (id) { var f = F[id]; if (f.conceptId && f.kit !== 'arduino') onIsland[f.conceptId] = f.machineName; });
+      var total = Object.keys(onIsland).length, have = Object.keys(got).filter(function (c) { return onIsland[c]; }).length;
+      var rows = C.levels.map(function (lv) {
+        var now = p.dlsLevel === lv.level;
+        var head = el('div', { 'class': 'book-lv' },
+          el('b', null, 'L' + lv.level),
+          el('span', { 'class': 'book-proj' }, lv.project),
+          lv.kit ? el('span', { 'class': 'book-kit' }, lv.kit) : null,
+          now ? el('i', { 'class': 'book-now' }, '지금 수업') : (typeof p.dlsLevel === 'number' && lv.level > p.dlsLevel ? el('i', { 'class': 'book-pre' }, '미리 보기') : null));
+        var cards = el('div', { 'class': 'book-cards' }, lv.concepts.map(function (c) {
+          var g = got[c.id];
+          if (g) {
+            var names = Object.keys(g.partners);
+            return el('div', { 'class': 'book-card got' }, el('h4', null, c.name),
+              el('p', null, g.n + '번 고침' + (names.length ? ' · ' + names.slice(0, 2).join(' · ') + '와' : '')),
+              el('small', null, '처음 ' + (g.first || '')));
+          }
+          if (onIsland[c.id]) return el('div', { 'class': 'book-card open' }, el('h4', null, c.name), el('p', null, '섬에 있어요 · ' + onIsland[c.id]));
+          return el('div', { 'class': 'book-card locked', 'aria-label': c.name + ' · 아직 섬에 고장이 없어요' }, el('h4', null, c.name), el('p', null, '곧 열려요'));
+        }));
+        return el('section', { 'class': 'book-row' + (now ? ' now' : '') }, head, cards);
+      });
+      return panel('개념 도감', { count: have + '/' + total + ' 모음', width: 760 }, [
+        el('p', { 'class': 'panel-note' }, '고친 고장의 개념 카드가 모여요. 수업에서 배운 개념은 복습, 아직 안 배운 개념은 미리 보기예요. 카드는 셀로 살 수 없어요 — 고쳐야만 모여요.'),
+        el('div', { 'class': 'book' }, rows)
+      ]);
     },
 
     I: function () {
@@ -963,6 +1010,7 @@
     if (k === 'i') { UI.openPanel('I'); e.preventDefault(); }
     else if (k === 't') { UI.openPanel('T'); e.preventDefault(); }
     else if (k === 'r') { UI.openPanel('R'); e.preventDefault(); }
+    else if (k === 'b') { UI.openPanel('B'); e.preventDefault(); }
     else if (k === 'v' && hud.space === 'island') { UI.openEmote(); e.preventDefault(); }
     else if (e.key === 'Enter' && chat.input) { chat.input.focus(); e.preventDefault(); }
   }

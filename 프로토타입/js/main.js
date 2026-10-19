@@ -449,7 +449,9 @@
       'first-light': Math.min(1, recs.length),
       'five-partners': Math.min(5, Object.keys(partners).length),
       'keep-testing': recs.some(function (r) { return r.attempts > 5; }) ? 1 : 0,
-      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0
+      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0,
+      'helper': recs.some(function (r) { return r.helper; }) ? 1 : 0,
+      'relay': recs.some(function (r) { return r.relay; }) ? 1 : 0
     };
   }
 
@@ -505,10 +507,13 @@
         concepts: p.concepts && p.concepts.length ? p.concepts : (data().concepts[fault.id] || []),
         log: p.log || p.rounds || p.trials || null,
         notes: p.notes && p.notes.length ? p.notes.slice() : null,
-        day: st.day, dateLabel: st.dateLabel, practice: practice,
+        day: st.day, dateLabel: st.dateLabel, practice: practice, helper: !!p.helper, relay: !!p.relay,
         line: target && target.line, bulb: target && target.bulb
       };
       var gainedTitle = null;
+      var fdef = DL.FAULTS && DL.FAULTS[fault.id];
+      var cid = fdef && fdef.conceptId;
+      var firstConcept = !practice && cid && fdef.kit !== 'arduino' && !st.player.records.some(function (r) { var f2 = DL.FAULTS[r.faultId]; return !r.practice && f2 && f2.conceptId === cid; });
       DL.update(function (s) {
         var m = s.machines[machine];
         if (!practice) {
@@ -542,6 +547,7 @@
         if (machine === 'wheel' && target && S().machines.wheel.lines[target.line - 1] === 10) {
           DL.emit('chat:post', { from: 'system', text: target.line + '번 곤돌라에 불이 들어왔어요', kind: 'system' });
         }
+        if (firstConcept) DL.emit('chat:post', { from: 'system', text: '개념 도감에 ‘' + fdef.concept + '’ 카드가 들어왔어요 · B 를 눌러 봐요', kind: 'system' });
         if (DL.Sim) DL.Sim.celebrate(machine === 'coaster' ? 'signal' : machine === 'harmonia' ? 'note' : 'light', partner.id);
         DL.audio.chime();
       }
@@ -614,7 +620,9 @@
       'first-light': Math.min(1, recs.length),
       'five-partners': Math.min(5, Object.keys(partners).length),
       'keep-testing': recs.some(function (r) { return r.attempts > 5; }) ? 1 : 0,
-      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0
+      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0,
+      'helper': recs.some(function (r) { return r.helper; }) ? 1 : 0,
+      'relay': recs.some(function (r) { return r.relay; }) ? 1 : 0
     };
   }
 

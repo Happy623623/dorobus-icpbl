@@ -81,6 +81,15 @@ try {
   ok('2회차: 통과 → repair:solved', await b.waitFor('!!window.__solved', 8000), line);
   const solvedA = await b.eval('window.__solved');
   ok('solved 에 커리큘럼 개념 · 회차 · 전구 자리', solvedA && solvedA.concepts.includes('조도센서') && solvedA.attempts === 2 && solvedA.line === 3, JSON.stringify(solvedA));
+  ok('채팅: 개념 도감에 ‘조도센서 회로’ 카드', await b.waitFor('[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf("개념 도감에")>=0&&x.textContent.indexOf("조도센서 회로")>=0})', 15000));
+  await b.waitFor('!document.querySelector(".rp.is-in") && !(window.DL&&DL.Main&&DL.Main.busy)', 15000);
+  await b.eval('DL.UI.closePanels(); DL.UI.openPanel("B"); true');
+  ok('개념 도감: 모은 카드 1장(조도센서 회로) · 지금 수업 L2 · 섬에 있는 카드 2장', await b.waitFor('document.querySelectorAll(".book-card.got").length===1', 3000) &&
+    (await b.eval('document.querySelector(".book-card.got h4").textContent')) === '조도센서 회로' &&
+    (await b.eval('document.querySelector(".book-row.now .book-lv b").textContent')) === 'L2' &&
+    (await b.eval('document.querySelectorAll(".book-card.open").length')) === 2);
+  await b.shot(join(SHOTS, 'A3-book.png'));
+  await b.eval('DL.UI.closePanels(); true');
 
   /* B. 롤러코스터 2번 신호등 (L5 적외선) — 나 = 회로 손, ★1 연습 */
   console.log('\n[B] 롤러코스터 신호등 · 회로 손 연습');
