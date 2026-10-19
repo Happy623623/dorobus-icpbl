@@ -1,0 +1,408 @@
+{
+  "schema": "doroland.faults/1",
+  "date": "2026-10-19",
+  "runs": [
+    {
+      "request": {
+        "machine": "wheel",
+        "stage": 2,
+        "concept": "pwm",
+        "star": 2,
+        "n": 3
+      },
+      "generator": "템플릿 변형(오프라인, seed 20261019, 후보 3개)",
+      "passed": [
+        "wheel-s2-pwm-20261019-t01",
+        "wheel-s2-pwm-20261019-t02",
+        "wheel-s2-pwm-20261019-t03"
+      ],
+      "rejected": 0,
+      "at": "2026-10-19T05:31:24"
+    }
+  ],
+  "faults": [
+    {
+      "schema": "doroland.fault/1",
+      "id": "wheel-s2-pwm-20261019-t01",
+      "machine": "wheel",
+      "stage": 2,
+      "kit": "motor",
+      "star": 2,
+      "title": "관람차 2번 회전 모터",
+      "cause": "바닷바람에 흔들려 GND 선이 헐거워진 곳, 코드에도 잘못 연결된 곳",
+      "concepts": [
+        "회로 닫기(GND)",
+        "analogWrite"
+      ],
+      "concept_ids": [
+        "pwm",
+        "gnd"
+      ],
+      "goal": {
+        "speed_min": 100,
+        "speed_max": 200
+      },
+      "initial": {
+        "circuit": {
+          "wire": "D5",
+          "gnd": "없음",
+          "motor": "바로"
+        },
+        "code": {
+          "mode_pin": 5,
+          "cmd": "digitalWrite",
+          "pin": 5,
+          "speed": 150
+        }
+      },
+      "editable": {
+        "circuit": {
+          "gnd": [
+            "GND",
+            "없음"
+          ],
+          "motor": [
+            "바로",
+            "거꾸로"
+          ]
+        },
+        "code": {
+          "cmd": [
+            "analogWrite",
+            "digitalWrite"
+          ],
+          "speed": [
+            0,
+            60,
+            150,
+            255
+          ]
+        }
+      },
+      "answer": {
+        "circuit": {
+          "gnd": "GND"
+        },
+        "code": {
+          "cmd": "analogWrite"
+        }
+      },
+      "native": [
+        {
+          "when": "idle",
+          "color": "하늘"
+        },
+        {
+          "when": "stuck",
+          "color": "초록",
+          "toward": "circuit.gnd"
+        },
+        {
+          "when": "stuck",
+          "color": "초록",
+          "toward": "code.cmd"
+        },
+        {
+          "when": "test_wrong",
+          "color": "노랑"
+        },
+        {
+          "when": "solved",
+          "color": "흰색"
+        }
+      ],
+      "source": "template:gnd-missing+cmd-digital"
+    },
+    {
+      "schema": "doroland.fault/1",
+      "id": "wheel-s2-pwm-20261019-t02",
+      "machine": "wheel",
+      "stage": 2,
+      "kit": "motor",
+      "star": 2,
+      "title": "관람차 1번 회전 모터",
+      "cause": "바닷바람에 흔들려 빠진 모터 선을 다시 꽂다가 잘못 연결된 곳, 코드에도 잘못 연결된 곳",
+      "concepts": [
+        "모터 방향",
+        "디지털 출력"
+      ],
+      "concept_ids": [
+        "pwm",
+        "digital"
+      ],
+      "goal": {
+        "speed_min": 100,
+        "speed_max": 200
+      },
+      "initial": {
+        "circuit": {
+          "wire": "D6",
+          "gnd": "GND",
+          "motor": "거꾸로"
+        },
+        "code": {
+          "mode_pin": 4,
+          "cmd": "analogWrite",
+          "pin": 6,
+          "speed": 150
+        }
+      },
+      "editable": {
+        "circuit": {
+          "motor": [
+            "바로",
+            "거꾸로"
+          ],
+          "gnd": [
+            "GND",
+            "없음"
+          ]
+        },
+        "code": {
+          "mode_pin": [
+            2,
+            3,
+            4,
+            6
+          ],
+          "speed": [
+            0,
+            60,
+            150,
+            255
+          ]
+        }
+      },
+      "answer": {
+        "circuit": {
+          "motor": "바로"
+        },
+        "code": {
+          "mode_pin": 6
+        }
+      },
+      "native": [
+        {
+          "when": "idle",
+          "color": "하늘"
+        },
+        {
+          "when": "stuck",
+          "color": "초록",
+          "toward": "circuit.motor"
+        },
+        {
+          "when": "stuck",
+          "color": "초록",
+          "toward": "code.mode_pin"
+        },
+        {
+          "when": "test_wrong",
+          "color": "노랑"
+        },
+        {
+          "when": "solved",
+          "color": "흰색"
+        }
+      ],
+      "source": "template:motor-reversed+mode-pin-mismatch"
+    },
+    {
+      "schema": "doroland.fault/1",
+      "id": "wheel-s2-pwm-20261019-t03",
+      "machine": "wheel",
+      "stage": 2,
+      "kit": "motor",
+      "star": 2,
+      "title": "관람차 3번 회전 모터",
+      "cause": "바닷바람에 흔들려 빠진 모터 선을 다시 꽂다가 잘못 연결된 곳, 코드에도 잘못 연결된 곳",
+      "concepts": [
+        "모터 방향",
+        "analogWrite"
+      ],
+      "concept_ids": [
+        "pwm"
+      ],
+      "goal": {
+        "speed_min": 100,
+        "speed_max": 200
+      },
+      "initial": {
+        "circuit": {
+          "wire": "D5",
+          "gnd": "GND",
+          "motor": "거꾸로"
+        },
+        "code": {
+          "mode_pin": 5,
+          "cmd": "digitalWrite",
+          "pin": 5,
+          "speed": 150
+        }
+      },
+      "editable": {
+        "circuit": {
+          "motor": [
+            "바로",
+            "거꾸로"
+          ],
+          "gnd": [
+            "GND",
+            "없음"
+          ]
+        },
+        "code": {
+          "cmd": [
+            "analogWrite",
+            "digitalWrite"
+          ],
+          "speed": [
+            0,
+            60,
+            150,
+            255
+          ]
+        }
+      },
+      "answer": {
+        "circuit": {
+          "motor": "바로"
+        },
+        "code": {
+          "cmd": "analogWrite"
+        }
+      },
+      "native": [
+        {
+          "when": "idle",
+          "color": "하늘"
+        },
+        {
+          "when": "stuck",
+          "color": "초록",
+          "toward": "circuit.motor"
+        },
+        {
+          "when": "stuck",
+          "color": "초록",
+          "toward": "code.cmd"
+        },
+        {
+          "when": "test_wrong",
+          "color": "노랑"
+        },
+        {
+          "when": "solved",
+          "color": "흰색"
+        }
+      ],
+      "source": "template:motor-reversed+cmd-digital"
+    }
+  ],
+  "checks": {
+    "wheel-s2-pwm-20261019-t01": [
+      {
+        "key": "answer",
+        "name": "① 정답이 있다",
+        "passed": true,
+        "detail": "처음: 코드 ✗ (digitalWrite로는 켜고 끄기만 돼요. 속도를 정하려면 analogWrite) · 정답: 4칸 통과 · 통과하는 조합 1개/32개"
+      },
+      {
+        "key": "two_people",
+        "name": "② 한 사람만으론 못 푼다",
+        "passed": true,
+        "detail": "회로만 0/4 · 코드만 1/4"
+      },
+      {
+        "key": "story",
+        "name": "③ 이야기 선 통과",
+        "passed": true,
+        "detail": "금지어 0개 · 원인 문장 평범한 말"
+      },
+      {
+        "key": "difficulty",
+        "name": "④ 난이도 추정",
+        "passed": true,
+        "detail": "추정 ★2 — 양쪽 모두 고쳐야 함(최소 2곳, 값 맞추기 없음)"
+      }
+    ],
+    "wheel-s2-pwm-20261019-t02": [
+      {
+        "key": "answer",
+        "name": "① 정답이 있다",
+        "passed": true,
+        "detail": "처음: 코드 ✗ (pinMode(4)와 analogWrite(6)의 핀이 달라요) · 정답: 4칸 통과 · 통과하는 조합 1개/64개"
+      },
+      {
+        "key": "two_people",
+        "name": "② 한 사람만으론 못 푼다",
+        "passed": true,
+        "detail": "회로만 0/4 · 코드만 2/4"
+      },
+      {
+        "key": "story",
+        "name": "③ 이야기 선 통과",
+        "passed": true,
+        "detail": "금지어 0개 · 원인 문장 평범한 말"
+      },
+      {
+        "key": "difficulty",
+        "name": "④ 난이도 추정",
+        "passed": true,
+        "detail": "추정 ★2 — 양쪽 모두 고쳐야 함(최소 2곳, 값 맞추기 없음)"
+      }
+    ],
+    "wheel-s2-pwm-20261019-t03": [
+      {
+        "key": "answer",
+        "name": "① 정답이 있다",
+        "passed": true,
+        "detail": "처음: 코드 ✗ (digitalWrite로는 켜고 끄기만 돼요. 속도를 정하려면 analogWrite) · 정답: 4칸 통과 · 통과하는 조합 1개/32개"
+      },
+      {
+        "key": "two_people",
+        "name": "② 한 사람만으론 못 푼다",
+        "passed": true,
+        "detail": "회로만 0/4 · 코드만 2/4"
+      },
+      {
+        "key": "story",
+        "name": "③ 이야기 선 통과",
+        "passed": true,
+        "detail": "금지어 0개 · 원인 문장 평범한 말"
+      },
+      {
+        "key": "difficulty",
+        "name": "④ 난이도 추정",
+        "passed": true,
+        "detail": "추정 ★2 — 양쪽 모두 고쳐야 함(최소 2곳, 값 맞추기 없음)"
+      }
+    ]
+  },
+  "board": [
+    {
+      "id": "wheel-s2-pwm-20261019-t01",
+      "machine": "wheel",
+      "title": "관람차 2번 회전 모터",
+      "star": 2,
+      "status": "open",
+      "seat": "wheel"
+    },
+    {
+      "id": "wheel-s2-pwm-20261019-t02",
+      "machine": "wheel",
+      "title": "관람차 1번 회전 모터",
+      "star": 2,
+      "status": "open",
+      "seat": "wheel"
+    },
+    {
+      "id": "wheel-s2-pwm-20261019-t03",
+      "machine": "wheel",
+      "title": "관람차 3번 회전 모터",
+      "star": 2,
+      "status": "open",
+      "seat": "wheel"
+    }
+  ]
+}
