@@ -934,7 +934,7 @@
     return '<article class="op-draft' + (d.shown ? ' is-on' : '') + '" data-draft="' + d.i + '" aria-label="초안 ' + (d.i + 1) + '">' +
       '<header class="op-draft__head">' +
         '<h2 class="op-draft__n">초안 ' + (d.i + 1) + '</h2>' +
-        '<p class="op-chips"><span>' + machineOf(EXAMPLE.machine) + '</span><span>' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + '</span><span>' + CONCEPT.wheel[1] + '</span><span>★' + EXAMPLE.star + '</span></p>' +
+        '<p class="op-chips"><span>' + machineOf(EXAMPLE.machine) + '</span><span>' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + '</span><span>' + CONCEPT.wheel[0] + '</span><span>★' + EXAMPLE.star + '</span></p>' +
         '<p class="op-status ' + st[0] + '" data-status>' + st[1] + '</p>' +
       '</header>' +
       '<div class="op-draft__body">' +
@@ -996,7 +996,7 @@
     var s = ai.sel;
     ai.note = '';
     if (s.machine !== EXAMPLE.machine || +s.stage !== EXAMPLE.stage || +s.star !== EXAMPLE.star) {
-      ai.note = '이 시연에는 ‘' + machineOf(EXAMPLE.machine) + ' · ' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + ' · ' + CONCEPT.wheel[1] + ' · ★' + EXAMPLE.star + '’ 예시만 들어 있어 그 조합으로 바꿔 보여 드립니다.';
+      ai.note = '이 시연에는 ‘' + machineOf(EXAMPLE.machine) + ' · ' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + ' · ' + CONCEPT.wheel[0] + ' · ★' + EXAMPLE.star + '’ 예시만 들어 있어 그 조합으로 바꿔 보여 드립니다.';
       ai.sel = { machine: EXAMPLE.machine, stage: EXAMPLE.stage, star: EXAMPLE.star };
     }
     clearTimers();

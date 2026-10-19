@@ -43,7 +43,8 @@ const ICONS = {
   dash: '<rect x="6" y="9" width="36" height="30" rx="4"/><path d="M6 17h36M12 25h10M12 31h16"/>',
   flask: '<path d="M19 6h10M21 6v13L10 38c-1 2 0 4 3 4h22c3 0 4-2 3-4L27 19V6"/><path d="M15 31h18"/>',
   robot: '<rect x="8" y="14" width="32" height="24" rx="6"/><circle cx="18" cy="26" r="3"/><circle cx="30" cy="26" r="3"/><path d="M24 6v8M4 26h4M40 26h4"/>',
-  portal: '<ellipse cx="24" cy="25" rx="12" ry="17"/><ellipse cx="24" cy="25" rx="6" ry="10"/>'
+  portal: '<ellipse cx="24" cy="25" rx="12" ry="17"/><ellipse cx="24" cy="25" rx="6" ry="10"/>',
+  map: '<path d="M6 12l12-5 12 5 12-5v29l-12 5-12-5-12 5z"/><path d="M18 7v29M30 12v29"/>'
 };
 const icon = name => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -275,16 +276,16 @@ const ENT = {
   level: [0, 0, '레벨', ['level PK', 'track · project · kit']],
   concept: [1, 0, '수업 개념', ['id PK', 'level FK · name']],
   fault_template: [2, 0, '고장 틀', ['machine FK · star', 'definition jsonb']],
-  repair_session: [3, 0, '판', ['template FK', 'outcome · mixed_levels'], 1],
+  repair_session: [3, 0, '고치기 한 번', ['template FK · outcome', 'mixed_levels'], 1],
   attempt: [4, 0, '시험 회차', ['session·round PK', 'pass · stop_cell']],
   place: [0, 1, '장소', ['id PK', 'name · area']],
   machine: [1, 1, '기계', ['place FK', 'next_machine FK']],
-  repair_record: [3, 1, '통과 기록', ['session FK UNIQUE', 'seconds · attempts'], 1],
-  session_seat: [4, 1, '자리', ['session·student PK', 'role 회로 | 코드'], 1],
+  repair_record: [3, 1, '성공 기록', ['session FK UNIQUE', 'seconds · attempts'], 1],
+  session_seat: [4, 1, '맡은 쪽', ['session·student PK', 'role 회로 | 코드'], 1],
   season: [0, 2, '시즌 12주', ['id PK', 'starts_on · ends_on']],
   stage: [1, 2, '단계', ['machine·season·no PK', 'goal 120']],
   light_point: [2, 2, '전구', ['stage·line·bulb PK', 'record FK UNIQUE'], 1],
-  cell_ledger: [3, 2, '셀 장부', ['student FK', 'delta · reason']],
+  cell_ledger: [3, 2, '포인트 장부', ['student FK', 'delta · reason']],
   student: [4, 2, '아이', ['id PK · dls_level FK', 'class_weekday'], 1]
 };
 const REL = [['level', 'concept', '1', 'N'], ['concept', 'fault_template', '1', 'N'], ['fault_template', 'repair_session', '1', 'N'], ['repair_session', 'attempt', '1', 'N'],
@@ -303,7 +304,7 @@ function buildER(host) {
   });
   let cards = '';
   Object.keys(ENT).forEach((n, i) => { const [c, r, ko, f, hot] = ENT[n]; cards += `<div class="ent pop${hot ? ' hot' : ''}" style="--d:${(.1 + i * .04).toFixed(2)};left:${X(c) - W / 2}px;top:${Y(r) - H / 2}px"><span class="ek">${ko}</span><span class="en">${n}</span>${f.map(t => `<span class="fld">${t}</span>`).join('')}</div>`; });
-  const note = `<p class="er-note fade" style="--d:1.1;left:${X(2) - 150}px;top:${Y(1) - 62}px;width:300px">판 하나 → 통과 기록 하나<br>→ <mark>전구 하나</mark></p>`;
+  const note = `<p class="er-note fade" style="--d:1.1;left:${X(2) - 150}px;top:${Y(1) - 62}px;width:300px">고치기 한 번<br>→ 성공 기록 하나<br>→ <mark>전구 하나</mark></p>`;
   const path = ['student', 'session_seat', 'repair_session', 'repair_record', 'light_point'].map((n, i) => (i ? 'L' : 'M') + C(n).join(' ')).join('');
   host.innerHTML = `<svg class="er-lines" viewBox="0 0 1920 1080" aria-hidden="true">${lines}${labs}</svg>${cards}${note}<span class="er-dot" style="offset-path:path('${path}')"></span>`;
 }

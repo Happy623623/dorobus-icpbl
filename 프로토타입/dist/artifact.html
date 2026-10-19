@@ -2928,13 +2928,18 @@ tr.is-editing > td { background: var(--mist); }
     welcome: '도로랜드에 오신 것을 환영합니다.',   // [L2298]
     lightCaption: '관람차와 빌딩에 하나둘 불이 들어왔다.',  // [L432]
     faultLine: function (f) { return '오늘의 고장 · ' + f.title + ' ' + stars(f.star); },
-    lit: function (a, b, what) { return a + '·' + b + '가 ' + what + '을 켰어요'; },
+    lit: function (a, b, what) { return a + '·' + b + particle(b, '이', '가') + ' ' + what + particle(what, '을', '를') + ' 켰어요'; },
     morning: '새 아침이에요. 오늘의 고장 3개가 올라왔어요',
     stageOpen: function (st) { return st.title + ' 완성 · ' + st.headline; },
     online: function (n) { return '지금 가상의 섬에 ' + n + '명'; }
   };
 
   function stars(n) { return new Array((n || 0) + 1).join('★'); }
+  function particle(word, withBatchim, without) {   // 받침에 맞는 조사 (ui.js 와 같은 규칙)
+    var ch = String(word).charCodeAt(String(word).length - 1);
+    if (ch < 0xAC00 || ch > 0xD7A3) return without;
+    return ((ch - 0xAC00) % 28) ? withBatchim : without;
+  }
 
   /* 감정표현 (V) */
   var emotes = [
@@ -10211,7 +10216,7 @@ void main(void){
     var kitRead = !!(m.last && m.last.lcd != null);   // 키트 측정: 빛 값 · cm · 감지 같은 단위를 그대로
     el.lcd.textContent = m.last ? (kitRead ? m.last.lcd : (m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1))) : '-.-';
     if (el.lcdUnit) el.lcdUnit.textContent = kitRead ? (m.last.unit || '') : 'DC V';
-    el.meterWho.textContent = mine ? (m.probe ? '내가 재는 중' : '내가 들고 있어요') : S.partner.name + '가 들고 있어요';
+    el.meterWho.textContent = mine ? (m.probe ? '내가 재는 중' : '내가 들고 있어요') : ga(S.partner.name) + ' 들고 있어요';
     el.meterSvg.classList.toggle('is-stale', !!m.stale);
     el.meterRead.textContent = m.last
       ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (kitRead ? m.last.text : (m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : '')))
@@ -10241,8 +10246,8 @@ void main(void){
     if (S.solved) hint = '';
     else if (S.testing) hint = '확인 신호를 보내는 중이에요';
     else if (can) hint = '둘 다 준비했어요. 가상 시험을 눌러요';
-    else if (r.them && !r.me) hint = S.partner.name + '가 준비했어요. 나도 준비를 눌러요';
-    else if (r.me && !r.them) hint = S.partner.name + '가 준비하기를 기다려요';
+    else if (r.them && !r.me) hint = ga(S.partner.name) + ' 준비했어요. 나도 준비를 눌러요';
+    else if (r.me && !r.them) hint = ga(S.partner.name) + ' 준비하기를 기다려요';
     else if (S.net && S.alone && !S.canSolo) hint = '빈자리에 친구가 오면 같이 시험해요 · 내 쪽만 고쳐 두고 일어나도 이어서 고쳐요';
     else if (S.readyReset) hint = '판이 바뀌어서 준비가 풀렸어요';
     else hint = '둘 다 준비해야 가상 시험을 돌릴 수 있어요';
@@ -10474,7 +10479,7 @@ void main(void){
     var k = S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key);
     var c = centerOf(k);
     if (!c) return;
-    var who = by === 'me' ? '내가' : S.partner.name + '가';
+    var who = by === 'me' ? '내가' : ga(S.partner.name);
     var tag = h('span', { class: 'rp-changed' + (by === 'me' ? ' by-me' : ' by-mate'), text: who + ' 바꿨어요', style: { left: c.x + 'px', top: (c.y - c.h / 2 - 6) + 'px' } });
     S.el.stage.appendChild(tag);
     later(1900, function () { tag.remove(); });
@@ -13639,7 +13644,7 @@ void main(void){
           if (g) {
             var names = Object.keys(g.partners);
             return el('div', { 'class': 'book-card got' }, el('h4', null, c.name),
-              el('p', null, g.n + '번 고침' + (names.length ? ' · ' + names.slice(0, 2).join(' · ') + '와' : '')),
+              el('p', null, g.n + '번 고침' + (names.length ? ' · ' + names.slice(0, 2).join(' · ') + particle(names[Math.min(names.length, 2) - 1], '과', '와') : '')),
               el('small', null, '처음 ' + (g.first || '')));
           }
           if (onIsland[c.id]) return el('div', { 'class': 'book-card open' }, el('h4', null, c.name), el('p', null, '섬에 있어요 · ' + onIsland[c.id]));
@@ -15113,7 +15118,7 @@ void main(void){
     return '<article class="op-draft' + (d.shown ? ' is-on' : '') + '" data-draft="' + d.i + '" aria-label="초안 ' + (d.i + 1) + '">' +
       '<header class="op-draft__head">' +
         '<h2 class="op-draft__n">초안 ' + (d.i + 1) + '</h2>' +
-        '<p class="op-chips"><span>' + machineOf(EXAMPLE.machine) + '</span><span>' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + '</span><span>' + CONCEPT.wheel[1] + '</span><span>★' + EXAMPLE.star + '</span></p>' +
+        '<p class="op-chips"><span>' + machineOf(EXAMPLE.machine) + '</span><span>' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + '</span><span>' + CONCEPT.wheel[0] + '</span><span>★' + EXAMPLE.star + '</span></p>' +
         '<p class="op-status ' + st[0] + '" data-status>' + st[1] + '</p>' +
       '</header>' +
       '<div class="op-draft__body">' +
@@ -15175,7 +15180,7 @@ void main(void){
     var s = ai.sel;
     ai.note = '';
     if (s.machine !== EXAMPLE.machine || +s.stage !== EXAMPLE.stage || +s.star !== EXAMPLE.star) {
-      ai.note = '이 시연에는 ‘' + machineOf(EXAMPLE.machine) + ' · ' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + ' · ' + CONCEPT.wheel[1] + ' · ★' + EXAMPLE.star + '’ 예시만 들어 있어 그 조합으로 바꿔 보여 드립니다.';
+      ai.note = '이 시연에는 ‘' + machineOf(EXAMPLE.machine) + ' · ' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + ' · ' + CONCEPT.wheel[0] + ' · ★' + EXAMPLE.star + '’ 예시만 들어 있어 그 조합으로 바꿔 보여 드립니다.';
       ai.sel = { machine: EXAMPLE.machine, stage: EXAMPLE.stage, star: EXAMPLE.star };
     }
     clearTimers();
@@ -16225,7 +16230,7 @@ void main(void){
       } catch (e) { /* 연출 실패는 상태만 맞춘다 */ }
     }
     var where = p.machine === 'wheel' && p.target ? '관람차 ' + p.target.line + '번 줄 전구' : p.machine === 'coaster' && p.target ? '롤러코스터 ' + (p.target.index + 1) + '번 신호등' : '하모니아 소리';
-    DL.emit('chat:post', { from: 'sign', text: who + ' 짝이 ' + where + '를 켰어요', kind: 'system' });
+    DL.emit('chat:post', { from: 'sign', text: who + ' 짝이 ' + where + (p.machine === 'coaster' && p.target ? '을' : '를') + ' 켰어요', kind: 'system' });
     Promise.race([cine, new Promise(function (r) { setTimeout(r, 6000); })]).then(function () { applySnapshot({ machines: p.machines }); });
   }
 
@@ -17175,7 +17180,7 @@ void main(void){
         var line = (st.player.records.filter(function (r) { return r.machine === 'wheel' && r.line; })[0] || { line: 3 }).line;
         DL.update(function (s) {
           s.player.inventory = s.player.inventory.filter(function (i) { return i.id !== 'memento-wheel'; });
-          s.player.inventory.push({ id: 'memento-wheel', kind: 'memento', name: '관람차 미니어처', desc: s.season.name.replace(' 시즌', '') + ' · ' + s.player.name + '이 켠 ' + line + '번 줄', placed: true });
+          s.player.inventory.push({ id: 'memento-wheel', kind: 'memento', name: '관람차 미니어처', desc: s.season.name.replace(' 시즌', '') + ' · ' + s.player.name + particle(s.player.name) + ' 켠 ' + line + '번 줄', placed: true });
           s.player.contribution = 0;
           s.season = { name: '2026 겨울 시즌', week: 1, weeks: 12 };
           s.day += 1;

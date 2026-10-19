@@ -742,7 +742,7 @@
     var kitRead = !!(m.last && m.last.lcd != null);   // 키트 측정: 빛 값 · cm · 감지 같은 단위를 그대로
     el.lcd.textContent = m.last ? (kitRead ? m.last.lcd : (m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1))) : '-.-';
     if (el.lcdUnit) el.lcdUnit.textContent = kitRead ? (m.last.unit || '') : 'DC V';
-    el.meterWho.textContent = mine ? (m.probe ? '내가 재는 중' : '내가 들고 있어요') : S.partner.name + '가 들고 있어요';
+    el.meterWho.textContent = mine ? (m.probe ? '내가 재는 중' : '내가 들고 있어요') : ga(S.partner.name) + ' 들고 있어요';
     el.meterSvg.classList.toggle('is-stale', !!m.stale);
     el.meterRead.textContent = m.last
       ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (kitRead ? m.last.text : (m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : '')))
@@ -772,8 +772,8 @@
     if (S.solved) hint = '';
     else if (S.testing) hint = '확인 신호를 보내는 중이에요';
     else if (can) hint = '둘 다 준비했어요. 가상 시험을 눌러요';
-    else if (r.them && !r.me) hint = S.partner.name + '가 준비했어요. 나도 준비를 눌러요';
-    else if (r.me && !r.them) hint = S.partner.name + '가 준비하기를 기다려요';
+    else if (r.them && !r.me) hint = ga(S.partner.name) + ' 준비했어요. 나도 준비를 눌러요';
+    else if (r.me && !r.them) hint = ga(S.partner.name) + ' 준비하기를 기다려요';
     else if (S.net && S.alone && !S.canSolo) hint = '빈자리에 친구가 오면 같이 시험해요 · 내 쪽만 고쳐 두고 일어나도 이어서 고쳐요';
     else if (S.readyReset) hint = '판이 바뀌어서 준비가 풀렸어요';
     else hint = '둘 다 준비해야 가상 시험을 돌릴 수 있어요';
@@ -1005,7 +1005,7 @@
     var k = S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key);
     var c = centerOf(k);
     if (!c) return;
-    var who = by === 'me' ? '내가' : S.partner.name + '가';
+    var who = by === 'me' ? '내가' : ga(S.partner.name);
     var tag = h('span', { class: 'rp-changed' + (by === 'me' ? ' by-me' : ' by-mate'), text: who + ' 바꿨어요', style: { left: c.x + 'px', top: (c.y - c.h / 2 - 6) + 'px' } });
     S.el.stage.appendChild(tag);
     later(1900, function () { tag.remove(); });

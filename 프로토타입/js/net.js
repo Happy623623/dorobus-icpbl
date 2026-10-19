@@ -120,7 +120,7 @@
       } catch (e) { /* 연출 실패는 상태만 맞춘다 */ }
     }
     var where = p.machine === 'wheel' && p.target ? '관람차 ' + p.target.line + '번 줄 전구' : p.machine === 'coaster' && p.target ? '롤러코스터 ' + (p.target.index + 1) + '번 신호등' : '하모니아 소리';
-    DL.emit('chat:post', { from: 'sign', text: who + ' 짝이 ' + where + '를 켰어요', kind: 'system' });
+    DL.emit('chat:post', { from: 'sign', text: who + ' 짝이 ' + where + (p.machine === 'coaster' && p.target ? '을' : '를') + ' 켰어요', kind: 'system' });
     Promise.race([cine, new Promise(function (r) { setTimeout(r, 6000); })]).then(function () { applySnapshot({ machines: p.machines }); });
   }
 

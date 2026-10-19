@@ -210,13 +210,18 @@
     welcome: '도로랜드에 오신 것을 환영합니다.',   // [L2298]
     lightCaption: '관람차와 빌딩에 하나둘 불이 들어왔다.',  // [L432]
     faultLine: function (f) { return '오늘의 고장 · ' + f.title + ' ' + stars(f.star); },
-    lit: function (a, b, what) { return a + '·' + b + '가 ' + what + '을 켰어요'; },
+    lit: function (a, b, what) { return a + '·' + b + particle(b, '이', '가') + ' ' + what + particle(what, '을', '를') + ' 켰어요'; },
     morning: '새 아침이에요. 오늘의 고장 3개가 올라왔어요',
     stageOpen: function (st) { return st.title + ' 완성 · ' + st.headline; },
     online: function (n) { return '지금 가상의 섬에 ' + n + '명'; }
   };
 
   function stars(n) { return new Array((n || 0) + 1).join('★'); }
+  function particle(word, withBatchim, without) {   // 받침에 맞는 조사 (ui.js 와 같은 규칙)
+    var ch = String(word).charCodeAt(String(word).length - 1);
+    if (ch < 0xAC00 || ch > 0xD7A3) return without;
+    return ((ch - 0xAC00) % 28) ? withBatchim : without;
+  }
 
   /* 감정표현 (V) */
   var emotes = [

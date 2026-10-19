@@ -652,7 +652,7 @@
           if (g) {
             var names = Object.keys(g.partners);
             return el('div', { 'class': 'book-card got' }, el('h4', null, c.name),
-              el('p', null, g.n + '번 고침' + (names.length ? ' · ' + names.slice(0, 2).join(' · ') + '와' : '')),
+              el('p', null, g.n + '번 고침' + (names.length ? ' · ' + names.slice(0, 2).join(' · ') + particle(names[Math.min(names.length, 2) - 1], '과', '와') : '')),
               el('small', null, '처음 ' + (g.first || '')));
           }
           if (onIsland[c.id]) return el('div', { 'class': 'book-card open' }, el('h4', null, c.name), el('p', null, '섬에 있어요 · ' + onIsland[c.id]));

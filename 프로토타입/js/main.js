@@ -888,7 +888,7 @@
         var line = (st.player.records.filter(function (r) { return r.machine === 'wheel' && r.line; })[0] || { line: 3 }).line;
         DL.update(function (s) {
           s.player.inventory = s.player.inventory.filter(function (i) { return i.id !== 'memento-wheel'; });
-          s.player.inventory.push({ id: 'memento-wheel', kind: 'memento', name: '관람차 미니어처', desc: s.season.name.replace(' 시즌', '') + ' · ' + s.player.name + '이 켠 ' + line + '번 줄', placed: true });
+          s.player.inventory.push({ id: 'memento-wheel', kind: 'memento', name: '관람차 미니어처', desc: s.season.name.replace(' 시즌', '') + ' · ' + s.player.name + particle(s.player.name) + ' 켠 ' + line + '번 줄', placed: true });
           s.player.contribution = 0;
           s.season = { name: '2026 겨울 시즌', week: 1, weeks: 12 };
           s.day += 1;

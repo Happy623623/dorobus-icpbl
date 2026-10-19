@@ -35,7 +35,7 @@ body{margin:0;background:var(--sea-deep);color:var(--ink);font-family:var(--f-bo
 
 /* 글자 */
 .head{left:120px;top:56px;right:120px;display:flex;flex-direction:column;align-items:flex-start;gap:16px;z-index:3}
-.h-title{margin:0;font-family:var(--f-display);font-weight:400;font-size:62px;line-height:1.14;color:var(--ink);text-wrap:balance;letter-spacing:-.5px}
+.h-title{margin:0;font-family:var(--f-display);font-weight:400;font-size:68px;line-height:1.14;color:var(--ink);text-wrap:balance;letter-spacing:-.5px}
 .h-sub{margin:0;font-size:28px;line-height:1.4;color:var(--ink-soft)}
 .dark .h-title{color:var(--cream)} .dark .h-sub{color:#f3e6d2}
 .jua{font-family:var(--f-display);font-weight:400}
