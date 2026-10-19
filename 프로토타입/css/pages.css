@@ -257,6 +257,89 @@
 .ans-foot p { margin-top: 12px; max-width: 42em; color: var(--ink-2); line-height: 1.75; }
 .ans-foot .ans-see { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 
+/* 10월 19일 답과 지난 답 사이 */
+.ans-era {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px;
+  margin-top: 24px; padding: 28px 0 8px; border-top: 2px solid var(--ink);
+}
+.ans-era span:first-child { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.ans-era b { font: 400 28px/1.2 var(--font-display); color: var(--ink); }
+.ans-era span:last-child { flex-basis: 100%; font-size: 14px; color: var(--ink-2); }
+
+.ans-body > .ans-path.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ans-body > .ans-path.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ans-stage small { margin-left: 4px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.ans-table.is-journey td:first-child { width: 150px; white-space: nowrap; }
+.ans-table.is-ladder td:first-child { width: 112px; white-space: nowrap; }
+
+.ans-keep { list-style: none; border-top: 1px solid var(--ink); }
+.ans-keep li { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.65; }
+.ans-keep b { font-size: 14px; }
+.ans-keep span { color: var(--ink-2); }
+
+/* 레벨 8칸 한 줄 (답 ⑤) */
+.jr-mini { margin-top: 28px; }
+.jr-mini__track { margin: 14px 0 6px; font: 400 20px/1 var(--font-display); color: var(--ink); }
+.jr-mini__track span { margin-left: 6px; font: 700 12px/1 var(--font-ui); color: var(--ink-2); }
+.jr-mini ol { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.jr-mini__c { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-chip); background: var(--paper); }
+.jr-mini__c b { font: 400 20px/1 var(--font-display); color: var(--ink-2); }
+.jr-mini__c.is-play { border-color: var(--bulb-deep); background: #FFF9EA; }
+.jr-mini__c.is-play b { color: var(--bulb-deep); }
+.jr-mini__c.is-now { box-shadow: inset 0 0 0 2px var(--dorobus); }
+.jr-mini__p { font-size: 14px; font-weight: 700; line-height: 1.4; }
+.jr-mini__c small { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.jr-mini__c i { margin-top: 4px; font-size: 12px; font-style: normal; font-weight: 700; color: var(--ink-2); }
+.jr-mini__note { margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+
+/* ═════════════ 2년 여정 ═════════════ */
+.jr-stat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 36px; border-top: 2px solid var(--ink); }
+.jr-stat > div { padding: 16px 16px 0 0; }
+.jr-stat dt { font-size: 40px; line-height: 1; color: var(--dorobus-deep); }
+.jr-stat dd { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
+
+.jr-map { padding: 8px 0 48px; }
+.jr-track + .jr-track { margin-top: 32px; }
+.jr-track__h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.jr-track__h b { font: 400 28px/1 var(--font-display); color: var(--ink); }
+.jr-track__h em { font-style: normal; color: var(--dorobus-deep); }
+.jr-row { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.jr-card {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--paper);
+}
+.jr-card.is-play { border-color: var(--bulb-deep); box-shadow: inset 0 3px 0 var(--bulb); }
+.jr-card.is-plan { background: var(--mist); }
+.jr-card.is-now { box-shadow: inset 0 0 0 2px var(--dorobus); }
+.jr-card.is-play.is-now { box-shadow: inset 0 3px 0 var(--bulb), inset 0 0 0 2px var(--dorobus); }
+.jr-card__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jr-card__lv { font-size: 28px; line-height: 1; color: var(--ink); }
+.jr-card.is-play .jr-card__lv { color: var(--bulb-deep); }
+.jr-card__tag { padding: 2px 8px; border-radius: var(--r-pill); background: var(--paper); border: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.jr-card.is-now .jr-card__tag { border-color: var(--dorobus); background: #EAF1FE; color: var(--dorobus-deep); }
+.jr-card__proj { font-size: 14px; font-weight: 700; line-height: 1.45; }
+.jr-card__kit { font-size: 12px; line-height: 1.5; color: var(--ink-2); }
+.jr-card__place { margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); font: 400 20px/1.25 var(--font-display); color: var(--ink); }
+.jr-card__place span { display: block; margin-bottom: 2px; font: 700 12px/1 var(--font-ui); color: var(--ink-2); }
+.jr-card__fault { font-size: 14px; line-height: 1.55; font-weight: 500; }
+.jr-card__star { font-size: 12px; font-weight: 700; color: var(--bulb-deep); white-space: nowrap; }
+.jr-card__cause { font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+.jr-card__hands { font-size: 12px; font-weight: 700; color: var(--ink); }
+.jr-card__hands i { margin: 0 2px; font-style: normal; color: var(--ink-2); }
+.jr-card__also { margin-top: 2px; padding: 8px 10px; border-radius: 8px; background: var(--mist); font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+.jr-card__also b { color: var(--ink); }
+.jr-card__also span { margin-left: 4px; font-weight: 700; }
+.jr-card__foot { margin-top: auto; padding-top: 8px; }
+.jr-card__plan { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.pg-see.is-small { min-height: 36px; padding: 6px 14px 6px 12px; font-size: 14px; }
+.jr-map__note { margin-top: 16px; max-width: 60em; font-size: 12px; line-height: 1.7; color: var(--ink-2); }
+
+.ans-body > .jr-seasons { list-style: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-top: 2px solid var(--dorobus); }
+.jr-seasons li { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px 0 0; }
+.jr-seasons b { font-size: 28px; line-height: 1; color: var(--dorobus-deep); }
+.jr-seasons span { font-size: 14px; font-weight: 700; line-height: 1.35; }
+.jr-seasons small { font-size: 12px; color: var(--ink-2); }
+
 /* ═════════════ 운영자 화면 — 고장 공방 ═════════════ */
 .op { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); background: var(--paper); }
 .op-nav {
@@ -504,6 +587,8 @@ tr.is-editing > td { background: var(--mist); }
 
 /* ───────── 좁은 화면 ───────── */
 @media (max-width: 1060px) {
+  .jr-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ans-body > .jr-seasons { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; }
   .ans-sheet { padding: 48px 40px 64px; }
   .ans-sec { grid-template-columns: 200px minmax(0, 1fr); gap: 0 36px; }
   .ans-body > .ans-wheel { grid-template-columns: 260px minmax(0, 1fr); gap: 24px; }
@@ -511,7 +596,9 @@ tr.is-editing > td { background: var(--mist); }
 }
 
 @media (max-width: 860px) {
-  .ans-body > .ans-path { grid-template-columns: minmax(0, 1fr); padding: 0 0 0 4px; }
+  .ans-body > .ans-path, .ans-body > .ans-path.is-4, .ans-body > .ans-path.is-3 { grid-template-columns: minmax(0, 1fr); padding: 0 0 0 4px; }
+  .jr-mini ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jr-stat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ans-path li { padding: 0 0 18px 28px; border-top: 0; border-left: 2px solid var(--dorobus); }
   .ans-path li:last-child { padding-bottom: 0; border-left-color: transparent; }
   .ans-path li::before { top: -2px; left: -13px; }
@@ -553,6 +640,9 @@ tr.is-editing > td { background: var(--mist); }
   .ans-scale dt { font-size: 28px; }
   .ans-ledger { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .pg-see { font-size: 14px; }
+  .jr-row { grid-template-columns: minmax(0, 1fr); }
+  .ans-keep li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .jr-stat dt { font-size: 28px; }
 
   /* 표는 줄마다 쌓는다 */
   .ans-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

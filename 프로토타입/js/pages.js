@@ -1,11 +1,12 @@
-/* pages.js — 멘토님 질문별 답 · 운영자 화면(고장 공방)   주인: D
+/* pages.js — 멘토님 질문별 답 · 2년 여정 · 운영자 화면(고장 공방)   주인: D
  *
  * 계약 (SPEC 9절)
- *   DL.Pages.open('answers' | 'operator', { section })  #page-root 에 그리고 보이게 한다
+ *   DL.Pages.open('answers' | 'journey' | 'operator', { section })  #page-root 에 그리고 보이게 한다
  *   DL.Pages.close()                                    숨기고 비운다(타이머·리스너 정리)
  *   DL.Pages.isOpen()                                   boolean
  * section
- *   answers : problem · q1 · q2 · q3 · q3b · q3c · q4 · q4b · metrics · confirm
+ *   answers : problem · c1 · c2 · c3 · c4 · c5 · confirm (10/19 답) · q1 · q2 · q3 · q3b · q3c · q4 · q4b (10/12 답) · metrics
+ *   journey : map · season · stages · ladder · newcomer · build (기획/22)
  *   operator: ai · faults · templates · stats · rewards
  * 이동: 버튼은 nav 이벤트만 보낸다({to:'island', focus:'wheel'} 등). 화면 전환은 main 이 한다.
  * 글: 합니다체(아이에게 보이는 고장 문장만 해요체). 이야기 선(SPEC 11절)을 지킨다 —
@@ -126,6 +127,76 @@
   };
   var WHO = '멘토님 답장, 10월 12일';
 
+  // 멘토 2차 답(자료/회사-답변-2026-10-19.md)에서 그대로 자른 인용
+  var Q2 = {
+    c1: '가상의 섬 배경으로 잡으신거 … 챕터5 보이드의 기록 … 들어가시면 도로랜드 섬 컨셉을 보실 수 있습니다. 참고하시면 좋을 것 같아 전달드립니다.',
+    c2: '협동은 매칭시스템으로 팀을 이루나요? 그리고 2명이서 진행하면 음성 채팅기능도 구현을 하실 생각이신지 궁금하네요',
+    c3: '지금 주신 예시 외적으로도 계속해서 업그레이드하면서 얻는 재미와 보상이 극대화 되도록 설계 부탁드릴게요!',
+    c4: '수업을 아직 진행하지 않아 내용에 대해 아예 무지한 아이들을 위한 부분도 함께 고려해주시면 좋아보입니다.',
+    c5: '2년 과정같은 경우는 요렇게 운영할 예정입니다'
+  };
+  var WHO2 = '멘토님 답장, 10월 19일';
+
+  /* ── 2년 여정: 커리큘럼 레벨 → 섬 자리 (기획/22 2·3절) ──
+     레벨 이름·키트·개념은 DL.CONCEPTS(faults/concepts.json)에서 읽고, 여기엔 섬 쪽만 적는다.
+     장소 이름은 회사 섬 지도 그대로(tools/check-places.mjs 가 본다). play = 지금 시안에서 풀 수 있는 곳. */
+  var JOURNEY = [
+    { level: 1, place: '하모니아', fault: '첫 소절이 어긋나요', faultId: 'harmonia-1', hands: ['회로', '블록'],
+      play: { to: 'island', focus: 'harmonia' },
+      stages: ['오선지 빛줄기', '광장에 음악, 감정표현에 맞춰 춤', '하모니 파운틴 물줄기가 노래에 맞춰'] },
+    { level: 2, place: '미스터리 메이즈', fault: '생울타리가 겹쳐 가운데 길이 막혔어요', hands: ['배치', '규칙(충돌)'],
+      cause: '생울타리를 옮겨 심다가 두 줄이 겹쳤어요.',
+      stages: ['가운데 길이 열림', '친구와 미로 기록 겨루기', '내가 만든 미로 구간이 올라감'] },
+    { level: 3, place: '관람차', fault: '곤돌라 조명이 낮에만 켜져요', faultId: 'wheel-3-10', hands: ['회로', '블록'],
+      play: { to: 'island', focus: 'wheel' },
+      stages: ['밤에 빛남 · 마이룸 창밖', '직접 타기 · 꼭대기 사진', '태양광으로 나무와 식물에 물 · 사파리 길'] },
+    { level: 4, place: '사파리', fault: '안내 로봇이 제자리에서 휘청여요', hands: ['조립(링크)', '움직임 순서'],
+      cause: '다리 링크 하나가 다른 구멍에 끼워졌어요.',
+      stages: ['안내 로봇이 걸음', '로봇을 따라 사파리 한 바퀴', '동물 횡단 길이 하모니아 쪽과 이어짐'] },
+    { level: 5, place: '롤러코스터', fault: '2번 신호등이 열차를 못 봐요', faultId: 'coaster-2', hands: ['회로', '블록'],
+      play: { to: 'island', focus: 'coaster' },
+      also: { place: '운전면허 시험장', fault: '도로 카가 결승선 앞에서 서요', hands: ['데이터(라벨)', '차(센서)'], concept: '머신러닝 지도학습' },
+      stages: ['신호에 불', '직접 타기', '레일 빛이 사파리 · 하모니아 · 광장을 이음'] },
+    { level: 6, place: '도로랜드 정문', fault: '어젯밤 바꾼 뒤로 입장 화면이 멈췄어요', hands: ['기록(깨진 버전 찾기)', '배포(되돌려 시험)'],
+      cause: '새 버전을 올리면서 입장 버튼 이름이 바뀌었어요.',
+      stages: ['입장 화면 복구', '정문 이름판에 ‘오늘 고친 사람’', '친구를 섬에 데려오는 입장권'] },
+    { level: 7, place: '홀로그램 고목', fault: '섬 소식 화면의 오늘 날씨 칸이 비었어요', hands: ['화면(LCD 연결)', '데이터(JSON 이름)'],
+      cause: '소식 데이터의 이름표가 바뀌었는데 화면은 옛 이름을 찾아요.',
+      stages: ['소식 화면 켜짐', '섬 소식에 내 기록이 뜸', '오늘 실제 날씨대로 섬 하늘이 바뀜'] },
+    { level: 8, place: '그랜드 스테이지', fault: '밤 공연 조명이 박자보다 늦게 켜져요', hands: ['조명(위치 · 색)', '장면(키프레임 시간)'],
+      cause: '장면을 다시 짜다가 키프레임 하나가 뒤로 밀렸어요.',
+      stages: ['무대 조명', '시즌 끝 시상이 이 무대에서', '아이가 짠 조명 장면으로 밤 공연'] }
+  ];
+  // 섬 공동 목표 순서(시즌마다 한 곳) — 앞 곳의 3단계가 다음 곳과 이어지는 순서. 예시이며 회사 이야기 일정에 맞춰 바꾼다.
+  var SEASON_ORDER = [3, 4, 5, 1, 2, 7, 6, 8];
+  var LEVEL_FALLBACK = { // concepts.json 이 없을 때만
+    1: { track: 'SPARK', project: 'AI K-POP 프로듀싱 작전', kit: '초음파 피아노', concepts: [{ name: '초음파 센서' }] },
+    2: { track: 'SPARK', project: '메타버스 월드 아키텍처', kit: null, concepts: [{ name: '3D 공간 설계' }, { name: '물리 인터랙션' }] },
+    3: { track: 'SPARK', project: '지구 지킴이 비밀경찰', kit: '스마트 무드등', concepts: [{ name: '조도센서 회로' }] },
+    4: { track: 'SPARK', project: '도로랜드 AI 로봇 연구소', kit: '워킹로봇', concepts: [{ name: '링크 기구학' }] },
+    5: { track: 'AWAKE', project: '도로랜드 스피드 팩토리', kit: 'IR 자동차', concepts: [{ name: '적외선 센서 · 조건문' }] },
+    6: { track: 'AWAKE', project: '도로랜드 테크 스타트업', kit: null, concepts: [{ name: '버전 관리' }, { name: 'CI/CD 배포' }] },
+    7: { track: 'AWAKE', project: '공공데이터로 만드는 도로랜드', kit: 'LCD 교구', concepts: [{ name: 'API · JSON 구조' }] },
+    8: { track: 'AWAKE', project: '3D 그래픽스 스튜디오 디렉터', kit: null, concepts: [{ name: '조명 공학' }, { name: '키프레임 애니메이션' }] }
+  };
+  function levelInfo(n) {
+    var C = DL.CONCEPTS && DL.CONCEPTS.levels;
+    var hit = C && C.filter(function (l) { return l.level === n; })[0];
+    return hit || LEVEL_FALLBACK[n];
+  }
+  // 그 레벨의 핵심 배움 중 섬 고장이 쓰는 것 (L5 는 적외선·조건문, L6 은 버전 관리처럼)
+  var LEVEL_FOCUS = { 1: ['ultrasonic'], 2: ['space-design', 'physics-interaction'], 3: ['light-sensor'], 4: ['linkage'], 5: ['ir-sensor'],
+    6: ['prompt-eng', 'version-control'], 7: ['api-json'], 8: ['lighting', 'keyframe'] };
+  function focusConcept(n) {
+    var cs = levelInfo(n).concepts || [];
+    var names = (LEVEL_FOCUS[n] || []).map(function (id) {
+      var c = cs.filter(function (x) { return x.id === id; })[0];
+      return c && c.name;
+    }).filter(Boolean);
+    return names.length ? names.join(' · ') : (cs[0] ? cs[0].name : '');
+  }
+  function journeyPlace(n) { return JOURNEY.filter(function (j) { return j.level === n; })[0]; }
+
   function cite(l) { return '<span class="pg-cite">[' + l + ']</span>'; }
   function ours() { return '<span class="pg-cite">우리 설정</span>'; }
 
@@ -222,15 +293,16 @@
     /* 머리 */
     h.push(
       '<header class="ans-head">' +
-        '<p class="ans-head__meta">㈜도로 콘텐츠 개발팀장님의 10월 12일 답장에 데베이야 팀이 드리는 답 (10월 19일)</p>' +
+        '<p class="ans-head__meta">㈜도로 콘텐츠 개발팀장님의 10월 19일 답장에 데베이야 팀이 드리는 답 · 아래에 10월 12일 답도 그대로 있습니다</p>' +
         '<h1 class="ans-head__title" id="pg-top-h">멘토님 질문별 답</h1>' +
-        '<p class="ans-head__lede">마이룸 포털 너머 ‘가상의 섬’에서, 처음 만난 두 아이가 손(회로)과 코드로 나눠 고장 하나를 함께 고치면, 그 불이 접속한 모두의 화면에서 동시에 켜지고, 모두의 불이 모이면 관람차가 단계마다 새로 할 수 있는 것을 엽니다.</p>' +
-        '<p class="ans-head__how">‘머릿속에 그려지지 않는다’는 말씀에 글 대신 직접 눌러 보는 완성본으로 답합니다. 답마다 있는 <b>직접 보기</b>를 누르면 그 장면으로 바로 갑니다. 대괄호 속 [L000]은 웹툰 이야기책 원문의 줄 번호입니다.</p>' +
-        '<ol class="ans-index" aria-label="네 질문과 한 줄 답">' +
-          idx('q1', '①', '웹툰에 위배되지 않게', '웹툰 5장의 ‘가상의 섬’을 그대로 쓰고, 비밀은 건드리지 않습니다') +
-          idx('q2', '②', '도로버스 어느 파트에', '마이룸입니다. 파란 포털 너머가 가상의 섬입니다') +
-          idx('q3', '③', '관람차에 어떻게 기여하나, 올리면 뭐가 좋나, 여럿이 하나', '고장 하나가 전구 하나입니다. 단계마다 탈 것과 갈 곳이 열리고, 둘이 고쳐 모두가 함께 올립니다') +
-          idx('q4', '④', '재미와 보상, 강의 연결', '핵심 재미는 협동입니다. 보상은 한 판부터 시즌까지 나눠 남기고, 게임 중에 강의는 띄우지 않습니다') +
+        '<p class="ans-head__lede">마이룸 포털 너머 ‘가상의 섬’에서, 처음 만난 두 아이가 손(회로)과 코드로 나눠 고장 하나를 함께 고치면, 그 불이 접속한 모두의 화면에서 동시에 켜집니다. 이번에는 이것을 커리큘럼 2년(레벨 8개)에 맞춰 섬 여덟 곳으로 넓혔습니다.</p>' +
+        '<p class="ans-head__how">답마다 있는 <b>직접 보기</b>를 누르면 그 장면으로 바로 갑니다. 대괄호 속 [L000]은 웹툰 이야기책 원문의 줄 번호입니다.</p>' +
+        '<ol class="ans-index" aria-label="다섯 질문과 한 줄 답">' +
+          idx('c1', '①', '챕터5 섬 컨셉 참고', '섬은 보내 주신 지도와 같게, 섬에서 하는 일은 캠프와 다르게 합니다') +
+          idx('c2', '②', '매칭으로 팀을 이루나, 음성 채팅은', '네. 도와줘 · 짝 찾기 · 이어 하기 · 친구 초대로 묶습니다. 음성은 처음 만난 아이끼리는 켜지 않습니다') +
+          idx('c3', '③', '업그레이드 재미와 보상 극대화', '관람차 하나에서 섬 여덟 곳으로. 곳마다 세 단계, 모두 24가지가 열립니다') +
+          idx('c4', '④', '수업을 아직 안 들은 아이', '개념 카드 · ★1 연습 · 미리 보기 · 배운 아이와 짝 · 네이티 색, 다섯 겹으로 받칩니다') +
+          idx('c5', '⑤', '2년 과정 운영', '레벨 하나 = 12주 = 시즌 하나. 아이는 고치는 사람에서 이끄는 사람, 문제를 내는 사람으로 자랍니다') +
         '</ol>' +
       '</header>'
     );
@@ -240,8 +312,12 @@
       '<h2 id="pg-problem-h">수업 없는 날에도 아이가 스스로 다시 오게</h2>' +
       '<p>DLS 수업은 주 1회라 아이들이 도로버스에 들어오는 날이 많지 않습니다. IC-PBL 안내서는 마지막 장을 이 문장으로 끝냅니다.</p>' +
       '<p class="ans-pull">“수업이 끝난 뒤에도 불이 꺼지지 않는 도로버스를 만들어 주세요.”</p>' +
-      '<p>우리는 이 문장을 장치로 옮겼습니다. 아이들이 둘씩 고장을 고칠 때마다 관람차에 전구가 하나씩 켜지고, 그 불은 접속한 모두의 화면에 함께 켜집니다. 아래 답은 멘토님 질문 순서대로 근거(①②)에서 설계(③④)로, 그다음 지표와 확인받을 것으로 이어집니다.</p>'
+      '<p>우리는 이 문장을 장치로 옮겼습니다. 아이들이 둘씩 고장을 고칠 때마다 관람차에 전구가 하나씩 켜지고, 그 불은 접속한 모두의 화면에 함께 켜집니다. 아래는 10월 19일 질문 다섯 개에 대한 답, 확인받을 것, 그리고 10월 12일 질문에 드렸던 답 순서입니다.</p>'
     ));
+
+    newAnswers(h);
+
+    h.push('<div class="ans-era" role="separator"><span>지난 답</span><b>10월 12일 질문</b><span>방향은 그대로이고, 고장의 개념만 커리큘럼 맵에 맞춰 바꿨습니다</span></div>');
 
     /* ① 웹툰 */
     h.push(sec('q1', ask('①', '근거 · 세계관', Q.q1, WHO),
@@ -262,7 +338,7 @@
         '<li><b>시점을 정하지 않습니다.</b> 이야기의 몇 장 뒤라고 말하지 않습니다.</li>' +
         '<li><b>아이는 이름 없는 사람입니다.</b> 직업이나 소속을 붙이지 않고 이름(예: 지안)으로만 부릅니다. 첫 문구도 받는 이가 ‘당신’인 원문 초대 카드 문장입니다. “당신만의 특별한 모험이 시작됩니다.” ' + cite('L30') + '</li>' +
       '</ol>' +
-      '<p class="ans-note">5장의 장치를 메타버스 공간 설정으로 써도 되는지는 <button type="button" class="pg-link" data-goto="confirm">회사에 확인받을 것</button> 1번으로 남겼습니다.</p>' +
+      '<p class="ans-note">5장의 장치를 공간 설정으로 쓰는 것에는 10월 19일에 챕터5 섬 지도를 참고하라는 답을 받았고, 그에 맞춘 내용은 <button type="button" class="pg-link" data-goto="c1">위 ①</button>에 있습니다.</p>' +
       seeRow([see('가상의 섬 광장', { to: 'island', focus: 'sign' })])
     ));
 
@@ -387,16 +463,6 @@
       '<div class="ans-see"><button type="button" class="pg-btn" data-nav="' + navAttr({ to: 'operator', section: 'stats' }) + '">운영자 화면에서 통계 보기</button></div>'
     ));
 
-    /* 확인받을 것 */
-    h.push(sec('confirm', ask('확인', '회사에 여쭐 것', null, null),
-      '<h2 id="pg-confirm-h">회사에 확인받고 싶은 판단 세 가지</h2>' +
-      '<ol class="ans-confirm">' +
-        '<li>5장 소설의 ‘가상의 섬’을 메타버스 공간 설정으로 써도 될까요? 목적과 비밀은 쓰지 않습니다.</li>' +
-        '<li>아이는 직업 없는 ‘도로랜드에 있는 이름 없는 사람’으로 두려 합니다. 안내서의 ‘신입사원’과 나눠도 될까요?</li>' +
-        '<li>회차별 수업 개념 목록을 받을 수 있을까요? 고장 틀을 그 순서에 맞추겠습니다.</li>' +
-      '</ol>'
-    ));
-
     /* 끝 */
     h.push(
       '<footer class="ans-foot">' +
@@ -405,12 +471,251 @@
         '<p>오른쪽 아래 시연 도구로 시간을 넘길 수 있습니다. 다음 날, 일주일 뒤(단계 완성), 시즌 끝, 처음부터.</p>' +
         '<div class="ans-see">' +
           '<button type="button" class="pg-btn" data-nav="' + navAttr({ to: 'dashboard' }) + '">대시보드부터 직접 해 보기</button>' +
+          '<button type="button" class="pg-btn is-quiet" data-tab="journey">2년 여정 보기</button>' +
           '<button type="button" class="pg-btn is-quiet" data-tab="operator">운영자 화면 보기</button>' +
         '</div>' +
       '</footer>'
     );
 
     return '<div class="pg-scroll" data-scroll tabindex="-1"><article class="ans-sheet" aria-labelledby="pg-top-h">' + h.join('') + '</article></div>';
+  }
+
+  /* ── 10월 19일 질문 다섯 개 + 확인받을 것 ── */
+  function newAnswers(h) {
+    var lv = +get('player.dlsLevel', 2);
+
+    /* ① 섬 컨셉 */
+    h.push(sec('c1', ask('①', '세계관 · 섬 컨셉', Q2.c1, WHO2),
+      '<h2 id="pg-c1-h">섬은 보내 주신 지도와 같게, 섬에서 하는 일은 캠프와 다르게 합니다</h2>' +
+      '<p>챕터5 페이지의 섬 지도를 보고 장소 이름과 자리를 맞췄습니다. 관람차는 섬에서 가장 높은 언덕, 하모니아는 중앙 광장, 그 둘레에 분수 광장과 홀로그램 고목이 있습니다. 시안의 장소 이름이 지도와 어긋나지 않는지 자동으로 검사합니다(어긋남 0).</p>' +
+      table(['', '겨울 챕터5', '가상의 섬 (저희)'], [
+        ['언제', '겨울 며칠', '1년 내내, 수업 없는 날'],
+        ['어디서', '캠퍼스 · 오프라인', '도로버스 마이룸 · 온라인'],
+        ['하는 일', '사물을 스캔해 기록 되살리기', '회로와 블록으로 고장 고치기'],
+        ['인원', '조', '둘'],
+        ['이야기', '섬의 큰 사건', '평소의 정비']
+      ], 'is-pairs') +
+      '<p>캠프에서 쓰는 장치(스캔, 기록 되살리기, 조 활동)와 이야기의 큰 사건은 쓰지 않습니다. 겨울 캠프에 온 아이에게는 그 섬에 계속 머무는 곳, 캠프 전 아이에게는 섬에 먼저 익숙해지는 곳이 되게 하려는 것입니다.</p>' +
+      '<p><b>합칠 준비.</b> 지금 3D 섬은 임시입니다. 장소를 카드 한 장(이름 · 자리 · 놓인 기계)으로 관리하게 바꿔 두어, 챕터5 섬 3D를 받으면 그 위에 고치기 판과 전구만 다시 붙이면 됩니다. 공개 전인 장소는 꺼 둡니다.</p>' +
+      seeRow([see('가상의 섬 광장', { to: 'island', focus: 'sign' })])
+    ));
+
+    /* ② 매칭 · 음성 */
+    h.push(sec('c2', ask('②', '설계 · 매칭과 음성', Q2.c2, WHO2),
+      '<h2 id="pg-c2-h">네, 짝은 네 가지 길로 묶습니다. 음성은 처음 만난 아이끼리는 켜지 않습니다</h2>' +
+      '<ol class="ans-path is-4" aria-label="짝 짓는 길">' +
+        '<li><b>[도와줘]</b><span>그 자리에서. 머리 위 표시를 보고 같은 채널 아이가 옵니다</span></li>' +
+        '<li><b>[짝 찾기]</b><span>같은 고장을 기다리는 아이와 자동으로 묶습니다</span></li>' +
+        '<li><b>이어 하기</b><span>30초 안에 없으면 내 쪽만 고쳐 둡니다. 다음 아이가 마저 고치면 둘 다 기록</span></li>' +
+        '<li><b>친구 초대</b><span>같은 반 · 친구와 바로</span></li>' +
+      '</ol>' +
+      '<p><b>배운 아이와 아직 안 배운 아이를 먼저 묶습니다.</b> 짝 찾기는 그 고장의 개념을 수업에서 배운 아이와 아직 안 배운 아이를 먼저 짝지어, 가르쳐 준 아이에게 ‘도우미’ 칭호를 줍니다. 2년 과정에서는 AWAKE 아이가 SPARK 아이의 짝이 되는 일이 자연스럽게 생깁니다.</p>' +
+      '<p><b>진짜로 둘이 접속합니다.</b> 시안 뒤에 도로버스와 같은 스택(Node · Express · Socket.IO · PostgreSQL)으로 서버를 붙였습니다. 서로 다른 화면 둘이 같은 판을 고치면 셋째 화면에도 전구가 켜지고, 30명이 한 채널에 있어도 알림이 0.05초 안에 갑니다(부하 시험). 판정은 서버가 해서 화면을 조작해 불을 켤 수 없습니다. 지금 보시는 링크는 서버 없이 열리는 판이라 가상 친구가 짝이 됩니다.</p>' +
+      '<h3 class="ans-h3">음성</h3>' +
+      table(['사이', '소통하는 법'], [
+        ['처음 만난 아이', '가리키기 · 빠른 말 · 채팅(전화번호 · 아이디 모양은 가림) · 신고. 음성 없음'],
+        ['친구로 맺은 사이 + 보호자 동의', '2차로 음성을 켤 수 있게(도로버스의 화상 스택으로)']
+      ], 'is-pairs') +
+      '<p>도로버스 아이들은 11~15세입니다. 큰 게임들도 13세 미만은 음성을 막거나 보호자 동의 뒤에만 켭니다. 그래서 고장을 음성 없이도 풀리게 짜는 쪽을 먼저 택했습니다. 고장은 회로 쪽과 블록 쪽에 하나씩 숨어 있어서 가리키기와 짧은 말만으로도 맞출 수 있습니다.</p>' +
+      seeRow([see('민서의 [도와줘]', { to: 'island', focus: 'wheel' })])
+    ));
+
+    /* ③ 업그레이드 극대화 */
+    h.push(sec('c3', ask('③', '설계 · 업그레이드', Q2.c3, WHO2),
+      '<h2 id="pg-c3-h">관람차 하나에서 섬 여덟 곳으로. 곳마다 세 단계, 모두 24가지가 열립니다</h2>' +
+      '<p>커리큘럼 레벨 여덟 개를 섬 여덟 곳에 하나씩 놓았습니다. 곳마다 관람차처럼 세 단계가 있고, 단계가 차면 셀이 아니라 <b>새로 할 수 있는 것</b>이 생깁니다. 위로 키우지 않고 옆으로 잇습니다. 한 곳의 3단계는 늘 다음 곳과 빛이나 길로 이어집니다.</p>' +
+      stagesTable() +
+      '<h3 class="ans-h3">나에게 남는 것</h3>' +
+      '<ul class="ans-keep">' +
+        '<li><b>개념 도감</b><span>고친 고장의 개념 카드가 레벨별로 모입니다. 셀로 살 수 없고 고쳐야만 모입니다</span></li>' +
+        '<li><b>이름 새긴 전구</b><span>내가 켠 전구가 마이룸 ‘도로랜드 창문’ 밖에 보입니다</span></li>' +
+        '<li><b>칭호</b><span>한 일로만 부릅니다. 도우미, 이어 달리기, 첫 불을 켠 사람</span></li>' +
+        '<li><b>낸 고장</b><span>2년차부터 내가 낸 고장을 다른 아이가 풀면 이름이 남습니다</span></li>' +
+        '<li><b>2년 기념물</b><span>내가 켠 곳들의 불빛 모형이 마이룸에 놓입니다</span></li>' +
+      '</ul>' +
+      '<p>셀은 그대로입니다. 한 판 30셀, 하루 3판까지, 셀로 진행을 사지 못합니다.</p>' +
+      seeRow([see('2년 여정 전체', { to: 'journey', section: 'stages' }), see('관람차 단계', { to: 'island', focus: 'wheel' })])
+    ));
+
+    /* ④ 처음 배우는 아이 */
+    h.push(sec('c4', ask('④', '설계 · 처음 배우는 아이', Q2.c4, WHO2),
+      '<h2 id="pg-c4-h">몰라도 시작할 수 있게 다섯 겹으로 받칩니다</h2>' +
+      '<ol class="ans-lines">' +
+        '<li><b>개념 카드 30초.</b> 고장을 처음 열면 그림 한 장짜리 카드가 먼저 뜹니다. 다시 열 때는 뜨지 않습니다.</li>' +
+        '<li><b>★1은 값 하나 고르기.</b> 블록 하나의 값만 고르는 혼자 연습입니다.</li>' +
+        '<li><b>‘미리 보기’ 표시.</b> 내 레벨보다 높은 고장은 시험이 아니라 미리 보기입니다. 틀려도 깎이는 것이 없고 회차만 오릅니다.</li>' +
+        '<li><b>배운 아이와 짝.</b> 짝 찾기가 그 개념을 배운 아이를 먼저 붙여 줍니다(②).</li>' +
+        '<li><b>네이티 색과 짝 힌트.</b> 가까워지면 초록, 다른 곳을 보면 노랑. 짝 힌트는 ‘어디를 볼까’ 다음에 ‘무엇을 할까’ 두 단계입니다.</li>' +
+      '</ol>' +
+      '<p>수업 개념은 말씀대로 <b>활용 정도</b>로만 씁니다. 고장은 개념 시험이 아니고, 수업에서 배운 개념이 나오면 ‘복습’ 표시만 붙습니다.</p>' +
+      '<p class="ans-note">바로잡습니다. 지난 회신에 ‘핀 · LED · 저항 · 부저’라고 썼는데, 커리큘럼 맵을 보고 고장을 레벨별 키트(L1 초음파 피아노 · L3 스마트 무드등 · L5 IR 자동차)로 다시 짰고, 코드도 글자 대신 엔트리 모양 블록으로 바꿨습니다.</p>' +
+      seeRow([see('★1 롤러코스터 신호등', { to: 'island', focus: 'coaster' }), see('★2 관람차 조명', { to: 'island', focus: 'wheel' })])
+    ));
+
+    /* ⑤ 2년 과정 */
+    h.push(sec('c5', ask('⑤', '설계 · 2년 과정', Q2.c5, WHO2 + ' (커리큘럼 맵과 함께)'),
+      '<h2 id="pg-c5-h">레벨 하나 = 12주 = 시즌 하나. 2년 동안 섬 여덟 곳을 차례로 살립니다</h2>' +
+      '<p>시즌을 레벨 길이와 같은 12주로 두면 아이 한 명에게 시즌 하나가 레벨 하나쯤 됩니다. 2년이면 8시즌입니다. 아이는 그동안 섬에서 하는 일이 바뀝니다.</p>' +
+      '<ol class="ans-path is-3" aria-label="2년 동안 아이의 자리">' +
+        '<li><b>SPARK 1년차 · 고친다</b><span>수업에서 만든 키트가 섬의 기계로 나옵니다. 회로와 블록으로 고칩니다</span></li>' +
+        '<li><b>AWAKE 2년차 · 이끈다</b><span>짝 찾기에서 1년차 아이와 먼저 묶여 도와줍니다</span></li>' +
+        '<li><b>L6부터 · 낸다</b><span>프롬프트와 버전 관리로 ‘변형 고장’을 내고, 자동 검사를 통과하면 섬에 올라갑니다</span></li>' +
+      '</ol>' +
+      journeyMini(lv) +
+      '<p class="ans-note">지금 시안에서 직접 풀 수 있는 곳은 L1 · L3 · L5 세 곳이고, 나머지 다섯 곳은 고장 카드까지 설계해 두었습니다. 새 곳 하나는 장소 카드 한 줄과 고장 파일 하나로 더합니다.</p>' +
+      seeRow([see('2년 여정 페이지', { to: 'journey' })])
+    ));
+
+    /* 확인받을 것 */
+    h.push(sec('confirm', ask('확인', '회사에 여쭐 것', null, null),
+      '<h2 id="pg-confirm-h">이번에 확인받고 싶은 것</h2>' +
+      '<ol class="ans-confirm">' +
+        '<li>챕터5 섬이 완성되면 저희 ‘함께 고치기’를 그 섬 위에 얹어도 될까요? 섬 일부(관람차 · 하모니아 · 롤러코스터 · 분수 광장)를 3D 파일로 받을 수 있을지, 움직이는 기계는 따로 떼어 받을 수 있을지 여쭙습니다.</li>' +
+        '<li>캠프와 겹치지 않게 ‘평소의 정비’로 가려 합니다. 피해야 할 장소나 장치가 있을까요?</li>' +
+        '<li>레벨 안 12주의 주차 순서와, 도로버스가 아이의 지금 레벨을 아는지 여쭙습니다. 고장 순서를 수업 진도에 맞추겠습니다.</li>' +
+        '<li>키트가 없는 레벨(L2 · L6 · L8)도 섬에 고장으로 넣어도 될지, ‘짓기’로만 둘지 여쭙습니다.</li>' +
+        '<li>SPARK와 AWAKE 아이가 같은 공간에 섞여도 될까요? 나이 차가 크면 비슷한 나이끼리 채널을 나누려 합니다.</li>' +
+      '</ol>'
+    ));
+  }
+
+  // 곳마다 세 단계 표 (답 ③ · 2년 여정 공용)
+  function stagesTable() {
+    return table(['곳 (레벨)', '1단계', '2단계', '3단계 · 잇기'], JOURNEY.map(function (j) {
+      return ['<span class="ans-stage">' + esc(j.place) + ' <small>L' + j.level + '</small></span>'].concat(j.stages.map(esc));
+    }), 'is-journey');
+  }
+
+  // 레벨 8칸 한 줄 그림 (답 ⑤)
+  function journeyMini(lv) {
+    function cell(j) {
+      var info = levelInfo(j.level);
+      var tag = j.level === lv ? '지금 수업' : (j.level < lv ? '복습' : '미리 보기');
+      return '<li class="jr-mini__c' + (j.play ? ' is-play' : '') + (j.level === lv ? ' is-now' : '') + '">' +
+        '<b>L' + j.level + '</b><span class="jr-mini__p">' + esc(j.place) + '</span>' +
+        '<small>' + esc(info.kit || focusConcept(j.level)) + '</small>' +
+        '<i>' + (j.play ? '풀 수 있음' : '설계') + ' · ' + tag + '</i></li>';
+    }
+    return '<div class="jr-mini" aria-label="레벨 8개와 섬 자리">' +
+      '<p class="jr-mini__track">SPARK <span>1년차</span></p><ol>' + JOURNEY.slice(0, 4).map(cell).join('') + '</ol>' +
+      '<p class="jr-mini__track">AWAKE <span>2년차</span></p><ol>' + JOURNEY.slice(4).map(cell).join('') + '</ol>' +
+      '<p class="jr-mini__note">‘지금 수업’ · ‘복습’ · ‘미리 보기’는 시안 속 아이(L' + lv + ')를 기준으로 붙였습니다.</p>' +
+    '</div>';
+  }
+
+  /* ═════════════════════════ 1-2. 2년 여정 (기획/22) ═════════════════════════ */
+
+  function journeyHTML() {
+    var lv = +get('player.dlsLevel', 2);
+    var F = DL.FAULTS || {};
+    var h = [];
+
+    h.push(
+      '<header class="ans-head">' +
+        '<p class="ans-head__meta">회사 커리큘럼 맵(10월 19일)과 챕터5 섬 지도를 겹쳐 본 설계 · 기획/22</p>' +
+        '<h1 class="ans-head__title" id="jr-top-h">2년 여정</h1>' +
+        '<p class="ans-head__lede">SPARK 1년, AWAKE 1년. 레벨 여덟 개가 섬 여덟 곳에 하나씩 삽니다. 수업에서 만든 키트가 섬의 기계가 되고, 아이는 2년 동안 고치는 사람에서 이끄는 사람, 문제를 내는 사람으로 자랍니다.</p>' +
+        '<dl class="jr-stat">' +
+          '<div><dt class="pg-num">8</dt><dd>레벨 = 섬의 곳</dd></div>' +
+          '<div><dt class="pg-num">12주</dt><dd>레벨 하나 = 시즌 하나</dd></div>' +
+          '<div><dt class="pg-num">24</dt><dd>8곳 × 세 단계</dd></div>' +
+          '<div><dt class="pg-num">3</dt><dd>지금 직접 풀 수 있는 곳</dd></div>' +
+        '</dl>' +
+      '</header>'
+    );
+
+    /* 지도: 레벨 → 섬 자리 */
+    function card(j) {
+      var info = levelInfo(j.level);
+      var f = j.faultId && F[j.faultId];
+      var tag = j.level === lv ? '지금 수업' : (j.level < lv ? '복습' : '미리 보기');
+      var kit = info.kit ? info.kit + ' · ' + focusConcept(j.level) : focusConcept(j.level);
+      var o = '<li class="jr-card' + (j.play ? ' is-play' : ' is-plan') + (j.level === lv ? ' is-now' : '') + '">' +
+        '<div class="jr-card__top"><b class="jr-card__lv pg-num">L' + j.level + '</b><span class="jr-card__tag">' + tag + '</span></div>' +
+        '<p class="jr-card__proj">' + esc(info.project) + '</p>' +
+        '<p class="jr-card__kit">' + esc(kit) + '</p>' +
+        '<p class="jr-card__place"><span>섬에서</span>' + esc(j.place) + '</p>' +
+        '<p class="jr-card__fault">“' + esc(j.fault) + '”' + (f && f.star ? ' <span class="jr-card__star">★' + f.star + '</span>' : '') + '</p>' +
+        ((f && f.cause) || j.cause ? '<p class="jr-card__cause">' + esc((f && f.cause) || j.cause) + '</p>' : '') +
+        '<p class="jr-card__hands">' + esc(j.hands[0]) + ' 손 <i>+</i> ' + esc(j.hands[1]) + ' 손</p>';
+      if (j.also) {
+        o += '<p class="jr-card__also"><b>' + esc(j.also.place) + '</b> “' + esc(j.also.fault) + '” · ' + esc(j.also.concept) + ' · ' + esc(j.also.hands[0]) + ' 손 + ' + esc(j.also.hands[1]) + ' 손 <span>설계</span></p>';
+      }
+      o += '<div class="jr-card__foot">' + (j.play
+        ? '<button type="button" class="pg-see is-small" data-nav="' + navAttr(j.play) + '"><svg class="pg-see__icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8 10 6 3 10.2z"/></svg><span class="pg-see__k">직접 고치기</span></button>'
+        : '<span class="jr-card__plan">고장 카드까지 설계</span>') + '</div></li>';
+      return o;
+    }
+    h.push(
+      '<section class="jr-map" id="pg-map" aria-labelledby="pg-map-h">' +
+        '<h2 class="pg-sr" id="pg-map-h">레벨 여덟 개와 섬 자리</h2>' +
+        '<div class="jr-track"><p class="jr-track__h"><b>SPARK</b> 1년차 · 레벨 1~4 · <em>고친다</em></p><ol class="jr-row">' + JOURNEY.slice(0, 4).map(card).join('') + '</ol></div>' +
+        '<div class="jr-track is-awake"><p class="jr-track__h"><b>AWAKE</b> 2년차 · 레벨 5~8 · <em>이끈다 · 낸다</em></p><ol class="jr-row">' + JOURNEY.slice(4).map(card).join('') + '</ol></div>' +
+        '<p class="jr-map__note">장소 이름은 챕터5 섬 지도 그대로입니다. 공개 전 장소는 쓰지 않았습니다. ‘지금 수업 · 복습 · 미리 보기’는 시안 속 아이(지금 L' + lv + ')를 기준으로 붙였습니다. 고장 원인은 평범한 말로만 씁니다.</p>' +
+      '</section>'
+    );
+
+    /* 시즌 */
+    var seasons = SEASON_ORDER.map(function (n, i) {
+      var j = journeyPlace(n);
+      return '<li><b class="pg-num">' + (i + 1) + '</b><span>' + esc(j.place) + '</span><small>L' + n + '</small></li>';
+    }).join('');
+    h.push(sec('season', ask('12주', '시즌', null, null),
+      '<h2 id="pg-season-h">레벨 하나 = 12주 = 시즌 하나. 2년이면 8시즌입니다</h2>' +
+      '<p>시즌을 레벨 길이와 같게 두면 아이에게 시즌 하나가 레벨 하나쯤 됩니다. 시즌마다 섬 전체가 함께 살리는 곳이 하나 있고, 그 곳의 3단계가 다음 곳과 이어지는 순서로 갑니다.</p>' +
+      '<ol class="jr-seasons" aria-label="시즌마다 함께 살리는 곳 (예시 순서)">' + seasons + '</ol>' +
+      '<p>함께 살리는 곳은 달력 기준이라 아이의 레벨과 어긋나도 됩니다. 섬의 고장은 언제든 어느 곳이나 풀 수 있고, 내 레벨 고장에는 ‘복습’, 높은 레벨에는 ‘미리 보기’가 붙습니다. 시즌이 끝나면 기여도와 순위는 처음으로, 살린 곳은 그대로 둡니다.</p>' +
+      '<p class="ans-note">순서는 예시입니다. 회사 이야기 일정(겨울 챕터5 등)에 맞춰 바꿉니다.</p>'
+    ));
+
+    /* 세 단계 */
+    h.push(sec('stages', ask('24', '곳마다 세 단계', null, null),
+      '<h2 id="pg-stages-h">단계가 차면 셀이 아니라 새로 할 수 있는 것이 생깁니다</h2>' +
+      '<p>위로 키우지 않고 옆으로 잇습니다. 더 크게, 더 빠르게는 없습니다. 3단계는 늘 다른 곳과 빛이나 길로 이어집니다.</p>' +
+      stagesTable() +
+      '<p>여덟 곳이 모두 이어지면 정문과 분수 광장 사이로 <b>도로랜드 퍼레이드</b>가 다시 도는 섬 전체 밤 축제를 후보로 둡니다(회사에 여쭐 것).</p>' +
+      seeRow([see('관람차 단계 넘겨 보기', { to: 'island', focus: 'wheel' })])
+    ));
+
+    /* 사다리 */
+    h.push(sec('ladder', ask('2년', '아이의 자리', null, null),
+      '<h2 id="pg-ladder-h">고친다 → 이끈다 → 낸다</h2>' +
+      table(['언제', '하는 일', '남는 것'], [
+        ['SPARK 1년차', '<b>고친다.</b> 키트 고장을 회로와 블록으로. 첫 판은 ★1 혼자 연습', '개념 도감 L1~4 · 내 이름 전구'],
+        ['AWAKE 2년차', '<b>이끈다.</b> 짝 찾기에서 1년차 아이와 먼저 묶여 도와줍니다', '‘도우미’ 칭호'],
+        ['L6부터', '<b>낸다.</b> 내가 고친 고장을 한 곳 바꿔 ‘변형 고장’으로 냅니다. 자동 검사(정답이 있나 · 혼자 풀리지 않나 · 이야기 선)를 통과하면 다음 날 섬에 올라갑니다', '내가 낸 고장을 푼 사람 수 · 이름'],
+        ['2년 끝', '여덟 곳의 기록이 모입니다', '마이룸 기념물 ‘도로랜드 2년 정비 기록’']
+      ], 'is-ladder') +
+      '<p>‘낸다’를 L6에 붙인 까닭은 L6의 핵심 배움이 <b>프롬프트 엔지니어링과 버전 관리</b>이기 때문입니다. 변형 고장은 프롬프트로 초안을 만들고, 검사에서 걸리면 고쳐 다시 내는 일이라 수업에서 배운 것을 그대로 씁니다. 운영자 화면의 ‘AI로 고장 만들기’를 아이 쪽으로 연 것입니다.</p>' +
+      '<p class="ans-note">아이에게 직업이나 소속 이름을 붙이지 않습니다. 칭호는 한 일로만 부릅니다.</p>' +
+      '<div class="ans-see"><button type="button" class="pg-btn is-quiet" data-nav="' + navAttr({ to: 'operator', section: 'ai' }) + '">운영자 화면의 AI로 고장 만들기</button></div>'
+    ));
+
+    /* 처음 아이 */
+    h.push(sec('newcomer', ask('처음', '처음 배우는 아이', Q2.c4, WHO2),
+      '<h2 id="pg-newcomer-h">1년차는 시즌마다 새로 옵니다. 그래서 받침을 구조로 둡니다</h2>' +
+      '<p>2년 과정에서 ‘아직 모르는 아이’는 예외가 아니라 늘 있는 손님입니다. 개념 카드 30초, ★1 값 하나 고르기, ‘미리 보기’ 표시, 배운 아이와 짝, 네이티 색 힌트 다섯 겹이 모든 곳에 똑같이 붙습니다.</p>' +
+      '<p>선배에게도 득이 됩니다. 가르쳐 주면 칭호를 받고, L6부터는 내가 낸 고장을 1년차 아이들이 풉니다. 아이들이 서로의 콘텐츠가 되어 회사가 손으로 만드는 고장이 줄어도 섬이 비지 않습니다.</p>'
+    ));
+
+    /* 만드는 법 */
+    var playN = JOURNEY.filter(function (j) { return j.play; }).length;
+    h.push(sec('build', ask('만들기', '확장과 운영', null, null),
+      '<h2 id="pg-build-h">새 곳 하나 = 장소 카드 한 줄 + 고장 파일 하나</h2>' +
+      table(['바뀌는 일', '고치는 곳'], [
+        ['커리큘럼 레벨 이름 · 개념이 바뀜', '개념 표 한 장 (이 페이지도 거기서 읽습니다)'],
+        ['설계한 곳을 풀 수 있게', '고장 파일 하나 + 필요하면 키트 엔진 하나'],
+        ['챕터5 섬 3D로 갈아 끼움', '장소 카드의 숫자만'],
+        ['새 고장을 매일', '운영자 화면 · 고장 공방(AI 초안 → 자동 검사 → 전광판)']
+      ], 'is-pairs') +
+      '<p>지금 시안에서 직접 풀 수 있는 곳은 ' + playN + '곳(L1 하모니아 · L3 관람차 · L5 롤러코스터)이고, 판정은 화면과 서버가 같은 엔진을 씁니다. 나머지 ' + (JOURNEY.length - playN) + '곳은 고장 카드까지 설계했습니다.</p>' +
+      '<div class="ans-see">' +
+        '<button type="button" class="pg-btn" data-nav="' + navAttr({ to: 'dashboard' }) + '">대시보드부터 직접 해 보기</button>' +
+        '<button type="button" class="pg-btn is-quiet" data-tab="answers">멘토님 질문별 답</button>' +
+      '</div>'
+    ));
+
+    return '<div class="pg-scroll" data-scroll tabindex="-1"><article class="ans-sheet jr" aria-labelledby="jr-top-h">' + h.join('') + '</article></div>';
   }
 
   function idx(id, n, q, a) {
@@ -1271,7 +1576,9 @@
 
   /* ═════════════════════════ 그리기 · 열기 · 닫기 ═════════════════════════ */
 
-  var current = null;      // 'answers' | 'operator' | null
+  var current = null;      // 'answers' | 'journey' | 'operator' | null
+  var PAGE_LABEL = { answers: '멘토님 질문별 답', journey: '2년 여정', operator: '운영자 화면' };
+  function isPage(n) { return n === 'answers' || n === 'journey' || n === 'operator'; }
   var prevScreen = null;   // 페이지를 열기 전 화면 (닫기 때 돌아갈 곳)
   var bound = false;
 
@@ -1282,14 +1589,15 @@
     }
     return '<header class="pg-bar">' +
       '<p class="pg-bar__brand"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/></svg>도로랜드 가상의 섬</p>' +
-      '<nav class="pg-bar__tabs" aria-label="페이지 바꾸기">' + tab('answers', '멘토님 질문별 답', '질문별 답') + tab('operator', '운영자 화면', '운영자') + '</nav>' +
+      '<nav class="pg-bar__tabs" aria-label="페이지 바꾸기">' + tab('answers', '멘토님 질문별 답', '질문별 답') + tab('journey', '2년 여정', '2년') + tab('operator', '운영자 화면', '운영자') + '</nav>' +
       '<button type="button" class="pg-bar__close" data-act="close">닫기</button>' +
     '</header>';
   }
 
   function render() {
-    root.innerHTML = '<div class="pg pg--' + current + '">' + barHTML() + (current === 'operator' ? operatorHTML() : answersHTML()) + '</div>';
-    root.setAttribute('aria-label', current === 'operator' ? '운영자 화면' : '멘토님 질문별 답');
+    var body = current === 'operator' ? operatorHTML() : (current === 'journey' ? journeyHTML() : answersHTML());
+    root.innerHTML = '<div class="pg pg--' + current + '">' + barHTML() + body + '</div>';
+    root.setAttribute('aria-label', PAGE_LABEL[current]);
     if (current === 'operator') afterView();
   }
 
@@ -1358,7 +1666,7 @@
   function navTo(payload) {
     sound('click');
     try { if (typeof DL.emit === 'function') DL.emit('nav', payload); } catch (e) { /* main 이 없어도 페이지는 돈다 */ }
-    if (payload.to === 'answers' || payload.to === 'operator') {
+    if (isPage(payload.to)) {
       // main 이 이미 열었으면 open 은 섹션만 옮긴다
       open(payload.to, { section: payload.section });
     } else {
@@ -1564,7 +1872,7 @@
 
   function open(name, opts) {
     opts = opts || {};
-    name = name === 'operator' ? 'operator' : 'answers';
+    name = isPage(name) ? name : 'answers';
     ensureRoot();
     var section = opts.section ? String(opts.section) : '';
     if (current === name && !root.hidden) {
@@ -1587,7 +1895,7 @@
       sc.scrollTop = 0;
       try { sc.focus({ preventScroll: true }); } catch (e) { sc.focus(); }
     }
-    if (name === 'answers' && section) goSection(section, false);
+    if (name !== 'operator' && section) goSection(section, false);
   }
 
   function close() {
@@ -1605,7 +1913,7 @@
   // 페이지를 여는 nav 를 main 보다 먼저 들어 '돌아갈 화면'을 기억한다(core 는 pages 보다 먼저 로드된다)
   if (typeof DL.on === 'function') {
     DL.on('nav', function (p) {
-      if (!p || (p.to !== 'answers' && p.to !== 'operator') || isOpen()) return;
+      if (!p || !isPage(p.to) || isOpen()) return;
       var s = get('screen', null);
       if (s && s !== 'page') prevScreen = s;
     });
