@@ -160,11 +160,15 @@
         if (firstIsland) {
           firstIsland = false;
           DL.emit('chat:post', { from: 'sign', text: data().sign.welcome, kind: 'system' });
-          if (DL.Sim) DL.Sim.start();
-          setTimeout(function () {
-            if (S().screen !== 'island' || Main.sitting || Main.busy) return;
-            UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 코드석에 앉으면 함께 고쳐요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
-          }, short(4200));
+          // 서버에 붙었으면 진짜 친구들 — 가상 친구(Sim)는 띄우지 않는다 (net.js)
+          (DL.Net ? DL.Net.ready : Promise.resolve(false)).then(function (online) {
+            if (!online && DL.Sim) DL.Sim.start();
+            setTimeout(function () {
+              if (S().screen !== 'island' || Main.sitting || Main.busy) return;
+              if (online) UI().toast(S().channel + ' · 지금 ' + S().online + '명', { sub: '점검대에 앉으면 같은 고장을 고르는 친구와 짝이 돼요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
+              else UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 코드석에 앉으면 함께 고쳐요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
+            }, short(4200));
+          });
         }
         if (!worldOK) {
           UI().tip('3D 없이 보는 중이에요', [
@@ -300,6 +304,13 @@
     wcall('player.sitAt', seatId);
     wcall('setInput', false);
 
+    if (DL.Net && DL.Net.online) { onlineSit(seatId, fault, role, token); return; }
+    botSit(seatId, fault, role, token);
+  }
+
+  // 가상 친구(짝 봇)와 앉기 — file:// 시안, 또는 서버에서 짝이 없을 때 고른 경우
+  function botSit(seatId, fault, role, token) {
+    var machine = fault.machine;
     var hasPartner = DL.Sim && DL.Sim.occupant(otherSeat(seatId));
     if (!hasPartner) {
       DL.emit('chat:post', { from: 'me', text: data().machines[machine].name + ' 점검대에서 같이 고칠 사람!', kind: 'help' });
@@ -313,6 +324,39 @@
     });
   }
 
+  // 서버: 같은 고장을 고르는 진짜 친구와 30초 안에 묶는다. 없으면 이어 하기 · 가상 친구 · 일어나기 (기획/20 3단계)
+  function onlineSit(seatId, fault, role, token) {
+    var def = DL.FAULTS && DL.FAULTS[fault.id];
+    var practice = !!(def && def.practice);
+    var mname = data().machines[fault.machine].name;
+    DL.emit('chat:post', { from: 'me', text: mname + ' 점검대에서 같이 고칠 사람!', kind: 'help' });
+    DL.Net.call('help:ask', { faultId: fault.id });
+    UI().tip('짝을 찾고 있어요 · 같은 고장을 고르는 친구와 30초 안에 묶여요', [{ label: '그만 찾기', onClick: function () { DL.Net.cancel(); cancelSit(); } }]);
+    DL.Net.find(fault.id, role).then(function (r) {
+      if (Main.sitToken !== token) { if (r.kind === 'found') DL.Net.call('session:leave', { sessionId: r.m.sessionId }); return; }
+      UI().tip(null);
+      if (r.kind === 'found') { openOnline(fault, seatId, r.m); return; }
+      if (r.kind !== 'timeout') { cancelSit(); return; }
+      UI().tip('짝이 아직 없어요', [
+        { label: practice ? '혼자 연습하기' : '내 쪽만 고쳐 두기', primary: true, onClick: function () {
+          UI().tip(null);
+          DL.Net.alone(fault.id, role).then(function (a) { if (Main.sitToken === token && a.kind === 'found') openOnline(fault, seatId, a.m); else cancelSit(); });
+        } },
+        { label: '가상 친구와 하기', onClick: function () { UI().tip(null); botSit(seatId, fault, role, token); } },
+        { label: '일어나기', onClick: function () { cancelSit(); } }
+      ]);
+    });
+  }
+  function openOnline(fault, seatId, m) {
+    var partner = m.partner || { id: 'empty', name: '빈자리' };
+    if (m.handoff && m.handoff.from) {
+      DL.emit('chat:post', { from: 'system', text: m.handoff.live ? m.handoff.from + '가 고치던 판에 앉았어요' : m.handoff.from + '가 남겨 둔 판을 이어 받았어요. 고치면 둘 이름이 함께 남아요', kind: 'system' });
+    }
+    var def = DL.FAULTS && DL.FAULTS[fault.id];
+    if (m.alone && !(def && def.practice)) DL.emit('chat:post', { from: 'system', text: '내 쪽부터 고쳐 둬요. 같은 고장을 고르는 친구가 오면 빈자리에 앉아요', kind: 'system' });
+    openRepair(fault, m.role, partner, seatId, DL.Net.session(m));
+  }
+
   function cancelSit() {
     Main.sitToken = null;
     Main.sitting = null;
@@ -322,15 +366,15 @@
     wcall('setInput', true);
   }
 
-  function openRepair(fault, role, partner, seatId) {
-    Main.repair = { fault: fault, role: role, partner: partner, seatId: seatId, startedAt: Date.now() };
+  function openRepair(fault, role, partner, seatId, net) {
+    Main.repair = { fault: fault, role: role, partner: partner, seatId: seatId, startedAt: Date.now(), online: !!net };
     DL.set('screen', 'repair');
     UI().setRepairMode(true);
     UI().demo.open(false); // 펼친 시연 도구가 '가상 시험' 버튼을 가리지 않게
     UI().guide('repair');
     wcall('setInput', false);
     if (DL.Repair && DL.Repair.open) {
-      try { DL.Repair.open({ faultId: fault.id, role: role, partner: { id: partner.id, name: partner.name } }); }
+      try { DL.Repair.open({ faultId: fault.id, role: role, partner: { id: partner.id, name: partner.name, color: partner.color }, net: net || null }); }
       catch (e) { console.error('[Main] Repair.open', e); standInRepair(fault, role, partner); }
     } else {
       standInRepair(fault, role, partner);
@@ -357,7 +401,7 @@
     DL.set('player.seat', null);
     UI().setRepairMode(false);
     wcall('player.stand');
-    if (DL.Sim && partnerId) DL.Sim.release(partnerId, solved);
+    if (DL.Sim && partnerId && data().friendById(partnerId)) DL.Sim.release(partnerId, solved);
   }
 
   function onRepairClosed(p) {
@@ -369,6 +413,14 @@
     if (S().screen === 'repair') DL.set('screen', 'island');
     UI().guide('island');
     wcall('setInput', true);
+    if (p && p.online && p.leave) {
+      p.leave.then(function (r) {
+        if (r && r.kept === 'handoff') UI().toast('내가 고친 부분을 남겨 뒀어요', { sub: '다음에 이 고장을 고르는 친구가 이어서 고쳐요. 고치면 내 이름도 함께 남아요.', ms: 6000 });
+        else if (r && r.kept === 'partner') UI().toast('자리에서 일어났어요', { sub: '짝이 이어서 고쳐요. 빈자리엔 다른 친구가 올 수 있어요.' });
+        else UI().toast('자리에서 일어났어요', { sub: '틀려도 깎이는 건 없어요. 다시 앉으면 짝을 새로 찾아요.' });
+      });
+      return;
+    }
     UI().toast('자리에서 일어났어요', { sub: '틀려도 깎이는 건 없어요. 다시 앉으면 처음부터 같이 고쳐요.' });
   }
 
@@ -915,6 +967,10 @@
       openRepair(f, role, { id: 'minseo', name: '민서' }, seat);
     });
     else if (screen === 'result') after = go('island').then(function () { return onSolvedNoWait(sampleSolve()); });
+    else if (screen === 'sit') after = go('island').then(function () {
+      // ?screen=sit&seat=wheel-seat-code — 점검대에 바로 앉는다 (서버 시연 · 둘이 접속 시험)
+      return (DL.Net ? DL.Net.ready : Promise.resolve(false)).then(function () { sitFlow(q('seat') || 'wheel-seat-code'); });
+    });
     else if (screen === 'banner') after = go('island').then(function () {
       var done = parseInt(q('done') || '2', 10);
       applyStage(done + 1);

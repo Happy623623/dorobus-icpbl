@@ -8143,6 +8143,14 @@ void main(void){
       }
     };
 
+    // 서버에 붙은 판 (net.js): 판 주인은 서버, 짝은 진짜 친구, 짝 봇은 쉰다 (기획/20 2단계)
+    if (opts.net) {
+      S.net = opts.net;
+      S.st = JSON.parse(JSON.stringify(opts.net.st));
+      S.meter.holder = opts.net.meter === 'me' ? 'me' : 'them';
+      S.alone = !opts.net.partner;
+      S.canSolo = !!(fault.practice || (opts.net.handoff && !opts.net.handoff.live));
+    }
     // 커리큘럼 키트 고장(kits.js)은 회로판·블록·짝 봇을 kitboard.js 가 맡는다 (기획/20 1단계)
     S.kb = DL.KitBoard && DL.KitBoard.supports(fault) ? DL.KitBoard : null;
     if (S.kb) S.ctx = kitCtx();
@@ -8166,11 +8174,12 @@ void main(void){
     }
     var tick = setInterval(function () { if (S) botTick(); }, 1000);
     S.offs.push(function () { clearInterval(tick); });
+    if (S.net) netWire();
 
     requestAnimationFrame(function () {
       if (!S) return;
       S.el.panel.classList.add('is-in');
-      cursorHome(true);
+      if (S.net && S.alone) S.el.cursor.classList.remove('is-on'); else cursorHome(true);
     });
     botIntro();
     return true;
@@ -8184,10 +8193,11 @@ void main(void){
     sess.timers.forEach(function (id) { clearTimeout(id); });
     sess.timers.clear();
     sess.offs.forEach(function (off) { try { off(); } catch (e) { /* 이미 풀림 */ } });
+    var leave = sess.net && !solved ? sess.net.send('session:leave', {}) : null;
     S = null;
     var root = document.getElementById('repair-root');
     if (root) { root.hidden = true; root.innerHTML = ''; }
-    emit('repair:closed', { faultId: faultId, solved: solved });
+    emit('repair:closed', { faultId: faultId, solved: solved, online: !!sess.net, leave: leave });
   }
 
   function isOpen() { return !!S; }
@@ -8742,7 +8752,8 @@ void main(void){
     el.readyBtn.classList.toggle('is-on', r.me);
     el.pready.classList.toggle('is-on', r.them);
     $('.rp-pready-t', el.pready).textContent = S.partner.name + (r.them ? ' 준비됐어요' : ' 아직');
-    var can = r.me && r.them && !S.testing && !S.solved;
+    var them = r.them || (S.net && S.alone && S.canSolo);
+    var can = r.me && them && !S.testing && !S.solved;
     el.testBtn.disabled = !can;
     el.testBtn.classList.toggle('is-armed', can);
     el.readyBtn.disabled = S.testing || S.solved;
@@ -8752,6 +8763,7 @@ void main(void){
     else if (can) hint = '둘 다 준비했어요. 가상 시험을 눌러요';
     else if (r.them && !r.me) hint = S.partner.name + '가 준비했어요. 나도 준비를 눌러요';
     else if (r.me && !r.them) hint = S.partner.name + '가 준비하기를 기다려요';
+    else if (S.net && S.alone && !S.canSolo) hint = '빈자리에 친구가 오면 같이 시험해요 · 내 쪽만 고쳐 두고 일어나도 이어서 고쳐요';
     else if (S.readyReset) hint = '판이 바뀌어서 준비가 풀렸어요';
     else hint = '둘 다 준비해야 가상 시험을 돌릴 수 있어요';
     el.goHint.textContent = hint;
@@ -8944,6 +8956,18 @@ void main(void){
     var byRole = by === 'me' ? S.role : S.botRole;
     if (owner !== byRole) return false;
     if (S.st[key] === value) return false;
+    if (S.net && by === 'me') {
+      S.net.send('board:intent', { key: key, value: value }).then(function (r) { if (S && r && !r.ok && r.why) circuitHint('바꾸지 못했어요 · 다시 눌러 보세요'); });
+      kidActive(key);
+      return true;
+    }
+    return applyChange(key, value, by);
+  }
+
+  // 판에 실제로 반영 (내 판 · 짝 봇 · 서버가 보낸 바뀜 모두 이 길)
+  function applyChange(key, value, by) {
+    if (!S || S.st[key] === value) return false;
+    var owner = S.fault.owners[key];
     S.st[key] = value;
     sound('click');
     if (owner === 'code') S.el.lines.dataset.flash = key + '|' + by;
@@ -9026,7 +9050,10 @@ void main(void){
 
   /* 측정 */
   function measureBy(who, point) {
-    var m = S.fault.measure(S.st, point);
+    if (S.net && who === 'me') { S.net.send('meter:measure', { point: point }); return null; }
+    return applyReading(who, point, S.fault.measure(S.st, point));
+  }
+  function applyReading(who, point, m) {
     S.meter.last = m;
     S.meter.lastBy = who;
     S.meter.lastPoint = point;
@@ -9058,9 +9085,17 @@ void main(void){
     renderMeter();
     sayMine('측정기 줘', 'quick');
     kidActive('meter');
+    if (S.net) { S.net.send('meter:ask', {}); return; }
     botHear('ask-meter');
   }
   function giveMeter() {
+    if (S.net) {
+      if (S.alone) { circuitHint('측정기를 받을 짝이 아직 없어요'); return; }
+      sayMine('측정기 넘겨 줄게', 'quick');
+      S.net.send('meter:give', {});
+      kidActive('meter');
+      return;
+    }
     S.meter.holder = 'them';
     S.meter.probe = false;
     S.meter.asked = false;
@@ -9099,7 +9134,8 @@ void main(void){
     if (by === 'me') {
       sayMine('여기!', 'quick');
       kidActive(k);
-      botHear('point', { k: k });
+      if (S.net) S.net.send('point', { k: k });
+      else botHear('point', { k: k });
     }
   }
 
@@ -9111,7 +9147,10 @@ void main(void){
     later(2600, function () { r.remove(); });
   }
 
-  function sayMine(text, kind) { emit('chat:post', { from: 'me', text: text, kind: kind || 'quick' }); }
+  function sayMine(text, kind) {
+    emit('chat:post', { from: 'me', text: text, kind: kind || 'quick' });
+    if (S && S.net && !S.alone) S.net.send('say:quick', { text: text });
+  }
 
   function onQuick(id, text) {
     if (!S || S.solved) return;
@@ -9130,6 +9169,7 @@ void main(void){
   /* 준비 · 가상 시험 */
   function toggleReady() {
     if (S.testing || S.solved) return;
+    if (S.net) { S.net.send('board:ready', { ready: !S.ready.me }); kidActive('ready'); return; }
     S.ready.me = !S.ready.me;
     S.readyReset = false;
     kidActive('ready');
@@ -9138,13 +9178,28 @@ void main(void){
   }
 
   function runTest() {
-    if (!S || S.testing || S.solved || !(S.ready.me && S.ready.them)) return;
+    if (!S || S.testing || S.solved) return;
+    if (S.net) {
+      if (S.el.testBtn.disabled) return;
+      closePop(); disarmPoint();
+      kidActive('test');
+      S.net.send('board:test', {}).then(function (r) { if (S && r && !r.ok) circuitHint(r.why === 'not-ready' ? '둘 다 준비해야 시험할 수 있어요' : '시험을 보내지 못했어요 · 다시 눌러 보세요'); });
+      return;
+    }
+    if (!(S.ready.me && S.ready.them)) return;
     closePop(); disarmPoint();
-    S.testing = true;
     S.attempts += 1;
-    var round = S.attempts;
-    var result = S.fault.run(S.st);
     kidActive('test');
+    playTest(S.fault.run(S.st), S.attempts, null, null);
+  }
+
+  // 가상 시험 연출: 확인 신호 4칸이 차례로 → 멈춘 칸 또는 통과. 서버 판이면 서버가 판정한 결과를 그린다
+  function playTest(result, round, line, solved) {
+    if (!S) return;
+    S.testing = true;
+    S.attempts = round;
+    S.netLine = line;
+    S.netSolved = solved;
     renderReady();
     S.el.panel.classList.add('is-testing');
     if (!result.pass) nativeMood('tense', null, 0);
@@ -9194,11 +9249,16 @@ void main(void){
 
   function testDone(round, result) {
     if (!S) return;
-    var text = S.fault.logLine(S.st, round, result);
+    var text = S.netLine || S.fault.logLine(S.st, round, result);
+    S.netLine = null;
     S.rounds.push({ n: round, pass: result.pass, cell: result.stopCell, why: result.why, text: text });
     (result.notes || []).forEach(function (n) { S.rounds.push({ n: round, pass: true, note: true, text: '　' + n }); });
     S.testing = false;
     S.lastStop = result;
+    if (S.pending && S.pending.length) {
+      var q = S.pending; S.pending = [];
+      q.forEach(function (p) { applyChange(p.key, p.value, p.by === S.role ? 'me' : 'them'); });
+    }
     S.el.panel.classList.remove('is-testing');
     renderLog();
     if (result.pass) { passSequence(result); return; }
@@ -9227,9 +9287,11 @@ void main(void){
     later(rm() ? 200 : 520, function () { S.el.panel.classList.add('is-passed'); });
     botSayNow(S.kb ? S.fault.passLine : (S.fault.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! 도 소리 났어!'));
     later(1400, function () { emit('chat:post', { from: S.partner.name, text: '👏', kind: 'emote' }); });
+    var tgt = S.netSolved && S.netSolved.target;
     var payload = {
       faultId: S.fault.id, machine: S.fault.machine,
-      line: S.fault.line, bulb: S.fault.bulb, signal: S.fault.signal,
+      line: tgt && tgt.line ? tgt.line : S.fault.line, bulb: tgt && tgt.bulb ? tgt.bulb : S.fault.bulb,
+      signal: tgt && tgt.index != null ? tgt.index + 1 : S.fault.signal, online: !!S.net,
       partner: { id: S.partner.id, name: S.partner.name },
       role: S.role,
       seconds: Math.max(1, Math.round((clock() - S.openedAt) / 1000)),
@@ -9393,6 +9455,7 @@ void main(void){
   }
 
   function botProbeSomething(silent) {
+    if (S && S.net) return Promise.resolve();
     if (S && S.kb) return S.kb.bot.probeSomething(S.ctx, silent);
     if (!S || S.meter.holder !== 'them') return Promise.resolve();
     var s = S.st;
@@ -9405,6 +9468,7 @@ void main(void){
   function pinsAligned() { return S.st.modePin === S.st.writePin; }
 
   function botIntro() {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.intro(S.ctx); return; }
     var f = S.fault, B = S.bot;
     botRun(function () {
@@ -9598,6 +9662,7 @@ void main(void){
   // 아이 말(빠른 말·상황 문장·가리키기)을 듣는다
   function botHear(intent, data) {
     if (!S || S.solved) return;
+    if (S.net) return;
     if (S.kb) { S.kb.bot.hear(S.ctx, intent, data); return; }
     var s = S.st, f = S.fault, B = S.bot;
     var partName = f.part === 'led' ? 'LED' : '부저';
@@ -9821,6 +9886,7 @@ void main(void){
 
   // 자유 채팅을 쉬운 낱말로 알아듣는다
   function botHearText(text) {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.hearText(S.ctx, text); return; }
     var t = text.replace(/\s+/g, ' ').trim();
     var circuitBot = S.botRole === 'circuit';
@@ -9934,6 +10000,7 @@ void main(void){
   }
 
   function botOnTest(result) {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.onTest(S.ctx, result); return; }
     var B = S.bot, s = S.st;
     var it = S.fault.issues(s).filter(function (i) { return i.id === result.why; })[0];
@@ -9966,6 +10033,7 @@ void main(void){
   }
 
   function botOnKidReady() {
+    if (S.net) return;
     if (S.ready.them) return;
     botRun(function () {
       return wait(rand(700, 1300)).then(function () {
@@ -9979,6 +10047,7 @@ void main(void){
 
   // 아이가 판을 바꾼 걸 본다 (같은 판을 둘이 보니까)
   function botSawKidChange(key) {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.sawKidChange(S.ctx, key); return; }
     var B = S.bot, s = S.st;
     // 코드 담당 아이가 pinMode·digitalWrite를 같은 핀으로 맞췄다
@@ -10022,6 +10091,7 @@ void main(void){
   }
 
   function botTick() {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.tick(S.ctx); return; }
     var B = S.bot;
     var t = clock();
@@ -10075,6 +10145,60 @@ void main(void){
     if (m === 'coaster') return '<svg viewBox="0 0 40 40" width="40" height="40"><path d="M4 30c6 0 7-16 14-16s6 10 10 10 5-8 8-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 34h32" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".5"/><path d="M10 34v-8M18 34V16M28 34v-9" stroke="currentColor" stroke-width="1.6" opacity=".5"/><circle cx="31" cy="12" r="3.2" fill="var(--light)"/></svg>';
     if (m === 'harmonia') return '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="17" cy="22" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17" cy="22" r="2.6" fill="currentColor"/><path d="M17 10.5v-3M17 36.5v-3M5.5 22h-3M31.5 22h-3M8.9 13.9l-2-2M27.1 32.1l-2-2M8.9 30.1l-2 2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M31 6v13" stroke="currentColor" stroke-width="2"/><ellipse cx="28.4" cy="19.5" rx="3.4" ry="2.6" fill="var(--light)"/></svg>';
     return '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="18" r="12.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 5.5v25M7.5 18h25M11.2 9.2l17.6 17.6M28.8 9.2 11.2 26.8" stroke="currentColor" stroke-width="1.2" opacity=".55"/><circle cx="20" cy="18" r="2.6" fill="currentColor"/><path d="M14 36l6-12 6 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="5.5" r="2.6" fill="currentColor"/><circle cx="32.5" cy="18" r="2.6" fill="currentColor"/><circle cx="7.5" cy="18" r="2.6" fill="currentColor"/><circle cx="28.8" cy="26.8" r="3.2" fill="var(--light)"/></svg>';
+  }
+
+  /* 서버 판: 서버가 보낸 것으로만 그린다 */
+  function netWire() {
+    var n = S.net;
+    var target = function (key) { return S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key); };
+    n.on('board:patch', function (p) {
+      var by = p.by === S.role ? 'me' : 'them';
+      if (S.testing) { (S.pending = S.pending || []).push(p); return; }   // 시험 연출 중에 온 바뀜은 끝난 뒤에
+      applyChange(p.key, p.value, by);
+      if (by === 'them') { S.lastMate = clock(); cursorTo(target(p.key)); }
+    });
+    n.on('board:ready', function (p) {
+      S.ready.me = !!p.ready[S.role];
+      S.ready.them = !!p.ready[S.botRole];
+      S.readyReset = false;
+      renderReady();
+    });
+    n.on('board:result', function (p) { playTest(p.result, p.round, p.line, p.solved); });
+    n.on('meter:reading', function (p) { applyReading(p.by === S.role ? 'me' : 'them', p.point, p.m); });
+    n.on('meter:holder', function (p) {
+      S.meter.holder = p.holder === S.role ? 'me' : 'them';
+      S.meter.probe = false; S.meter.asked = false;
+      hideLead(); renderMeter();
+    });
+    n.on('meter:asked', function () { circuitHint(S.partner.name + '가 측정기를 달래요 · 측정기 넘기기를 눌러요'); });
+    n.on('point', function (p) {
+      var c = p.k && p.k.indexOf('area:') !== 0 ? centerOf(p.k) : null;
+      if (!c && p.k) { var pane = p.k === 'area:circuit' ? S.el.circuitPane : p.k === 'area:code' ? S.el.codePane : null; c = pane ? elCenter(pane) : null; }
+      if (c) ring(c, 'them');
+    });
+    n.on('partner:left', function (p) {
+      S.alone = true;
+      S.canSolo = !!S.fault.practice;
+      S.meter.holder = 'me';
+      setMate({ id: 'empty', name: '빈자리' });
+      S.el.cursor.classList.remove('is-on');
+      renderReady(); renderMeter();
+      emit('chat:post', { from: 'system', text: p.name + '가 자리에서 일어났어요. 빈자리에 다른 친구가 오면 이어서 같이 고쳐요', kind: 'system' });
+    });
+    n.on('partner:joined', function (p) {
+      S.alone = false;
+      setMate(p.partner);
+      cursorHome(true);
+      renderReady();
+      emit('chat:post', { from: 'system', text: p.partner.name + '가 빈자리에 앉았어요. 같이 고쳐요!', kind: 'system' });
+    });
+    S.offs.push(function () { n.close(); });
+  }
+  function setMate(p) {
+    S.partner = { id: p.id, name: p.name, color: p.color || S.partner.color };
+    S.el.panel.style.setProperty('--mate', S.partner.color);
+    $$('.rp-person.is-mate .rp-person-name, .rp-cursor-name', S.el.panel).forEach(function (n) { n.textContent = S.partner.name; });
+    $$('.rp-pane-tag.is-theirs > span:not(.rp-lock)', S.el.panel).forEach(function (n) { n.textContent = S.partner.name + ' 담당'; });
   }
 
   /* kitboard.js 에 넘기는 판 도구 묶음. S 는 늘 지금 판 */
@@ -10814,8 +10938,15 @@ void main(void){
     if (S.solved || S.testing) return out;
     var issues = f.issues(S.st);
     var has = function (id) { return issues.some(function (i) { return i.id === id; }); };
-    if (B.offer && has(B.offer.id)) out.push(B.offer.chip);
-    if (B.asked && has(B.asked) && f.asks[B.asked]) out.push({ text: f.asks[B.asked].chip, intent: 'fix:' + B.asked });
+    if (S.net) {
+      // 진짜 짝: 짝 쪽에서 멈췄으면 무엇을 부탁할지 짧은 말로 (말은 빠른 말로 짝에게 간다)
+      var st = S.lastStop;
+      var it = st && !st.pass && issues.filter(function (i) { return i.id === st.why; })[0];
+      if (it && it.side !== S.role && f.asks[it.id]) out.push({ text: f.asks[it.id].chip, intent: 'tell' });
+    } else {
+      if (B.offer && has(B.offer.id)) out.push(B.offer.chip);
+      if (B.asked && has(B.asked) && f.asks[B.asked]) out.push({ text: f.asks[B.asked].chip, intent: 'fix:' + B.asked });
+    }
     if (S.meter.last && S.meter.lastBy === 'me' && !S.meter.told && S.meter.last.text) {
       out.push({ text: S.meter.last.label + ' ' + S.meter.last.text.split(' · ')[0], intent: 'tell-reading' });
     }
@@ -14100,6 +14231,173 @@ void main(void){
 })();
 
 </script>
+<script data-src="js/net.js">
+/* net.js — 서버(server/index.mjs)에 붙어 진짜 친구와 고친다 (기획/20 2·3단계). 주인: C
+   - http(s) 로 열렸고 서버가 /socket.io/socket.io.js 를 주면 붙는다. file:// 시안(dist)은 지금처럼 가상 친구와 혼자 — 이 파일이 아무것도 안 한다.
+   - ?online=0 이면 붙지 않는다. ?name=지안 으로 이름을 정한다(탭마다 다른 아이: 토큰은 sessionStorage).
+   - 판 하나는 DL.Net.session(m) 이 만든 어댑터로 repair.js 에 넘긴다: send(이벤트, 값) · on(이벤트, fn) — 그 판의 이벤트만.
+   서버가 판의 주인이다. 화면은 의도만 보내고, 서버가 보낸 바뀜(patch)으로 그린다. */
+(function () {
+  'use strict';
+
+  var DL = window.DL = window.DL || {};
+  var Net = DL.Net = { online: false, me: null, channel: null, sock: null };
+  var NAMES = ['지안', '민서', '하준', '서윤', '도윤', '예린', '지호', '유나', '시우', '하린'];
+
+  function q(k) { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } }
+  function store(k, v) {
+    try {
+      if (v === undefined) return sessionStorage.getItem(k);
+      sessionStorage.setItem(k, v);
+    } catch (e) { /* 개인정보 보호 창 등 */ }
+    return v;
+  }
+  function rnd() { return 'k' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+  // 우리 서버로 열렸을 때만 붙는다: 이 기기 · 같은 와이파이 주소 · 또는 ?online=1 (claude.ai 같은 다른 곳에 올린 한 파일 시안은 붙지 않는다)
+  function wanted() {
+    if (!/^https?:$/.test(location.protocol) || q('online') === '0') return false;
+    if (q('online') === '1') return true;
+    var h = location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || /^(10|192\.168)\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /\.local$/.test(h);
+  }
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+
+  var listeners = [];   // 판 어댑터들의 구독
+  function onAny(ev, fn) { var o = { ev: ev, fn: fn }; listeners.push(o); return function () { var i = listeners.indexOf(o); if (i >= 0) listeners.splice(i, 1); }; }
+  function fire(ev, p) { listeners.slice().forEach(function (o) { if (o.ev === ev) { try { o.fn(p); } catch (e) { console.error('[Net] ' + ev, e); } } }); }
+
+  var SESSION_EVENTS = ['board:patch', 'board:ready', 'board:result', 'meter:reading', 'meter:holder', 'meter:asked', 'point', 'partner:left', 'partner:joined'];
+  var MATCH_EVENTS = ['match:found', 'match:timeout', 'match:cancelled', 'match:waiting'];
+
+  function connect() {
+    if (typeof window.io !== 'function') return false;
+    var token = store('dl-token') || store('dl-token', rnd());
+    var name = q('name') || store('dl-name') || store('dl-name', NAMES[Math.floor(Math.random() * NAMES.length)]);
+    if (q('name')) store('dl-name', q('name'));
+    var sock = Net.sock = window.io({ transports: ['websocket', 'polling'] });
+    return new Promise(function (resolve) {
+      var first = true;
+      sock.on('connect', function () {
+        var p = (DL.state && DL.state.player) || {};
+        sock.emit('hello', { token: token, name: name, color: p.color, dlsLevel: p.dlsLevel, learned: p.learned || [] }, function (r) {
+          if (!r || !r.ok) { if (first) { first = false; resolve(false); } return; }
+          store('dl-token', r.token);
+          Net.online = true;
+          Net.me = r.me;
+          Net.channel = r.channel;
+          applySnapshot(r.snapshot, true);
+          DL.set('channel', r.channel);
+          DL.set('player.name', r.me.name);
+          if (first) (r.chat || []).forEach(function (m) { if (m.fromId !== r.me.id) DL.emit('chat:post', { from: m.from, text: m.text, kind: 'chat' }); });
+          DL.emit('net:online', { me: r.me, channel: r.channel });
+          if (first) { first = false; resolve(true); }
+        });
+      });
+      sock.on('disconnect', function () { Net.online = false; DL.emit('net:offline', {}); });
+      sock.on('presence', function (p) { if (p && typeof p.total === 'number') DL.set('online', p.total); });
+      sock.on('chat:post', function (m) {
+        if (!m || (Net.me && m.fromId === Net.me.id)) return;
+        DL.emit('chat:post', { from: m.from, text: m.text, kind: m.kind === 'quick' || m.kind === 'help' ? m.kind : 'chat', machine: m.machine });
+      });
+      sock.on('island:bulb', onRemoteBulb);
+      sock.on('player:reward', function (p) { DL.emit('net:reward', p); });
+      SESSION_EVENTS.concat(MATCH_EVENTS).forEach(function (ev) { sock.on(ev, function (p) { fire(ev, p); }); });
+      setTimeout(function () { if (first) { first = false; resolve(false); } }, 6000);
+    });
+  }
+
+  function call(ev, payload) {
+    return new Promise(function (res) {
+      if (!Net.sock || !Net.online) { res({ ok: false, why: 'offline' }); return; }
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; res({ ok: false, why: 'timeout' }); } }, 8000);
+      Net.sock.emit(ev, payload || {}, function (r) { if (done) return; done = true; clearTimeout(t); res(r || { ok: true }); });
+    });
+  }
+  Net.call = call;
+
+  /* 섬 상태를 서버 것으로 (처음 접속 · 다른 아이가 불을 켤 때) */
+  function applySnapshot(snap, first) {
+    if (!snap || !snap.machines) return;
+    DL.update(function (s) {
+      Object.keys(snap.machines).forEach(function (k) {
+        var src = snap.machines[k], dst = s.machines[k];
+        if (!dst) return;
+        ['stage', 'progress', 'goal'].forEach(function (f) { if (src[f] != null) dst[f] = src[f]; });
+        if (src.lines) dst.lines = src.lines.slice();
+        if (src.signals) dst.signals = src.signals.slice();
+      });
+      if (snap.bulbNames) s.bulbNames = Object.assign({}, first ? {} : s.bulbNames, snap.bulbNames);
+      if (typeof snap.online === 'number') s.online = snap.online;
+    });
+    if (DL.World && DL.World.sync) try { DL.World.sync(); } catch (e) { /* 아직 안 떴음 */ }
+  }
+
+  function onRemoteBulb(p) {
+    if (!p) return;
+    var w = DL.World;
+    var st = DL.state;
+    var onIsland = st && (st.screen === 'island' || st.screen === 'repair');
+    var names = (p.names || []).slice(0, 2);
+    var who = names.join(' · ');
+    var cine = Promise.resolve();
+    if (onIsland && w && !(DL.Repair && DL.Repair.isOpen())) {
+      try {
+        if (p.machine === 'wheel' && p.target && p.target.line) cine = Promise.resolve(w.lightBulb({ machine: 'wheel', line: p.target.line, bulb: p.target.bulb, names: names }));
+        else if (p.machine === 'coaster' && p.target && p.target.index != null) cine = Promise.resolve(w.lightSignal({ index: p.target.index }));
+      } catch (e) { /* 연출 실패는 상태만 맞춘다 */ }
+    }
+    var where = p.machine === 'wheel' && p.target ? '관람차 ' + p.target.line + '번 줄 전구' : p.machine === 'coaster' && p.target ? '롤러코스터 ' + (p.target.index + 1) + '번 신호등' : '하모니아 소리';
+    DL.emit('chat:post', { from: 'sign', text: who + ' 짝이 ' + where + '를 켰어요', kind: 'system' });
+    Promise.race([cine, new Promise(function (r) { setTimeout(r, 6000); })]).then(function () { applySnapshot({ machines: p.machines }); });
+  }
+
+  /* 짝 찾기: 30초 안에 짝 → found, 없으면 timeout. alone 은 혼자 시작(★1 연습 · 내 쪽만 고쳐 두기) */
+  function waitMatch(start) {
+    return new Promise(function (res) {
+      var offs = [];
+      var finish = function (x) { offs.forEach(function (f) { f(); }); res(x); };
+      offs.push(onAny('match:found', function (m) { finish({ kind: 'found', m: m }); }));
+      offs.push(onAny('match:timeout', function () { finish({ kind: 'timeout' }); }));
+      offs.push(onAny('match:cancelled', function () { finish({ kind: 'cancel' }); }));
+      offs.push(onAny('match:waiting', function (m) { DL.emit('net:waiting', m); }));
+      start().then(function (r) { if (!r || !r.ok) finish({ kind: 'error', why: r && r.why }); });
+    });
+  }
+  Net.find = function (faultId, role) { return waitMatch(function () { return call('match:find', { faultId: faultId, role: role || null }); }); };
+  Net.alone = function (faultId, role) { return waitMatch(function () { return call('alone:start', { faultId: faultId, role: role }); }); };
+  Net.cancel = function () { return call('match:cancel', {}); };
+  Net.chat = function (text) { return call('chat:send', { text: text }); };
+
+  /* 판 어댑터 (repair.js 가 받는다) */
+  Net.session = function (m) {
+    var sid = m.sessionId;
+    var offs = [];
+    return {
+      sessionId: sid, role: m.role, partner: m.partner, st: m.st, v: m.v, meter: m.meter, alone: !!m.alone, handoff: m.handoff || null,
+      send: function (ev, p) { var o = Object.assign({ sessionId: sid }, p || {}); return call(ev, o); },
+      on: function (ev, fn) {
+        var off = onAny(ev, function (p) { if (p && p.sessionId === sid) fn(p); });
+        offs.push(off);
+        return off;
+      },
+      close: function () { offs.forEach(function (f) { f(); }); offs.length = 0; }
+    };
+  };
+
+  // 채널 채팅: 아이가 친 글을 서버로 (화면엔 이미 내 말풍선이 그려졌다)
+  if (DL.on) DL.on('chat:send', function (p) { if (Net.online && p && p.text) Net.chat(p.text); });
+
+  Net.ready = wanted() ? loadScript('/socket.io/socket.io.js').then(connect).catch(function () { return false; }) : Promise.resolve(false);
+})();
+
+</script>
 <script data-src="js/main.js">
 /* main.js — 부팅과 흐름 연결 (주인: C). 이벤트를 받아 World·Repair·Pages·UI·Sim을 부른다.
    다른 사람 파일이 아직 없으면 건너뛰고(대신 화면), 있으면 계약(SPEC 5·7·9절)대로 부른다.
@@ -14263,11 +14561,15 @@ void main(void){
         if (firstIsland) {
           firstIsland = false;
           DL.emit('chat:post', { from: 'sign', text: data().sign.welcome, kind: 'system' });
-          if (DL.Sim) DL.Sim.start();
-          setTimeout(function () {
-            if (S().screen !== 'island' || Main.sitting || Main.busy) return;
-            UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 코드석에 앉으면 함께 고쳐요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
-          }, short(4200));
+          // 서버에 붙었으면 진짜 친구들 — 가상 친구(Sim)는 띄우지 않는다 (net.js)
+          (DL.Net ? DL.Net.ready : Promise.resolve(false)).then(function (online) {
+            if (!online && DL.Sim) DL.Sim.start();
+            setTimeout(function () {
+              if (S().screen !== 'island' || Main.sitting || Main.busy) return;
+              if (online) UI().toast(S().channel + ' · 지금 ' + S().online + '명', { sub: '점검대에 앉으면 같은 고장을 고르는 친구와 짝이 돼요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
+              else UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 코드석에 앉으면 함께 고쳐요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
+            }, short(4200));
+          });
         }
         if (!worldOK) {
           UI().tip('3D 없이 보는 중이에요', [
@@ -14403,6 +14705,13 @@ void main(void){
     wcall('player.sitAt', seatId);
     wcall('setInput', false);
 
+    if (DL.Net && DL.Net.online) { onlineSit(seatId, fault, role, token); return; }
+    botSit(seatId, fault, role, token);
+  }
+
+  // 가상 친구(짝 봇)와 앉기 — file:// 시안, 또는 서버에서 짝이 없을 때 고른 경우
+  function botSit(seatId, fault, role, token) {
+    var machine = fault.machine;
     var hasPartner = DL.Sim && DL.Sim.occupant(otherSeat(seatId));
     if (!hasPartner) {
       DL.emit('chat:post', { from: 'me', text: data().machines[machine].name + ' 점검대에서 같이 고칠 사람!', kind: 'help' });
@@ -14416,6 +14725,39 @@ void main(void){
     });
   }
 
+  // 서버: 같은 고장을 고르는 진짜 친구와 30초 안에 묶는다. 없으면 이어 하기 · 가상 친구 · 일어나기 (기획/20 3단계)
+  function onlineSit(seatId, fault, role, token) {
+    var def = DL.FAULTS && DL.FAULTS[fault.id];
+    var practice = !!(def && def.practice);
+    var mname = data().machines[fault.machine].name;
+    DL.emit('chat:post', { from: 'me', text: mname + ' 점검대에서 같이 고칠 사람!', kind: 'help' });
+    DL.Net.call('help:ask', { faultId: fault.id });
+    UI().tip('짝을 찾고 있어요 · 같은 고장을 고르는 친구와 30초 안에 묶여요', [{ label: '그만 찾기', onClick: function () { DL.Net.cancel(); cancelSit(); } }]);
+    DL.Net.find(fault.id, role).then(function (r) {
+      if (Main.sitToken !== token) { if (r.kind === 'found') DL.Net.call('session:leave', { sessionId: r.m.sessionId }); return; }
+      UI().tip(null);
+      if (r.kind === 'found') { openOnline(fault, seatId, r.m); return; }
+      if (r.kind !== 'timeout') { cancelSit(); return; }
+      UI().tip('짝이 아직 없어요', [
+        { label: practice ? '혼자 연습하기' : '내 쪽만 고쳐 두기', primary: true, onClick: function () {
+          UI().tip(null);
+          DL.Net.alone(fault.id, role).then(function (a) { if (Main.sitToken === token && a.kind === 'found') openOnline(fault, seatId, a.m); else cancelSit(); });
+        } },
+        { label: '가상 친구와 하기', onClick: function () { UI().tip(null); botSit(seatId, fault, role, token); } },
+        { label: '일어나기', onClick: function () { cancelSit(); } }
+      ]);
+    });
+  }
+  function openOnline(fault, seatId, m) {
+    var partner = m.partner || { id: 'empty', name: '빈자리' };
+    if (m.handoff && m.handoff.from) {
+      DL.emit('chat:post', { from: 'system', text: m.handoff.live ? m.handoff.from + '가 고치던 판에 앉았어요' : m.handoff.from + '가 남겨 둔 판을 이어 받았어요. 고치면 둘 이름이 함께 남아요', kind: 'system' });
+    }
+    var def = DL.FAULTS && DL.FAULTS[fault.id];
+    if (m.alone && !(def && def.practice)) DL.emit('chat:post', { from: 'system', text: '내 쪽부터 고쳐 둬요. 같은 고장을 고르는 친구가 오면 빈자리에 앉아요', kind: 'system' });
+    openRepair(fault, m.role, partner, seatId, DL.Net.session(m));
+  }
+
   function cancelSit() {
     Main.sitToken = null;
     Main.sitting = null;
@@ -14425,15 +14767,15 @@ void main(void){
     wcall('setInput', true);
   }
 
-  function openRepair(fault, role, partner, seatId) {
-    Main.repair = { fault: fault, role: role, partner: partner, seatId: seatId, startedAt: Date.now() };
+  function openRepair(fault, role, partner, seatId, net) {
+    Main.repair = { fault: fault, role: role, partner: partner, seatId: seatId, startedAt: Date.now(), online: !!net };
     DL.set('screen', 'repair');
     UI().setRepairMode(true);
     UI().demo.open(false); // 펼친 시연 도구가 '가상 시험' 버튼을 가리지 않게
     UI().guide('repair');
     wcall('setInput', false);
     if (DL.Repair && DL.Repair.open) {
-      try { DL.Repair.open({ faultId: fault.id, role: role, partner: { id: partner.id, name: partner.name } }); }
+      try { DL.Repair.open({ faultId: fault.id, role: role, partner: { id: partner.id, name: partner.name, color: partner.color }, net: net || null }); }
       catch (e) { console.error('[Main] Repair.open', e); standInRepair(fault, role, partner); }
     } else {
       standInRepair(fault, role, partner);
@@ -14460,7 +14802,7 @@ void main(void){
     DL.set('player.seat', null);
     UI().setRepairMode(false);
     wcall('player.stand');
-    if (DL.Sim && partnerId) DL.Sim.release(partnerId, solved);
+    if (DL.Sim && partnerId && data().friendById(partnerId)) DL.Sim.release(partnerId, solved);
   }
 
   function onRepairClosed(p) {
@@ -14472,6 +14814,14 @@ void main(void){
     if (S().screen === 'repair') DL.set('screen', 'island');
     UI().guide('island');
     wcall('setInput', true);
+    if (p && p.online && p.leave) {
+      p.leave.then(function (r) {
+        if (r && r.kept === 'handoff') UI().toast('내가 고친 부분을 남겨 뒀어요', { sub: '다음에 이 고장을 고르는 친구가 이어서 고쳐요. 고치면 내 이름도 함께 남아요.', ms: 6000 });
+        else if (r && r.kept === 'partner') UI().toast('자리에서 일어났어요', { sub: '짝이 이어서 고쳐요. 빈자리엔 다른 친구가 올 수 있어요.' });
+        else UI().toast('자리에서 일어났어요', { sub: '틀려도 깎이는 건 없어요. 다시 앉으면 짝을 새로 찾아요.' });
+      });
+      return;
+    }
     UI().toast('자리에서 일어났어요', { sub: '틀려도 깎이는 건 없어요. 다시 앉으면 처음부터 같이 고쳐요.' });
   }
 
@@ -15018,6 +15368,10 @@ void main(void){
       openRepair(f, role, { id: 'minseo', name: '민서' }, seat);
     });
     else if (screen === 'result') after = go('island').then(function () { return onSolvedNoWait(sampleSolve()); });
+    else if (screen === 'sit') after = go('island').then(function () {
+      // ?screen=sit&seat=wheel-seat-code — 점검대에 바로 앉는다 (서버 시연 · 둘이 접속 시험)
+      return (DL.Net ? DL.Net.ready : Promise.resolve(false)).then(function () { sitFlow(q('seat') || 'wheel-seat-code'); });
+    });
     else if (screen === 'banner') after = go('island').then(function () {
       var done = parseInt(q('done') || '2', 10);
       applyStage(done + 1);

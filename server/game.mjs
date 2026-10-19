@@ -388,6 +388,15 @@ export class Game {
     this.emit({ channel: p.channel }, 'chat:post', msg);
     return { ok: true, masked: m.masked, text: m.text };
   }
+  // [도와줘]: 점검대에 앉아 짝을 찾는다고 채널에 알린다 (화면은 '가 보기' 단추를 단다)
+  helpAsk(pid, faultId) {
+    const p = this.players.get(pid);
+    const f = this.faults[faultId];
+    if (!p || !f) return { ok: false };
+    const names = { wheel: '관람차', coaster: '롤러코스터', harmonia: '하모니아' };
+    this.emit({ channel: p.channel }, 'chat:post', { id: this.id('m'), from: p.name, fromId: p.id, text: names[f.machine] + ' 점검대에서 같이 고칠 사람!', kind: 'help', machine: f.machine, faultId, at: this.now() });
+    return { ok: true };
+  }
   report(pid, targetId, messageId, reason) {
     const r = { id: this.id('rep'), by: pid, target: String(targetId || ''), messageId: messageId ? String(messageId) : null, reason: String(reason || '').slice(0, 40), at: this.now() };
     if (this.store && this.store.saveReport) this.store.saveReport(r);

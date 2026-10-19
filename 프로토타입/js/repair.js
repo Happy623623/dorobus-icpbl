@@ -153,6 +153,14 @@
       }
     };
 
+    // 서버에 붙은 판 (net.js): 판 주인은 서버, 짝은 진짜 친구, 짝 봇은 쉰다 (기획/20 2단계)
+    if (opts.net) {
+      S.net = opts.net;
+      S.st = JSON.parse(JSON.stringify(opts.net.st));
+      S.meter.holder = opts.net.meter === 'me' ? 'me' : 'them';
+      S.alone = !opts.net.partner;
+      S.canSolo = !!(fault.practice || (opts.net.handoff && !opts.net.handoff.live));
+    }
     // 커리큘럼 키트 고장(kits.js)은 회로판·블록·짝 봇을 kitboard.js 가 맡는다 (기획/20 1단계)
     S.kb = DL.KitBoard && DL.KitBoard.supports(fault) ? DL.KitBoard : null;
     if (S.kb) S.ctx = kitCtx();
@@ -176,11 +184,12 @@
     }
     var tick = setInterval(function () { if (S) botTick(); }, 1000);
     S.offs.push(function () { clearInterval(tick); });
+    if (S.net) netWire();
 
     requestAnimationFrame(function () {
       if (!S) return;
       S.el.panel.classList.add('is-in');
-      cursorHome(true);
+      if (S.net && S.alone) S.el.cursor.classList.remove('is-on'); else cursorHome(true);
     });
     botIntro();
     return true;
@@ -194,10 +203,11 @@
     sess.timers.forEach(function (id) { clearTimeout(id); });
     sess.timers.clear();
     sess.offs.forEach(function (off) { try { off(); } catch (e) { /* 이미 풀림 */ } });
+    var leave = sess.net && !solved ? sess.net.send('session:leave', {}) : null;
     S = null;
     var root = document.getElementById('repair-root');
     if (root) { root.hidden = true; root.innerHTML = ''; }
-    emit('repair:closed', { faultId: faultId, solved: solved });
+    emit('repair:closed', { faultId: faultId, solved: solved, online: !!sess.net, leave: leave });
   }
 
   function isOpen() { return !!S; }
@@ -752,7 +762,8 @@
     el.readyBtn.classList.toggle('is-on', r.me);
     el.pready.classList.toggle('is-on', r.them);
     $('.rp-pready-t', el.pready).textContent = S.partner.name + (r.them ? ' 준비됐어요' : ' 아직');
-    var can = r.me && r.them && !S.testing && !S.solved;
+    var them = r.them || (S.net && S.alone && S.canSolo);
+    var can = r.me && them && !S.testing && !S.solved;
     el.testBtn.disabled = !can;
     el.testBtn.classList.toggle('is-armed', can);
     el.readyBtn.disabled = S.testing || S.solved;
@@ -762,6 +773,7 @@
     else if (can) hint = '둘 다 준비했어요. 가상 시험을 눌러요';
     else if (r.them && !r.me) hint = S.partner.name + '가 준비했어요. 나도 준비를 눌러요';
     else if (r.me && !r.them) hint = S.partner.name + '가 준비하기를 기다려요';
+    else if (S.net && S.alone && !S.canSolo) hint = '빈자리에 친구가 오면 같이 시험해요 · 내 쪽만 고쳐 두고 일어나도 이어서 고쳐요';
     else if (S.readyReset) hint = '판이 바뀌어서 준비가 풀렸어요';
     else hint = '둘 다 준비해야 가상 시험을 돌릴 수 있어요';
     el.goHint.textContent = hint;
@@ -954,6 +966,18 @@
     var byRole = by === 'me' ? S.role : S.botRole;
     if (owner !== byRole) return false;
     if (S.st[key] === value) return false;
+    if (S.net && by === 'me') {
+      S.net.send('board:intent', { key: key, value: value }).then(function (r) { if (S && r && !r.ok && r.why) circuitHint('바꾸지 못했어요 · 다시 눌러 보세요'); });
+      kidActive(key);
+      return true;
+    }
+    return applyChange(key, value, by);
+  }
+
+  // 판에 실제로 반영 (내 판 · 짝 봇 · 서버가 보낸 바뀜 모두 이 길)
+  function applyChange(key, value, by) {
+    if (!S || S.st[key] === value) return false;
+    var owner = S.fault.owners[key];
     S.st[key] = value;
     sound('click');
     if (owner === 'code') S.el.lines.dataset.flash = key + '|' + by;
@@ -1036,7 +1060,10 @@
 
   /* 측정 */
   function measureBy(who, point) {
-    var m = S.fault.measure(S.st, point);
+    if (S.net && who === 'me') { S.net.send('meter:measure', { point: point }); return null; }
+    return applyReading(who, point, S.fault.measure(S.st, point));
+  }
+  function applyReading(who, point, m) {
     S.meter.last = m;
     S.meter.lastBy = who;
     S.meter.lastPoint = point;
@@ -1068,9 +1095,17 @@
     renderMeter();
     sayMine('측정기 줘', 'quick');
     kidActive('meter');
+    if (S.net) { S.net.send('meter:ask', {}); return; }
     botHear('ask-meter');
   }
   function giveMeter() {
+    if (S.net) {
+      if (S.alone) { circuitHint('측정기를 받을 짝이 아직 없어요'); return; }
+      sayMine('측정기 넘겨 줄게', 'quick');
+      S.net.send('meter:give', {});
+      kidActive('meter');
+      return;
+    }
     S.meter.holder = 'them';
     S.meter.probe = false;
     S.meter.asked = false;
@@ -1109,7 +1144,8 @@
     if (by === 'me') {
       sayMine('여기!', 'quick');
       kidActive(k);
-      botHear('point', { k: k });
+      if (S.net) S.net.send('point', { k: k });
+      else botHear('point', { k: k });
     }
   }
 
@@ -1121,7 +1157,10 @@
     later(2600, function () { r.remove(); });
   }
 
-  function sayMine(text, kind) { emit('chat:post', { from: 'me', text: text, kind: kind || 'quick' }); }
+  function sayMine(text, kind) {
+    emit('chat:post', { from: 'me', text: text, kind: kind || 'quick' });
+    if (S && S.net && !S.alone) S.net.send('say:quick', { text: text });
+  }
 
   function onQuick(id, text) {
     if (!S || S.solved) return;
@@ -1140,6 +1179,7 @@
   /* 준비 · 가상 시험 */
   function toggleReady() {
     if (S.testing || S.solved) return;
+    if (S.net) { S.net.send('board:ready', { ready: !S.ready.me }); kidActive('ready'); return; }
     S.ready.me = !S.ready.me;
     S.readyReset = false;
     kidActive('ready');
@@ -1148,13 +1188,28 @@
   }
 
   function runTest() {
-    if (!S || S.testing || S.solved || !(S.ready.me && S.ready.them)) return;
+    if (!S || S.testing || S.solved) return;
+    if (S.net) {
+      if (S.el.testBtn.disabled) return;
+      closePop(); disarmPoint();
+      kidActive('test');
+      S.net.send('board:test', {}).then(function (r) { if (S && r && !r.ok) circuitHint(r.why === 'not-ready' ? '둘 다 준비해야 시험할 수 있어요' : '시험을 보내지 못했어요 · 다시 눌러 보세요'); });
+      return;
+    }
+    if (!(S.ready.me && S.ready.them)) return;
     closePop(); disarmPoint();
-    S.testing = true;
     S.attempts += 1;
-    var round = S.attempts;
-    var result = S.fault.run(S.st);
     kidActive('test');
+    playTest(S.fault.run(S.st), S.attempts, null, null);
+  }
+
+  // 가상 시험 연출: 확인 신호 4칸이 차례로 → 멈춘 칸 또는 통과. 서버 판이면 서버가 판정한 결과를 그린다
+  function playTest(result, round, line, solved) {
+    if (!S) return;
+    S.testing = true;
+    S.attempts = round;
+    S.netLine = line;
+    S.netSolved = solved;
     renderReady();
     S.el.panel.classList.add('is-testing');
     if (!result.pass) nativeMood('tense', null, 0);
@@ -1204,11 +1259,16 @@
 
   function testDone(round, result) {
     if (!S) return;
-    var text = S.fault.logLine(S.st, round, result);
+    var text = S.netLine || S.fault.logLine(S.st, round, result);
+    S.netLine = null;
     S.rounds.push({ n: round, pass: result.pass, cell: result.stopCell, why: result.why, text: text });
     (result.notes || []).forEach(function (n) { S.rounds.push({ n: round, pass: true, note: true, text: '　' + n }); });
     S.testing = false;
     S.lastStop = result;
+    if (S.pending && S.pending.length) {
+      var q = S.pending; S.pending = [];
+      q.forEach(function (p) { applyChange(p.key, p.value, p.by === S.role ? 'me' : 'them'); });
+    }
     S.el.panel.classList.remove('is-testing');
     renderLog();
     if (result.pass) { passSequence(result); return; }
@@ -1237,9 +1297,11 @@
     later(rm() ? 200 : 520, function () { S.el.panel.classList.add('is-passed'); });
     botSayNow(S.kb ? S.fault.passLine : (S.fault.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! 도 소리 났어!'));
     later(1400, function () { emit('chat:post', { from: S.partner.name, text: '👏', kind: 'emote' }); });
+    var tgt = S.netSolved && S.netSolved.target;
     var payload = {
       faultId: S.fault.id, machine: S.fault.machine,
-      line: S.fault.line, bulb: S.fault.bulb, signal: S.fault.signal,
+      line: tgt && tgt.line ? tgt.line : S.fault.line, bulb: tgt && tgt.bulb ? tgt.bulb : S.fault.bulb,
+      signal: tgt && tgt.index != null ? tgt.index + 1 : S.fault.signal, online: !!S.net,
       partner: { id: S.partner.id, name: S.partner.name },
       role: S.role,
       seconds: Math.max(1, Math.round((clock() - S.openedAt) / 1000)),
@@ -1403,6 +1465,7 @@
   }
 
   function botProbeSomething(silent) {
+    if (S && S.net) return Promise.resolve();
     if (S && S.kb) return S.kb.bot.probeSomething(S.ctx, silent);
     if (!S || S.meter.holder !== 'them') return Promise.resolve();
     var s = S.st;
@@ -1415,6 +1478,7 @@
   function pinsAligned() { return S.st.modePin === S.st.writePin; }
 
   function botIntro() {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.intro(S.ctx); return; }
     var f = S.fault, B = S.bot;
     botRun(function () {
@@ -1608,6 +1672,7 @@
   // 아이 말(빠른 말·상황 문장·가리키기)을 듣는다
   function botHear(intent, data) {
     if (!S || S.solved) return;
+    if (S.net) return;
     if (S.kb) { S.kb.bot.hear(S.ctx, intent, data); return; }
     var s = S.st, f = S.fault, B = S.bot;
     var partName = f.part === 'led' ? 'LED' : '부저';
@@ -1831,6 +1896,7 @@
 
   // 자유 채팅을 쉬운 낱말로 알아듣는다
   function botHearText(text) {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.hearText(S.ctx, text); return; }
     var t = text.replace(/\s+/g, ' ').trim();
     var circuitBot = S.botRole === 'circuit';
@@ -1944,6 +2010,7 @@
   }
 
   function botOnTest(result) {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.onTest(S.ctx, result); return; }
     var B = S.bot, s = S.st;
     var it = S.fault.issues(s).filter(function (i) { return i.id === result.why; })[0];
@@ -1976,6 +2043,7 @@
   }
 
   function botOnKidReady() {
+    if (S.net) return;
     if (S.ready.them) return;
     botRun(function () {
       return wait(rand(700, 1300)).then(function () {
@@ -1989,6 +2057,7 @@
 
   // 아이가 판을 바꾼 걸 본다 (같은 판을 둘이 보니까)
   function botSawKidChange(key) {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.sawKidChange(S.ctx, key); return; }
     var B = S.bot, s = S.st;
     // 코드 담당 아이가 pinMode·digitalWrite를 같은 핀으로 맞췄다
@@ -2032,6 +2101,7 @@
   }
 
   function botTick() {
+    if (S.net) return;
     if (S.kb) { S.kb.bot.tick(S.ctx); return; }
     var B = S.bot;
     var t = clock();
@@ -2085,6 +2155,60 @@
     if (m === 'coaster') return '<svg viewBox="0 0 40 40" width="40" height="40"><path d="M4 30c6 0 7-16 14-16s6 10 10 10 5-8 8-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 34h32" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".5"/><path d="M10 34v-8M18 34V16M28 34v-9" stroke="currentColor" stroke-width="1.6" opacity=".5"/><circle cx="31" cy="12" r="3.2" fill="var(--light)"/></svg>';
     if (m === 'harmonia') return '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="17" cy="22" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17" cy="22" r="2.6" fill="currentColor"/><path d="M17 10.5v-3M17 36.5v-3M5.5 22h-3M31.5 22h-3M8.9 13.9l-2-2M27.1 32.1l-2-2M8.9 30.1l-2 2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M31 6v13" stroke="currentColor" stroke-width="2"/><ellipse cx="28.4" cy="19.5" rx="3.4" ry="2.6" fill="var(--light)"/></svg>';
     return '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="18" r="12.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 5.5v25M7.5 18h25M11.2 9.2l17.6 17.6M28.8 9.2 11.2 26.8" stroke="currentColor" stroke-width="1.2" opacity=".55"/><circle cx="20" cy="18" r="2.6" fill="currentColor"/><path d="M14 36l6-12 6 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="5.5" r="2.6" fill="currentColor"/><circle cx="32.5" cy="18" r="2.6" fill="currentColor"/><circle cx="7.5" cy="18" r="2.6" fill="currentColor"/><circle cx="28.8" cy="26.8" r="3.2" fill="var(--light)"/></svg>';
+  }
+
+  /* 서버 판: 서버가 보낸 것으로만 그린다 */
+  function netWire() {
+    var n = S.net;
+    var target = function (key) { return S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key); };
+    n.on('board:patch', function (p) {
+      var by = p.by === S.role ? 'me' : 'them';
+      if (S.testing) { (S.pending = S.pending || []).push(p); return; }   // 시험 연출 중에 온 바뀜은 끝난 뒤에
+      applyChange(p.key, p.value, by);
+      if (by === 'them') { S.lastMate = clock(); cursorTo(target(p.key)); }
+    });
+    n.on('board:ready', function (p) {
+      S.ready.me = !!p.ready[S.role];
+      S.ready.them = !!p.ready[S.botRole];
+      S.readyReset = false;
+      renderReady();
+    });
+    n.on('board:result', function (p) { playTest(p.result, p.round, p.line, p.solved); });
+    n.on('meter:reading', function (p) { applyReading(p.by === S.role ? 'me' : 'them', p.point, p.m); });
+    n.on('meter:holder', function (p) {
+      S.meter.holder = p.holder === S.role ? 'me' : 'them';
+      S.meter.probe = false; S.meter.asked = false;
+      hideLead(); renderMeter();
+    });
+    n.on('meter:asked', function () { circuitHint(S.partner.name + '가 측정기를 달래요 · 측정기 넘기기를 눌러요'); });
+    n.on('point', function (p) {
+      var c = p.k && p.k.indexOf('area:') !== 0 ? centerOf(p.k) : null;
+      if (!c && p.k) { var pane = p.k === 'area:circuit' ? S.el.circuitPane : p.k === 'area:code' ? S.el.codePane : null; c = pane ? elCenter(pane) : null; }
+      if (c) ring(c, 'them');
+    });
+    n.on('partner:left', function (p) {
+      S.alone = true;
+      S.canSolo = !!S.fault.practice;
+      S.meter.holder = 'me';
+      setMate({ id: 'empty', name: '빈자리' });
+      S.el.cursor.classList.remove('is-on');
+      renderReady(); renderMeter();
+      emit('chat:post', { from: 'system', text: p.name + '가 자리에서 일어났어요. 빈자리에 다른 친구가 오면 이어서 같이 고쳐요', kind: 'system' });
+    });
+    n.on('partner:joined', function (p) {
+      S.alone = false;
+      setMate(p.partner);
+      cursorHome(true);
+      renderReady();
+      emit('chat:post', { from: 'system', text: p.partner.name + '가 빈자리에 앉았어요. 같이 고쳐요!', kind: 'system' });
+    });
+    S.offs.push(function () { n.close(); });
+  }
+  function setMate(p) {
+    S.partner = { id: p.id, name: p.name, color: p.color || S.partner.color };
+    S.el.panel.style.setProperty('--mate', S.partner.color);
+    $$('.rp-person.is-mate .rp-person-name, .rp-cursor-name', S.el.panel).forEach(function (n) { n.textContent = S.partner.name; });
+    $$('.rp-pane-tag.is-theirs > span:not(.rp-lock)', S.el.panel).forEach(function (n) { n.textContent = S.partner.name + ' 담당'; });
   }
 
   /* kitboard.js 에 넘기는 판 도구 묶음. S 는 늘 지금 판 */

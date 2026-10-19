@@ -714,8 +714,15 @@
     if (S.solved || S.testing) return out;
     var issues = f.issues(S.st);
     var has = function (id) { return issues.some(function (i) { return i.id === id; }); };
-    if (B.offer && has(B.offer.id)) out.push(B.offer.chip);
-    if (B.asked && has(B.asked) && f.asks[B.asked]) out.push({ text: f.asks[B.asked].chip, intent: 'fix:' + B.asked });
+    if (S.net) {
+      // 진짜 짝: 짝 쪽에서 멈췄으면 무엇을 부탁할지 짧은 말로 (말은 빠른 말로 짝에게 간다)
+      var st = S.lastStop;
+      var it = st && !st.pass && issues.filter(function (i) { return i.id === st.why; })[0];
+      if (it && it.side !== S.role && f.asks[it.id]) out.push({ text: f.asks[it.id].chip, intent: 'tell' });
+    } else {
+      if (B.offer && has(B.offer.id)) out.push(B.offer.chip);
+      if (B.asked && has(B.asked) && f.asks[B.asked]) out.push({ text: f.asks[B.asked].chip, intent: 'fix:' + B.asked });
+    }
     if (S.meter.last && S.meter.lastBy === 'me' && !S.meter.told && S.meter.last.text) {
       out.push({ text: S.meter.last.label + ' ' + S.meter.last.text.split(' · ')[0], intent: 'tell-reading' });
     }
