@@ -5,3 +5,4 @@
 .env.*
 node_modules/
 프로토타입/tests/e2e/shots/
+server/.data/

@@ -1,0 +1,21 @@
+{
+  "name": "doroland-live-island",
+  "version": "0.1.0",
+  "private": true,
+  "description": "도로랜드 가상의 섬 — 둘이 같은 판을 고치는 실시간 서버 (회사 스택: Node · Express 5 · Socket.IO · PostgreSQL)",
+  "type": "module",
+  "main": "index.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.10",
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
+  }
+}
