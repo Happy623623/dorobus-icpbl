@@ -80,13 +80,8 @@
   };
 
   /* 배치(미터). 앞(포털·카메라) = -z, 오른쪽 = +x. 원문 모형 배치 [L2102]: 사파리 왼쪽, 하모니아 광장 가운데, 회전목마·관람차 그 옆 */
-  const L = {
-    spawn: [0, -36], portal: [-6.8, -36.5], portalFace: [0.94, -0.34],
-    plaza: [0, -1], plazaR: 20,
-    harm: [0, 5], fountain: [0, -10.5], tree: [-10, -17], sign: [7.8, -19.4],
-    wheel: [28, 26], carousel: [10, 32], tent: [-6, 30], coaster: [-27, 22],
-    safari: [-35, -9], safariRx: 10.5, safariRz: 12.5, balloon: [6.6, -30.5]
-  };
+  // 섬 자리 표 — 장소 카드(faults/places.json → DL.ISLAND)에서 만든다. 회사 섬과 합치면 이 숫자만 바뀐다 (js/island.js · 기획/21)
+  const L = DL.Island.layout(DL.ISLAND);
   const WHEEL = { R: 14, hubY: 18.2, z: 1.15, bulbR0: 2.35, bulbStep: 1.19 };
   const FOLLOW = { beta: 1.46, radius: 13.5, lift: 5.0, fov: 0.92 };     // 섬 카메라: 수평에 가깝게 → 관람차·노을이 보인다
   const WHEEL_FRONT = (() => { const x = -0.57, z = -0.82, l = Math.hypot(x, z); return [x / l, z / l]; })();

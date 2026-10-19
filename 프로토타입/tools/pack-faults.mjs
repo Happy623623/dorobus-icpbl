@@ -73,7 +73,7 @@ export function validate(list, concepts) {
   return errs;
 }
 
-function render(list, concepts) {
+function render(list, concepts, island) {
   const clean = list.map(({ _file, ...d }) => d);
   return '/* 자동 생성 — tools/pack-faults.mjs 가 faults/*.json 에서 만든다. 손으로 고치지 않는다.\n' +
     '   고장 ' + clean.length + '개 · 개념 표 레벨 ' + concepts.levels.length + '개 */\n' +
@@ -82,6 +82,7 @@ function render(list, concepts) {
     '  var DL = root.DL = root.DL || {};\n' +
     '  DL.FAULT_DATA = ' + JSON.stringify(clean, null, 1).replace(/\n/g, '\n  ') + ';\n' +
     '  DL.CONCEPTS = ' + JSON.stringify(concepts, null, 1).replace(/\n/g, '\n  ') + ';\n' +
+    '  DL.ISLAND = ' + JSON.stringify(island, null, 1).replace(/\n/g, '\n  ') + ';\n' +
     '})();\n';
 }
 
@@ -94,7 +95,8 @@ if (isMain) {
     console.error('고장 JSON 검사 실패:\n  ' + errs.join('\n  '));
     process.exit(1);
   }
-  const text = render(list, concepts);
+  const island = JSON.parse(readFileSync(join(DIR, 'places.json'), 'utf8'));
+  const text = render(list, concepts, island);
   if (process.argv.includes('--check')) {
     let cur = '';
     try { cur = readFileSync(OUT, 'utf8'); } catch (e) { /* 없음 */ }

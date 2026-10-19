@@ -3583,6 +3583,121 @@ tr.is-editing > td { background: var(--mist); }
     }
    ]
   };
+  DL.ISLAND = {
+   "source": "자료/도로랜드-섬-지도-2026-10-19.md (회사 챕터5 섬 지도, 제작 중). 이름은 지도 그대로. at = 지금 임시 섬(world.js)의 자리 [x, z] — 회사 섬과 합치면 이 숫자만 바뀐다 (기획/21)",
+   "places": [
+    {
+     "id": "ferris-hill",
+     "name": "관람차",
+     "area": "섬에서 가장 높은 언덕",
+     "machine": "wheel",
+     "at": [
+      28,
+      26
+     ]
+    },
+    {
+     "id": "coaster",
+     "name": "롤러코스터",
+     "area": "숲을 도는 우든 코스터",
+     "machine": "coaster",
+     "at": [
+      -27,
+      22
+     ]
+    },
+    {
+     "id": "harmonia",
+     "name": "하모니아",
+     "area": "중앙 광장",
+     "machine": "harmonia",
+     "at": [
+      0,
+      5
+     ]
+    },
+    {
+     "id": "carousel",
+     "name": "회전목마",
+     "area": "관람차 옆 · 큐브 이야기와 얽힘 (조명·음악만)",
+     "machine": null,
+     "at": [
+      10,
+      32
+     ]
+    },
+    {
+     "id": "safari",
+     "name": "사파리",
+     "area": "관람차 3단계가 끝나면 열리는 곳",
+     "machine": null,
+     "at": [
+      -35,
+      -9
+     ]
+    },
+    {
+     "id": "fountain",
+     "name": "분수 광장",
+     "area": "정문에서 들어오면 처음 만나는 분수",
+     "machine": null,
+     "at": [
+      0,
+      -10.5
+     ]
+    },
+    {
+     "id": "tree",
+     "name": "홀로그램 고목",
+     "area": "도로랜드 한가운데 · 섬 소식",
+     "machine": null,
+     "at": [
+      -10,
+      -17
+     ]
+    },
+    {
+     "id": "gate",
+     "name": "도로랜드 정문",
+     "area": "섬 남쪽",
+     "machine": null
+    }
+   ],
+   "layout": {
+    "_": "장소 카드가 아닌 우리 임시 섬의 자리 (마이룸 포털 · 오늘의 고장 전광판 · 장식)",
+    "spawn": [
+     0,
+     -36
+    ],
+    "portal": [
+     -6.8,
+     -36.5
+    ],
+    "portalFace": [
+     0.94,
+     -0.34
+    ],
+    "plaza": [
+     0,
+     -1
+    ],
+    "plazaR": 20,
+    "sign": [
+     7.8,
+     -19.4
+    ],
+    "tent": [
+     -6,
+     30
+    ],
+    "balloon": [
+     6.6,
+     -30.5
+    ],
+    "safariRx": 10.5,
+    "safariRz": 12.5
+   }
+  };
 })();
 
 </script>
@@ -4226,6 +4341,42 @@ tr.is-editing > td { background: var(--mist); }
 })();
 
 </script>
+<script data-src="js/island.js">
+/* island.js — 섬 배치와 섬 접속점 (기획/21 회사 섬과 합치기). 주인: A. 순수 함수만 — node 에서도 돈다.
+   ① 배치: world.js 의 자리 표(L)를 장소 카드(faults/places.json → DL.ISLAND)에서 만든다. 회사 섬과 합치면 숫자만 바뀐다.
+   ② 접속점: 게임 흐름(main) · 가상 친구(sim) · 화면(ui) · 서버 연결(net)이 3D 섬에 부탁하는 일의 목록.
+      회사 섬을 그리는 쪽도 이 목록만 들어주면 판 · 서버 · DB 는 그대로 얹힌다. tools/check-host.mjs 가 지킨다. */
+(function () {
+  'use strict';
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var DL = root.DL = root.DL || {};
+
+  // world.js 자리 표 이름 → 장소 카드 id
+  var PLACE_KEYS = { harm: 'harmonia', fountain: 'fountain', tree: 'tree', wheel: 'ferris-hill', carousel: 'carousel', coaster: 'coaster', safari: 'safari' };
+
+  function layout(isl) {
+    if (!isl || !isl.layout) throw new Error('섬 배치(DL.ISLAND)가 없어요 — faults/places.json 을 tools/pack-faults.mjs 로 묶었나요?');
+    var out = {};
+    Object.keys(isl.layout).forEach(function (k) { if (k !== '_') out[k] = Array.isArray(isl.layout[k]) ? isl.layout[k].slice() : isl.layout[k]; });
+    Object.keys(PLACE_KEYS).forEach(function (k) {
+      var p = (isl.places || []).filter(function (x) { return x.id === PLACE_KEYS[k]; })[0];
+      if (!p || !p.at) throw new Error('장소 카드 ' + PLACE_KEYS[k] + ' 에 자리(at)가 없어요');
+      out[k] = p.at.slice();
+    });
+    return out;
+  }
+
+  var HOST = [
+    'init', 'quality', 'show', 'setInput', 'sync', 'focus', 'screenshot',
+    'lightBulb', 'lightSignal', 'harmoniaNote', 'stageCinematic', 'ride', 'endRide',
+    'player.sitAt', 'player.stand', 'player.goUse',
+    'bots.spawn', 'bots.remove', 'bots.walkTo', 'bots.sit', 'bots.stand', 'bots.say', 'bots.emote', 'bots.setHelp'
+  ];
+
+  DL.Island = { layout: layout, PLACE_KEYS: PLACE_KEYS, HOST: HOST };
+})();
+
+</script>
 <script data-src="js/world.js">
 /* ─────────────────────────────────────────────────────────────────────────────
    도로랜드 가상의 섬 — 3D 세계 (js/world.js · 주인 A)
@@ -4309,13 +4460,8 @@ tr.is-editing > td { background: var(--mist); }
   };
 
   /* 배치(미터). 앞(포털·카메라) = -z, 오른쪽 = +x. 원문 모형 배치 [L2102]: 사파리 왼쪽, 하모니아 광장 가운데, 회전목마·관람차 그 옆 */
-  const L = {
-    spawn: [0, -36], portal: [-6.8, -36.5], portalFace: [0.94, -0.34],
-    plaza: [0, -1], plazaR: 20,
-    harm: [0, 5], fountain: [0, -10.5], tree: [-10, -17], sign: [7.8, -19.4],
-    wheel: [28, 26], carousel: [10, 32], tent: [-6, 30], coaster: [-27, 22],
-    safari: [-35, -9], safariRx: 10.5, safariRz: 12.5, balloon: [6.6, -30.5]
-  };
+  // 섬 자리 표 — 장소 카드(faults/places.json → DL.ISLAND)에서 만든다. 회사 섬과 합치면 이 숫자만 바뀐다 (js/island.js · 기획/21)
+  const L = DL.Island.layout(DL.ISLAND);
   const WHEEL = { R: 14, hubY: 18.2, z: 1.15, bulbR0: 2.35, bulbStep: 1.19 };
   const FOLLOW = { beta: 1.46, radius: 13.5, lift: 5.0, fov: 0.92 };     // 섬 카메라: 수평에 가깝게 → 관람차·노을이 보인다
   const WHEEL_FRONT = (() => { const x = -0.57, z = -0.82, l = Math.hypot(x, z); return [x / l, z / l]; })();

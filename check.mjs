@@ -14,6 +14,8 @@ const steps = [
   ['커리큘럼 키트 엔진', 'node', [join(P, 'tests/kits.test.js')]],
   ['고장 묶음 = JSON', 'node', [join(P, 'tools/pack-faults.mjs'), '--check']],
   ['장소 이름 = 회사 지도', 'node', [join(P, 'tools/check-places.mjs')]],
+  ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
+  ['섬 접속점 24가지 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
   ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],
   ['서버 (규칙 · 소켓 · 부하)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs')]],
   ['고장공방 (파이썬)', 'python3', ['-c', "import os,sys,unittest; os.chdir(sys.argv[1]); sys.path.insert(0,sys.argv[1]); r=unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.discover('tests')); sys.exit(0 if r.wasSuccessful() else 1)", join(R, '고장공방')]]
@@ -22,6 +24,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 오프라인 키트 판', 'node', [join(P, 'tests/e2e/kits.e2e.mjs')]]);
   steps.push(['크롬: 서버 + 셋', 'node', [join(P, 'tests/e2e/live.e2e.mjs')]]);
   steps.push(['크롬: 이어 하기', 'node', [join(P, 'tests/e2e/handoff.e2e.mjs')]]);
+  steps.push(['크롬: three.js GLB → Babylon (합치기 기술 확인)', 'node', [join(P, 'tests/e2e/glb-bridge.e2e.mjs')]]);
 }
 
 let failed = 0;
