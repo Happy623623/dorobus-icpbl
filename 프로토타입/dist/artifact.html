@@ -13169,54 +13169,55 @@ void main(void){
   function normView(v) { v = VIEW_ALIAS[v] || v; return VIEWS.some(function (x) { return x.id === v; }) ? v : 'ai'; }
   var opView = 'ai';
 
-  /* ── 미리 만들어 둔 AI 초안 (관람차 · 2단계 움직임 · 모터·PWM · ★2) ──
-     실제 생성은 파이썬 고장 생성기(AI+X 기말). 이 화면은 결과를 받는 자리를 보여 준다.
+  /* ── 미리 만들어 둔 AI 초안 (관람차 · 1단계 · L3 조도센서 · ★2) ──
+     실제 생성은 고장공방(파이썬, AI+X 기말): run.py --kit mood --star 2. 판정은 화면·서버와 같은 엔진(tools/judge.mjs).
      자동 검사 '한 사람만으로는 못 푼다' = 한쪽 담당이 자기 쪽만 다 고쳤을 때 가상 시험 4칸(코드 → 연결 → 부품 → 출력) 중
-     앞에서부터 몇 칸까지 초록이 되는가. 4칸 다 가면 혼자 풀리는 고장이라 ★2로 못 올린다. */
-  var EXAMPLE = { machine: 'wheel', stage: 2, star: 2 };
+     앞에서부터 몇 칸까지 초록이 되는가. 4칸 다 가면 혼자 풀리는 고장이라 ★2로 못 올린다.
+     아래 '회로만 3/4칸 · 코드만 3/4칸'은 judge.mjs 로 잰 값이다 (10/19). */
+  var EXAMPLE = { machine: 'wheel', stage: 1, star: 2 };
   var DRAFTS = [
     {
-      title: '관람차 바퀴가 웅 소리만 내고 안 돌아요',
-      cause: '바닷바람에 흔들려 헐거워진 모터 신호선을 다시 꽂다가, 한 칸 옆 핀에 잘못 연결된 곳이 있어요.',
-      circuit: '모터 신호선이 D8에 꽂혀 있어요. D8은 속도 조절(~ 표시)이 안 되는 핀이에요.',
-      code: 'pinMode(9, OUTPUT);\nanalogWrite(9, 30);',
-      codeNote: '속도 값 30이 너무 작아 모터가 힘을 못 받아요.',
-      answer: '선을 D9로 옮기고, 속도 값을 120~180 사이로 (예: 150)',
-      native: '신호선 근처를 오래 보면 초록, 30인 채로 시험하려 하면 노랑, 다 맞으면 흰색',
-      sim: '선 D9 + 속도 150이면 4칸 모두 통과',
-      solo: '회로만 고치면 2/4칸, 코드만 고치면 1/4칸',
+      title: '관람차 4번 줄 조명이 낮에만 켜져요',
+      cause: '곤돌라를 닦다가 선을 다시 꽂으면서 잘못 연결된 곳이 생겼어요.',
+      circuit: 'LED가 거꾸로 꽂혀 있어요(긴 다리가 오른쪽).',
+      code: '만약 [A0 빛 값] > 50 이라면\n  D5 LED 켜기\n아니면\n  D5 LED 끄기',
+      codeNote: '비교가 거꾸로라 밝을 때 켜지려고 해요.',
+      answer: 'LED를 바로 꽂고, 비교를 < 로 (빛 값이 50보다 작으면 켜기)',
+      native: 'LED 다리를 오래 보면 초록, 거꾸로인 채 시험하려 하면 노랑, 다 맞으면 흰색',
+      sim: 'LED 바로 + < 50이면 4칸 모두 통과 · 낮 꺼짐 · 해 질 녘 켜짐 · 밤 켜짐',
+      solo: '회로만 고치면 3/4칸, 코드만 고치면 3/4칸',
       level: '양쪽에 하나씩. 고른 난이도와 같음'
     },
     {
-      title: '관람차가 거꾸로, 너무 빨리 돌아요',
-      cause: '헐거워진 모터 선 두 가닥을 다시 꽂다가 서로 바뀌어 잘못 연결된 곳이 있어요.',
-      circuit: '모터 선 두 가닥(+, −)이 바뀌어 꽂혀 바퀴가 거꾸로 돌아요.',
-      code: 'pinMode(9, OUTPUT);\ndigitalWrite(9, HIGH);',
-      codeNote: '켜기만 해서 늘 가장 빠르게 돌아요.',
-      answer: '모터 선 두 가닥을 바꿔 꽂고, analogWrite(9, 140)처럼 속도를 정해요',
-      native: '모터 선 쪽을 보면 초록, HIGH 그대로 시험하면 노랑, 다 맞으면 흰색',
-      sim: '선 바꿔 꽂기 + analogWrite(9, 140)이면 4칸 모두 통과',
-      solo: '회로만 고치면 0/4칸, 코드만 고치면 2/4칸',
+      title: '관람차 5번 줄 조명이 밤에 깜빡여요',
+      cause: '바닷바람에 곤돌라 조명 선이 헐거워져 다시 꽂다가, 센서가 돌아갔어요.',
+      circuit: '조도센서가 LED 쪽을 보고 있어요. 켜지면 제 불빛을 보고 다시 꺼져요.',
+      code: '만약 [A0 빛 값] < 90 이라면\n  D5 LED 켜기\n아니면\n  D5 LED 끄기',
+      codeNote: '기준 90이 너무 커서 낮(빛 80)에도 켜져요.',
+      answer: '센서를 하늘 쪽으로 돌리고, 기준을 50으로',
+      native: '센서 쪽을 보면 초록, 기준 90인 채 시험하면 노랑, 다 맞으면 흰색',
+      sim: '센서 하늘 + 기준 50이면 4칸 모두 통과',
+      solo: '회로만 고치면 3/4칸, 코드만 고치면 3/4칸',
       level: '양쪽에 하나씩. 고른 난이도와 같음'
     },
     {
-      title: '관람차가 돌다가 자꾸 멈칫해요',
-      cause: '번개가 친 뒤 모터 GND 선이 헐거워진 곳이 있어요.',
-      causeFix: '바닷바람에 흔들려 모터 GND 선이 헐거워진 곳이 있어요.',
-      circuit: '모터 GND 선이 반쯤 빠져 닿았다 떨어졌다 해요.',
-      code: 'analogWrite(9, 150);\ndelay(2000);\nanalogWrite(9, 0);\ndelay(1000);',
-      codeNote: '멈춤을 시험하던 줄(셋째 줄)이 지워지지 않고 남아 있어요.',
-      answer: 'GND 선을 끝까지 꽂고, 셋째 줄의 0을 150으로 바꿔요',
-      native: 'GND 쪽을 보면 초록, 멈춤 줄이 남은 채 시험하면 노랑, 다 맞으면 흰색',
-      sim: 'GND 다시 꽂기 + 셋째 줄 150이면 4칸 모두 통과',
-      solo: '회로만 고치면 0/4칸, 코드만 고치면 1/4칸',
+      title: '관람차 11번 줄 조명이 해 질 녘엔 안 켜져요',
+      cause: '폭풍이 지나간 뒤 조명 선이 헐거워진 곳이 있어요.',
+      causeFix: '바닷바람에 흔들려 조명 선이 헐거워진 곳이 있어요.',
+      circuit: 'LED가 거꾸로 꽂혀 있어요.',
+      code: '만약 [A0 빛 값] < 20 이라면\n  D5 LED 켜기\n아니면\n  D5 LED 끄기',
+      codeNote: '기준 20이 너무 작아 해 질 녘(빛 30)엔 안 켜져요.',
+      answer: 'LED를 바로 꽂고, 기준을 50으로',
+      native: 'LED 쪽을 보면 초록, 기준 20인 채 시험하면 노랑, 다 맞으면 흰색',
+      sim: 'LED 바로 + 기준 50이면 4칸 모두 통과',
+      solo: '회로만 고치면 3/4칸, 코드만 고치면 3/4칸',
       level: '양쪽에 하나씩. 고른 난이도와 같음'
     }
   ];
   var FIELDS = ['title', 'cause', 'circuit', 'code', 'codeNote', 'answer', 'native'];
   var CHECK_NAMES = ['정답이 있다', '한 사람만으로는 못 푼다', '이야기 선 통과', '난이도 추정 ★2'];
 
-  var ai = { phase: 'idle', sel: { machine: 'wheel', stage: 2, star: 2 }, drafts: [], note: '', run: 0 };
+  var ai = { phase: 'idle', sel: { machine: 'wheel', stage: 1, star: 2 }, drafts: [], note: '', run: 0 };
 
   function newDraft(src, i) {
     var out = {};
@@ -13229,41 +13230,43 @@ void main(void){
   /* ── 내일 고장 · 고장 틀 · 보상 (이 화면 안에서만 바뀐다) ── */
   var tomorrow = [
     { id: 't1', title: '롤러코스터 5번 신호등', machine: 'coaster', stage: 1, star: 1, source: '틀에서 찍음', cause: '헐거워진 선' },
-    { id: 't2', title: '하모니아 둘째 음 (레 294Hz)', machine: 'harmonia', stage: 1, star: 3, source: '틀에서 찍음', cause: '잘못 연결된 곳' },
-    { id: 't3', title: '관람차 12번 줄 전구', machine: 'wheel', stage: 1, star: 2, source: '틀에서 찍음', cause: '바닷바람에 선 하나가 헐거워져 다시 꽂다가 잘못 연결된 곳' }
+    { id: 't2', title: '하모니아 2번째 소절', machine: 'harmonia', stage: 1, star: 3, source: '틀에서 찍음', cause: '잘못 연결된 곳' },
+    { id: 't3', title: '관람차 12번 줄 곤돌라 조명', machine: 'wheel', stage: 1, star: 2, source: '틀에서 찍음', cause: '바닷바람에 선 하나가 헐거워져 다시 꽂다가 잘못 연결된 곳' }
   ];
   var editing = null; // 수정 중인 내일 고장 id
   var tomorrowN = 3;
 
-  var PINS = ['D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
-  var NOTES = [['도', 262], ['레', 294], ['미', 330], ['파', 349], ['솔', 392], ['라', 440], ['시', 494]];
+  // 고장 틀 = 커리큘럼 키트 (고장공방 run.py --kit 과 같은 재료). 변형은 틀린 값 조합 × 선 자리
+  function combos(lists, fmt) {
+    var out = [[]];
+    lists.forEach(function (l) { var next = []; out.forEach(function (o) { l.forEach(function (v) { next.push(o.concat([v])); }); }); out = next; });
+    return out.map(fmt);
+  }
   var TEMPLATES = [
     { id: 'wheel-1', machine: 'wheel', stage: 1, star: 2, concept: CONCEPT.wheel[0],
-      circuit: 'LED가 거꾸로 꽂히고, 선이 코드와 다른 핀에 꽂힘', code: 'pinMode·digitalWrite의 핀 번호가 선과 다름',
-      cause: '바닷바람에 선 하나가 헐거워져 다시 꽂다가 잘못 연결된 곳',
-      vars: '선 핀 D2~D7 × 코드 핀 D2~D7 (서로 다르게)',
+      circuit: 'LED 거꾸로 · 센서가 LED 쪽을 봄 (둘 중 하나)', code: '비교가 거꾸로(>) · 기준 값이 너무 큼(90) · 너무 작음(20) (셋 중 하나)',
+      cause: '바닷바람에 선이 헐거워짐 · 다시 꽂다가 잘못 연결된 곳',
+      vars: '회로 2가지 × 블록 3가지 × LED 핀 D3·D5·D6',
       variants: function () {
-        var v = [];
-        PINS.forEach(function (a) { PINS.forEach(function (b) { if (a !== b) v.push({ chip: '선 ' + a + ' · 코드 ' + b, title: '관람차 전구 (선 ' + a + ', 코드 ' + b + ')' }); }); });
-        return v;
+        return combos([['LED 거꾸로', '센서가 LED를 봄'], ['비교 >', '기준 90', '기준 20'], ['D3', 'D5', 'D6']], function (c) {
+          return { chip: c.join(' · '), title: '관람차 곤돌라 조명 (' + c[0] + ', ' + c[1] + ')' };
+        });
       } },
     { id: 'coaster-1', machine: 'coaster', stage: 1, star: 1, concept: CONCEPT.coaster[0],
-      circuit: '선 하나가 빠짐 (GND, 5V, 신호선 중 하나)', code: '없음 (혼자 푸는 연습)',
-      cause: '헐거워진 선',
-      vars: '빠진 선 3가지 × 신호등 1~8번',
+      circuit: '적외선 센서가 하늘을 봄', code: '없음 (혼자 푸는 연습)',
+      cause: '바닷바람에 흔들려 센서가 돌아감',
+      vars: '센서 선 D2·D4 × 신호등 1~8번',
       variants: function () {
-        var v = [];
-        for (var n = 1; n <= 8; n++) ['GND', '5V', '신호선'].forEach(function (w) { v.push({ chip: n + '번 신호등 · ' + w, title: '롤러코스터 ' + n + '번 신호등 (' + w + ')' }); });
-        return v;
+        return combos([['D2', 'D4'], [1, 2, 3, 4, 5, 6, 7, 8]], function (c) { return { chip: c[1] + '번 신호등 · ' + c[0], title: '롤러코스터 ' + c[1] + '번 신호등' }; });
       } },
     { id: 'harmonia-1', machine: 'harmonia', stage: 1, star: 3, concept: CONCEPT.harmonia[0],
-      circuit: '부저가 거꾸로 꽂힘', code: 'digitalWrite로 소리를 내려 함, tone(핀, 주파수)로 바꿔야 함',
+      circuit: 'Trig·Echo 선이 바뀜 · 부저 거꾸로', code: '만약 블록의 구간 순서·값 (20·10 · 10·30 · 20·30)',
       cause: '잘못 연결된 곳',
-      vars: '핀 D2~D7 × 음 7개 (도 262Hz ~ 시 494Hz)',
+      vars: '회로 2가지 × 구간 3가지 × 부저 핀 D3·D5·D6',
       variants: function () {
-        var v = [];
-        PINS.forEach(function (p) { NOTES.forEach(function (nt) { v.push({ chip: p + ' · ' + nt[0] + ' ' + nt[1] + 'Hz', title: '하모니아 ' + nt[0] + ' 음 (' + p + ', ' + nt[1] + 'Hz)' }); }); });
-        return v;
+        return combos([['Trig·Echo 바뀜', '부저 거꾸로'], ['20·10', '10·30', '20·30'], ['D3', 'D5', 'D6']], function (c) {
+          return { chip: c.join(' · '), title: '하모니아 소절 (' + c[0] + ', 구간 ' + c[1] + ')' };
+        });
       } }
   ];
   var tplSel = { machine: 'wheel', stage: 1 };
