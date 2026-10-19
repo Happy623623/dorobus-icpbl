@@ -1,0 +1,26 @@
+{
+  "source": "자료/DLS-커리큘럼-맵-2026-10-19.md (회사 커리큘럼 맵, 레벨마다 12주)",
+  "levels": [
+    { "level": 1, "track": "SPARK", "project": "AI K-POP 프로듀싱 작전", "kit": "초음파 피아노",
+      "concepts": [ { "id": "ultrasonic", "name": "초음파 센서" }, { "id": "ai-music", "name": "생성형 AI 작곡" }, { "id": "video-edit", "name": "영상 편집" } ] },
+    { "level": 2, "track": "SPARK", "project": "메타버스 월드 아키텍처", "kit": null,
+      "concepts": [ { "id": "space-design", "name": "3D 공간 설계" }, { "id": "physics-interaction", "name": "물리 인터랙션" }, { "id": "world-deploy", "name": "월드 배포" } ] },
+    { "level": 3, "track": "SPARK", "project": "지구 지킴이 비밀경찰", "kit": "스마트 무드등",
+      "concepts": [ { "id": "light-sensor", "name": "조도센서 회로" }, { "id": "visual-design", "name": "시각 디자인" }, { "id": "storytelling", "name": "스토리텔링" } ] },
+    { "level": 4, "track": "SPARK", "project": "도로랜드 AI 로봇 연구소", "kit": "워킹로봇",
+      "concepts": [ { "id": "linkage", "name": "링크 기구학" }, { "id": "ai-research", "name": "AI 리서치" }, { "id": "proposal", "name": "제안서 설계" } ] },
+    { "level": 5, "track": "AWAKE", "project": "도로랜드 스피드 팩토리", "kit": "IR 자동차",
+      "concepts": [ { "id": "supervised-ml", "name": "머신러닝 지도학습" }, { "id": "ir-sensor", "name": "적외선 센서 · 조건문" } ] },
+    { "level": 6, "track": "AWAKE", "project": "도로랜드 테크 스타트업", "kit": null,
+      "concepts": [ { "id": "prompt-eng", "name": "프롬프트 엔지니어링" }, { "id": "version-control", "name": "버전 관리" }, { "id": "ci-cd", "name": "CI/CD 배포" } ] },
+    { "level": 7, "track": "AWAKE", "project": "공공데이터로 만드는 도로랜드", "kit": "LCD 교구",
+      "concepts": [ { "id": "api-json", "name": "API · JSON 구조" }, { "id": "web-basics", "name": "HTML/CSS/JS" }, { "id": "web-deploy", "name": "웹 배포" } ] },
+    { "level": 8, "track": "AWAKE", "project": "3D 그래픽스 스튜디오 디렉터", "kit": null,
+      "concepts": [ { "id": "3d-modeling", "name": "3D 모델링" }, { "id": "lighting", "name": "조명 공학" }, { "id": "keyframe", "name": "키프레임 애니메이션" } ] }
+  ],
+  "extra": [
+    { "id": "arduino-digital", "name": "디지털 출력 (공작소)", "level": null },
+    { "id": "arduino-gnd", "name": "회로 닫기 (공작소)", "level": null },
+    { "id": "arduino-tone", "name": "tone() · 주파수 (공작소)", "level": null }
+  ]
+}

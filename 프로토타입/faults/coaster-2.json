@@ -1,0 +1,61 @@
+{
+  "order": 2,
+  "id": "coaster-2",
+  "kit": "ir",
+  "machine": "coaster",
+  "machineName": "롤러코스터",
+  "title": "롤러코스터 2번 신호등",
+  "star": 1,
+  "signal": 2,
+  "practice": true,
+  "level": 5,
+  "conceptId": "ir-sensor",
+  "concept": "적외선 센서 · 조건문",
+  "concepts": [
+    "적외선 센서"
+  ],
+  "card": {
+    "title": "적외선 센서",
+    "kitName": "IR 자동차 (L5)",
+    "lines": [
+      "보이지 않는 빛을 쏘고, 앞에 물건이 있으면 튕겨 온 빛을 받아요.",
+      "그래서 레일을 보고 있어야 열차가 지나가는 걸 알아요."
+    ]
+  },
+  "cause": "레일 옆 신호등 센서가 바닷바람에 흔들려 돌아갔어요.",
+  "light": "#5FD38A",
+  "lightDeep": "#2E9E5B",
+  "initial": {
+    "irAim": "sky",
+    "irPin": "D2",
+    "readPin": "D2",
+    "thenColor": "red"
+  },
+  "options": {
+    "irAim": [
+      "rail",
+      "sky"
+    ],
+    "irPin": [
+      "D2",
+      "D4"
+    ],
+    "readPin": [
+      "D2",
+      "D4"
+    ],
+    "thenColor": [
+      "red",
+      "green"
+    ]
+  },
+  "solutions": [
+    {
+      "id": "aim",
+      "label": "센서를 레일 쪽으로",
+      "set": {
+        "irAim": "rail"
+      }
+    }
+  ]
+}

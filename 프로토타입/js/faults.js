@@ -1,4 +1,4 @@
-/* faults.js — 함께 고치기 고장 정의 3개 + 판정 (주인: B)
+/* faults.js — 아두이노 공작소 고장의 판정 엔진 (주인: B). 정의는 faults/*.json (kit 'arduino')
    SPEC 7-3. 순수 함수만 둔다: 브라우저에선 window.DL.FAULTS, node에선 globalThis.DL.FAULTS.
 
    판 상태(state) 한 벌의 모양 — 회로 담당이 만지는 값 / 코드 담당이 만지는 값
@@ -228,61 +228,11 @@
     return { role: role, passes: passes, bestCells: best, states: count };
   }
 
-  /* ───────────── 고장 3개 (17 5절 + SPEC 7-3) ───────────── */
-
-  var defs = [
-    {
-      id: 'wheel-3-10', machine: 'wheel', machineName: '관람차',
-      title: '관람차 3번 줄 마지막 전구', star: 2, line: 3, bulb: 10,
-      cause: '바닷바람에 선 하나가 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.',
-      concepts: ['디지털 출력', '핀 번호 맞추기', 'LED 방향'],
-      part: 'led', light: '#FFC24B', lightDeep: '#E39B12', lens: '#FFE7A8',
-      file: 'wheel_line3.ino', comment: '관람차 3번 줄 · 마지막 전구',
-      // SPEC 7-3 (10/19 갱신): 선 D3 · LED 거꾸로 / 코드 pinMode(3, OUTPUT) · digitalWrite(5, HIGH)
-      // 한 사람만으론 못 푼다: 코드 핀은 코드 담당만, LED는 회로 담당만 고친다. 3으로 맞추면 선 그대로, 5로 맞추면 선을 D5로.
-      initial: { wirePin: 'D3', gndWire: 'GND', partFlip: true, resistor: 220,
-        modePin: 3, mode: 'OUTPUT', cmd: 'digitalWrite', writePin: 5, level: 'HIGH', freq: 440 },
-      options: { wirePin: PIN_OPTS, partFlip: [false, true], resistor: RES_OPTS,
-        modePin: NUM_OPTS, writePin: NUM_OPTS, level: ['HIGH', 'LOW'] },
-      solutions: [
-        { id: 'code-3', label: '코드 둘 다 3 + 선 D3', set: { writePin: 3, partFlip: false } },
-        { id: 'code-5', label: '코드 둘 다 5 + 선 D5', set: { modePin: 5, wirePin: 'D5', partFlip: false } }
-      ]
-    },
-    {
-      id: 'coaster-2', machine: 'coaster', machineName: '롤러코스터',
-      title: '롤러코스터 2번 신호등', star: 1, signal: 2,
-      cause: '레일 옆 신호등 선 하나가 바닷바람에 흔들려 헐거워졌어요.',
-      concepts: ['회로 닫기(GND)'],
-      part: 'led', light: '#5FD38A', lightDeep: '#2E9E5B', lens: '#C9F2D6',
-      file: 'coaster_signal2.ino', comment: '롤러코스터 2번 신호등',
-      practice: true,   // ★1 연습 고장: 회로 담당 혼자 풀 수 있다. 짝은 응원만.
-      initial: { wirePin: 'D4', gndWire: null, partFlip: false, resistor: 220,
-        modePin: 4, mode: 'OUTPUT', cmd: 'digitalWrite', writePin: 4, level: 'HIGH', freq: 440 },
-      options: { wirePin: PIN_OPTS, gndWire: [null, 'GND'], partFlip: [false, true], resistor: RES_OPTS,
-        modePin: NUM_OPTS, writePin: NUM_OPTS, level: ['HIGH', 'LOW'] },
-      solutions: [
-        { id: 'plug-gnd', label: '빠진 검정 선을 GND에', set: { gndWire: 'GND' } }
-      ]
-    },
-    {
-      id: 'harmonia-1', machine: 'harmonia', machineName: '하모니아',
-      title: '하모니아 첫 음', star: 3,
-      cause: '부저를 다시 끼우다가 잘못 연결된 곳이 생겼어요.',
-      concepts: ['tone()', '주파수', '부저 방향'],
-      part: 'buzzer', light: '#5FD0FF',
-      file: 'harmonia_first_note.ino', comment: '하모니아 첫 음',
-      score: { note: '도', hz: 262 },
-      // 회로: 부저 거꾸로 / 코드: digitalWrite로는 떨리지 않는다 → tone(6, 262) (명령 + 주파수)
-      initial: { wirePin: 'D6', gndWire: 'GND', partFlip: true, resistor: 100,
-        modePin: 6, mode: 'OUTPUT', cmd: 'digitalWrite', writePin: 6, level: 'HIGH', freq: 440 },
-      options: { wirePin: PIN_OPTS, partFlip: [false, true], resistor: RES_OPTS,
-        modePin: NUM_OPTS, cmd: ['digitalWrite', 'tone'], writePin: NUM_OPTS, level: ['HIGH', 'LOW'], freq: FREQ_OPTS },
-      solutions: [
-        { id: 'tone-262', label: 'tone(6, 262) + 부저 바로', set: { partFlip: false, cmd: 'tone', freq: 262 } }
-      ]
-    }
-  ];
+  /* ───────────── 고장 정의 = faults/*.json (kit: 'arduino') ─────────────
+     10/19 기획/20: 정의를 코드 밖 JSON 으로 뺐다. tools/pack-faults.mjs 가 js/faults-data.js(DL.FAULT_DATA)로 묶는다.
+     옛 세 고장(SPEC 7-3)은 id 끝에 '-ino' 를 붙여 '공작소 도전'으로 남겼다. 같은 id 의 기본 고장은 커리큘럼 키트(kits.js). */
+  var defs = (DL.FAULT_DATA || []).filter(function (d) { return (d.kit || 'arduino') === 'arduino'; })
+    .map(function (d) { return JSON.parse(JSON.stringify(d)); });
 
   function build(def) {
     var f = def;
@@ -303,7 +253,7 @@
     return f;
   }
 
-  var FAULTS = {};
+  var FAULTS = DL.FAULTS || {};
   defs.forEach(function (d) { FAULTS[d.id] = build(d); });
 
   // 고장 id만 열거되게, 도움 값은 숨겨 붙인다

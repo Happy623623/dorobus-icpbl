@@ -1,0 +1,88 @@
+{
+  "order": 1,
+  "id": "wheel-3-10",
+  "kit": "mood",
+  "machine": "wheel",
+  "machineName": "관람차",
+  "title": "관람차 3번 줄 곤돌라 조명",
+  "star": 2,
+  "line": 3,
+  "bulb": 10,
+  "level": 3,
+  "conceptId": "light-sensor",
+  "concept": "조도센서 회로",
+  "concepts": [
+    "조도센서",
+    "만약 ~라면",
+    "LED 방향"
+  ],
+  "card": {
+    "title": "조도센서",
+    "kitName": "스마트 무드등 (L3)",
+    "lines": [
+      "빛이 많으면 값이 커지고, 어두우면 작아져요 (0~100).",
+      "그래서 '빛 값이 기준보다 작으면 켜기'가 어두워지면 켜지는 무드등이에요."
+    ]
+  },
+  "cause": "바닷바람에 곤돌라 조명 선이 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+  "light": "#FFC24B",
+  "lightDeep": "#E39B12",
+  "initial": {
+    "sensePin": "A0",
+    "ledPin": "D5",
+    "ledFlip": true,
+    "sensorFace": "sky",
+    "readPin": "A0",
+    "op": ">",
+    "limit": 90,
+    "outPin": "D5"
+  },
+  "options": {
+    "sensePin": [
+      "A0",
+      "A1"
+    ],
+    "ledPin": [
+      "D3",
+      "D5",
+      "D6"
+    ],
+    "ledFlip": [
+      false,
+      true
+    ],
+    "sensorFace": [
+      "sky",
+      "led"
+    ],
+    "readPin": [
+      "A0",
+      "A1"
+    ],
+    "op": [
+      "<",
+      ">"
+    ],
+    "limit": [
+      20,
+      50,
+      90
+    ],
+    "outPin": [
+      "D3",
+      "D5",
+      "D6"
+    ]
+  },
+  "solutions": [
+    {
+      "id": "fix",
+      "label": "조건 < 50 + LED 바로",
+      "set": {
+        "op": "<",
+        "limit": 50,
+        "ledFlip": false
+      }
+    }
+  ]
+}

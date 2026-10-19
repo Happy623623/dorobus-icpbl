@@ -1,9 +1,12 @@
-// node 프로토타입/tests/faults.test.js — 고장 3개 판정 시험: 정답이 통과하고, ★2·★3은 한 사람만으로는 못 푸는지
+// node 프로토타입/tests/faults.test.js — 모든 고장(공작소 아두이노 3 + 커리큘럼 키트) 판정 시험: 정답이 통과하고, ★2·★3은 한 사람만으로는 못 푸는지.
+// 공작소 세 고장의 세부 시험은 옛 SPEC 7-3 그대로(id 끝 '-ino'). 키트 세부는 tests/kits.test.js
 'use strict';
 const path = require('path');
 const assert = require('assert');
 const REPO = path.join(__dirname, '..', '..');
+require(path.join(REPO, '프로토타입/js/faults-data.js'));
 require(path.join(REPO, '프로토타입/js/faults.js'));
+require(path.join(REPO, '프로토타입/js/kits.js'));
 const F = globalThis.DL.FAULTS;
 
 let pass = 0, fail = 0;
@@ -15,7 +18,8 @@ const all4 = (c) => c.every(Boolean);
 const set = (f, patch) => Object.assign(f.fresh(), patch);
 
 console.log('고장 목록:', Object.keys(F).join(', '));
-t('고장 id 3개만 열거된다', () => assert.deepStrictEqual(Object.keys(F), ['wheel-3-10', 'coaster-2', 'harmonia-1']));
+t('고장 id 6개만 열거된다 (도움 값은 숨김)', () => assert.deepStrictEqual(Object.keys(F).sort(), ['coaster-2', 'coaster-2-ino', 'harmonia-1', 'harmonia-1-ino', 'wheel-3-10', 'wheel-3-10-ino']));
+t('오늘의 고장 세 자리(wheel-3-10 · coaster-2 · harmonia-1)는 커리큘럼 키트다', () => ['wheel-3-10', 'coaster-2', 'harmonia-1'].forEach(id => assert.notStrictEqual(F[id].kit, 'arduino', id)));
 
 for (const id of Object.keys(F)) {
   const f = F[id];
@@ -48,8 +52,8 @@ for (const id of Object.keys(F)) {
   });
 }
 
-console.log('\n[wheel-3-10 세부] 처음: 선 D3 · LED 거꾸로 · pinMode(3, OUTPUT) · digitalWrite(5, HIGH)');
-const W = F['wheel-3-10'];
+console.log('\n[wheel-3-10-ino 세부] 처음: 선 D3 · LED 거꾸로 · pinMode(3, OUTPUT) · digitalWrite(5, HIGH)');
+const W = F['wheel-3-10-ino'];
 t('처음 값이 SPEC 7-3과 같다', () => {
   const s = W.fresh();
   assert.deepStrictEqual([s.wirePin, s.partFlip, s.resistor, s.modePin, s.mode, s.writePin, s.level], ['D3', true, 220, 3, 'OUTPUT', 5, 'HIGH']);
@@ -112,13 +116,13 @@ t('LED 거꾸로(코드 3): LED 앞까지 5V, 뒤 0V — 전기가 막힘', () =
   assert.strictEqual(W.measure(s, 'leg:p2').v, 0);
   assert.ok(W.measure(s, 'leg:p1').label.includes('짧은 다리'));
 });
-const C = F['coaster-2'];
+const C = F['coaster-2-ino'];
 t('롤러코스터: 검정 선 빠짐 → LED 짧은 다리 = 어디에도 안 이어짐(null)', () => {
   assert.strictEqual(C.measure(C.fresh(), 'leg:p2').v, null);
   assert.strictEqual(C.measure(C.fresh(), 'leg:p1').v, 5);
   assert.strictEqual(C.measure(C.solve(0), 'leg:p1').v, 2.1);
 });
-const H = F['harmonia-1'];
+const H = F['harmonia-1-ino'];
 t('하모니아: digitalWrite → D6 5V (떨림 없음), tone → ≈2.5V 떨림', () => {
   const a = H.measure(H.fresh(), 'pin:D6');
   assert.strictEqual(a.v, 5); assert.strictEqual(a.wave, false);
@@ -126,7 +130,7 @@ t('하모니아: digitalWrite → D6 5V (떨림 없음), tone → ≈2.5V 떨림
   assert.strictEqual(b.v, 2.5); assert.strictEqual(b.wave, true);
 });
 
-console.log('\n[harmonia-1 세부]');
+console.log('\n[harmonia-1-ino 세부]');
 t('tone만 (440Hz), 부저 바로 → 출력에서 멈춤: "라 소리가 났어요"', () => {
   const s = set(H, { cmd: 'tone', partFlip: false });
   const r = H.run(s);
@@ -137,7 +141,7 @@ t('부저만 바로 (digitalWrite) → 코드에서 멈춤 (need-tone)', () => a
 t('tone 262, 부저 거꾸로 → 부품에서 멈춤', () => assert.strictEqual(H.run(set(H, { cmd: 'tone', freq: 262 })).stopCell, 'parts'));
 t('통과하면 freq=262 를 돌려준다', () => assert.strictEqual(H.run(H.solve(0)).freq, 262));
 
-console.log('\n[coaster-2 세부]');
+console.log('\n[coaster-2-ino 세부]');
 t('처음: 연결에서 멈춤 (gnd-off)', () => { const r = C.run(C.fresh()); assert.strictEqual(r.stopCell, 'link'); assert.strictEqual(r.why, 'gnd-off'); });
 t('issues: 처음 상태에선 회로 쪽 하나뿐', () => assert.deepStrictEqual(C.issues(C.fresh()).map(i => i.side), ['circuit']));
 t('wheel issues: 코드(핀 어긋남) + 둘 중 하나(선 핀) + 회로(LED)', () =>

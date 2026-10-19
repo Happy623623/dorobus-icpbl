@@ -1,0 +1,95 @@
+{
+  "order": 21,
+  "id": "wheel-3-10-ino",
+  "kit": "arduino",
+  "board": "공작소 도전",
+  "machine": "wheel",
+  "machineName": "관람차",
+  "title": "관람차 3번 줄 마지막 전구 (공작소)",
+  "star": 2,
+  "line": 3,
+  "bulb": 10,
+  "conceptId": "arduino-digital",
+  "cause": "바닷바람에 선 하나가 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+  "concepts": [
+    "디지털 출력",
+    "핀 번호 맞추기",
+    "LED 방향"
+  ],
+  "part": "led",
+  "light": "#FFC24B",
+  "lightDeep": "#E39B12",
+  "lens": "#FFE7A8",
+  "file": "wheel_line3.ino",
+  "comment": "관람차 3번 줄 · 마지막 전구",
+  "initial": {
+    "wirePin": "D3",
+    "gndWire": "GND",
+    "partFlip": true,
+    "resistor": 220,
+    "modePin": 3,
+    "mode": "OUTPUT",
+    "cmd": "digitalWrite",
+    "writePin": 5,
+    "level": "HIGH",
+    "freq": 440
+  },
+  "options": {
+    "wirePin": [
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7"
+    ],
+    "partFlip": [
+      false,
+      true
+    ],
+    "resistor": [
+      100,
+      220,
+      10000
+    ],
+    "modePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "writePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "level": [
+      "HIGH",
+      "LOW"
+    ]
+  },
+  "solutions": [
+    {
+      "id": "code-3",
+      "label": "코드 둘 다 3 + 선 D3",
+      "set": {
+        "writePin": 3,
+        "partFlip": false
+      }
+    },
+    {
+      "id": "code-5",
+      "label": "코드 둘 다 5 + 선 D5",
+      "set": {
+        "modePin": 5,
+        "wirePin": "D5",
+        "partFlip": false
+      }
+    }
+  ]
+}

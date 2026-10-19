@@ -1,0 +1,87 @@
+{
+  "order": 22,
+  "id": "coaster-2-ino",
+  "kit": "arduino",
+  "board": "공작소 도전",
+  "machine": "coaster",
+  "machineName": "롤러코스터",
+  "title": "롤러코스터 2번 신호등 (공작소)",
+  "star": 1,
+  "signal": 2,
+  "conceptId": "arduino-gnd",
+  "cause": "레일 옆 신호등 선 하나가 바닷바람에 흔들려 헐거워졌어요.",
+  "concepts": [
+    "회로 닫기(GND)"
+  ],
+  "part": "led",
+  "light": "#5FD38A",
+  "lightDeep": "#2E9E5B",
+  "lens": "#C9F2D6",
+  "file": "coaster_signal2.ino",
+  "comment": "롤러코스터 2번 신호등",
+  "practice": true,
+  "initial": {
+    "wirePin": "D4",
+    "gndWire": null,
+    "partFlip": false,
+    "resistor": 220,
+    "modePin": 4,
+    "mode": "OUTPUT",
+    "cmd": "digitalWrite",
+    "writePin": 4,
+    "level": "HIGH",
+    "freq": 440
+  },
+  "options": {
+    "wirePin": [
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7"
+    ],
+    "gndWire": [
+      null,
+      "GND"
+    ],
+    "partFlip": [
+      false,
+      true
+    ],
+    "resistor": [
+      100,
+      220,
+      10000
+    ],
+    "modePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "writePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "level": [
+      "HIGH",
+      "LOW"
+    ]
+  },
+  "solutions": [
+    {
+      "id": "plug-gnd",
+      "label": "빠진 검정 선을 GND에",
+      "set": {
+        "gndWire": "GND"
+      }
+    }
+  ]
+}
