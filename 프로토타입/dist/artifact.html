@@ -1270,6 +1270,186 @@ body.is-repair .demo-pill{width:40px;padding:0;justify-content:center;font-size:
   .rp, .rp *, .rp *::before, .rp *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
+/* ═════════ 커리큘럼 키트 판 (kitboard.js, 기획/20 1단계) ═════════
+   블록은 엔트리처럼 갈래마다 색이 다르다: 시작 · 흐름 · 하드웨어. 색은 갈래를 알려 주는 정보라 강조색 규칙의 예외.
+   대담함은 여전히 '불이 켜지는 순간' 하나 — 시험 상황 카드는 조용하게. */
+.rp-title .kb-lv {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 10px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--lv-line, #CFE0FF);
+  background: var(--lv-bg, #E8F1FF);
+  font-family: var(--font-ui, sans-serif); font-size: 12px; font-weight: 500;
+  color: var(--dorobus-deep, #3F6FD8);
+  letter-spacing: -.01em;
+  cursor: pointer;
+  align-self: center;
+}
+.rp-title .kb-lv b { font-weight: 700; }
+.rp-title .kb-lv:hover { background: #DCE9FF; }
+.kb-lv-tag { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: var(--r-pill, 999px); background: #FFF1C9; color: #8A5A00; }
+.kb-lv-tag.is-review { background: #E3F4E8; color: #2E7F45; }
+
+/* 블록 */
+.kb-codecard { flex: 1 1 auto; }
+.kb-blocks {
+  padding: 8px 10px 8px;
+  min-height: 0; overflow-y: auto; scrollbar-width: thin;
+  font-size: 13px; font-weight: 500; letter-spacing: -.01em;
+  background: #F7F9FC;
+}
+.kb-blk {
+  --kb: #7E6BD6; --kb-deep: #5F4DB8;
+  position: relative;
+  margin: 2px 0;
+  border-radius: 8px;
+  background: var(--kb);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 var(--kb-deep);
+  width: max-content; max-width: 100%;
+}
+.kb-start { --kb: #3FA66B; --kb-deep: #2C8352; border-radius: 16px 16px 8px 8px; }
+.kb-flow { --kb: #E39B3A; --kb-deep: #BF7A1F; width: auto; }
+.kb-hw { --kb: #7E6BD6; --kb-deep: #5F4DB8; }
+.kb-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-height: 29px; padding: 3px 10px; }
+.kb-mouth {
+  margin: 0 0 0 14px;
+  padding: 2px 8px 2px 6px;
+  background: #F7F9FC;
+  border-radius: 0 6px 6px 0;
+  min-height: 18px;
+}
+.kb-blk > .kb-mouth:last-child, .kb-else:last-child > .kb-mouth { margin-bottom: 8px; }
+.kb-else > .kb-row { min-height: 26px; padding-top: 1px; padding-bottom: 1px; }
+.kb-w { white-space: nowrap; }
+.kb-slot {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 25px; padding: 0 9px 0 3px;
+  border-radius: var(--r-pill, 999px);
+  background: rgba(255, 255, 255, .22);
+  white-space: nowrap;
+}
+.kb-slot:not(:has(.rp-chip, .kb-val)) { padding-left: 9px; }
+.kb-val, .kb-note-w {
+  display: inline-flex; align-items: center;
+  height: 23px; padding: 0 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .92);
+  color: var(--ink, #1C2440);
+  font-weight: 700;
+}
+.kb-note-w { font-family: var(--font-display, "Do Hyeon", sans-serif); font-weight: 400; font-size: 15px; color: #0E5A72; }
+.kb-blk .rp-chip { background: #fff; border-color: rgba(255, 255, 255, .95); color: var(--ink, #1C2440); font-family: var(--font-code, monospace); font-weight: 500; }
+.rp-code.is-mine .kb-blk .rp-chip:hover { background: #FFF8E1; border-style: solid; }
+.rp-code.is-theirs .kb-blk .rp-chip { border-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .85); }
+
+/* 시험 상황: 한 줄 알약 — 목표를 늘 보이고, 가상 시험 때 상황마다 맞음/틀림 */
+.kb-scen {
+  flex: none;
+  margin-top: 8px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 6px 8px;
+  background: var(--paper, #fff);
+  border: 1px solid #D3DBE8;
+  border-radius: 12px;
+}
+.kb-scen-title { flex: none; font-size: 12px; font-weight: 700; color: var(--ink-2, #4A5372); }
+.kb-scen-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.kb-scen-item {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 26px; padding: 0 9px;
+  border: 1px solid var(--line, #DCE3F0);
+  border-radius: var(--r-pill, 999px);
+  background: var(--mist, #F2F5FB);
+  font-size: 12px; letter-spacing: -.01em; white-space: nowrap;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.kb-scen-name { color: var(--ink-2, #4A5372); }
+.kb-scen-want { font-weight: 700; color: var(--ink, #1C2440); }
+.kb-scen-got { display: none; font-weight: 700; color: #A6551A; }
+.kb-scen-mark { display: none; color: #2E7F45; line-height: 0; }
+.kb-scen-item.is-run { box-shadow: 0 0 0 2px var(--wait, #F2C230); }
+.kb-scen-item.is-ok { border-color: var(--leaf, #4FB46B); background: #EDF8F0; }
+.kb-scen-item.is-ok .kb-scen-mark { display: inline-flex; }
+.kb-scen-item.is-bad { border-color: #E7A33E; background: #FFF6E5; }
+.kb-scen-item.is-bad .kb-scen-want { color: var(--ink-3, #8A93AB); font-weight: 500; text-decoration: line-through; }
+.kb-scen-item.is-bad .kb-scen-got { display: inline; }
+
+/* 키트 회로판 */
+.kb-fixed { pointer-events: none; }
+.kb-fixed .rp-wire-body { stroke-width: 4; }
+.kb-res { pointer-events: none; }
+.kb-aim { transform-box: view-box; transition: transform .45s cubic-bezier(.5, 0, .2, 1); }
+.kb-beam { fill: none; stroke: rgba(91, 141, 239, .6); stroke-width: 1.6; stroke-dasharray: 3 4; stroke-linecap: round; }
+.kb-beam-ir { stroke: rgba(216, 66, 58, .5); }
+.kb-leak { fill: none; stroke: var(--light); stroke-width: 2.2; stroke-dasharray: 4 5; opacity: 0; transition: opacity .2s; }
+.kb-leak.is-on { opacity: .95; }
+.rp-circuit.is-mine .kb-sensor { cursor: pointer; }
+.rp-circuit.is-mine .kb-sensor:hover .kb-aim, .rp-circuit.is-mine .kb-sonar:hover { filter: brightness(1.05) drop-shadow(0 0 4px rgba(91, 141, 239, .55)); }
+.kb-under { font-size: 9.5px; }
+.kb-silk { font-family: var(--font-code, monospace); font-size: 9px; font-weight: 500; fill: #fff; }
+.kb-legname { font-family: var(--font-code, monospace); font-size: 7.5px; fill: var(--ink-3, #8A93AB); }
+.kb-now-bg { fill: rgba(255, 255, 255, .94); stroke: var(--line, #DCE3F0); }
+.kb-now-t { font-family: var(--font-ui, sans-serif); font-size: 12px; font-weight: 700; fill: var(--ink, #1C2440); letter-spacing: -.01em; }
+.kb-sun { fill: #FFC24B; stroke: #E39B12; stroke-width: 1; }
+.kb-ray { fill: none; stroke: #E39B12; stroke-width: 1.6; stroke-linecap: round; }
+.kb-moon { fill: #9DB2EE; stroke: #6F86C9; stroke-width: 1; }
+.kb-hand { fill: #F3C9A8; stroke: #C48A62; stroke-width: 1; }
+.kb-car { fill: var(--dorobus, #5B8DEF); }
+.kb-handmark { opacity: 0; transition: opacity .2s; }
+.kb-handmark.is-on { opacity: 1; }
+.kb-handmark path { fill: #F3C9A8; stroke: #C48A62; stroke-width: 1; }
+.kb-hand-t { font-family: var(--font-code, monospace); font-size: 11px; fill: var(--ink-2, #4A5372); }
+.kb-note { opacity: 0; transition: opacity .2s; }
+.kb-note.is-on { opacity: 1; }
+.kb-note-bg { fill: var(--staff, #5FD0FF); }
+.kb-note-t { font-family: var(--font-display, "Do Hyeon", sans-serif); font-size: 16px; fill: #0E3A4A; }
+.kb-lamp { fill: #3A3F4D; transition: fill .2s; }
+.rp.kb-red .kb-lamp-red { fill: #E5534B; filter: url(#rpGlow); }
+.rp.kb-green .kb-lamp-green { fill: #4FC27A; filter: url(#rpGlow); }
+.rp.is-passed[data-kit="ir"] .kb-lamp-green { fill: #4FC27A; filter: url(#rpGlow); }
+.kb-train { transform: translateX(560px); transition: transform .5s ease-out; }
+.kb-train.is-in { transform: translateX(432px); }
+.rp.kb-flicker .rp-led-lens { animation: kbFlick .3s steps(2, jump-none) infinite; }
+@keyframes kbFlick { 0% { fill: var(--light); } 100% { fill: color-mix(in srgb, var(--light) 34%, #EEF1F6); } }
+
+/* 개념 카드 (처음 아이 길) */
+.kb-card {
+  position: absolute; z-index: 14;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(420px, 88%);
+  display: grid; gap: 10px;
+  padding: 18px 20px 18px;
+  background: var(--paper, #fff);
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(64, 68, 82, .1), 0 18px 40px rgba(28, 36, 64, .22);
+  animation: kbCardIn .24s ease-out;
+}
+@keyframes kbCardIn { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } }
+.kb-card-head { display: flex; flex-direction: column; gap: 2px; }
+.kb-card-head small { font-size: 12px; color: var(--ink-2, #4A5372); }
+.kb-card-head b { font-family: var(--font-display, "Do Hyeon", sans-serif); font-weight: 400; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; }
+.kb-card-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.kb-card-lines li { position: relative; padding-left: 14px; font-size: 14px; line-height: 1.55; letter-spacing: -.01em; }
+.kb-card-lines li::before { content: ''; position: absolute; left: 2px; top: .65em; width: 5px; height: 5px; border-radius: 50%; background: var(--native, #2AA7A0); }
+.kb-card-foot { margin: 0; font-size: 12px; color: var(--ink-3, #8A93AB); }
+.kb-card-foot:empty { display: none; }
+.kb-card-ok {
+  justify-self: start;
+  height: 40px; padding: 0 16px;
+  border: 0; border-radius: 10px;
+  background: var(--dorobus-deep, #3F6FD8); color: #fff;
+  font: inherit; font-size: 14px; font-weight: 700;
+  cursor: pointer;
+}
+.kb-card-ok:hover { background: #3462C8; }
+.kb-card-ok:focus-visible, .kb-lv:focus-visible { outline: 2px solid var(--dorobus-deep, #3F6FD8); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .kb-card { animation: none; }
+  .kb-aim, .kb-train { transition: none; }
+  .rp.kb-flicker .rp-led-lens { animation: none; fill: var(--light); }
+}
+
 </style>
 <style data-src="css/pages.css">
 /* pages.css — 멘토님 질문별 답 · 운영자 화면(고장 공방)   주인: D
@@ -1919,7 +2099,8 @@ tr.is-editing > td { background: var(--mist); }
       screen: 'title',
       day: 1, dateLabel: '10월 19일 (월)',
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
-        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null },
+        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null,
+        dlsLevel: 2, seenCards: [] }   /* dlsLevel = DLS 커리큘럼에서 지금 듣는 레벨(SPARK 2). 고장 레벨과 견줘 '복습'·'미리 보기'를 단다 */,
       machines: {
         wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: [10, 10, 9, 8, 7, 9, 6, 8, 7, 6, 4, 3] },
         coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
@@ -1930,7 +2111,7 @@ tr.is-editing > td { background: var(--mist); }
       faultsToday: [
         { id: 'wheel-3-10', machine: 'wheel', title: '관람차 3번 줄 마지막 전구', star: 2, status: 'open', seat: 'wheel' },
         { id: 'coaster-2', machine: 'coaster', title: '롤러코스터 2번 신호등', star: 1, status: 'open', seat: 'coaster' },
-        { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 음', star: 3, status: 'open', seat: 'harmonia' }
+        { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 소절', star: 3, status: 'open', seat: 'harmonia' }
       ],
       bulbNames: {}
     };
@@ -2473,7 +2654,7 @@ tr.is-editing > td { background: var(--mist); }
   var FAULTS_TODAY = [
     { id: 'wheel-3-10', machine: 'wheel', title: '관람차 3번 줄 마지막 전구', star: 2, status: 'open', seat: 'wheel' },
     { id: 'coaster-2', machine: 'coaster', title: '롤러코스터 2번 신호등', star: 1, status: 'open', seat: 'coaster' },
-    { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 음', star: 3, status: 'open', seat: 'harmonia' }
+    { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 소절', star: 3, status: 'open', seat: 'harmonia' }
   ];
 
   /* 처음 상태 (SPEC 4-1)
@@ -2484,7 +2665,8 @@ tr.is-editing > td { background: var(--mist); }
       screen: 'title',
       day: 1, dateLabel: dateLabel(1),
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
-        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null },
+        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null,
+        dlsLevel: 2, seenCards: [] }   /* dlsLevel = DLS 커리큘럼에서 지금 듣는 레벨(SPARK 2). 고장 레벨과 견줘 '복습'·'미리 보기'를 단다 */,
       machines: {
         wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: WHEEL_LINES.slice() },
         coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
@@ -2593,7 +2775,7 @@ tr.is-editing > td { background: var(--mist); }
     jihoArrive: ['왔다~ 다들 뭐 해?', '포털 타고 왔어!'],
     coasterWork: ['선 하나가 헐거워졌나 봐', '측정기 줘 볼래?', 'GND 다시 꽂아 볼게'],
     coasterDone: ['됐다! 신호등 켜졌어', '오 초록불!'],
-    yerin: ['하모니아 앞 분수 반짝인다', '하모니아 첫 음은 언제 울릴까'],
+    yerin: ['하모니아 앞 분수 반짝인다', '하모니아 첫 소절은 언제 울릴까'],
     doyunEmote: ['👋', '😄', '✨'],
     reactLight: ['오 3번 줄 다 켜졌다!', '곤돌라에 불 들어왔어!', '와 예쁘다', '축하해!!'],
     reactSignal: ['신호등 하나 더 켜졌다', '좋아!'],
@@ -2637,9 +2819,9 @@ tr.is-editing > td { background: var(--mist); }
 
   /* 다시 쓰는 개념 (B가 payload로 보내지 않을 때의 예비) */
   var concepts = {
-    'wheel-3-10': ['디지털 출력', '핀 번호 맞추기', 'LED 방향'],
-    'coaster-2': ['회로 닫기(GND)'],
-    'harmonia-1': ['tone()', '주파수', '부저 방향']
+    'wheel-3-10': ['조도센서', '만약 ~라면', 'LED 방향'],
+    'coaster-2': ['적외선 센서'],
+    'harmonia-1': ['초음파 센서', '만약 · 아니면 만약', '부저 방향']
   };
 
   DL.data = {
@@ -2664,8 +2846,710 @@ tr.is-editing > td { background: var(--mist); }
 })();
 
 </script>
+<script data-src="js/faults-data.js">
+/* 자동 생성 — tools/pack-faults.mjs 가 faults/*.json 에서 만든다. 손으로 고치지 않는다.
+   고장 6개 · 개념 표 레벨 8개 */
+(function () {
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var DL = root.DL = root.DL || {};
+  DL.FAULT_DATA = [
+   {
+    "order": 1,
+    "id": "wheel-3-10",
+    "kit": "mood",
+    "machine": "wheel",
+    "machineName": "관람차",
+    "title": "관람차 3번 줄 곤돌라 조명",
+    "star": 2,
+    "line": 3,
+    "bulb": 10,
+    "level": 3,
+    "conceptId": "light-sensor",
+    "concept": "조도센서 회로",
+    "concepts": [
+     "조도센서",
+     "만약 ~라면",
+     "LED 방향"
+    ],
+    "card": {
+     "title": "조도센서",
+     "kitName": "스마트 무드등 (L3)",
+     "lines": [
+      "빛이 많으면 값이 커지고, 어두우면 작아져요 (0~100).",
+      "그래서 '빛 값이 기준보다 작으면 켜기'가 어두워지면 켜지는 무드등이에요."
+     ]
+    },
+    "cause": "바닷바람에 곤돌라 조명 선이 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+    "light": "#FFC24B",
+    "lightDeep": "#E39B12",
+    "initial": {
+     "sensePin": "A0",
+     "ledPin": "D5",
+     "ledFlip": true,
+     "sensorFace": "sky",
+     "readPin": "A0",
+     "op": ">",
+     "limit": 90,
+     "outPin": "D5"
+    },
+    "options": {
+     "sensePin": [
+      "A0",
+      "A1"
+     ],
+     "ledPin": [
+      "D3",
+      "D5",
+      "D6"
+     ],
+     "ledFlip": [
+      false,
+      true
+     ],
+     "sensorFace": [
+      "sky",
+      "led"
+     ],
+     "readPin": [
+      "A0",
+      "A1"
+     ],
+     "op": [
+      "<",
+      ">"
+     ],
+     "limit": [
+      20,
+      50,
+      90
+     ],
+     "outPin": [
+      "D3",
+      "D5",
+      "D6"
+     ]
+    },
+    "solutions": [
+     {
+      "id": "fix",
+      "label": "조건 < 50 + LED 바로",
+      "set": {
+       "op": "<",
+       "limit": 50,
+       "ledFlip": false
+      }
+     }
+    ]
+   },
+   {
+    "order": 2,
+    "id": "coaster-2",
+    "kit": "ir",
+    "machine": "coaster",
+    "machineName": "롤러코스터",
+    "title": "롤러코스터 2번 신호등",
+    "star": 1,
+    "signal": 2,
+    "practice": true,
+    "level": 5,
+    "conceptId": "ir-sensor",
+    "concept": "적외선 센서 · 조건문",
+    "concepts": [
+     "적외선 센서"
+    ],
+    "card": {
+     "title": "적외선 센서",
+     "kitName": "IR 자동차 (L5)",
+     "lines": [
+      "보이지 않는 빛을 쏘고, 앞에 물건이 있으면 튕겨 온 빛을 받아요.",
+      "그래서 레일을 보고 있어야 열차가 지나가는 걸 알아요."
+     ]
+    },
+    "cause": "레일 옆 신호등 센서가 바닷바람에 흔들려 돌아갔어요.",
+    "light": "#5FD38A",
+    "lightDeep": "#2E9E5B",
+    "initial": {
+     "irAim": "sky",
+     "irPin": "D2",
+     "readPin": "D2",
+     "thenColor": "red"
+    },
+    "options": {
+     "irAim": [
+      "rail",
+      "sky"
+     ],
+     "irPin": [
+      "D2",
+      "D4"
+     ],
+     "readPin": [
+      "D2",
+      "D4"
+     ],
+     "thenColor": [
+      "red",
+      "green"
+     ]
+    },
+    "solutions": [
+     {
+      "id": "aim",
+      "label": "센서를 레일 쪽으로",
+      "set": {
+       "irAim": "rail"
+      }
+     }
+    ]
+   },
+   {
+    "order": 3,
+    "id": "harmonia-1",
+    "kit": "sonar",
+    "machine": "harmonia",
+    "machineName": "하모니아",
+    "title": "하모니아 첫 소절",
+    "star": 3,
+    "level": 1,
+    "conceptId": "ultrasonic",
+    "concept": "초음파 센서",
+    "concepts": [
+     "초음파 센서",
+     "만약 · 아니면 만약",
+     "부저 방향"
+    ],
+    "card": {
+     "title": "초음파 센서",
+     "kitName": "초음파 피아노 (L1)",
+     "lines": [
+      "Trig가 소리를 쏘고 Echo가 돌아온 소리를 받아, 걸린 시간으로 거리를 재요.",
+      "손이 가까우면 낮은 음, 멀면 높은 음 — 구간을 숫자로 나눠요."
+     ]
+    },
+    "cause": "하모니아 건반 센서를 닦다가 선을 다시 꽂으면서 잘못 연결된 곳이 생겼어요.",
+    "light": "#5FD0FF",
+    "score": {
+     "notes": [
+      "도",
+      "미",
+      "솔"
+     ],
+     "title": "하모니아 첫 소절"
+    },
+    "initial": {
+     "sonarSwap": true,
+     "buzzPin": "D5",
+     "buzzFlip": true,
+     "cutA": 20,
+     "cutB": 10,
+     "outPin": "D5"
+    },
+    "options": {
+     "sonarSwap": [
+      false,
+      true
+     ],
+     "buzzPin": [
+      "D3",
+      "D5",
+      "D6"
+     ],
+     "buzzFlip": [
+      false,
+      true
+     ],
+     "cutA": [
+      10,
+      20,
+      30
+     ],
+     "cutB": [
+      10,
+      20,
+      30
+     ],
+     "outPin": [
+      "D3",
+      "D5",
+      "D6"
+     ]
+    },
+    "solutions": [
+     {
+      "id": "fix",
+      "label": "구간 10·20 + Trig·Echo 바로 + 부저 바로",
+      "set": {
+       "cutA": 10,
+       "cutB": 20,
+       "sonarSwap": false,
+       "buzzFlip": false
+      }
+     }
+    ]
+   },
+   {
+    "order": 21,
+    "id": "wheel-3-10-ino",
+    "kit": "arduino",
+    "board": "공작소 도전",
+    "machine": "wheel",
+    "machineName": "관람차",
+    "title": "관람차 3번 줄 마지막 전구 (공작소)",
+    "star": 2,
+    "line": 3,
+    "bulb": 10,
+    "conceptId": "arduino-digital",
+    "cause": "바닷바람에 선 하나가 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+    "concepts": [
+     "디지털 출력",
+     "핀 번호 맞추기",
+     "LED 방향"
+    ],
+    "part": "led",
+    "light": "#FFC24B",
+    "lightDeep": "#E39B12",
+    "lens": "#FFE7A8",
+    "file": "wheel_line3.ino",
+    "comment": "관람차 3번 줄 · 마지막 전구",
+    "initial": {
+     "wirePin": "D3",
+     "gndWire": "GND",
+     "partFlip": true,
+     "resistor": 220,
+     "modePin": 3,
+     "mode": "OUTPUT",
+     "cmd": "digitalWrite",
+     "writePin": 5,
+     "level": "HIGH",
+     "freq": 440
+    },
+    "options": {
+     "wirePin": [
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7"
+     ],
+     "partFlip": [
+      false,
+      true
+     ],
+     "resistor": [
+      100,
+      220,
+      10000
+     ],
+     "modePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "writePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "level": [
+      "HIGH",
+      "LOW"
+     ]
+    },
+    "solutions": [
+     {
+      "id": "code-3",
+      "label": "코드 둘 다 3 + 선 D3",
+      "set": {
+       "writePin": 3,
+       "partFlip": false
+      }
+     },
+     {
+      "id": "code-5",
+      "label": "코드 둘 다 5 + 선 D5",
+      "set": {
+       "modePin": 5,
+       "wirePin": "D5",
+       "partFlip": false
+      }
+     }
+    ]
+   },
+   {
+    "order": 22,
+    "id": "coaster-2-ino",
+    "kit": "arduino",
+    "board": "공작소 도전",
+    "machine": "coaster",
+    "machineName": "롤러코스터",
+    "title": "롤러코스터 2번 신호등 (공작소)",
+    "star": 1,
+    "signal": 2,
+    "conceptId": "arduino-gnd",
+    "cause": "레일 옆 신호등 선 하나가 바닷바람에 흔들려 헐거워졌어요.",
+    "concepts": [
+     "회로 닫기(GND)"
+    ],
+    "part": "led",
+    "light": "#5FD38A",
+    "lightDeep": "#2E9E5B",
+    "lens": "#C9F2D6",
+    "file": "coaster_signal2.ino",
+    "comment": "롤러코스터 2번 신호등",
+    "practice": true,
+    "initial": {
+     "wirePin": "D4",
+     "gndWire": null,
+     "partFlip": false,
+     "resistor": 220,
+     "modePin": 4,
+     "mode": "OUTPUT",
+     "cmd": "digitalWrite",
+     "writePin": 4,
+     "level": "HIGH",
+     "freq": 440
+    },
+    "options": {
+     "wirePin": [
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7"
+     ],
+     "gndWire": [
+      null,
+      "GND"
+     ],
+     "partFlip": [
+      false,
+      true
+     ],
+     "resistor": [
+      100,
+      220,
+      10000
+     ],
+     "modePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "writePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "level": [
+      "HIGH",
+      "LOW"
+     ]
+    },
+    "solutions": [
+     {
+      "id": "plug-gnd",
+      "label": "빠진 검정 선을 GND에",
+      "set": {
+       "gndWire": "GND"
+      }
+     }
+    ]
+   },
+   {
+    "order": 23,
+    "id": "harmonia-1-ino",
+    "kit": "arduino",
+    "board": "공작소 도전",
+    "machine": "harmonia",
+    "machineName": "하모니아",
+    "title": "하모니아 첫 음 (공작소)",
+    "star": 3,
+    "conceptId": "arduino-tone",
+    "cause": "부저를 다시 끼우다가 잘못 연결된 곳이 생겼어요.",
+    "concepts": [
+     "tone()",
+     "주파수",
+     "부저 방향"
+    ],
+    "part": "buzzer",
+    "light": "#5FD0FF",
+    "file": "harmonia_first_note.ino",
+    "comment": "하모니아 첫 음",
+    "score": {
+     "note": "도",
+     "hz": 262
+    },
+    "initial": {
+     "wirePin": "D6",
+     "gndWire": "GND",
+     "partFlip": true,
+     "resistor": 100,
+     "modePin": 6,
+     "mode": "OUTPUT",
+     "cmd": "digitalWrite",
+     "writePin": 6,
+     "level": "HIGH",
+     "freq": 440
+    },
+    "options": {
+     "wirePin": [
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7"
+     ],
+     "partFlip": [
+      false,
+      true
+     ],
+     "resistor": [
+      100,
+      220,
+      10000
+     ],
+     "modePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "cmd": [
+      "digitalWrite",
+      "tone"
+     ],
+     "writePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "level": [
+      "HIGH",
+      "LOW"
+     ],
+     "freq": [
+      196,
+      262,
+      330,
+      440
+     ]
+    },
+    "solutions": [
+     {
+      "id": "tone-262",
+      "label": "tone(6, 262) + 부저 바로",
+      "set": {
+       "partFlip": false,
+       "cmd": "tone",
+       "freq": 262
+      }
+     }
+    ]
+   }
+  ];
+  DL.CONCEPTS = {
+   "source": "자료/DLS-커리큘럼-맵-2026-10-19.md (회사 커리큘럼 맵, 레벨마다 12주)",
+   "levels": [
+    {
+     "level": 1,
+     "track": "SPARK",
+     "project": "AI K-POP 프로듀싱 작전",
+     "kit": "초음파 피아노",
+     "concepts": [
+      {
+       "id": "ultrasonic",
+       "name": "초음파 센서"
+      },
+      {
+       "id": "ai-music",
+       "name": "생성형 AI 작곡"
+      },
+      {
+       "id": "video-edit",
+       "name": "영상 편집"
+      }
+     ]
+    },
+    {
+     "level": 2,
+     "track": "SPARK",
+     "project": "메타버스 월드 아키텍처",
+     "kit": null,
+     "concepts": [
+      {
+       "id": "space-design",
+       "name": "3D 공간 설계"
+      },
+      {
+       "id": "physics-interaction",
+       "name": "물리 인터랙션"
+      },
+      {
+       "id": "world-deploy",
+       "name": "월드 배포"
+      }
+     ]
+    },
+    {
+     "level": 3,
+     "track": "SPARK",
+     "project": "지구 지킴이 비밀경찰",
+     "kit": "스마트 무드등",
+     "concepts": [
+      {
+       "id": "light-sensor",
+       "name": "조도센서 회로"
+      },
+      {
+       "id": "visual-design",
+       "name": "시각 디자인"
+      },
+      {
+       "id": "storytelling",
+       "name": "스토리텔링"
+      }
+     ]
+    },
+    {
+     "level": 4,
+     "track": "SPARK",
+     "project": "도로랜드 AI 로봇 연구소",
+     "kit": "워킹로봇",
+     "concepts": [
+      {
+       "id": "linkage",
+       "name": "링크 기구학"
+      },
+      {
+       "id": "ai-research",
+       "name": "AI 리서치"
+      },
+      {
+       "id": "proposal",
+       "name": "제안서 설계"
+      }
+     ]
+    },
+    {
+     "level": 5,
+     "track": "AWAKE",
+     "project": "도로랜드 스피드 팩토리",
+     "kit": "IR 자동차",
+     "concepts": [
+      {
+       "id": "supervised-ml",
+       "name": "머신러닝 지도학습"
+      },
+      {
+       "id": "ir-sensor",
+       "name": "적외선 센서 · 조건문"
+      }
+     ]
+    },
+    {
+     "level": 6,
+     "track": "AWAKE",
+     "project": "도로랜드 테크 스타트업",
+     "kit": null,
+     "concepts": [
+      {
+       "id": "prompt-eng",
+       "name": "프롬프트 엔지니어링"
+      },
+      {
+       "id": "version-control",
+       "name": "버전 관리"
+      },
+      {
+       "id": "ci-cd",
+       "name": "CI/CD 배포"
+      }
+     ]
+    },
+    {
+     "level": 7,
+     "track": "AWAKE",
+     "project": "공공데이터로 만드는 도로랜드",
+     "kit": "LCD 교구",
+     "concepts": [
+      {
+       "id": "api-json",
+       "name": "API · JSON 구조"
+      },
+      {
+       "id": "web-basics",
+       "name": "HTML/CSS/JS"
+      },
+      {
+       "id": "web-deploy",
+       "name": "웹 배포"
+      }
+     ]
+    },
+    {
+     "level": 8,
+     "track": "AWAKE",
+     "project": "3D 그래픽스 스튜디오 디렉터",
+     "kit": null,
+     "concepts": [
+      {
+       "id": "3d-modeling",
+       "name": "3D 모델링"
+      },
+      {
+       "id": "lighting",
+       "name": "조명 공학"
+      },
+      {
+       "id": "keyframe",
+       "name": "키프레임 애니메이션"
+      }
+     ]
+    }
+   ],
+   "extra": [
+    {
+     "id": "arduino-digital",
+     "name": "디지털 출력 (공작소)",
+     "level": null
+    },
+    {
+     "id": "arduino-gnd",
+     "name": "회로 닫기 (공작소)",
+     "level": null
+    },
+    {
+     "id": "arduino-tone",
+     "name": "tone() · 주파수 (공작소)",
+     "level": null
+    }
+   ]
+  };
+})();
+
+</script>
 <script data-src="js/faults.js">
-/* faults.js — 함께 고치기 고장 정의 3개 + 판정 (주인: B)
+/* faults.js — 아두이노 공작소 고장의 판정 엔진 (주인: B). 정의는 faults/*.json (kit 'arduino')
    SPEC 7-3. 순수 함수만 둔다: 브라우저에선 window.DL.FAULTS, node에선 globalThis.DL.FAULTS.
 
    판 상태(state) 한 벌의 모양 — 회로 담당이 만지는 값 / 코드 담당이 만지는 값
@@ -2895,61 +3779,11 @@ tr.is-editing > td { background: var(--mist); }
     return { role: role, passes: passes, bestCells: best, states: count };
   }
 
-  /* ───────────── 고장 3개 (17 5절 + SPEC 7-3) ───────────── */
-
-  var defs = [
-    {
-      id: 'wheel-3-10', machine: 'wheel', machineName: '관람차',
-      title: '관람차 3번 줄 마지막 전구', star: 2, line: 3, bulb: 10,
-      cause: '바닷바람에 선 하나가 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.',
-      concepts: ['디지털 출력', '핀 번호 맞추기', 'LED 방향'],
-      part: 'led', light: '#FFC24B', lightDeep: '#E39B12', lens: '#FFE7A8',
-      file: 'wheel_line3.ino', comment: '관람차 3번 줄 · 마지막 전구',
-      // SPEC 7-3 (10/19 갱신): 선 D3 · LED 거꾸로 / 코드 pinMode(3, OUTPUT) · digitalWrite(5, HIGH)
-      // 한 사람만으론 못 푼다: 코드 핀은 코드 담당만, LED는 회로 담당만 고친다. 3으로 맞추면 선 그대로, 5로 맞추면 선을 D5로.
-      initial: { wirePin: 'D3', gndWire: 'GND', partFlip: true, resistor: 220,
-        modePin: 3, mode: 'OUTPUT', cmd: 'digitalWrite', writePin: 5, level: 'HIGH', freq: 440 },
-      options: { wirePin: PIN_OPTS, partFlip: [false, true], resistor: RES_OPTS,
-        modePin: NUM_OPTS, writePin: NUM_OPTS, level: ['HIGH', 'LOW'] },
-      solutions: [
-        { id: 'code-3', label: '코드 둘 다 3 + 선 D3', set: { writePin: 3, partFlip: false } },
-        { id: 'code-5', label: '코드 둘 다 5 + 선 D5', set: { modePin: 5, wirePin: 'D5', partFlip: false } }
-      ]
-    },
-    {
-      id: 'coaster-2', machine: 'coaster', machineName: '롤러코스터',
-      title: '롤러코스터 2번 신호등', star: 1, signal: 2,
-      cause: '레일 옆 신호등 선 하나가 바닷바람에 흔들려 헐거워졌어요.',
-      concepts: ['회로 닫기(GND)'],
-      part: 'led', light: '#5FD38A', lightDeep: '#2E9E5B', lens: '#C9F2D6',
-      file: 'coaster_signal2.ino', comment: '롤러코스터 2번 신호등',
-      practice: true,   // ★1 연습 고장: 회로 담당 혼자 풀 수 있다. 짝은 응원만.
-      initial: { wirePin: 'D4', gndWire: null, partFlip: false, resistor: 220,
-        modePin: 4, mode: 'OUTPUT', cmd: 'digitalWrite', writePin: 4, level: 'HIGH', freq: 440 },
-      options: { wirePin: PIN_OPTS, gndWire: [null, 'GND'], partFlip: [false, true], resistor: RES_OPTS,
-        modePin: NUM_OPTS, writePin: NUM_OPTS, level: ['HIGH', 'LOW'] },
-      solutions: [
-        { id: 'plug-gnd', label: '빠진 검정 선을 GND에', set: { gndWire: 'GND' } }
-      ]
-    },
-    {
-      id: 'harmonia-1', machine: 'harmonia', machineName: '하모니아',
-      title: '하모니아 첫 음', star: 3,
-      cause: '부저를 다시 끼우다가 잘못 연결된 곳이 생겼어요.',
-      concepts: ['tone()', '주파수', '부저 방향'],
-      part: 'buzzer', light: '#5FD0FF',
-      file: 'harmonia_first_note.ino', comment: '하모니아 첫 음',
-      score: { note: '도', hz: 262 },
-      // 회로: 부저 거꾸로 / 코드: digitalWrite로는 떨리지 않는다 → tone(6, 262) (명령 + 주파수)
-      initial: { wirePin: 'D6', gndWire: 'GND', partFlip: true, resistor: 100,
-        modePin: 6, mode: 'OUTPUT', cmd: 'digitalWrite', writePin: 6, level: 'HIGH', freq: 440 },
-      options: { wirePin: PIN_OPTS, partFlip: [false, true], resistor: RES_OPTS,
-        modePin: NUM_OPTS, cmd: ['digitalWrite', 'tone'], writePin: NUM_OPTS, level: ['HIGH', 'LOW'], freq: FREQ_OPTS },
-      solutions: [
-        { id: 'tone-262', label: 'tone(6, 262) + 부저 바로', set: { partFlip: false, cmd: 'tone', freq: 262 } }
-      ]
-    }
-  ];
+  /* ───────────── 고장 정의 = faults/*.json (kit: 'arduino') ─────────────
+     10/19 기획/20: 정의를 코드 밖 JSON 으로 뺐다. tools/pack-faults.mjs 가 js/faults-data.js(DL.FAULT_DATA)로 묶는다.
+     옛 세 고장(SPEC 7-3)은 id 끝에 '-ino' 를 붙여 '공작소 도전'으로 남겼다. 같은 id 의 기본 고장은 커리큘럼 키트(kits.js). */
+  var defs = (DL.FAULT_DATA || []).filter(function (d) { return (d.kit || 'arduino') === 'arduino'; })
+    .map(function (d) { return JSON.parse(JSON.stringify(d)); });
 
   function build(def) {
     var f = def;
@@ -2970,7 +3804,7 @@ tr.is-editing > td { background: var(--mist); }
     return f;
   }
 
-  var FAULTS = {};
+  var FAULTS = DL.FAULTS || {};
   defs.forEach(function (d) { FAULTS[d.id] = build(d); });
 
   // 고장 id만 열거되게, 도움 값은 숨겨 붙인다
@@ -2985,6 +3819,372 @@ tr.is-editing > td { background: var(--mist); }
   hide('get', function (id) { return FAULTS[id] || null; });
 
   DL.FAULTS = FAULTS;
+})();
+
+</script>
+<script data-src="js/kits.js">
+/* kits.js — 커리큘럼 키트 고장 엔진 (주인: B). 기획/20 1단계.
+   회사 커리큘럼 맵의 키트를 그대로 쓴다: 스마트 무드등(L3 조도센서) · 초음파 피아노(L1) · IR 자동차(L5 적외선·조건문).
+   코드 손은 글자 코드가 아니라 블록(엔트리 모양) — 블록 안의 값만 고른다.
+
+   faults.js(아두이노 공작소 고장)와 같은 모양의 고장 객체를 만든다:
+     fresh() · checks(s) · explain(s) · issues(s) · run(s) · measure(s, point) · logLine(s, round, result) · solo(role) · solve(i)
+     + fix(issueId, role, s) — 그 고장을 그 손이 고치는 값 (짝 봇·서버 봇이 쓴다)
+     + sim(s) — 시험 상황마다 실제로 무슨 일이 일어나나 (화면 재생용)
+   순수 함수만 둔다. 브라우저 window.DL, node globalThis.DL — 서버 판정도 이 파일을 그대로 쓴다.
+
+   확인 신호 4칸 = [코드, 연결, 부품, 출력]. 칸마다 '그 칸의 첫 문제'가 판정이고, 가상 시험은 앞 칸부터 보다가 처음 막힌 칸에서 멈춘다.
+   '출력' 칸은 값만 보고 정하지만, 시험 상황 흉내(sim)와 늘 같은 답을 내야 한다 — tests/kits.test.js 가 모든 상태를 훑어 확인한다. */
+(function () {
+  'use strict';
+
+  var root = typeof window !== 'undefined' ? window : globalThis;
+  var DL = root.DL = root.DL || {};
+
+  var CELLS = ['code', 'link', 'parts', 'output'];
+  var CELL_NAMES = { code: '코드', link: '연결', parts: '부품', output: '출력' };
+  var NOTE_HZ = { '도': 262, '레': 294, '미': 330, '파': 349, '솔': 392, '라': 440 };
+  var COLOR_NAMES = { red: '빨강', green: '초록' };
+
+  function merge(a, b) {
+    var out = {};
+    Object.keys(a).forEach(function (k) { out[k] = a[k]; });
+    if (b) Object.keys(b).forEach(function (k) { out[k] = b[k]; });
+    return out;
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* ───────────────────────── 키트 ─────────────────────────
+     owners     칸 → 누가 만지나 ('circuit' 회로 손 | 'code' 코드 손)
+     base       정상 상태 (JSON 의 initial 이 여기 덮인다)
+     scenarios  가상 시험이 차례로 돌려 보는 상황과 기대하는 결과
+     now        측정기가 재는 '지금' 상황
+     issues     지금 틀린 곳 전부 — {id, cell, side('circuit'|'code'|'either'), target(판 위 자리 data-k)}
+     sim        한 상황에서 실제로 일어나는 일 {got, ...}
+     fix        고장 하나를 한 손이 고치는 값
+     measure    측정기 읽기 {v, lcd, unit, text, label}
+     tails      기록 한 줄 뒤에 붙는 '눈에 보인 것' (답이 아니라 관찰)
+     hints      막힌 아이에게 짝이 주는 힌트 두 단계 (어디를 볼까 → 무엇을 할까)
+     asks       짝 쪽에서 막혔을 때 짝이 하는 말 · 아이가 알려 줄 수 있는 짧은 말                       */
+  var KITS = {};
+
+  /* 스마트 무드등 (L3 · 조도센서) — 관람차 곤돌라 조명: 어두워지면 켜진다 */
+  KITS.mood = {
+    name: '스마트 무드등', level: 3, part: 'led',
+    owners: { sensePin: 'circuit', ledPin: 'circuit', ledFlip: 'circuit', sensorFace: 'circuit',
+      readPin: 'code', op: 'code', limit: 'code', outPin: 'code' },
+    base: { sensePin: 'A0', ledPin: 'D5', ledFlip: false, sensorFace: 'sky', readPin: 'A0', op: '<', limit: 50, outPin: 'D5' },
+    scenarios: [
+      { id: 'day', name: '낮', light: 80, want: 'off' },
+      { id: 'dusk', name: '해 질 녘', light: 30, want: 'on' },
+      { id: 'night', name: '밤', light: 10, want: 'on' }
+    ],
+    now: 'night',
+    issues: function (f, s, add) {
+      if (s.op !== '<') add('op-reversed', 'code', 'code', 'blk:op');
+      if (s.sensePin !== s.readPin) add('sense-pin', 'link', 'either', 'wire-sense');
+      if (s.ledPin !== s.outPin) add('led-pin', 'link', 'either', 'wire-led');
+      if (s.ledFlip) add('led-flipped', 'parts', 'circuit', 'part');
+      if (s.sensorFace !== 'sky') add('sensor-face', 'parts', 'circuit', 'sensor');
+      if (s.limit > 50) add('limit-high', 'output', 'code', 'blk:limit');
+      if (s.limit < 50) add('limit-low', 'output', 'code', 'blk:limit');
+    },
+    sim: function (f, s, sc) {
+      var reading = s.sensePin === s.readPin ? sc.light : null;           // null = 아무것도 안 이어진 핀(값이 들쭉날쭉)
+      var cond = reading == null ? null : (s.op === '<' ? reading < s.limit : reading > s.limit);
+      var pin = cond === true;
+      var lit = pin && s.outPin === s.ledPin && !s.ledFlip;
+      var got = reading == null ? 'flicker' : (lit && s.sensorFace === 'led' ? 'flicker' : (lit ? 'on' : 'off'));
+      return { reading: reading, cond: cond, pin: pin, lit: lit, got: got };
+    },
+    fix: function (id, role, s) {
+      switch (id) {
+        case 'op-reversed': return { op: '<' };
+        case 'limit-high': case 'limit-low': return { limit: 50 };
+        case 'sense-pin': return role === 'circuit' ? { sensePin: s.readPin } : { readPin: s.sensePin };
+        case 'led-pin': return role === 'circuit' ? { ledPin: s.outPin } : { outPin: s.ledPin };
+        case 'led-flipped': return { ledFlip: false };
+        case 'sensor-face': return { sensorFace: 'sky' };
+      }
+      return null;
+    },
+    measure: function (f, s, point, sc) {
+      var r = this.sim(f, s, sc);
+      if (point === 'sensor') return { v: sc.light, lcd: String(sc.light), unit: '빛', label: '조도센서', text: '받는 빛 ' + sc.light + ' (' + sc.name + ')' };
+      if (point === 'pin:A0' || point === 'pin:A1') {
+        var pin = point.slice(4);
+        if (pin === s.sensePin) return { v: sc.light, lcd: String(sc.light), unit: '빛', label: pin + ' 핀', text: '빛 값 ' + sc.light + ' (' + sc.name + ')' };
+        return { v: null, lcd: '?', unit: '빛', label: pin + ' 핀', text: '아무것도 안 이어짐 · 값이 들쭉날쭉' };
+      }
+      if (/^pin:D\d$/.test(point)) {
+        var d = point.slice(4);
+        var on = r.pin && s.outPin === d;
+        return { v: on ? 5 : 0, lcd: on ? '5.0' : '0.0', unit: 'V', label: d + ' 핀', text: (on ? '5V' : '0V') + ' (' + sc.name + ')' };
+      }
+      return { v: null, lcd: '-.-', unit: '', label: point, text: '' };
+    },
+    tails: function (f, s, why, sims) {
+      if (why === 'limit-high') return '낮에도 켜져요';
+      if (why === 'limit-low') return '해 질 녘엔 안 켜져요';
+      return '';
+    },
+    hints: {
+      'op-reversed': ['조건 블록을 소리 내어 읽어 봐. "빛 값이 기준보다 크면 켜기"면 언제 켜질까?', '밤엔 빛 값이 작아. 작을 때 켜려면 < 쪽이야'],
+      'limit-high': ['낮(빛 80)에도 켜졌어. 기준 숫자가 너무 큰가 봐', '낮 80보다 작고 해 질 녘 30보다 큰 숫자를 골라 봐'],
+      'limit-low': ['해 질 녘(빛 30)엔 안 켜졌어. 기준이 너무 작은가 봐', '30보다 크고 80보다 작은 숫자면 해 질 녘에도 켜져'],
+      'sense-pin': ['센서 선이 꽂힌 핀이랑, 코드가 빛을 읽는 핀이 같은지 봐', '선을 코드 핀으로 옮기거나, 코드를 선 핀으로 바꾸면 돼'],
+      'led-pin': ['LED 선이 꽂힌 핀이랑, 코드가 켜는 핀이 같은지 봐', '둘 중 한쪽을 다른 쪽에 맞추면 돼'],
+      'led-flipped': ['LED 다리 길이를 봐. 긴 다리가 어느 쪽이지?', '긴 다리(+)가 신호선 쪽으로 가게 뒤집어 줘'],
+      'sensor-face': ['센서가 어디를 보고 있는지 봐. LED 불빛이 센서로 들어가면 어떻게 될까?', '센서를 하늘 쪽으로 돌려 줘. 제 불빛을 보면 꺼졌다 켜졌다 해']
+    },
+    asks: {
+      'op-reversed': { say: '코드에서 멈췄네. 조건 블록 다시 볼게', chip: '작을 때 켜야 해 (<)' },
+      'limit-high': { say: '낮에도 켜졌대. 기준 숫자를 봐야겠다', chip: '기준을 50으로 해 줘' },
+      'limit-low': { say: '해 질 녘엔 안 켜졌대. 기준 숫자가 이상한가', chip: '기준을 50으로 해 줘' },
+      'led-flipped': { say: '부품에서 멈췄어. LED 다리를 봐야겠다', chip: '긴 다리가 +야. 뒤집어 줘' },
+      'sensor-face': { say: '부품에서 멈췄네. 센서 쪽을 볼게', chip: '센서를 하늘로 돌려 줘' }
+    },
+    say: { pass: '됐다!! 해 지니까 곤돌라에 불 켜졌어!' }
+  };
+
+  /* 초음파 피아노 (L1 · 초음파 센서) — 하모니아 첫 소절: 손이 가까우면 도, 가운데면 미, 멀면 솔 */
+  KITS.sonar = {
+    name: '초음파 피아노', level: 1, part: 'buzzer',
+    owners: { sonarSwap: 'circuit', buzzPin: 'circuit', buzzFlip: 'circuit', cutA: 'code', cutB: 'code', outPin: 'code' },
+    base: { sonarSwap: false, buzzPin: 'D5', buzzFlip: false, cutA: 10, cutB: 20, outPin: 'D5' },
+    scenarios: [
+      { id: 'near', name: '손 5cm', cm: 5, want: '도' },
+      { id: 'mid', name: '손 15cm', cm: 15, want: '미' },
+      { id: 'far', name: '손 25cm', cm: 25, want: '솔' }
+    ],
+    now: 'mid',
+    issues: function (f, s, add) {
+      if (s.cutA >= s.cutB) add('cut-order', 'code', 'code', 'blk:cutA');
+      if (s.sonarSwap) add('sonar-swap', 'link', 'circuit', 'wire-trig');
+      if (s.buzzPin !== s.outPin) add('buzz-pin', 'link', 'either', 'wire-buzz');
+      if (s.buzzFlip) add('buzz-flipped', 'parts', 'circuit', 'part');
+      if (!(s.cutA === 10 && s.cutB === 20)) add('wrong-notes', 'output', 'code', s.cutA !== 10 ? 'blk:cutA' : 'blk:cutB');
+    },
+    sim: function (f, s, sc) {
+      var cm = s.sonarSwap ? 0 : sc.cm;                                      // Trig·Echo 가 바뀌면 거리를 못 재 0cm
+      var note = cm < s.cutA ? '도' : (cm < s.cutB ? '미' : '솔');
+      var sound = s.outPin === s.buzzPin && !s.buzzFlip;
+      return { cm: cm, note: note, got: sound ? note : '없음', hz: sound ? NOTE_HZ[note] : null };
+    },
+    fix: function (id, role, s) {
+      switch (id) {
+        case 'cut-order': case 'wrong-notes': return { cutA: 10, cutB: 20 };
+        case 'sonar-swap': return { sonarSwap: false };
+        case 'buzz-pin': return role === 'circuit' ? { buzzPin: s.outPin } : { outPin: s.buzzPin };
+        case 'buzz-flipped': return { buzzFlip: false };
+      }
+      return null;
+    },
+    measure: function (f, s, point, sc) {
+      var r = this.sim(f, s, sc);
+      if (point === 'sensor') return { v: r.cm, lcd: String(r.cm), unit: 'cm', label: '초음파 센서', text: '거리 ' + r.cm + 'cm (' + sc.name + ')' + (s.sonarSwap ? ' · 못 잼' : '') };
+      if (point === 'pin:D7' || point === 'pin:D8') {
+        var trig = point === 'pin:D7';
+        var ok = !s.sonarSwap;
+        return { v: ok ? 2.5 : 0, wave: ok, lcd: ok ? '~2.5' : '0.0', unit: 'V', label: point.slice(4) + (trig ? ' (Trig)' : ' (Echo)'),
+          text: ok ? (trig ? '떨림 · 소리를 쏘는 중' : '떨림 · 돌아온 소리를 받는 중') : '0V · 아무 일 없음' };
+      }
+      if (/^pin:D\d$/.test(point)) {
+        var d = point.slice(4);
+        var on = s.outPin === d;
+        return { v: on ? 2.5 : 0, wave: on, lcd: on ? '~2.5' : '0.0', unit: 'V', label: d + ' 핀', text: on ? '떨림 · ' + r.note + ' 소리 신호' : '0V' };
+      }
+      return { v: null, lcd: '-.-', unit: '', label: point, text: '' };
+    },
+    tails: function (f, s, why, sims) {
+      if (why === 'wrong-notes') return sims.map(function (x) { return x.got; }).join('·') + ' 소리가 났어요. 악보는 도·미·솔';
+      return '';
+    },
+    hints: {
+      'cut-order': ['만약 블록은 위에서부터 차례로 봐. 위 조건이 더 넓으면 아래 조건까지 갈 수 있을까?', '위 칸 숫자가 아래 칸 숫자보다 작아야 해'],
+      'wrong-notes': ['손 5cm는 도, 15cm는 미, 25cm는 솔이야. 숫자 두 개로 구간을 나눠 봐', '10보다 가까우면 도, 20보다 가까우면 미, 나머지는 솔'],
+      'sonar-swap': ['거리가 늘 0cm래. 초음파 센서 선 두 개를 봐', 'Trig는 소리를 쏘는 쪽, Echo는 받는 쪽이야. 두 선을 서로 바꿔 꽂아 줘'],
+      'buzz-pin': ['부저 선이 꽂힌 핀이랑, 코드가 소리 내는 핀이 같은지 봐', '한쪽을 다른 쪽에 맞추면 돼'],
+      'buzz-flipped': ['부저 위 + 표시가 어느 다리 쪽이지?', '+ 다리가 신호선 쪽으로 가게 뒤집어 줘']
+    },
+    asks: {
+      'cut-order': { say: '코드에서 멈췄어. 만약 블록 순서를 볼게', chip: '위 칸이 더 작아야 해' },
+      'wrong-notes': { say: '소리가 악보랑 달라. 구간 숫자를 봐야겠다', chip: '10이랑 20으로 나눠 줘' },
+      'sonar-swap': { say: '연결에서 멈췄네. 센서 선을 볼게', chip: 'Trig·Echo 선을 바꿔 꽂아 줘' },
+      'buzz-flipped': { say: '부품에서 멈췄어. 부저를 볼게', chip: '+ 다리를 신호선 쪽으로 해 줘' }
+    },
+    say: { pass: '됐다!! 도·미·솔 났어!' }
+  };
+
+  /* IR 신호 (L5 · 적외선 센서 · 조건문) — 롤러코스터 신호등: 열차가 지나가면 빨강, 비면 초록 */
+  KITS.ir = {
+    name: '적외선 신호', level: 5, part: 'signal',
+    owners: { irAim: 'circuit', irPin: 'circuit', readPin: 'code', thenColor: 'code' },
+    base: { irAim: 'rail', irPin: 'D2', readPin: 'D2', thenColor: 'red' },
+    scenarios: [
+      { id: 'train', name: '열차가 지나갈 때', train: true, want: 'red' },
+      { id: 'empty', name: '빈 레일', train: false, want: 'green' }
+    ],
+    now: 'train',
+    issues: function (f, s, add) {
+      if (s.thenColor !== 'red') add('then-green', 'code', 'code', 'blk:then');
+      if (s.irPin !== s.readPin) add('ir-pin', 'link', 'either', 'wire-ir');
+      if (s.irAim !== 'rail') add('ir-aim', 'parts', 'circuit', 'sensor');
+    },
+    sim: function (f, s, sc) {
+      var seen = s.irAim === 'rail' && s.irPin === s.readPin && sc.train;
+      var other = s.thenColor === 'red' ? 'green' : 'red';
+      return { seen: seen, got: seen ? s.thenColor : other };
+    },
+    fix: function (id, role, s) {
+      switch (id) {
+        case 'then-green': return { thenColor: 'red' };
+        case 'ir-pin': return role === 'circuit' ? { irPin: s.readPin } : { readPin: s.irPin };
+        case 'ir-aim': return { irAim: 'rail' };
+      }
+      return null;
+    },
+    measure: function (f, s, point, sc) {
+      var r = this.sim(f, s, sc);
+      if (point === 'sensor') {
+        var sees = s.irAim === 'rail' ? (sc.train ? '열차 3cm' : '레일 바닥') : '하늘 · 아무것도 없음';
+        return { v: s.irAim === 'rail' && sc.train ? 1 : 0, lcd: s.irAim === 'rail' && sc.train ? '1' : '0', unit: '감지', label: '적외선 센서', text: '보는 곳: ' + sees };
+      }
+      if (point === 'pin:D2' || point === 'pin:D4') {
+        var p = point.slice(4);
+        var wired = p === s.irPin;
+        var v = wired && r.seen ? 1 : 0;
+        return { v: wired ? v : null, lcd: wired ? String(v) : '?', unit: '감지', label: p + ' 핀', text: wired ? (v ? '감지됨 (1)' : '안 감지됨 (0)') + ' · ' + sc.name : '아무것도 안 이어짐' };
+      }
+      return { v: null, lcd: '-.-', unit: '', label: point, text: '' };
+    },
+    tails: function (f, s, why, sims) {
+      if (why === 'ir-aim' || why === 'ir-pin') return '열차가 와도 ' + COLOR_NAMES[sims[0].got] + ' 그대로예요';
+      if (why === 'then-green') return '열차가 오는데 초록이 켜져요';
+      return '';
+    },
+    hints: {
+      'ir-aim': ['적외선 센서 눈이 어디를 보고 있는지 봐', '센서 눈이 레일을 보게 돌려 줘'],
+      'ir-pin': ['센서 선이 꽂힌 핀이랑, 코드가 읽는 핀이 같은지 봐', '한쪽을 다른 쪽에 맞추면 돼'],
+      'then-green': ['열차가 올 때 신호가 무슨 색이어야 안전할까?', '감지됐을 땐 빨강으로 바꿔 줘']
+    },
+    asks: {
+      'then-green': { say: '코드에서 멈췄어. 신호 색을 볼게', chip: '감지되면 빨강이야' },
+      'ir-aim': { say: '부품에서 멈췄네. 센서를 볼게', chip: '센서를 레일 쪽으로 돌려 줘' }
+    },
+    say: { pass: '됐다!! 열차 오니까 빨강, 지나가니까 초록!' }
+  };
+
+  /* ───────────────────────── 고장 객체 만들기 ───────────────────────── */
+  function issues(kit, f, s) {
+    var list = [];
+    kit.issues(f, s, function (id, cell, side, target) { list.push({ id: id, cell: cell, side: side, target: target }); });
+    return list;
+  }
+
+  function explain(kit, f, s) {
+    var list = issues(kit, f, s);
+    return CELLS.map(function (c) {
+      var it = list.filter(function (i) { return i.cell === c; })[0];
+      return it ? { ok: false, why: it.id, target: it.target } : { ok: true };
+    });
+  }
+
+  function sims(kit, f, s) {
+    return kit.scenarios.map(function (sc) {
+      var r = kit.sim(f, s, sc);
+      r.id = sc.id; r.name = sc.name; r.want = sc.want; r.ok = r.got === sc.want;
+      return r;
+    });
+  }
+
+  function run(kit, f, s) {
+    var ex = explain(kit, f, s);
+    var stop = -1;
+    for (var i = 0; i < ex.length; i++) if (!ex[i].ok) { stop = i; break; }
+    var sc = sims(kit, f, s);
+    var firstSound = sc.filter(function (x) { return x.hz; })[0];
+    return {
+      pass: stop < 0,
+      checks: ex.map(function (x) { return x.ok; }),
+      stopIndex: stop,
+      stopCell: stop < 0 ? null : CELLS[stop],
+      why: stop < 0 ? null : ex[stop].why,
+      target: stop < 0 ? null : ex[stop].target,
+      level: sc.every(function (x) { return x.ok; }) ? 1 : 0,
+      freq: firstSound ? firstSound.hz : null,
+      notes: [],
+      scenarios: sc
+    };
+  }
+
+  function logLine(kit, f, s, round, result) {
+    if (result.pass) return round + '회차 — 네 칸 모두 확인 신호가 왔어요. 통과';
+    var line = round + '회차 — ' + CELL_NAMES[result.stopCell] + '에서 확인 신호가 멈췄어요';
+    var tail = kit.tails(f, s, result.why, result.scenarios || sims(kit, f, s));
+    return tail ? line + ' (' + tail + ')' : line;
+  }
+
+  function solo(f, role) {
+    var keys = Object.keys(f.options).filter(function (k) { return f.owners[k] === role; });
+    var best = 0, passes = false, count = 0;
+    (function walk(i, s) {
+      if (i === keys.length) {
+        count++;
+        var n = f.checks(s).filter(Boolean).length;
+        if (n > best) best = n;
+        if (n === 4) passes = true;
+        return;
+      }
+      f.options[keys[i]].forEach(function (v) { var next = merge(s, {}); next[keys[i]] = v; walk(i + 1, next); });
+    })(0, f.fresh());
+    return { role: role, passes: passes, bestCells: best, states: count };
+  }
+
+  function build(def) {
+    var kit = KITS[def.kit];
+    if (!kit) throw new Error('모르는 키트: ' + def.kit);
+    var f = clone(def);
+    f.part = f.part || kit.part;
+    f.kitName = kit.name;
+    f.initial = merge(kit.base, def.initial);
+    f.owners = {};
+    Object.keys(f.options).forEach(function (k) { f.owners[k] = kit.owners[k]; });
+    f.scenarios = kit.scenarios;
+    f.hints = merge(kit.hints, def.hints);
+    f.asks = merge(kit.asks, def.asks);
+    f.passLine = (def.say && def.say.pass) || kit.say.pass;
+    var nowSc = kit.scenarios.filter(function (x) { return x.id === kit.now; })[0] || kit.scenarios[0];
+    f.fresh = function () { return merge(f.initial, {}); };
+    f.issues = function (s) { return issues(kit, f, s); };
+    f.explain = function (s) { return explain(kit, f, s); };
+    f.checks = function (s) { return explain(kit, f, s).map(function (c) { return c.ok; }); };
+    f.sim = function (s) { return sims(kit, f, s); };
+    f.run = function (s) { return run(kit, f, s); };
+    f.measure = function (s, point) { var m = kit.measure(f, s, point, nowSc); m.point = point; m.wave = !!m.wave; return m; };
+    f.notes = function () { return []; };
+    f.logLine = function (s, round, result) { return logLine(kit, f, s, round, result); };
+    f.solo = function (role) { return solo(f, role); };
+    f.solve = function (i) { return merge(f.initial, (f.solutions[i || 0] || {}).set); };
+    f.fix = function (id, role, s) {
+      var p = kit.fix(id, role, s || f.initial);
+      if (!p) return null;
+      var out = {};
+      Object.keys(p).forEach(function (k) { if (f.owners[k] === role) out[k] = p[k]; });
+      return Object.keys(out).length ? out : null;
+    };
+    return f;
+  }
+
+  /* DL.FAULT_DATA(묶음) 중 키트 고장을 DL.FAULTS 에 더한다 */
+  var F = DL.FAULTS = DL.FAULTS || {};
+  (DL.FAULT_DATA || []).forEach(function (d) {
+    if (!d.kit || d.kit === 'arduino') return;
+    F[d.id] = build(d);
+  });
+
+  DL.KITS = KITS;
+  DL.Kits = { build: build, CELLS: CELLS, CELL_NAMES: CELL_NAMES, NOTE_HZ: NOTE_HZ, COLOR_NAMES: COLOR_NAMES };
 })();
 
 </script>
@@ -6943,6 +8143,10 @@ void main(void){
       }
     };
 
+    // 커리큘럼 키트 고장(kits.js)은 회로판·블록·짝 봇을 kitboard.js 가 맡는다 (기획/20 1단계)
+    S.kb = DL.KitBoard && DL.KitBoard.supports(fault) ? DL.KitBoard : null;
+    if (S.kb) S.ctx = kitCtx();
+
     root.innerHTML = '';
     root.hidden = false;
     build(root);
@@ -6992,7 +8196,7 @@ void main(void){
   function build(root) {
     var f = S.fault, el = S.el;
     var panel = el.panel = h('section', {
-      class: 'rp', 'data-role': S.role, 'data-fault': f.id, 'data-part': f.part,
+      class: 'rp', 'data-role': S.role, 'data-fault': f.id, 'data-part': f.part, 'data-kit': f.kit || 'arduino',
       role: 'dialog', 'aria-label': '함께 고치기 · ' + f.title,
       style: { '--me': S.me.color, '--mate': S.partner.color, '--light': f.light || '#FFC24B', '--light-deep': f.lightDeep || f.light || '#E39B12' }
     });
@@ -7020,8 +8224,8 @@ void main(void){
 
     // 가운데 판
     var stage = el.stage = h('div', { class: 'rp-stage' });
-    el.circuitPane = buildCircuitPane();
-    el.codePane = buildCodePane();
+    el.circuitPane = S.kb ? S.kb.buildCircuit(S.ctx) : buildCircuitPane();
+    el.codePane = S.kb ? S.kb.buildCode(S.ctx) : buildCodePane();
     stage.appendChild(el.circuitPane);
     stage.appendChild(el.codePane);
     stage.appendChild(buildTray());
@@ -7096,6 +8300,7 @@ void main(void){
     panel.appendChild(talk);
     panel.appendChild(log);
     root.appendChild(panel);
+    if (S.kb) S.kb.decorate(S.ctx);
   }
 
   function lockBadge(owner) {
@@ -7368,6 +8573,7 @@ void main(void){
       '<circle cx="123" cy="10" r="3.6" fill="#D8423A" data-a="jack"/><circle cx="123" cy="49" r="3.6" fill="#0E1018"/>' +
       '</svg>' });
     el.lcd = $('.rp-lcd', el.meterSvg);
+    el.lcdUnit = $('.rp-lcd-u', el.meterSvg);
     el.meterWho = h('b', { class: 'rp-meter-who' });
     el.meterRead = h('span', { class: 'rp-meter-read' });
     el.meterBtns = h('div', { class: 'rp-meter-btns' });
@@ -7412,6 +8618,7 @@ void main(void){
   }
 
   function renderCode() {
+    if (S.kb) { S.kb.renderCode(S.ctx); return; }
     var s = S.st, f = S.fault;
     var ol = S.el.lines;
     var flash = S.el.lines.dataset.flash || '';
@@ -7484,6 +8691,7 @@ void main(void){
   }
 
   function renderCircuit() {
+    if (S.kb) { S.kb.renderCircuit(S.ctx); return; }
     var s = S.st, f = S.fault, el = S.el;
     var bands = (DL.FAULTS.RES_BANDS || {})[s.resistor] || ['#D8423A', '#D8423A', '#7A4A2A'];
     el.bands.forEach(function (b, i) { b.setAttribute('fill', bands[i]); });
@@ -7510,11 +8718,13 @@ void main(void){
     el.meterSvg.classList.toggle('is-probing', mine && m.probe);
     el.circuitPane.classList.toggle('is-probing', mine && m.probe);
     el.panel.classList.toggle('is-probing', mine && m.probe);
-    el.lcd.textContent = m.last ? (m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1)) : '-.-';
+    var kitRead = !!(m.last && m.last.lcd != null);   // 키트 측정: 빛 값 · cm · 감지 같은 단위를 그대로
+    el.lcd.textContent = m.last ? (kitRead ? m.last.lcd : (m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1))) : '-.-';
+    if (el.lcdUnit) el.lcdUnit.textContent = kitRead ? (m.last.unit || '') : 'DC V';
     el.meterWho.textContent = mine ? (m.probe ? '내가 재는 중' : '내가 들고 있어요') : S.partner.name + '가 들고 있어요';
     el.meterSvg.classList.toggle('is-stale', !!m.stale);
     el.meterRead.textContent = m.last
-      ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : ''))
+      ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (kitRead ? m.last.text : (m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : '')))
       : (mine ? '핀이나 부품 다리에 대 보세요' : '측정기는 하나예요');
     el.meterBtns.innerHTML = '';
     if (mine) {
@@ -7579,6 +8789,7 @@ void main(void){
   }
 
   function contextChips() {
+    if (S.kb) return S.kb.contextChips(S.ctx);
     var s = S.st, f = S.fault, out = [];
     if (S.solved || S.testing) return out;
     var issues = f.issues(s);
@@ -7691,6 +8902,7 @@ void main(void){
   function onStageOut() { clearTimeout(hoverTimer); }
 
   function ownAction(k, t) {
+    if (S.kb) { S.kb.ownAction(S.ctx, k, t); return; }
     var s = S.st, f = S.fault;
     closePop();
     if (S.role === 'circuit') {
@@ -7755,7 +8967,7 @@ void main(void){
   }
 
   function showChangeTag(key, by) {
-    var k = { wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key;
+    var k = S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key);
     var c = centerOf(k);
     if (!c) return;
     var who = by === 'me' ? '내가' : S.partner.name + '가';
@@ -7770,12 +8982,12 @@ void main(void){
     var btn = $('[data-key="' + key + '"]', S.el.codePane);
     if (!btn) return;
     var opts = f.options[key];
-    var list = h('div', { class: 'rp-pop', role: 'listbox', 'aria-label': chipLabel(key) });
+    var list = h('div', { class: 'rp-pop', role: 'listbox', 'aria-label': S.kb ? S.kb.chipLabel(key) : chipLabel(key) });
     opts.forEach(function (v) {
       var on = s[key] === v;
       list.appendChild(h('button', { class: 'rp-pop-opt' + (on ? ' is-on' : ''), type: 'button', role: 'option', 'aria-selected': on ? 'true' : 'false',
         onclick: function (e) { closePop(); change(key, v, 'me'); if (e.detail === 0) { var b = $('[data-key="' + key + '"]', S.el.codePane); if (b) b.focus(); } } },
-        h('span', { class: 'rp-pop-v', text: String(v) })));
+        h('span', { class: 'rp-pop-v', text: S.kb ? S.kb.valueLabel(key, v) : String(v) })));
     });
     showPop(list, btn);
   }
@@ -7964,6 +9176,7 @@ void main(void){
   }
 
   function partReact(result) {
+    if (S.kb) { S.kb.react(S.ctx, result); return; }
     var f = S.fault, el = S.el;
     var c = centerOf('part');
     if (c) { el.stage.style.setProperty('--bx', c.x + 'px'); el.stage.style.setProperty('--by', c.y + 'px'); }
@@ -8009,10 +9222,10 @@ void main(void){
     hideLead();
     cursorAway();
     nativeMood('harmony');
-    if (!S.el.panel.classList.contains('is-lit') && S.fault.part === 'led') partReact(result);
-    if (S.fault.part === 'buzzer' && !S.el.panel.classList.contains('is-sounding')) partReact(result);
+    if (!S.kb && !S.el.panel.classList.contains('is-lit') && S.fault.part === 'led') partReact(result);
+    if (!S.kb && S.fault.part === 'buzzer' && !S.el.panel.classList.contains('is-sounding')) partReact(result);
     later(rm() ? 200 : 520, function () { S.el.panel.classList.add('is-passed'); });
-    botSayNow(S.fault.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! 도 소리 났어!');
+    botSayNow(S.kb ? S.fault.passLine : (S.fault.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! 도 소리 났어!'));
     later(1400, function () { emit('chat:post', { from: S.partner.name, text: '👏', kind: 'emote' }); });
     var payload = {
       faultId: S.fault.id, machine: S.fault.machine,
@@ -8148,8 +9361,9 @@ void main(void){
   function botChange(key, value) {
     return whenIdle().then(function () {
       if (!S || S.st[key] === value) return null;
-      var target = { wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key;
+      var target = S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key);
       return cursorTo(target).then(cursorPress).then(function () {
+        if (S && S.kb) { var nx = S.kb.moveTo(key, value, S.st); return nx ? cursorTo(nx).then(cursorPress) : null; }
         if (key === 'wirePin') return cursorTo('pin:' + value).then(cursorPress);
         if (key === 'gndWire') return cursorTo('pin:GND').then(cursorPress);
       }).then(whenIdle).then(function () { if (S) change(key, value, 'them'); });
@@ -8172,12 +9386,14 @@ void main(void){
   }
 
   function readingLine(m) {
+    if (m.lcd != null) return m.label + '에 대 보니까 ' + m.text;
     if (m.v == null) return eun(m.label) + ' 어디에도 안 이어진 것 같아';
     if (m.wave) return m.label + '에 대 보니까 ' + m.v.toFixed(1) + 'V쯤에서 떨려';
     return m.label + '에 대 보니까 ' + (m.v === 5 ? '5V' : m.v === 0 ? '0V' : m.v.toFixed(1) + 'V') + ' 나와';
   }
 
   function botProbeSomething(silent) {
+    if (S && S.kb) return S.kb.bot.probeSomething(S.ctx, silent);
     if (!S || S.meter.holder !== 'them') return Promise.resolve();
     var s = S.st;
     var pts = ['pin:' + s.wirePin, 'pin:D' + s.writePin, 'leg:r1', 'leg:p1', 'leg:p2'];
@@ -8189,6 +9405,7 @@ void main(void){
   function pinsAligned() { return S.st.modePin === S.st.writePin; }
 
   function botIntro() {
+    if (S.kb) { S.kb.bot.intro(S.ctx); return; }
     var f = S.fault, B = S.bot;
     botRun(function () {
       return wait(900).then(function () {
@@ -8381,6 +9598,7 @@ void main(void){
   // 아이 말(빠른 말·상황 문장·가리키기)을 듣는다
   function botHear(intent, data) {
     if (!S || S.solved) return;
+    if (S.kb) { S.kb.bot.hear(S.ctx, intent, data); return; }
     var s = S.st, f = S.fault, B = S.bot;
     var partName = f.part === 'led' ? 'LED' : '부저';
     var circuitBot = S.botRole === 'circuit';
@@ -8603,6 +9821,7 @@ void main(void){
 
   // 자유 채팅을 쉬운 낱말로 알아듣는다
   function botHearText(text) {
+    if (S.kb) { S.kb.bot.hearText(S.ctx, text); return; }
     var t = text.replace(/\s+/g, ' ').trim();
     var circuitBot = S.botRole === 'circuit';
     var num = (t.match(/[2-7]/) || [])[0];
@@ -8715,6 +9934,7 @@ void main(void){
   }
 
   function botOnTest(result) {
+    if (S.kb) { S.kb.bot.onTest(S.ctx, result); return; }
     var B = S.bot, s = S.st;
     var it = S.fault.issues(s).filter(function (i) { return i.id === result.why; })[0];
     if (!it) return;
@@ -8759,6 +9979,7 @@ void main(void){
 
   // 아이가 판을 바꾼 걸 본다 (같은 판을 둘이 보니까)
   function botSawKidChange(key) {
+    if (S.kb) { S.kb.bot.sawKidChange(S.ctx, key); return; }
     var B = S.bot, s = S.st;
     // 코드 담당 아이가 pinMode·digitalWrite를 같은 핀으로 맞췄다
     if (S.role === 'code' && (key === 'modePin' || key === 'writePin') && pinsAligned() && B.alignedSeen !== s.writePin) {
@@ -8801,6 +10022,7 @@ void main(void){
   }
 
   function botTick() {
+    if (S.kb) { S.kb.bot.tick(S.ctx); return; }
     var B = S.bot;
     var t = clock();
     if (!B.introDone || B.busy || S.testing || S.solved) return;
@@ -8855,7 +10077,962 @@ void main(void){
     return '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="18" r="12.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 5.5v25M7.5 18h25M11.2 9.2l17.6 17.6M28.8 9.2 11.2 26.8" stroke="currentColor" stroke-width="1.2" opacity=".55"/><circle cx="20" cy="18" r="2.6" fill="currentColor"/><path d="M14 36l6-12 6 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="5.5" r="2.6" fill="currentColor"/><circle cx="32.5" cy="18" r="2.6" fill="currentColor"/><circle cx="7.5" cy="18" r="2.6" fill="currentColor"/><circle cx="28.8" cy="26.8" r="3.2" fill="var(--light)"/></svg>';
   }
 
+  /* kitboard.js 에 넘기는 판 도구 묶음. S 는 늘 지금 판 */
+  function kitCtx() {
+    return {
+      get S() { return S; },
+      h: h, sv: sv, $: $, $$: $$, rm: rm, clock: clock, rand: rand, pick: pick, later: later, wait: wait, emit: emit, sound: sound,
+      ro: ro, eun: eun, iya: iya,
+      lockBadge: lockBadge, change: change, circuitHint: circuitHint, closePop: closePop, openChipPop: openChipPop,
+      measureBy: measureBy, ring: ring, centerOf: centerOf,
+      renderContext: renderContext, renderMeter: renderMeter, renderReady: renderReady,
+      cursorTo: cursorTo, cursorPress: cursorPress, cursorHome: cursorHome, cursorDrift: cursorDrift,
+      botRun: botRun, botSay: botSay, botSayNow: botSayNow, botReply: botReply, botChange: botChange, botProbe: botProbe,
+      nativeMood: nativeMood, sayMine: sayMine,
+      IDLE_SELF_MS: IDLE_SELF_MS, HINT_GAP_MS: HINT_GAP_MS, CELL_NAMES: CELL_NAMES
+    };
+  }
+
   DL.Repair = { open: open, close: close, isOpen: isOpen };
+})();
+
+</script>
+<script data-src="js/kitboard.js">
+/* kitboard.js — 커리큘럼 키트 판 화면 (주인: B). 기획/20 1단계.
+   repair.js 의 판 껍데기(위 띠 · 확인 신호 · 준비 · 가상 시험 · 말하기 · 기록 · 짝 커서)는 그대로 쓰고,
+   키트 고장일 때만 회로판 그림 · 블록 코드 · 시험 상황 재생 · 개념 카드 · 짝 봇을 이 파일이 맡는다.
+   repair.js 가 open 때 ctx(판 도구 묶음)를 만들어 넘긴다 — ctx.S 는 늘 지금 판.
+
+   회로판: SVG viewBox 0 0 560 346 (repair.js 와 같은 자리 규칙). 코드: 엔트리 모양 블록, 바꿀 수 있는 값만 칩.
+   판 위 자리 이름(data-k): 'pin:A0' · 'sensor' · 'part' · 'wire-*' · 'blk:<칸>' — 고장 정의의 target 과 같다. */
+(function () {
+  'use strict';
+
+  var DL = window.DL = window.DL || {};
+  var COL = function (i) { return 258 + i * 22; };
+  var ROW = { a: 136, b: 154, c: 172, d: 190, e: 208, f: 240, g: 258, h: 276, i: 294, j: 312 };
+  var SLOT_X = 188;
+
+  var COLOR_KO = { red: '빨강', green: '초록' };
+  var OP_KO = { '<': '< 작으면', '>': '> 크면' };
+
+  /* 키트마다: 보드 핀 묶음 · 고칠 수 있는 선 · 그림 · 블록 · 목표 문장 · 측정 지점 */
+  var LAYOUT = {
+    mood: {
+      groups: [{ t: '아날로그', pins: ['A0', 'A1'] }, { t: '디지털', pins: ['D3', 'D5', 'D6'] }, { t: '전원', pins: ['5V', 'GND'] }],
+      file: '곤돌라_조명 · 블록',
+      goal: '해 질 녘이랑 밤엔 켜지고, 낮엔 꺼져야 한대. 아래 시험 상황 보면서 해 보자',
+      probes: function (s) { return ['sensor', 'pin:' + s.sensePin, 'pin:' + s.outPin]; },
+      want: { on: '켜짐', off: '꺼짐', flicker: '깜빡임' }
+    },
+    sonar: {
+      groups: [{ t: '디지털', pins: ['D3', 'D5', 'D6', 'D7', 'D8'] }, { t: '전원', pins: ['5V', 'GND'] }],
+      file: '하모니아_첫소절 · 블록',
+      goal: '손이 5cm면 도, 15cm면 미, 25cm면 솔이래. 악보대로 나는지 시험해 보자',
+      probes: function (s) { return ['sensor', 'pin:D7', 'pin:' + s.outPin]; },
+      want: {}
+    },
+    ir: {
+      groups: [{ t: '디지털', pins: ['D2', 'D4', 'D10', 'D11'] }, { t: '전원', pins: ['5V', 'GND'] }],
+      file: '신호등_2번 · 블록',
+      goal: '열차가 지나가면 빨강, 레일이 비면 초록이어야 해',
+      probes: function (s) { return ['sensor', 'pin:' + s.irPin]; },
+      want: { red: '빨강', green: '초록' }
+    }
+  };
+
+  /* 칸 → 판 위 자리 (바꿨어요 표시 · 짝 커서) */
+  var TARGET = {
+    sensePin: 'wire-sense', ledPin: 'wire-led', ledFlip: 'part', sensorFace: 'sensor',
+    sonarSwap: 'wire-trig', buzzPin: 'wire-buzz', buzzFlip: 'part',
+    irAim: 'sensor', irPin: 'wire-ir'
+  };
+  var CHIP_LABEL = {
+    readPin: '읽는 핀', op: '비교', limit: '기준 값', outPin: '내보내는 핀',
+    cutA: '첫째 구간', cutB: '둘째 구간', thenColor: '감지됐을 때 색'
+  };
+
+  function supports(f) { return !!(f && f.kit && f.kit !== 'arduino' && LAYOUT[f.kit]); }
+  function L(c) { return LAYOUT[c.S.fault.kit]; }
+  function targetOf(key) { return TARGET[key] || 'blk:' + key; }
+  function chipLabel(key) { return CHIP_LABEL[key] || key; }
+  function valueLabel(key, v) {
+    if (key === 'op') return OP_KO[v] || v;
+    if (key === 'thenColor') return COLOR_KO[v] || v;
+    if (key === 'cutA' || key === 'cutB') return v + 'cm';
+    return String(v);
+  }
+  function chipText(key, v) {
+    if (key === 'thenColor') return COLOR_KO[v] || v;
+    return String(v);
+  }
+
+  // 짝 봇이 선을 옮길 때 커서가 들르는 곳 (선 → 새 핀)
+  function moveTo(key, value, s) {
+    if (key === 'sensePin' || key === 'ledPin' || key === 'buzzPin' || key === 'irPin') return 'pin:' + value;
+    if (key === 'sonarSwap') return 'wire-echo';
+    return null;
+  }
+
+  /* ───────────────────────── 회로판 ───────────────────────── */
+  function buildCircuit(c) {
+    var S = c.S, f = S.fault, h = c.h, sv = c.sv, el = S.el;
+    var pane = h('section', { class: 'rp-pane rp-circuit kb-circuit' + (S.role === 'circuit' ? ' is-mine' : ' is-theirs'), 'data-owner': 'circuit', 'data-kit': f.kit,
+      'aria-label': '회로판 · ' + (S.role === 'circuit' ? '내 담당' : S.partner.name + ' 담당') });
+    pane.appendChild(c.lockBadge('circuit'));
+    var svg = el.svg = sv('svg', { class: 'rp-svg', viewBox: '0 0 560 346', role: 'img', 'aria-label': f.kitName + ' 회로' });
+    sv('defs', null, svg).innerHTML =
+      '<linearGradient id="rpPcb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4277E0"/><stop offset="1" stop-color="#2D5BC2"/></linearGradient>' +
+      '<filter id="rpShadow" x="-10%" y="-10%" width="130%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3.2" flood-color="#1C2440" flood-opacity=".22"/></filter>' +
+      '<filter id="rpSoft" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-color="#1C2440" flood-opacity=".28"/></filter>' +
+      '<filter id="rpGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+      '<radialGradient id="rpHalo"><stop offset="0" style="stop-color:var(--light);stop-opacity:.95"/><stop offset=".35" style="stop-color:var(--light);stop-opacity:.42"/><stop offset="1" style="stop-color:var(--light);stop-opacity:0"/></radialGradient>' +
+      '<linearGradient id="rpLens" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>' +
+      '<linearGradient id="rpBuzz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3A3F4D"/><stop offset=".45" stop-color="#22262F"/><stop offset="1" stop-color="#15181F"/></linearGradient>' +
+      '<linearGradient id="kbCan" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F6FA"/><stop offset=".55" stop-color="#BCC5D3"/><stop offset="1" stop-color="#8F9AAC"/></linearGradient>' +
+      '<radialGradient id="kbCds" cx=".4" cy=".35"><stop offset="0" stop-color="#F6E2A8"/><stop offset="1" stop-color="#C98F3A"/></radialGradient>';
+
+    el.pinY = drawBoard(c, svg, L(c).groups);
+    drawBreadboard(c, svg);
+    el.gStatic = sv('g', { class: 'kb-static' }, svg);
+    el.gWires = sv('g', { class: 'rp-wires' }, svg);
+    el.wires = {};
+    DRAW[f.kit](c, svg);
+
+    // 측정 지점 (측정기를 들었을 때만)
+    var probes = sv('g', { class: 'rp-probes' }, svg);
+    var sp = el.sensorProbe;
+    if (sp) {
+      var g = sv('g', { class: 'rp-probe', 'data-probe': 'sensor', 'data-k': 'sensor', tabindex: '-1', role: 'button', 'aria-label': '센서 재기' }, probes);
+      sv('circle', { cx: sp.x, cy: sp.y, r: 9, class: 'rp-probe-hit' }, g);
+      sv('circle', { cx: sp.x, cy: sp.y, r: 4.5, class: 'rp-probe-dot' }, g);
+    }
+    pane.appendChild(h('div', { class: 'rp-svgwrap' }, svg));
+    return pane;
+  }
+
+  function drawBoard(c, svg, groups) {
+    var sv = c.sv, S = c.S;
+    var g = sv('g', { class: 'rp-board' }, svg);
+    sv('rect', { x: 26, y: 20, width: 46, height: 30, rx: 3, fill: '#C9D0DA', stroke: '#98A2B2', 'stroke-width': 1 }, g);
+    sv('rect', { x: 33, y: 26, width: 32, height: 12, rx: 2, fill: '#8C96A7' }, g);
+    sv('rect', { x: 106, y: 22, width: 40, height: 30, rx: 4, fill: '#1E2230' }, g);
+    sv('circle', { cx: 126, cy: 37, r: 7, fill: '#0E1018' }, g);
+    sv('rect', { x: 14, y: 34, width: 192, height: 296, rx: 14, fill: 'url(#rpPcb)', filter: 'url(#rpShadow)' }, g);
+    sv('rect', { x: 20, y: 40, width: 180, height: 284, rx: 10, fill: 'none', stroke: 'rgba(255,255,255,.22)', 'stroke-width': 1 }, g);
+    var tr = sv('g', { fill: 'none', stroke: '#7FA6F2', 'stroke-opacity': '.38', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+    [[96, 186, 66], [96, 200, 92], [96, 214, 118], [96, 228, 144], [96, 242, 170]].forEach(function (t, i) {
+      sv('path', { d: 'M' + t[0] + ' ' + t[1] + ' H' + (120 + i * 6) + ' L150 ' + t[2] + ' H176' }, tr);
+    });
+    sv('rect', { x: 58, y: 176, width: 38, height: 118, rx: 3, fill: '#1D2230' }, g);
+    sv('circle', { cx: 77, cy: 184, r: 3, fill: '#2C3344' }, g);
+    for (var i = 0; i < 9; i++) {
+      sv('rect', { x: 52, y: 182 + i * 12.4, width: 6, height: 4, fill: '#C3CAD6' }, g);
+      sv('rect', { x: 96, y: 182 + i * 12.4, width: 6, height: 4, fill: '#C3CAD6' }, g);
+    }
+    sv('rect', { x: 118, y: 300, width: 9, height: 5, rx: 1, fill: '#7CE38E' }, g);
+    sv('text', { x: 130, y: 305, class: 'rp-silk-s', text: 'ON' }, g);
+    [[30, 316], [30, 120], [154, 316]].forEach(function (p) {
+      sv('circle', { cx: p[0], cy: p[1], r: 6, fill: '#E3E9F1', stroke: '#C8D0DC', 'stroke-width': 2 }, g);
+    });
+    sv('text', { x: 36, y: 96, class: 'rp-silk-logo', text: 'DORO' }, g);
+    sv('text', { x: 37, y: 113, class: 'rp-silk-s', text: '도로 보드' }, g);
+
+    var pinY = {}, y = 62;
+    var pinsG = sv('g', { class: 'rp-pins' }, g);
+    groups.forEach(function (grp, gi) {
+      if (gi) y += 26;
+      var top = y;
+      grp.pins.forEach(function (name, i) { pinY[name] = y + i * 26; });
+      var bottom = y + (grp.pins.length - 1) * 26;
+      sv('rect', { x: 176, y: top - 14, width: 24, height: bottom - top + 28, rx: 3, fill: '#191D27' }, g);
+      sv('text', { x: 188, y: top - 19, class: 'rp-silk-s', 'text-anchor': 'middle', text: grp.t }, g);
+      y = bottom + 26;
+    });
+    // 핀은 헤더 위에 그린다
+    pinsG.parentNode.appendChild(pinsG);
+    Object.keys(pinY).forEach(function (name) {
+      var py = pinY[name];
+      var pg = sv('g', { class: 'rp-pin', 'data-k': 'pin:' + name, 'data-probe': 'pin:' + name, tabindex: '0', role: 'button', 'aria-label': name + ' 핀' }, pinsG);
+      sv('rect', { x: 128, y: py - 12, width: 76, height: 24, rx: 6, class: 'rp-pin-hit' }, pg);
+      sv('rect', { x: SLOT_X - 5, y: py - 5, width: 10, height: 10, rx: 1.5, class: 'rp-pin-slot' }, pg);
+      sv('text', { x: 168, y: py + 4, 'text-anchor': 'end', class: 'rp-pin-label', text: name }, pg);
+      sv('circle', { cx: SLOT_X, cy: py, r: 1, class: 'rp-anchor', 'data-a': 'pin:' + name }, pg);
+    });
+    return pinY;
+  }
+
+  function drawBreadboard(c, svg) {
+    var sv = c.sv;
+    var g = sv('g', { class: 'rp-bb' }, svg);
+    sv('rect', { x: 238, y: 112, width: 304, height: 222, rx: 9, fill: '#FBFCFE', stroke: '#D5DCE7', 'stroke-width': 1, filter: 'url(#rpShadow)' }, g);
+    sv('rect', { x: 240, y: 218, width: 300, height: 12, fill: '#EDF1F7' }, g);
+    var holes = sv('g', { fill: '#C4CCD9' }, g);
+    for (var col = 0; col < 13; col++) {
+      Object.keys(ROW).forEach(function (r) { sv('rect', { x: COL(col) - 2.6, y: ROW[r] - 2.6, width: 5.2, height: 5.2, rx: 1 }, holes); });
+    }
+  }
+
+  /* 선: 보드 핀 → 브레드보드 구멍. 바꿀 수 있는 선만 data-k 를 단다 */
+  function wirePath(a, b) {
+    return 'M' + a.x + ' ' + a.y + ' C' + (a.x + 52) + ' ' + a.y + ' ' + (b.x - 46) + ' ' + b.y + ' ' + b.x + ' ' + b.y;
+  }
+  function makeWire(c, k, color, dark, label, hole, parent) {
+    var sv = c.sv;
+    var attrs = k ? { class: 'rp-wire', 'data-k': k, 'data-probe': k, tabindex: '0', role: 'button', 'aria-label': label } : { class: 'rp-wire kb-fixed', 'aria-hidden': 'true' };
+    var w = sv('g', attrs, parent || c.S.el.gWires);
+    var o = {
+      g: w, hole: hole,
+      shade: sv('path', { class: 'rp-wire-shade' }, w),
+      body: sv('path', { class: 'rp-wire-body', stroke: color }, w),
+      shine: sv('path', { class: 'rp-wire-shine' }, w),
+      hit: sv('path', { class: 'rp-wire-hit' }, w),
+      headA: sv('rect', { width: 12, height: 8, rx: 2, fill: dark }, w),
+      headB: sv('rect', { width: 9, height: 9, rx: 2, fill: dark }, w),
+      anchor: sv('circle', { r: 1, class: 'rp-anchor', 'data-a': k || '' }, w)
+    };
+    return o;
+  }
+  function placeWire(w, a) {
+    var b = w.hole, d = wirePath(a, b);
+    ['shade', 'body', 'shine', 'hit'].forEach(function (p) { w[p].setAttribute('d', d); });
+    w.headA.setAttribute('x', a.x + 3); w.headA.setAttribute('y', a.y - 4);
+    w.headB.setAttribute('x', b.x - 4.5); w.headB.setAttribute('y', b.y - 4.5);
+    w.anchor.setAttribute('cx', (a.x + b.x) / 2); w.anchor.setAttribute('cy', (a.y + b.y) / 2);
+  }
+  function pinAt(c, pin) { return { x: SLOT_X, y: c.S.el.pinY[pin] }; }
+  function wireTo(c, w, pin) {
+    var to = pinAt(c, pin);
+    var from = w.at || to;
+    w.at = to;
+    if (c.rm() || (from.x === to.x && from.y === to.y)) { placeWire(w, to); return; }
+    var t0 = c.clock(), dur = 420, sess = c.S;
+    (function step() {
+      if (c.S !== sess) return;
+      var t = Math.min(1, (c.clock() - t0) / dur);
+      var e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      var lift = Math.sin(t * Math.PI) * 18;
+      placeWire(w, { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e - lift });
+      if (t < 1) requestAnimationFrame(step); else placeWire(w, to);
+    })();
+  }
+  function fixedWire(c, color, dark, pin, hole) {
+    var w = makeWire(c, null, color, dark, '', hole, c.S.el.gStatic);
+    placeWire(w, pinAt(c, pin));
+    return w;
+  }
+
+  /* 작은 정적 저항 (만질 수 없음) */
+  function staticRes(c, x1, x2, y, bands) {
+    var sv = c.sv, g = sv('g', { class: 'kb-res', 'aria-hidden': 'true' }, c.S.el.gStatic);
+    var mid = (x1 + x2) / 2;
+    sv('path', { d: 'M' + x1 + ' ' + y + ' H' + x2, stroke: '#A8B0BD', 'stroke-width': 2, 'stroke-linecap': 'round', fill: 'none' }, g);
+    sv('rect', { x: mid - 15, y: y - 5.5, width: 30, height: 11, rx: 5.5, fill: '#E9D4A4' }, g);
+    bands.forEach(function (b, i) { sv('rect', { x: mid - 9 + i * 5, y: y - 5.8, width: 3, height: 11.6, fill: b }, g); });
+  }
+
+  /* LED · 부저 (repair.js 그림을 가운데 x 만 옮겨 그린다) */
+  function drawLed(c, cx, k, label) {
+    var sv = c.sv, el = c.S.el;
+    var g = sv('g', { class: 'rp-part rp-led', 'data-k': k, tabindex: '0', role: 'button', 'aria-label': label }, el.svg);
+    var inner = sv('g', { class: 'rp-flip', style: 'transform-origin:' + cx + 'px 0' }, g);
+    sv('path', { d: 'M' + (cx - 6) + ' 103 V113 L' + (cx - 12.5) + ' 120 L' + (cx - 11) + ' 136', class: 'rp-leg' }, inner);
+    sv('path', { d: 'M' + (cx + 6) + ' 103 L' + (cx + 11) + ' 114 V136', class: 'rp-leg' }, inner);
+    sv('text', { x: cx - 26, y: 119, class: 'rp-polar', text: '+' }, inner);
+    var lensD = 'M' + (cx - 14) + ' 98 V67 A14 14 0 0 1 ' + (cx + 14) + ' 67 V98 Z';
+    var lens = sv('path', { d: lensD, class: 'rp-led-lens' }, inner);
+    sv('path', { d: lensD, fill: 'url(#rpLens)' }, inner);
+    sv('path', { d: 'M' + (cx - 17) + ' 96 H' + (cx + 17) + ' V103 H' + (cx - 17) + ' Q' + (cx - 19) + ' 99.5 ' + (cx - 17) + ' 96 Z', class: 'rp-led-rim' }, inner);
+    sv('ellipse', { cx: cx - 8, cy: 70, rx: 3, ry: 7.5, fill: '#fff', opacity: .72 }, inner);
+    var core = sv('circle', { cx: cx, cy: 74, r: 9, class: 'rp-led-core' }, inner);
+    sv('rect', { x: cx - 29, y: 46, width: 56, height: 94, class: 'rp-hit' }, g);
+    sv('circle', { cx: cx, cy: 76, r: 1, class: 'rp-anchor', 'data-a': k }, g);
+    return { g: g, lens: lens, core: core };
+  }
+  function drawBuzzer(c, cx) {
+    var sv = c.sv, el = c.S.el;
+    var g = el.part = sv('g', { class: 'rp-part rp-buzzer', 'data-k': 'part', tabindex: '0', role: 'button', 'aria-label': '부저' }, el.svg);
+    var inner = sv('g', { class: 'rp-flip', style: 'transform-origin:' + cx + 'px 0' }, g);
+    sv('path', { d: 'M' + (cx - 12) + ' 100 V112 L' + (cx - 22) + ' 120 V136', class: 'rp-leg' }, inner);
+    sv('path', { d: 'M' + (cx + 12) + ' 100 L' + (cx + 22) + ' 114 V136', class: 'rp-leg' }, inner);
+    sv('rect', { x: cx - 24, y: 68, width: 48, height: 33, rx: 4, fill: 'url(#rpBuzz)' }, inner);
+    sv('ellipse', { cx: cx, cy: 68, rx: 24, ry: 7, fill: '#3B4150' }, inner);
+    sv('ellipse', { cx: cx, cy: 68, rx: 4, ry: 1.6, fill: '#0C0E13' }, inner);
+    sv('text', { x: cx - 19, y: 92, class: 'rp-polar rp-polar-buzz', text: '+' }, inner);
+    sv('path', { d: 'M' + (cx - 22) + ' 101 H' + (cx + 22), stroke: '#0E1015', 'stroke-width': 1.4 }, inner);
+    el.waves = sv('g', { class: 'rp-waves', fill: 'none' }, g);
+    [0, 1, 2].forEach(function (i) {
+      sv('path', { d: 'M' + (cx + 30 + i * 9) + ' ' + (58 - i * 6) + ' q' + (8 + i * 3) + ' ' + (16 + i * 6) + ' 0 ' + (34 + i * 12), style: '--i:' + i }, el.waves);
+    });
+    sv('rect', { x: cx - 32, y: 54, width: 64, height: 86, class: 'rp-hit' }, g);
+    sv('circle', { cx: cx, cy: 84, r: 1, class: 'rp-anchor', 'data-a': 'part' }, g);
+    return g;
+  }
+
+  /* 지금 상황 칩 (오른쪽 위): 하늘 · 손 · 레일 */
+  function drawNowChip(c) {
+    var sv = c.sv, el = c.S.el;
+    var g = el.nowChip = sv('g', { class: 'kb-now', 'aria-hidden': 'true' }, el.svg);
+    sv('rect', { x: 440, y: 4, width: 112, height: 34, rx: 10, class: 'kb-now-bg' }, g);
+    el.nowIcon = sv('g', { class: 'kb-now-icon' }, g);
+    el.nowText = sv('text', { x: 476, y: 26, class: 'kb-now-t' }, g);
+  }
+  function setNow(c, sc) {
+    var el = c.S.el, f = c.S.fault;
+    if (!el.nowChip || !sc) return;
+    el.nowText.textContent = f.kit === 'mood' ? sc.name + ' · 빛 ' + sc.light : sc.name;
+    var icon = '';
+    if (f.kit === 'mood') {
+      if (sc.id === 'day') icon = '<circle cx="458" cy="21" r="6" class="kb-sun"/><path d="M458 9v3M458 30v3M446 21h3M467 21h3M449.5 12.5l2 2M464.5 27.5l2 2M449.5 29.5l2-2M464.5 14.5l2-2" class="kb-ray"/>';
+      else if (sc.id === 'dusk') icon = '<path d="M447 26h22" class="kb-ray"/><path d="M451 26a7 7 0 0 1 14 0" class="kb-sun"/>';
+      else icon = '<path d="M462 12a9 9 0 1 0 4 13a7 7 0 1 1-4-13z" class="kb-moon"/>';
+      c.S.el.panel.setAttribute('data-sky', sc.id);
+    } else if (f.kit === 'sonar') {
+      icon = '<path d="M452 30v-9a2 2 0 0 1 4 0v-4a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v6c0 4-3 6-7 6h-3c-3 0-6-2-6-4z" class="kb-hand"/>';
+    } else {
+      icon = '<rect x="447" y="15" width="22" height="11" rx="3" class="kb-car"/><circle cx="452" cy="28" r="2" class="kb-ray"/><circle cx="464" cy="28" r="2" class="kb-ray"/>';
+    }
+    el.nowIcon.innerHTML = icon;
+  }
+
+  var DRAW = {};
+
+  /* 스마트 무드등: 조도센서(A핀) + LED(D핀) */
+  DRAW.mood = function (c, svg) {
+    var S = c.S, sv = c.sv, el = S.el;
+    // 정적: 5V(빨강) → 센서 다리 · 10kΩ · GND(검정)
+    fixedWire(c, '#D8423A', '#9E2B25', '5V', { x: COL(1), y: ROW.e });
+    fixedWire(c, '#30364A', '#151821', 'GND', { x: COL(11), y: ROW.j });
+    staticRes(c, COL(2), COL(4), ROW.c, ['#7A4A2A', '#1E1E22', '#F08A24']);
+    staticRes(c, COL(9), COL(11), ROW.c, ['#D8423A', '#D8423A', '#7A4A2A']);
+    // 센서 (보는 쪽을 돌릴 수 있다)
+    var cx = 291;
+    var sg = el.sensor = sv('g', { class: 'kb-sensor', 'data-k': 'sensor', tabindex: '0', role: 'button', 'aria-label': '조도센서' }, svg);
+    sv('path', { d: 'M' + (cx - 5) + ' 96 L' + COL(1) + ' 136', class: 'rp-leg' }, sg);
+    sv('path', { d: 'M' + (cx + 5) + ' 96 L' + COL(2) + ' 136', class: 'rp-leg' }, sg);
+    var head = el.sensorHead = sv('g', { class: 'kb-aim', style: 'transform-origin:' + cx + 'px 96px' }, sg);
+    el.beam = sv('path', { d: 'M' + cx + ' 58 L' + (cx - 12) + ' 22 M' + cx + ' 58 L' + (cx + 12) + ' 22', class: 'kb-beam' }, head);
+    sv('circle', { cx: cx, cy: 74, r: 16, fill: 'url(#kbCds)', stroke: '#9C6A23', 'stroke-width': 1 }, head);
+    sv('path', { d: 'M' + (cx - 9) + ' 68 h18 M' + (cx - 9) + ' 74 h18 M' + (cx - 9) + ' 80 h18 M' + (cx + 9) + ' 68 v6 M' + (cx - 9) + ' 74 v6', stroke: '#7A3F14', 'stroke-width': 1.6, fill: 'none' }, head);
+    sv('circle', { cx: cx, cy: 74, r: 16, fill: 'url(#rpLens)' }, head);
+    sv('path', { d: 'M' + (cx - 16) + ' 88 h32 v8 h-32 z', fill: '#D9DEE7' }, head);
+    sv('rect', { x: cx - 26, y: 44, width: 52, height: 60, class: 'rp-hit' }, sg);
+    sv('circle', { cx: cx, cy: 74, r: 1, class: 'rp-anchor', 'data-a': 'sensor' }, sg);
+    el.sensorProbe = { x: cx + 20, y: 92 };
+    el.sensorTag = sv('text', { x: cx, y: 118, 'text-anchor': 'middle', class: 'rp-tag-text kb-under' }, svg);
+    // LED + 빛이 센서로 새는 길(센서가 LED 를 볼 때만 보임)
+    el.halo = sv('circle', { class: 'rp-halo', cx: 445, cy: 74, r: 74, fill: 'url(#rpHalo)' }, svg);
+    var led = drawLed(c, 445, 'part', 'LED');
+    el.part = led.g;
+    el.leak = sv('path', { d: 'M428 72 C392 52 340 56 306 70', class: 'kb-leak' }, svg);
+    // 바꿀 수 있는 선
+    el.wires.sense = makeWire(c, 'wire-sense', '#E8B51E', '#A57D0B', '노랑 센서 선', { x: COL(2), y: ROW.d });
+    el.wires.led = makeWire(c, 'wire-led', '#F4893B', '#B9581D', '주황 LED 선', { x: COL(8), y: ROW.d });
+    drawNowChip(c);
+  };
+
+  /* 초음파 피아노: 초음파 센서(Trig D7 · Echo D8) + 부저 */
+  DRAW.sonar = function (c, svg) {
+    var S = c.S, sv = c.sv, el = S.el;
+    fixedWire(c, '#D8423A', '#9E2B25', '5V', { x: COL(0), y: ROW.e });
+    fixedWire(c, '#30364A', '#151821', 'GND', { x: COL(11), y: ROW.j });
+    var sg = el.sensor = sv('g', { class: 'kb-sensor kb-sonar', 'data-k': 'sensor', tabindex: '0', role: 'button', 'aria-label': '초음파 센서' }, svg);
+    [0, 1, 2, 3].forEach(function (i) { sv('path', { d: 'M' + COL(i) + ' 92 V136', class: 'rp-leg' }, sg); });
+    sv('rect', { x: 240, y: 44, width: 102, height: 50, rx: 5, fill: '#2F6FB2', filter: 'url(#rpSoft)' }, sg);
+    [270, 312].forEach(function (x, i) {
+      sv('circle', { cx: x, cy: 66, r: 17, fill: 'url(#kbCan)', stroke: '#7D889B', 'stroke-width': 1 }, sg);
+      sv('circle', { cx: x, cy: 66, r: 11, fill: '#2B2F3A' }, sg);
+      sv('circle', { cx: x, cy: 66, r: 11, fill: 'none', stroke: '#4A5160', 'stroke-dasharray': '1.5 2' }, sg);
+      sv('text', { x: x, y: 98 - 2, 'text-anchor': 'middle', class: 'kb-silk', text: i ? 'R' : 'T' }, sg);
+    });
+    ['VCC', 'Trig', 'Echo', 'GND'].forEach(function (t, i) { sv('text', { x: COL(i), y: 126, 'text-anchor': 'middle', class: 'kb-legname', text: t }, sg); });
+    sv('rect', { x: 236, y: 38, width: 110, height: 66, class: 'rp-hit' }, sg);
+    sv('circle', { cx: 291, cy: 66, r: 1, class: 'rp-anchor', 'data-a': 'sensor' }, sg);
+    el.sensorProbe = { x: 352, y: 60 };
+    el.hand = sv('g', { class: 'kb-handmark', 'aria-hidden': 'true' }, svg);
+    el.hand.innerHTML = '<path d="M283 30v-9a2 2 0 0 1 4 0v-4a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v6c0 4-3 6-7 6h-3c-3 0-6-2-6-4z"/><text x="306" y="28" class="kb-hand-t"></text>';
+    el.handText = el.hand.querySelector('text');
+    el.halo = sv('circle', { class: 'rp-halo', cx: 456, cy: 80, r: 74, fill: 'url(#rpHalo)' }, svg);
+    drawBuzzer(c, 456);
+    el.noteBubble = sv('g', { class: 'kb-note', 'aria-hidden': 'true' }, svg);
+    sv('rect', { x: 488, y: 40, width: 34, height: 26, rx: 13, class: 'kb-note-bg' }, el.noteBubble);
+    el.noteText = sv('text', { x: 505, y: 58, 'text-anchor': 'middle', class: 'kb-note-t' }, el.noteBubble);
+    el.wires.trig = makeWire(c, 'wire-trig', '#4FB46B', '#2E7F45', '초록 Trig 선', { x: COL(1), y: ROW.d });
+    el.wires.echo = makeWire(c, 'wire-echo', '#8A6FE0', '#5A44A8', '보라 Echo 선', { x: COL(2), y: ROW.e });
+    el.wires.buzz = makeWire(c, 'wire-buzz', '#F4893B', '#B9581D', '주황 부저 선', { x: COL(9), y: ROW.d });
+    drawNowChip(c);
+  };
+
+  /* 적외선 신호: 적외선 센서(D2/D4) + 빨강·초록 신호등(D10·D11 고정) */
+  DRAW.ir = function (c, svg) {
+    var S = c.S, sv = c.sv, el = S.el;
+    fixedWire(c, '#D8423A', '#9E2B25', '5V', { x: COL(0), y: ROW.e });
+    fixedWire(c, '#30364A', '#151821', 'GND', { x: COL(12), y: ROW.j });
+    fixedWire(c, '#D8423A', '#9E2B25', 'D10', { x: COL(8), y: ROW.d });
+    fixedWire(c, '#4FB46B', '#2E7F45', 'D11', { x: COL(10), y: ROW.e });
+    // 레일 + 열차
+    var rail = sv('g', { class: 'kb-rail', 'aria-hidden': 'true' }, svg);
+    for (var x = 382; x < 548; x += 12) sv('rect', { x: x, y: 30, width: 4, height: 12, rx: 1, fill: '#B9A58C' }, rail);
+    sv('path', { d: 'M376 32 H552 M376 40 H552', stroke: '#8F99A8', 'stroke-width': 2 }, rail);
+    el.train = sv('g', { class: 'kb-train' }, rail);
+    sv('rect', { x: 0, y: 14, width: 46, height: 16, rx: 5, class: 'kb-car' }, el.train);
+    sv('rect', { x: 6, y: 17, width: 9, height: 6, rx: 1.5, fill: '#DCEBFF' }, el.train);
+    sv('rect', { x: 20, y: 17, width: 9, height: 6, rx: 1.5, fill: '#DCEBFF' }, el.train);
+    // 센서
+    var cx = 291;
+    var sg = el.sensor = sv('g', { class: 'kb-sensor', 'data-k': 'sensor', tabindex: '0', role: 'button', 'aria-label': '적외선 센서' }, svg);
+    sv('path', { d: 'M' + (cx - 11) + ' 100 L' + COL(1) + ' 136', class: 'rp-leg' }, sg);
+    sv('path', { d: 'M' + cx + ' 100 V136', class: 'rp-leg' }, sg);
+    sv('path', { d: 'M' + (cx + 11) + ' 100 L' + COL(2) + ' 136', class: 'rp-leg' }, sg);
+    var head = el.sensorHead = sv('g', { class: 'kb-aim', style: 'transform-origin:' + cx + 'px 100px' }, sg);
+    el.beam = sv('path', { d: 'M' + cx + ' 56 L' + cx + ' 14', class: 'kb-beam kb-beam-ir' }, head);
+    sv('rect', { x: cx - 20, y: 56, width: 40, height: 44, rx: 5, fill: '#1F2430', filter: 'url(#rpSoft)' }, head);
+    sv('circle', { cx: cx - 8, cy: 66, r: 6, fill: '#DCE6F2', stroke: '#9AA6B8' }, head);
+    sv('circle', { cx: cx + 8, cy: 66, r: 6, fill: '#3A2F45', stroke: '#6B5C7B' }, head);
+    sv('rect', { x: cx - 12, y: 80, width: 24, height: 10, rx: 2, fill: '#2C3240' }, head);
+    sv('rect', { x: cx - 28, y: 44, width: 56, height: 62, class: 'rp-hit' }, sg);
+    sv('circle', { cx: cx, cy: 70, r: 1, class: 'rp-anchor', 'data-a': 'sensor' }, sg);
+    el.sensorProbe = { x: cx + 26, y: 94 };
+    el.sensorTag = sv('text', { x: cx, y: 118, 'text-anchor': 'middle', class: 'rp-tag-text kb-under' }, svg);
+    // 신호등 (만질 수 없는 부품이지만 짝·아이가 가리킬 수 있다)
+    var pg = el.part = sv('g', { class: 'rp-part kb-signal', 'data-k': 'part', tabindex: '0', role: 'button', 'aria-label': '신호등' }, svg);
+    sv('path', { d: 'M' + COL(8) + ' 112 V136 M' + COL(10) + ' 112 V136', class: 'rp-leg' }, pg);
+    sv('rect', { x: 436, y: 52, width: 44, height: 62, rx: 10, fill: '#232835', filter: 'url(#rpSoft)' }, pg);
+    el.sigRed = sv('circle', { cx: 458, cy: 70, r: 10, class: 'kb-lamp kb-lamp-red' }, pg);
+    el.sigGreen = sv('circle', { cx: 458, cy: 96, r: 10, class: 'kb-lamp kb-lamp-green' }, pg);
+    sv('rect', { x: 430, y: 46, width: 56, height: 74, class: 'rp-hit' }, pg);
+    sv('circle', { cx: 458, cy: 83, r: 1, class: 'rp-anchor', 'data-a': 'part' }, pg);
+    el.wires.ir = makeWire(c, 'wire-ir', '#E8B51E', '#A57D0B', '노랑 센서 선', { x: COL(1), y: ROW.d });
+    drawNowChip(c);
+  };
+
+  /* 그리기 갱신 */
+  function renderCircuit(c) {
+    var S = c.S, s = S.st, f = S.fault, el = S.el;
+    var pinsOn = {};
+    if (f.kit === 'mood') {
+      wireTo(c, el.wires.sense, s.sensePin);
+      wireTo(c, el.wires.led, s.ledPin);
+      pinsOn[s.sensePin] = 'is-sig'; pinsOn[s.ledPin] = 'is-sig';
+      el.part.classList.toggle('is-flipped', !!s.ledFlip);
+      el.part.setAttribute('aria-label', 'LED' + (s.ledFlip ? ' · 긴 다리가 오른쪽' : ' · 긴 다리가 왼쪽') + (S.role === 'circuit' ? ' · 눌러서 뒤집기' : ''));
+      el.sensorHead.style.transform = s.sensorFace === 'led' ? 'rotate(62deg)' : 'rotate(0deg)';
+      el.sensor.classList.toggle('is-facing-led', s.sensorFace === 'led');
+      el.sensorTag.textContent = s.sensorFace === 'led' ? '보는 곳: LED 쪽' : '보는 곳: 하늘';
+      el.sensor.setAttribute('aria-label', '조도센서 · ' + el.sensorTag.textContent + (S.role === 'circuit' ? ' · 눌러서 돌리기' : ''));
+    } else if (f.kit === 'sonar') {
+      wireTo(c, el.wires.trig, s.sonarSwap ? 'D8' : 'D7');
+      wireTo(c, el.wires.echo, s.sonarSwap ? 'D7' : 'D8');
+      wireTo(c, el.wires.buzz, s.buzzPin);
+      pinsOn.D7 = 'is-sig'; pinsOn.D8 = 'is-sig'; pinsOn[s.buzzPin] = 'is-sig';
+      el.part.classList.toggle('is-flipped', !!s.buzzFlip);
+      el.part.setAttribute('aria-label', '부저' + (s.buzzFlip ? ' · + 다리가 오른쪽' : ' · + 다리가 왼쪽') + (S.role === 'circuit' ? ' · 눌러서 뒤집기' : ''));
+      el.sensor.classList.toggle('is-swapped', !!s.sonarSwap);
+    } else if (f.kit === 'ir') {
+      wireTo(c, el.wires.ir, s.irPin);
+      pinsOn[s.irPin] = 'is-sig'; pinsOn.D10 = 'is-sig'; pinsOn.D11 = 'is-sig';
+      el.sensorHead.style.transform = s.irAim === 'rail' ? 'rotate(58deg)' : 'rotate(0deg)';
+      el.sensorTag.textContent = s.irAim === 'rail' ? '보는 곳: 레일' : '보는 곳: 하늘';
+      el.sensor.setAttribute('aria-label', '적외선 센서 · ' + el.sensorTag.textContent + (S.role === 'circuit' ? ' · 눌러서 돌리기' : ''));
+    }
+    c.$$('.rp-pin', el.svg).forEach(function (p) {
+      var k = p.getAttribute('data-k').slice(4);
+      p.classList.toggle('is-sig', pinsOn[k] === 'is-sig');
+      p.classList.toggle('is-gnd', k === 'GND');
+    });
+    if (!S.playing) setNow(c, nowScenario(f));
+  }
+
+  function nowScenario(f) {
+    var kit = DL.KITS[f.kit];
+    return f.scenarios.filter(function (x) { return x.id === kit.now; })[0] || f.scenarios[0];
+  }
+
+  /* ───────────────────────── 블록 코드 ───────────────────────── */
+  function buildCode(c) {
+    var S = c.S, f = S.fault, h = c.h;
+    var pane = h('section', { class: 'rp-pane rp-code kb-code' + (S.role === 'code' ? ' is-mine' : ' is-theirs'), 'data-owner': 'code',
+      'aria-label': '블록 코드 · ' + (S.role === 'code' ? '내 담당' : S.partner.name + ' 담당') });
+    pane.appendChild(c.lockBadge('code'));
+    S.el.lines = h('div', { class: 'kb-blocks', role: 'group', 'aria-label': '블록' });
+    var card = h('div', { class: 'rp-codecard kb-codecard' },
+      h('div', { class: 'rp-tabbar' },
+        h('span', { class: 'rp-file', text: L(c).file }),
+        h('span', { class: 'rp-upload', text: '도로 보드에 올라가요' })),
+      S.el.lines);
+    pane.appendChild(card);
+    pane.appendChild(buildScenarios(c));
+    return pane;
+  }
+
+  function chip(c, key) {
+    var S = c.S, f = S.fault, v = S.st[key];
+    if (!f.options[key]) return c.h('span', { class: 'kb-val', text: chipText(key, v) });
+    return c.h('button', { class: 'rp-chip kb-chip', type: 'button', 'data-k': 'blk:' + key, 'data-key': key, 'data-pop-owner': '1',
+      'aria-haspopup': 'listbox', 'aria-label': chipLabel(key) + ' ' + valueLabel(key, v), tabindex: S.role === 'code' ? '0' : '-1' },
+      c.h('span', { class: 'rp-chip-v', text: chipText(key, v) }));
+  }
+  function add(node, kids) {
+    kids.forEach(function (k) { if (k == null) return; node.appendChild(typeof k === 'string' ? document.createTextNode(k) : k); });
+    return node;
+  }
+  // 블록 하나: cat = start | flow | judge | hw
+  function blk(c, cat, kids, inner) {
+    var b = c.h('div', { class: 'kb-blk kb-' + cat });
+    add(b, [add(c.h('div', { class: 'kb-row' }), kids)]);
+    if (inner) b.appendChild(add(c.h('div', { class: 'kb-mouth' }), inner));
+    return b;
+  }
+  function elseRow(c, kids, inner) {
+    var b = c.h('div', { class: 'kb-else' });
+    add(b, [add(c.h('div', { class: 'kb-row' }), kids)]);
+    if (inner) b.appendChild(add(c.h('div', { class: 'kb-mouth' }), inner));
+    return b;
+  }
+  function word(c, t) { return c.h('span', { class: 'kb-w', text: t }); }
+  function slot(c, kids) { return add(c.h('span', { class: 'kb-slot' }), kids); }
+
+  var BLOCKS = {
+    mood: function (c) {
+      var s = c.S.st;
+      var cond = blk(c, 'flow', [word(c, '만약'), slot(c, [chip(c, 'readPin'), word(c, '빛 값')]), chip(c, 'op'), chip(c, 'limit'), word(c, '이라면')],
+        [blk(c, 'hw', [chip(c, 'outPin'), word(c, 'LED 켜기')])]);
+      cond.appendChild(elseRow(c, [word(c, '아니면')], [blk(c, 'hw', [chip(c, 'outPin'), word(c, 'LED 끄기')])]));
+      return [blk(c, 'start', [word(c, '시작하기를 눌렀을 때')]), blk(c, 'flow', [word(c, '계속 반복하기')], [cond])];
+    },
+    sonar: function (c) {
+      var cond = blk(c, 'flow', [word(c, '만약'), slot(c, [word(c, '초음파 거리')]), word(c, '<'), chip(c, 'cutA'), word(c, 'cm 이라면')],
+        [blk(c, 'hw', [chip(c, 'outPin'), word(c, '부저'), c.h('b', { class: 'kb-note-w', text: '도' }), word(c, '소리')])]);
+      cond.appendChild(elseRow(c, [word(c, '아니면 만약'), slot(c, [word(c, '초음파 거리')]), word(c, '<'), chip(c, 'cutB'), word(c, 'cm 이라면')],
+        [blk(c, 'hw', [chip(c, 'outPin'), word(c, '부저'), c.h('b', { class: 'kb-note-w', text: '미' }), word(c, '소리')])]));
+      cond.appendChild(elseRow(c, [word(c, '아니면')], [blk(c, 'hw', [chip(c, 'outPin'), word(c, '부저'), c.h('b', { class: 'kb-note-w', text: '솔' }), word(c, '소리')])]));
+      return [blk(c, 'start', [word(c, '시작하기를 눌렀을 때')]),
+        blk(c, 'flow', [word(c, '계속 반복하기')], [cond])];
+    },
+    ir: function (c) {
+      var s = c.S.st;
+      var other = s.thenColor === 'red' ? 'green' : 'red';
+      var cond = blk(c, 'flow', [word(c, '만약'), slot(c, [chip(c, 'readPin'), word(c, '적외선 감지됨')]), word(c, '이라면')],
+        [blk(c, 'hw', [word(c, '신호'), chip(c, 'thenColor'), word(c, '켜기')])]);
+      cond.appendChild(elseRow(c, [word(c, '아니면')], [blk(c, 'hw', [word(c, '신호'), c.h('span', { class: 'kb-val', text: COLOR_KO[other] }), word(c, '켜기')])]));
+      return [blk(c, 'start', [word(c, '시작하기를 눌렀을 때')]), blk(c, 'flow', [word(c, '계속 반복하기')], [cond])];
+    }
+  };
+
+  function renderCode(c) {
+    var S = c.S, box = S.el.lines;
+    var flash = box.dataset.flash || '';
+    box.innerHTML = '';
+    BLOCKS[S.fault.kit](c).forEach(function (b) { box.appendChild(b); });
+    if (flash) {
+      var key = flash.split('|')[0], by = flash.split('|')[1];
+      c.$$('[data-key="' + key + '"]', box).forEach(function (ch) { ch.classList.add('is-changed'); if (by === 'them') ch.classList.add('by-mate'); });
+    }
+  }
+
+  /* 시험 상황 카드: 무엇을 해야 통과인지 늘 보인다 (처음 아이에게 목표) */
+  function buildScenarios(c) {
+    var S = c.S, f = S.fault, h = c.h;
+    var want = L(c).want;
+    var list = h('ol', { class: 'kb-scen-list' });
+    S.el.scen = f.scenarios.map(function (sc) {
+      var li = h('li', { class: 'kb-scen-item', 'data-scen': sc.id, 'aria-label': sc.name + '에는 ' + (want[sc.want] || sc.want) },
+        h('span', { class: 'kb-scen-name', text: sc.name }),
+        h('b', { class: 'kb-scen-want', text: want[sc.want] || sc.want }),
+        h('span', { class: 'kb-scen-got', 'aria-live': 'polite' }),
+        h('i', { class: 'kb-scen-mark', 'aria-hidden': 'true', html: '<svg viewBox="0 0 12 12" width="11" height="11"><path d="M2.2 6.4l2.4 2.4 5.2-5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>' }));
+      list.appendChild(li);
+      return li;
+    });
+    var title = f.kit === 'sonar' ? '악보' : '시험 상황';
+    return h('div', { class: 'kb-scen', 'data-k': 'scen' }, h('span', { class: 'kb-scen-title', text: title }), list);
+  }
+
+  function gotWord(c, sc, r) {
+    var f = c.S.fault;
+    if (f.kit === 'mood') return { on: '켜짐', off: '꺼짐', flicker: '깜빡임' }[r.got];
+    if (f.kit === 'sonar') return r.got === '없음' ? '소리 없음' : r.got;
+    return COLOR_KO[r.got];
+  }
+
+  /* 가상 시험 재생: 상황마다 판이 실제로 어떻게 움직이는지 보여 준다 */
+  function react(c, result) {
+    var S = c.S, f = S.fault, el = S.el;
+    var sims = result.scenarios || f.sim(S.st);
+    var step = c.rm() ? 260 : 560;
+    S.playing = true;
+    el.scen.forEach(function (li) { li.className = 'kb-scen-item'; c.$('.kb-scen-got', li).textContent = ''; });
+    sims.forEach(function (r, i) {
+      c.later(i * step, function () {
+        var sc = f.scenarios[i];
+        var li = el.scen[i];
+        el.scen.forEach(function (x) { x.classList.remove('is-run'); });
+        li.classList.add('is-run', r.ok ? 'is-ok' : 'is-bad');
+        c.$('.kb-scen-got', li).textContent = gotWord(c, sc, r);
+        setNow(c, sc);
+        showOutput(c, r, sc);
+      });
+    });
+    c.later(sims.length * step + 200, function () {
+      el.scen.forEach(function (x) { x.classList.remove('is-run'); });
+      S.playing = false;
+      if (!result.pass) { clearOutput(c); setNow(c, nowScenario(f)); }
+      else { var last = sims[sims.length - 1]; setNow(c, f.scenarios[sims.length - 1]); showOutput(c, last, f.scenarios[sims.length - 1], true); }
+    });
+  }
+
+  function clearOutput(c) {
+    var el = c.S.el;
+    el.panel.classList.remove('is-lit', 'is-lit-dim', 'is-sounding', 'kb-flicker', 'kb-red', 'kb-green');
+    if (el.train) el.train.classList.remove('is-in');
+    if (el.noteBubble) el.noteBubble.classList.remove('is-on');
+  }
+
+  function showOutput(c, r, sc, keep) {
+    var S = c.S, f = S.fault, el = S.el;
+    clearOutput(c);
+    if (f.kit === 'mood') {
+      if (r.got === 'on') el.panel.classList.add('is-lit');
+      else if (r.got === 'flicker') el.panel.classList.add('kb-flicker');
+      el.leak.classList.toggle('is-on', S.st.sensorFace === 'led' && r.got === 'flicker' && r.lit);
+    } else if (f.kit === 'sonar') {
+      el.hand.setAttribute('transform', 'translate(0 ' + (sc.cm === 5 ? 20 : sc.cm === 15 ? 6 : -8) + ')');
+      el.handText.textContent = sc.cm + 'cm';
+      el.hand.classList.add('is-on');
+      if (r.hz) {
+        el.panel.classList.add('is-sounding');
+        el.noteText.textContent = r.got;
+        el.noteBubble.classList.add('is-on');
+        c.sound('tone', r.hz, keep ? 900 : 420, 'triangle', 0.1);
+      }
+    } else if (f.kit === 'ir') {
+      if (sc.train) el.train.classList.add('is-in');
+      el.panel.classList.add(r.got === 'red' ? 'kb-red' : 'kb-green');
+    }
+  }
+
+  /* ───────────────────────── 아이 쪽 조작 ───────────────────────── */
+  function ownAction(c, k) {
+    var S = c.S, s = S.st, f = S.fault;
+    c.closePop();
+    if (S.role === 'code') {
+      if (k.indexOf('blk:') === 0) c.openChipPop(k.slice(4));
+      return;
+    }
+    var can = function (key) { return !!f.options[key]; };
+    var hint = c.circuitHint;
+    if (k.indexOf('pin:') === 0) {
+      var pin = k.slice(4);
+      if (pin === '5V' || pin === 'GND') { hint(pin + ' 선은 그대로 둬도 돼요'); return; }
+      if (f.kit === 'mood') {
+        if (pin.charAt(0) === 'A') {
+          if (!can('sensePin')) { hint('센서 선은 그대로 둬도 돼요'); return; }
+          if (pin === s.sensePin) { hint('노랑 센서 선이 이미 ' + pin + '에 꽂혀 있어요'); return; }
+          c.change('sensePin', pin, 'me'); hint('노랑 센서 선을 ' + c.ro(pin) + ' 옮겼어요'); return;
+        }
+        if (!can('ledPin')) { hint('LED 선은 그대로 둬도 돼요'); return; }
+        if (pin === s.ledPin) { hint('주황 LED 선이 이미 ' + pin + '에 꽂혀 있어요'); return; }
+        c.change('ledPin', pin, 'me'); hint('주황 LED 선을 ' + c.ro(pin) + ' 옮겼어요'); return;
+      }
+      if (f.kit === 'sonar') {
+        if (pin === 'D7' || pin === 'D8') {
+          if (!can('sonarSwap')) { hint('센서 선은 그대로 둬도 돼요'); return; }
+          c.change('sonarSwap', !s.sonarSwap, 'me'); hint('Trig·Echo 선을 서로 바꿔 꽂았어요'); return;
+        }
+        if (!can('buzzPin')) { hint('부저 선은 그대로 둬도 돼요'); return; }
+        if (pin === s.buzzPin) { hint('주황 부저 선이 이미 ' + pin + '에 꽂혀 있어요'); return; }
+        c.change('buzzPin', pin, 'me'); hint('주황 부저 선을 ' + c.ro(pin) + ' 옮겼어요'); return;
+      }
+      if (f.kit === 'ir') {
+        if (pin === 'D10' || pin === 'D11') { hint('신호등 선은 그대로 둬도 돼요'); return; }
+        if (!can('irPin')) { hint('센서 선은 그대로 둬도 돼요'); return; }
+        if (pin === s.irPin) { hint('노랑 센서 선이 이미 ' + pin + '에 꽂혀 있어요'); return; }
+        c.change('irPin', pin, 'me'); hint('노랑 센서 선을 ' + c.ro(pin) + ' 옮겼어요'); return;
+      }
+    }
+    if (k === 'wire-trig' || k === 'wire-echo') {
+      if (!can('sonarSwap')) { hint('센서 선은 그대로 둬도 돼요'); return; }
+      c.change('sonarSwap', !s.sonarSwap, 'me'); hint('Trig·Echo 선을 서로 바꿔 꽂았어요'); return;
+    }
+    if (k.indexOf('wire-') === 0) { hint('옮길 핀을 누르면 선이 그쪽으로 가요'); return; }
+    if (k === 'part') {
+      if (f.kit === 'mood' && can('ledFlip')) { c.change('ledFlip', !s.ledFlip, 'me'); hint('LED를 뒤집었어요'); return; }
+      if (f.kit === 'sonar' && can('buzzFlip')) { c.change('buzzFlip', !s.buzzFlip, 'me'); hint('부저를 뒤집었어요'); return; }
+      hint('신호등은 그대로 둬도 돼요'); return;
+    }
+    if (k === 'sensor') {
+      if (f.kit === 'mood' && can('sensorFace')) { c.change('sensorFace', s.sensorFace === 'sky' ? 'led' : 'sky', 'me'); hint(S.st.sensorFace === 'sky' ? '센서를 하늘 쪽으로 돌렸어요' : '센서를 LED 쪽으로 돌렸어요'); return; }
+      if (f.kit === 'ir' && can('irAim')) { c.change('irAim', s.irAim === 'rail' ? 'sky' : 'rail', 'me'); hint(S.st.irAim === 'rail' ? '센서 눈을 레일 쪽으로 돌렸어요' : '센서 눈을 하늘 쪽으로 돌렸어요'); return; }
+      if (f.kit === 'sonar') { hint('Trig·Echo 선을 누르면 두 선을 서로 바꿔 꽂아요'); return; }
+      hint('센서는 그대로 둬도 돼요');
+    }
+  }
+
+  /* ───────────────────────── 개념 카드 (처음 아이 길) ───────────────────────── */
+  function decorate(c) {
+    var S = c.S, f = S.fault, h = c.h, el = S.el;
+    var p = (DL.state && DL.state.player) || {};
+    var tag = '';
+    if (typeof p.dlsLevel === 'number' && f.level) tag = p.dlsLevel >= f.level ? '복습' : '미리 보기';
+    var btn = h('button', { class: 'kb-lv', type: 'button', 'aria-haspopup': 'dialog', onclick: function () { openCard(c); } },
+      h('b', { text: 'L' + f.level }), h('span', { text: f.concept }),
+      tag ? h('i', { class: 'kb-lv-tag' + (tag === '복습' ? ' is-review' : ''), text: tag }) : null);
+    var title = c.$('.rp-title', el.panel);
+    if (title) title.appendChild(btn);
+    el.lvBtn = btn;
+    var seen = (DL.state && DL.state.player && DL.state.player.seenCards) || [];
+    if (seen.indexOf(f.conceptId) < 0 && tag !== '복습') c.later(c.rm() ? 50 : 420, function () { openCard(c, true); });
+  }
+
+  function openCard(c, first) {
+    var S = c.S, f = S.fault, h = c.h, el = S.el;
+    if (!f.card || el.card) return;
+    var close = function () {
+      if (!el.card) return;
+      el.card.remove(); el.card = null;
+      var p = DL.state && DL.state.player;
+      if (p) { p.seenCards = p.seenCards || []; if (p.seenCards.indexOf(f.conceptId) < 0) p.seenCards.push(f.conceptId); }
+      if (el.lvBtn) el.lvBtn.focus();
+    };
+    var lines = h('ul', { class: 'kb-card-lines' });
+    f.card.lines.forEach(function (t) { lines.appendChild(h('li', { text: t })); });
+    var ok = h('button', { class: 'kb-card-ok', type: 'button', onclick: close }, first ? '알겠어요, 고치러 가요' : '닫기');
+    el.card = h('div', { class: 'kb-card', role: 'dialog', 'aria-modal': 'false', 'aria-label': '개념 카드 · ' + f.card.title },
+      h('div', { class: 'kb-card-head' },
+        h('small', { text: '개념 카드 · ' + f.card.kitName }),
+        h('b', { text: f.card.title })),
+      lines,
+      h('p', { class: 'kb-card-foot', text: first ? '수업에서 아직 안 배웠어도 괜찮아요. 막히면 짝과 네이티가 도와줘요.' : '' }),
+      ok);
+    el.stage.appendChild(el.card);
+    c.later(30, function () { if (el.card) ok.focus(); });
+  }
+
+  /* ───────────────────────── 말하기 칩 ───────────────────────── */
+  function contextChips(c) {
+    var S = c.S, f = S.fault, B = S.bot, out = [];
+    if (S.solved || S.testing) return out;
+    var issues = f.issues(S.st);
+    var has = function (id) { return issues.some(function (i) { return i.id === id; }); };
+    if (B.offer && has(B.offer.id)) out.push(B.offer.chip);
+    if (B.asked && has(B.asked) && f.asks[B.asked]) out.push({ text: f.asks[B.asked].chip, intent: 'fix:' + B.asked });
+    if (S.meter.last && S.meter.lastBy === 'me' && !S.meter.told && S.meter.last.text) {
+      out.push({ text: S.meter.last.label + ' ' + S.meter.last.text.split(' · ')[0], intent: 'tell-reading' });
+    }
+    var stop = S.lastStop;
+    var side = stop && issues.filter(function (i) { return i.id === stop.why; })[0];
+    if (stop && !stop.pass && side && side.side === S.role && out.length < 3) out.push({ text: '어디가 이상해?', intent: 'ask-hint' });
+    var seen = {};
+    return out.filter(function (x) { if (!x || seen[x.text]) return false; seen[x.text] = 1; return true; });
+  }
+
+  /* ───────────────────────── 짝 봇 (키트) ─────────────────────────
+     repair.js 의 봇과 같은 약속: 자기 쪽만 고친다 · 아이가 알려 주거나 25초 넘게 조용할 때만 · 아이 쪽은 힌트 두 단계 */
+  var bot = {};
+
+  bot.intro = function (c) {
+    var S = c.S, f = S.fault, B = S.bot;
+    c.botRun(function () {
+      var mine = S.botRole === 'circuit' ? '회로' : '블록 코드', yours = S.role === 'circuit' ? '회로' : '블록 코드';
+      var first = f.practice
+        ? (S.botRole === 'code' ? '왔다! 이건 연습 판이래. 센서 쪽만 고치면 돼, 응원할게!' : '왔다! 이건 연습 판이래. 센서는 내가 볼게')
+        : '왔다! 난 ' + mine + ' 볼게. ' + yours + ' 쪽 부탁해';
+      return c.wait(c.rand(700, 1100)).then(function () { return c.botSay(first, 200); })
+        .then(function () { return c.botSay(L(c).goal, 700); })
+        .then(function () { B.introDone = true; B.lastSelf = c.clock(); c.cursorHome(); });
+    });
+  };
+
+  function hint(c, asked, id, prefix) {
+    var S = c.S, f = S.fault, B = S.bot;
+    id = id || (S.lastStop && S.lastStop.why);
+    if (!id) { if (asked) c.botReply('아직 시험 전이라 잘 모르겠어. 가상 시험 한번 돌려 볼까?'); return; }
+    var list = f.hints[id] || [];
+    var n = B.hint[id] || 0;
+    if (n >= list.length) { if (asked) c.botReply('나도 더는 모르겠어… 측정기로 같이 재 볼까?'); return; }
+    B.hint[id] = n + 1;
+    B.lastHintAt = c.clock();
+    var it = f.issues(S.st).filter(function (i) { return i.id === id; })[0];
+    var cc = n >= 1 && it ? c.centerOf(it.target) : null;
+    c.botRun(function () { return c.botSay((prefix || '') + list[n]).then(function () { if (cc) c.ring(cc, 'them'); }); });
+  }
+
+  function fixChain(c, id) {
+    var S = c.S, f = S.fault;
+    var p = f.fix(id, S.botRole, S.st);
+    if (!p) return Promise.resolve(false);
+    var keys = Object.keys(p);
+    var chain = Promise.resolve();
+    keys.forEach(function (k) { chain = chain.then(function () { if (c.S) return c.botChange(k, p[k]); }); });
+    return chain.then(function () { return true; });
+  }
+
+  function doFix(c, id, announce) {
+    var S = c.S, f = S.fault, B = S.bot;
+    var it = f.issues(S.st).filter(function (i) { return i.id === id; })[0];
+    if (!it) { c.botReply('어, 그건 이미 괜찮아 보여'); return; }
+    if (it.side !== S.botRole && it.side !== 'either') { c.botReply('그건 네 쪽이야. ' + ((f.hints[id] || [])[1] || '')); return; }
+    B.lastSelf = c.clock();
+    c.botRun(function () {
+      return (announce ? c.botSay(c.pick(['알았어!', '오케이, 해 볼게', '응, 바꿔 볼게']), 200) : Promise.resolve())
+        .then(function () { return fixChain(c, id); })
+        .then(function (done) { return done ? c.botSay(c.pick(['바꿨어!', '됐다, 바꿨어', '이제 어때?']), 200) : null; });
+    });
+  }
+
+  bot.onTest = function (c, result) {
+    var S = c.S, f = S.fault, B = S.bot;
+    var it = f.issues(S.st).filter(function (i) { return i.id === result.why; })[0];
+    if (!it) return;
+    B.lastSelf = c.clock();
+    B.noticed[it.id] = true;
+    var cell = c.CELL_NAMES[result.stopCell];
+    if (it.side === 'either') {
+      c.botRun(function () {
+        return c.botSay(cell + '에서 멈췄어. ' + f.hints[it.id][0] + '. 내 쪽에서 맞출까?', 400).then(function () {
+          B.offer = { id: it.id, chip: { text: '응, 네가 맞춰 줘', intent: 'fix:' + it.id } };
+          c.renderContext();
+        });
+      });
+      return;
+    }
+    if (it.side === S.botRole) {
+      c.botRun(function () {
+        return c.wait(300).then(function () {
+          var cc = c.centerOf(result.target); if (cc) c.ring(cc, 'them');
+          return c.botSay((f.asks[it.id] && f.asks[it.id].say) || '어, 내 쪽인가? 잠깐 볼게', 400);
+        }).then(function () { B.asked = it.id; c.renderContext(); });
+      });
+      return;
+    }
+    B.hint[it.id] = 0;
+    c.later(900, function () { hint(c, false, it.id, cell + '에서 멈췄어. '); });
+  };
+
+  bot.hear = function (c, intent, data) {
+    var S = c.S, f = S.fault, B = S.bot;
+    if (!S || S.solved) return;
+    if (intent && intent.indexOf('fix:') === 0) {
+      var id = intent.slice(4);
+      B.asked = null; B.offer = null;
+      c.renderContext();
+      doFix(c, id, true);
+      return;
+    }
+    switch (intent) {
+      case 'ask-hint': hint(c, true); return;
+      case 'quick-mine': B.pausedUntil = c.clock() + 20000; c.botReply(c.pick(['좋아, 네가 해!', '오케이, 맡길게'])); return;
+      case 'quick-wait': B.pausedUntil = c.clock() + 12000; c.botReply('응, 기다릴게'); return;
+      case 'quick-good': c.botReply(c.pick(['좋아!', '오케이!', '가 보자!'])); return;
+      case 'quick-check': {
+        var mineIssues = f.issues(S.st).filter(function (i) { return i.side === S.role; });
+        if (!mineIssues.length) c.botReply('응, 네 쪽은 괜찮아 보여. 준비 눌러 볼까?');
+        else hint(c, true, mineIssues[0].id, '');
+        return;
+      }
+      case 'ask-meter':
+        c.botRun(function () { return c.botSay('여기, 측정기!', 300).then(function () { S.meter.holder = 'me'; S.meter.asked = false; c.renderMeter(); }); });
+        return;
+      case 'tell-reading':
+        S.meter.told = true;
+        c.botReply(c.pick(['아 그렇구나, 고마워', '오, 그거 단서다']));
+        c.renderContext();
+        return;
+      case 'point': {
+        var k = data && data.k;
+        var it = f.issues(S.st).filter(function (i) { return (i.side === S.botRole || i.side === 'either') && (i.target === k || (k === 'pin:' + S.st[keyOfTarget(i.target)])); })[0];
+        if (it) {
+          c.botRun(function () { return c.botSay('아 거기? 볼게', 300); });
+          doFix(c, it.id, false);
+        } else if (k && k.indexOf('area:') !== 0) {
+          c.botReply(c.pick(['거기? 음… 거긴 괜찮아 보여', '오 거기 봐 볼게… 괜찮은 것 같은데?']));
+        }
+        return;
+      }
+    }
+  };
+  function keyOfTarget(t) {
+    for (var k in TARGET) if (TARGET[k] === t) return k;
+    return null;
+  }
+
+  bot.hearText = function (c, text) {
+    var S = c.S, f = S.fault;
+    var x = String(text);
+    if (/고마/.test(x)) { c.botReply(c.pick(['나도 고마워!', '헤헤, 같이 하니까 좋다'])); return; }
+    if (/준비/.test(x)) {
+      if (!S.ready.them) c.botRun(function () { return c.botSay('좋아, 준비!', 200).then(function () { if (c.S && !c.S.testing) { S.ready.them = true; c.renderReady(); } }); });
+      return;
+    }
+    var own = f.issues(S.st).filter(function (i) { return i.side === S.botRole || i.side === 'either'; });
+    own.sort(function (a, b) { return (S.bot.noticed[b.id] ? 1 : 0) - (S.bot.noticed[a.id] ? 1 : 0); });
+    if (/뒤집|돌려|바꿔|옮겨|맞춰|고쳐|꽂아|해 ?줘/.test(x) && own.length) { doFix(c, own[0].id, true); return; }
+    if (/\?|어디|모르|힌트/.test(x)) { hint(c, true); return; }
+    c.botReply(c.pick(['응!', '오케이', '좋아']));
+  };
+
+  bot.sawKidChange = function (c, key) {
+    var S = c.S, f = S.fault, B = S.bot;
+    if (B.offer && !f.issues(S.st).some(function (i) { return i.id === B.offer.id; })) { B.offer = null; c.botReply('오, 네가 맞췄구나!'); return; }
+    var stop = S.lastStop;
+    if (stop && stop.why && !f.issues(S.st).some(function (i) { return i.id === stop.why; }) && B.cheeredFor !== stop.why) {
+      B.cheeredFor = stop.why;
+      if (Math.random() < 0.75) c.botReply(c.pick(['오 그거다!', '좋아 좋아', '오, 이번엔 될 것 같아']));
+    }
+  };
+
+  bot.tick = function (c) {
+    var S = c.S, f = S.fault, B = S.bot;
+    var t = c.clock();
+    if (!B.introDone || B.busy || S.testing || S.solved || S.el.card) return;
+    var idle = t - S.lastKid;
+    if (t - B.lastDrift > 3600) { B.lastDrift = t; c.cursorDrift(); }
+    if (t < B.pausedUntil) return;
+    var issues = f.issues(S.st);
+    var known = function (i) { return B.noticed[i.id] || (S.lastStop && S.lastStop.why === i.id); };
+    if (idle > c.IDLE_SELF_MS && t - B.lastSelf > c.IDLE_SELF_MS) {
+      B.lastSelf = t;
+      var own = issues.filter(function (i) { return (i.side === S.botRole || i.side === 'either') && known(i); })[0];
+      if (own) {
+        B.asked = null; B.offer = null; c.renderContext();
+        c.botRun(function () { return c.botSay('한참 조용하네… 내 쪽 다시 볼게').then(function () { return fixChain(c, own.id); }).then(function () { return c.botSay('바꿨어! 다시 돌려 보자', 200); }); });
+        return;
+      }
+      var kid = issues.filter(function (i) { return i.side === S.role && known(i); })[0];
+      if (kid && (B.hint[kid.id] || 0) < (f.hints[kid.id] || []).length) { hint(c, false, kid.id); return; }
+      if (!S.ready.them) {
+        c.botRun(function () {
+          return c.botSay(S.attempts ? '한 번 더 돌려 볼까? 난 준비할게' : '준비 누르고 가상 시험 한번 돌려 볼까? 어디서 멈추는지 보자').then(function () {
+            if (c.S && !c.S.testing) { S.ready.them = true; c.renderReady(); }
+          });
+        });
+        return;
+      }
+    }
+    var stop = S.lastStop;
+    var stopIt = stop && issues.filter(function (i) { return i.id === stop.why; })[0];
+    if (stop && !stop.pass && stopIt && stopIt.side === S.role && idle > c.HINT_GAP_MS && t - B.lastHintAt > c.HINT_GAP_MS) { hint(c, false); return; }
+    if (S.meter.holder === 'them' && idle > 7000 && t - B.lastProbe > 16000) {
+      B.lastProbe = t;
+      c.botRun(function () { return bot.probeSomething(c, true).then(function () { c.cursorHome(); }); });
+    }
+  };
+
+  bot.probeSomething = function (c, silent) {
+    var S = c.S;
+    if (!S || S.meter.holder !== 'them') return Promise.resolve();
+    return c.botProbe(c.pick(L(c).probes(S.st)), silent);
+  };
+
+  DL.KitBoard = {
+    supports: supports,
+    buildCircuit: buildCircuit, buildCode: buildCode, decorate: decorate,
+    renderCircuit: renderCircuit, renderCode: renderCode,
+    ownAction: ownAction, contextChips: contextChips, react: react,
+    targetOf: targetOf, moveTo: moveTo, chipLabel: chipLabel, valueLabel: valueLabel,
+    openCard: openCard,
+    bot: bot
+  };
 })();
 
 </script>
@@ -10373,9 +12550,9 @@ void main(void){
   var MACHINE = { wheel: '관람차', coaster: '롤러코스터', harmonia: '하모니아' };
   var STAGE = { 1: '불', 2: '움직임', 3: '잇기' };
   var CONCEPT = { // 기획/17 5절 표
-    wheel: ['LED·저항·디지털 출력', '모터·PWM', '조도 센서'],
-    coaster: ['스위치·LED', '모터·근접 센서', '여러 출력·반복'],
-    harmonia: ['부저·tone', '배열·반복', '여러 출력']
+    wheel: ['L3 조도센서 회로', 'L4 링크 기구학 (곤돌라 돌리기)', 'L3 조도센서 + L5 조건문'],
+    coaster: ['L5 적외선 센서 · 조건문', 'L5 머신러닝 지도학습 (열차 속도)', 'L7 API · JSON (운행 전광판)'],
+    harmonia: ['L1 초음파 센서', 'L1 초음파 센서 · 구간 나누기', 'L7 API · JSON (곳곳 가로등)']
   };
   var STAR_HINT = { 1: '한쪽에 하나, 연습용(혼자도 풂)', 2: '양쪽에 하나씩', 3: '양쪽에 하나씩 + 값 맞추기' };
   function stars(n) { return '★' + n; }
@@ -10672,16 +12849,16 @@ void main(void){
     /* ④ 강의 연결 */
     h.push(sec('q4b', ask('④', '설계 · 강의 연결', Q.q4b, WHO),
       '<h2 id="pg-q4b-h">뺍니다. 게임 중에 강의는 뜨지 않습니다</h2>' +
-      '<p>배운 것(핀, LED, 저항, 부저, 모터, 센서)은 고장 안에서 다시 씁니다. 막히면 짝과 네이티가 돕습니다. 네이티는 말하지 않고 색으로만 반응합니다. 시험에 떨어져도 깎이는 것 없이 회차만 오르고, 확인 신호 줄(코드, 연결, 부품, 출력)에서 어디서 멈췄는지 보입니다.</p>' +
+      '<p>고장은 회사 커리큘럼 맵의 레벨별 키트와 핵심 배움으로 짰습니다(10/19 받은 맵). 코드 쪽은 글자 코드가 아니라 엔트리 모양 블록이고, 블록 안의 값만 고릅니다. 막히면 짝과 네이티가 돕습니다. 네이티는 말하지 않고 색으로만 반응합니다. 시험에 떨어져도 깎이는 것 없이 회차만 오르고, 확인 신호 줄(코드, 연결, 부품, 출력)에서 어디서 멈췄는지, 시험 상황(낮·해 질 녘·밤처럼)마다 무엇이 틀렸는지 보입니다.</p>' +
       '<h3 class="ans-h3">완성본에서 직접 풀 수 있는 고장 3개</h3>' +
-      table(['고장', '난이도', '회로 쪽', '코드 쪽'], [
-        ['관람차 3번 줄 마지막 전구', '★2', 'LED가 거꾸로, 선은 D3', '<code>pinMode</code>·<code>digitalWrite</code>가 5번 핀'],
-        ['롤러코스터 2번 신호등', '★1', 'GND 선이 빠짐', '고칠 것 없음(혼자 푸는 연습)'],
-        ['하모니아 첫 음', '★3', '부저가 거꾸로', '<code>digitalWrite</code>를 <code>tone(6, 262)</code>로, 명령과 주파수 둘']
+      table(['고장', '레벨 · 키트', '회로 쪽', '블록 쪽'], [
+        ['관람차 곤돌라 조명 ★2', 'L3 조도센서 · 스마트 무드등', 'LED가 거꾸로', '조건이 거꾸로(>) · 기준 값'],
+        ['롤러코스터 2번 신호등 ★1', 'L5 적외선 센서 · IR 자동차', '센서가 하늘을 봄', '고칠 것 없음(혼자 푸는 연습)'],
+        ['하모니아 첫 소절 ★3', 'L1 초음파 센서 · 초음파 피아노', 'Trig·Echo 선이 바뀜 · 부저 거꾸로', '만약 블록의 구간 순서와 값']
       ], 'is-faults') +
       '<p class="ans-legend">★1 한쪽에 하나(연습, 혼자도 풂) · ★2 양쪽에 하나씩 · ★3 양쪽에 하나씩 + 값 맞추기</p>' +
-      '<p>세 기계 × 3단계마다 다시 쓰는 수업 개념을 정해 두었습니다. 관람차는 LED·저항·디지털 출력에서 모터·PWM, 조도 센서로 갑니다. 회차별 수업 개념 목록을 받으면 고장 틀을 그 순서에 맞춥니다(확인받을 것 3번).</p>' +
-      seeRow([see('하모니아 첫 음 고치기', { to: 'island', focus: 'harmonia' })])
+      '<p><b>수업을 아직 안 들은 아이.</b> 고장을 처음 열면 30초짜리 개념 카드가 먼저 뜹니다. 지금 레벨보다 높은 고장엔 ‘미리 보기’, 이미 배운 고장엔 ‘복습’이 붙고, 짝 찾기는 배운 아이와 안 배운 아이를 먼저 묶습니다. 처음 만든 아두이노 글자 코드 고장 셋은 ‘공작소 도전’(★3 심화)으로 남겼습니다.</p>' +
+      seeRow([see('하모니아 첫 소절 고치기', { to: 'island', focus: 'harmonia' })])
     ));
 
     /* 지표 */
@@ -12569,7 +14746,7 @@ void main(void){
           else { delete f.index; f.title = '롤러코스터 신호등 점검'; }
         } else if (f.machine === 'harmonia') {
           var played = s.player.records.some(function (r) { return r.machine === 'harmonia' && !r.practice; });
-          f.title = played ? '하모니아 음 하나 더' : '하모니아 첫 음';
+          f.title = played ? '하모니아 다음 소절' : '하모니아 첫 소절';
         }
       });
     });
@@ -12814,8 +14991,8 @@ void main(void){
   function sampleSolve() {
     return {
       faultId: 'wheel-3-10', machine: 'wheel', line: 3, bulb: 10, partner: { id: 'minseo', name: '민서' }, role: 'code',
-      seconds: 192, attempts: 3, concepts: ['디지털 출력', '핀 번호 맞추기', 'LED 방향'], star: 2,
-      log: ['1회차 — 코드에서 확인 신호가 멈췄어요 (pinMode와 digitalWrite 핀이 달라요)', '2회차 — 부품에서 확인 신호가 멈췄어요 (LED가 거꾸로)', '3회차 — 네 칸 모두 초록 · 통과'],
+      seconds: 192, attempts: 3, concepts: ['조도센서', '만약 ~라면', 'LED 방향'], star: 2,
+      log: ['1회차 — 코드에서 확인 신호가 멈췄어요', '2회차 — 출력에서 확인 신호가 멈췄어요 (낮에도 켜져요)', '3회차 — 네 칸 모두 확인 신호가 왔어요. 통과'],
       _skipCinema: true
     };
   }
@@ -12828,10 +15005,17 @@ void main(void){
     if (screen === 'dashboard' || screen === 'room' || screen === 'title') after = go(screen);
     else if (screen === 'island') after = go('island');
     else if (screen === 'repair') after = go('island').then(function () {
-      var f = S().faultsToday[0];
-      Main.sitting = 'wheel-seat-code';
-      wcall('player.sitAt', 'wheel-seat-code');
-      openRepair(f, 'code', { id: 'minseo', name: '민서' }, 'wheel-seat-code');
+      // ?screen=repair&fault=harmonia-1&role=circuit — 고장·역할을 골라 바로 연다 (시연 · 시험용)
+      var want = q('fault');
+      var f = S().faultsToday.filter(function (x) { return x.id === want; })[0];
+      var def = want && DL.FAULTS && DL.FAULTS[want];
+      if (!f && def) f = { id: want, machine: def.machine, title: def.title, star: def.star, line: def.line, bulb: def.bulb };
+      f = f || S().faultsToday[0];
+      var role = q('role') === 'circuit' ? 'circuit' : 'code';
+      var seat = f.machine + '-seat-' + role;
+      Main.sitting = seat;
+      wcall('player.sitAt', seat);
+      openRepair(f, role, { id: 'minseo', name: '민서' }, seat);
     });
     else if (screen === 'result') after = go('island').then(function () { return onSolvedNoWait(sampleSolve()); });
     else if (screen === 'banner') after = go('island').then(function () {

@@ -643,7 +643,7 @@
           else { delete f.index; f.title = '롤러코스터 신호등 점검'; }
         } else if (f.machine === 'harmonia') {
           var played = s.player.records.some(function (r) { return r.machine === 'harmonia' && !r.practice; });
-          f.title = played ? '하모니아 음 하나 더' : '하모니아 첫 음';
+          f.title = played ? '하모니아 다음 소절' : '하모니아 첫 소절';
         }
       });
     });
@@ -888,8 +888,8 @@
   function sampleSolve() {
     return {
       faultId: 'wheel-3-10', machine: 'wheel', line: 3, bulb: 10, partner: { id: 'minseo', name: '민서' }, role: 'code',
-      seconds: 192, attempts: 3, concepts: ['디지털 출력', '핀 번호 맞추기', 'LED 방향'], star: 2,
-      log: ['1회차 — 코드에서 확인 신호가 멈췄어요 (pinMode와 digitalWrite 핀이 달라요)', '2회차 — 부품에서 확인 신호가 멈췄어요 (LED가 거꾸로)', '3회차 — 네 칸 모두 초록 · 통과'],
+      seconds: 192, attempts: 3, concepts: ['조도센서', '만약 ~라면', 'LED 방향'], star: 2,
+      log: ['1회차 — 코드에서 확인 신호가 멈췄어요', '2회차 — 출력에서 확인 신호가 멈췄어요 (낮에도 켜져요)', '3회차 — 네 칸 모두 확인 신호가 왔어요. 통과'],
       _skipCinema: true
     };
   }
@@ -902,10 +902,17 @@
     if (screen === 'dashboard' || screen === 'room' || screen === 'title') after = go(screen);
     else if (screen === 'island') after = go('island');
     else if (screen === 'repair') after = go('island').then(function () {
-      var f = S().faultsToday[0];
-      Main.sitting = 'wheel-seat-code';
-      wcall('player.sitAt', 'wheel-seat-code');
-      openRepair(f, 'code', { id: 'minseo', name: '민서' }, 'wheel-seat-code');
+      // ?screen=repair&fault=harmonia-1&role=circuit — 고장·역할을 골라 바로 연다 (시연 · 시험용)
+      var want = q('fault');
+      var f = S().faultsToday.filter(function (x) { return x.id === want; })[0];
+      var def = want && DL.FAULTS && DL.FAULTS[want];
+      if (!f && def) f = { id: want, machine: def.machine, title: def.title, star: def.star, line: def.line, bulb: def.bulb };
+      f = f || S().faultsToday[0];
+      var role = q('role') === 'circuit' ? 'circuit' : 'code';
+      var seat = f.machine + '-seat-' + role;
+      Main.sitting = seat;
+      wcall('player.sitAt', seat);
+      openRepair(f, role, { id: 'minseo', name: '민서' }, seat);
     });
     else if (screen === 'result') after = go('island').then(function () { return onSolvedNoWait(sampleSolve()); });
     else if (screen === 'banner') after = go('island').then(function () {

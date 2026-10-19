@@ -153,6 +153,10 @@
       }
     };
 
+    // 커리큘럼 키트 고장(kits.js)은 회로판·블록·짝 봇을 kitboard.js 가 맡는다 (기획/20 1단계)
+    S.kb = DL.KitBoard && DL.KitBoard.supports(fault) ? DL.KitBoard : null;
+    if (S.kb) S.ctx = kitCtx();
+
     root.innerHTML = '';
     root.hidden = false;
     build(root);
@@ -202,7 +206,7 @@
   function build(root) {
     var f = S.fault, el = S.el;
     var panel = el.panel = h('section', {
-      class: 'rp', 'data-role': S.role, 'data-fault': f.id, 'data-part': f.part,
+      class: 'rp', 'data-role': S.role, 'data-fault': f.id, 'data-part': f.part, 'data-kit': f.kit || 'arduino',
       role: 'dialog', 'aria-label': '함께 고치기 · ' + f.title,
       style: { '--me': S.me.color, '--mate': S.partner.color, '--light': f.light || '#FFC24B', '--light-deep': f.lightDeep || f.light || '#E39B12' }
     });
@@ -230,8 +234,8 @@
 
     // 가운데 판
     var stage = el.stage = h('div', { class: 'rp-stage' });
-    el.circuitPane = buildCircuitPane();
-    el.codePane = buildCodePane();
+    el.circuitPane = S.kb ? S.kb.buildCircuit(S.ctx) : buildCircuitPane();
+    el.codePane = S.kb ? S.kb.buildCode(S.ctx) : buildCodePane();
     stage.appendChild(el.circuitPane);
     stage.appendChild(el.codePane);
     stage.appendChild(buildTray());
@@ -306,6 +310,7 @@
     panel.appendChild(talk);
     panel.appendChild(log);
     root.appendChild(panel);
+    if (S.kb) S.kb.decorate(S.ctx);
   }
 
   function lockBadge(owner) {
@@ -578,6 +583,7 @@
       '<circle cx="123" cy="10" r="3.6" fill="#D8423A" data-a="jack"/><circle cx="123" cy="49" r="3.6" fill="#0E1018"/>' +
       '</svg>' });
     el.lcd = $('.rp-lcd', el.meterSvg);
+    el.lcdUnit = $('.rp-lcd-u', el.meterSvg);
     el.meterWho = h('b', { class: 'rp-meter-who' });
     el.meterRead = h('span', { class: 'rp-meter-read' });
     el.meterBtns = h('div', { class: 'rp-meter-btns' });
@@ -622,6 +628,7 @@
   }
 
   function renderCode() {
+    if (S.kb) { S.kb.renderCode(S.ctx); return; }
     var s = S.st, f = S.fault;
     var ol = S.el.lines;
     var flash = S.el.lines.dataset.flash || '';
@@ -694,6 +701,7 @@
   }
 
   function renderCircuit() {
+    if (S.kb) { S.kb.renderCircuit(S.ctx); return; }
     var s = S.st, f = S.fault, el = S.el;
     var bands = (DL.FAULTS.RES_BANDS || {})[s.resistor] || ['#D8423A', '#D8423A', '#7A4A2A'];
     el.bands.forEach(function (b, i) { b.setAttribute('fill', bands[i]); });
@@ -720,11 +728,13 @@
     el.meterSvg.classList.toggle('is-probing', mine && m.probe);
     el.circuitPane.classList.toggle('is-probing', mine && m.probe);
     el.panel.classList.toggle('is-probing', mine && m.probe);
-    el.lcd.textContent = m.last ? (m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1)) : '-.-';
+    var kitRead = !!(m.last && m.last.lcd != null);   // 키트 측정: 빛 값 · cm · 감지 같은 단위를 그대로
+    el.lcd.textContent = m.last ? (kitRead ? m.last.lcd : (m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1))) : '-.-';
+    if (el.lcdUnit) el.lcdUnit.textContent = kitRead ? (m.last.unit || '') : 'DC V';
     el.meterWho.textContent = mine ? (m.probe ? '내가 재는 중' : '내가 들고 있어요') : S.partner.name + '가 들고 있어요';
     el.meterSvg.classList.toggle('is-stale', !!m.stale);
     el.meterRead.textContent = m.last
-      ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : ''))
+      ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (kitRead ? m.last.text : (m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : '')))
       : (mine ? '핀이나 부품 다리에 대 보세요' : '측정기는 하나예요');
     el.meterBtns.innerHTML = '';
     if (mine) {
@@ -789,6 +799,7 @@
   }
 
   function contextChips() {
+    if (S.kb) return S.kb.contextChips(S.ctx);
     var s = S.st, f = S.fault, out = [];
     if (S.solved || S.testing) return out;
     var issues = f.issues(s);
@@ -901,6 +912,7 @@
   function onStageOut() { clearTimeout(hoverTimer); }
 
   function ownAction(k, t) {
+    if (S.kb) { S.kb.ownAction(S.ctx, k, t); return; }
     var s = S.st, f = S.fault;
     closePop();
     if (S.role === 'circuit') {
@@ -965,7 +977,7 @@
   }
 
   function showChangeTag(key, by) {
-    var k = { wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key;
+    var k = S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key);
     var c = centerOf(k);
     if (!c) return;
     var who = by === 'me' ? '내가' : S.partner.name + '가';
@@ -980,12 +992,12 @@
     var btn = $('[data-key="' + key + '"]', S.el.codePane);
     if (!btn) return;
     var opts = f.options[key];
-    var list = h('div', { class: 'rp-pop', role: 'listbox', 'aria-label': chipLabel(key) });
+    var list = h('div', { class: 'rp-pop', role: 'listbox', 'aria-label': S.kb ? S.kb.chipLabel(key) : chipLabel(key) });
     opts.forEach(function (v) {
       var on = s[key] === v;
       list.appendChild(h('button', { class: 'rp-pop-opt' + (on ? ' is-on' : ''), type: 'button', role: 'option', 'aria-selected': on ? 'true' : 'false',
         onclick: function (e) { closePop(); change(key, v, 'me'); if (e.detail === 0) { var b = $('[data-key="' + key + '"]', S.el.codePane); if (b) b.focus(); } } },
-        h('span', { class: 'rp-pop-v', text: String(v) })));
+        h('span', { class: 'rp-pop-v', text: S.kb ? S.kb.valueLabel(key, v) : String(v) })));
     });
     showPop(list, btn);
   }
@@ -1174,6 +1186,7 @@
   }
 
   function partReact(result) {
+    if (S.kb) { S.kb.react(S.ctx, result); return; }
     var f = S.fault, el = S.el;
     var c = centerOf('part');
     if (c) { el.stage.style.setProperty('--bx', c.x + 'px'); el.stage.style.setProperty('--by', c.y + 'px'); }
@@ -1219,10 +1232,10 @@
     hideLead();
     cursorAway();
     nativeMood('harmony');
-    if (!S.el.panel.classList.contains('is-lit') && S.fault.part === 'led') partReact(result);
-    if (S.fault.part === 'buzzer' && !S.el.panel.classList.contains('is-sounding')) partReact(result);
+    if (!S.kb && !S.el.panel.classList.contains('is-lit') && S.fault.part === 'led') partReact(result);
+    if (!S.kb && S.fault.part === 'buzzer' && !S.el.panel.classList.contains('is-sounding')) partReact(result);
     later(rm() ? 200 : 520, function () { S.el.panel.classList.add('is-passed'); });
-    botSayNow(S.fault.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! 도 소리 났어!');
+    botSayNow(S.kb ? S.fault.passLine : (S.fault.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! 도 소리 났어!'));
     later(1400, function () { emit('chat:post', { from: S.partner.name, text: '👏', kind: 'emote' }); });
     var payload = {
       faultId: S.fault.id, machine: S.fault.machine,
@@ -1358,8 +1371,9 @@
   function botChange(key, value) {
     return whenIdle().then(function () {
       if (!S || S.st[key] === value) return null;
-      var target = { wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key;
+      var target = S.kb ? S.kb.targetOf(key) : ({ wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key);
       return cursorTo(target).then(cursorPress).then(function () {
+        if (S && S.kb) { var nx = S.kb.moveTo(key, value, S.st); return nx ? cursorTo(nx).then(cursorPress) : null; }
         if (key === 'wirePin') return cursorTo('pin:' + value).then(cursorPress);
         if (key === 'gndWire') return cursorTo('pin:GND').then(cursorPress);
       }).then(whenIdle).then(function () { if (S) change(key, value, 'them'); });
@@ -1382,12 +1396,14 @@
   }
 
   function readingLine(m) {
+    if (m.lcd != null) return m.label + '에 대 보니까 ' + m.text;
     if (m.v == null) return eun(m.label) + ' 어디에도 안 이어진 것 같아';
     if (m.wave) return m.label + '에 대 보니까 ' + m.v.toFixed(1) + 'V쯤에서 떨려';
     return m.label + '에 대 보니까 ' + (m.v === 5 ? '5V' : m.v === 0 ? '0V' : m.v.toFixed(1) + 'V') + ' 나와';
   }
 
   function botProbeSomething(silent) {
+    if (S && S.kb) return S.kb.bot.probeSomething(S.ctx, silent);
     if (!S || S.meter.holder !== 'them') return Promise.resolve();
     var s = S.st;
     var pts = ['pin:' + s.wirePin, 'pin:D' + s.writePin, 'leg:r1', 'leg:p1', 'leg:p2'];
@@ -1399,6 +1415,7 @@
   function pinsAligned() { return S.st.modePin === S.st.writePin; }
 
   function botIntro() {
+    if (S.kb) { S.kb.bot.intro(S.ctx); return; }
     var f = S.fault, B = S.bot;
     botRun(function () {
       return wait(900).then(function () {
@@ -1591,6 +1608,7 @@
   // 아이 말(빠른 말·상황 문장·가리키기)을 듣는다
   function botHear(intent, data) {
     if (!S || S.solved) return;
+    if (S.kb) { S.kb.bot.hear(S.ctx, intent, data); return; }
     var s = S.st, f = S.fault, B = S.bot;
     var partName = f.part === 'led' ? 'LED' : '부저';
     var circuitBot = S.botRole === 'circuit';
@@ -1813,6 +1831,7 @@
 
   // 자유 채팅을 쉬운 낱말로 알아듣는다
   function botHearText(text) {
+    if (S.kb) { S.kb.bot.hearText(S.ctx, text); return; }
     var t = text.replace(/\s+/g, ' ').trim();
     var circuitBot = S.botRole === 'circuit';
     var num = (t.match(/[2-7]/) || [])[0];
@@ -1925,6 +1944,7 @@
   }
 
   function botOnTest(result) {
+    if (S.kb) { S.kb.bot.onTest(S.ctx, result); return; }
     var B = S.bot, s = S.st;
     var it = S.fault.issues(s).filter(function (i) { return i.id === result.why; })[0];
     if (!it) return;
@@ -1969,6 +1989,7 @@
 
   // 아이가 판을 바꾼 걸 본다 (같은 판을 둘이 보니까)
   function botSawKidChange(key) {
+    if (S.kb) { S.kb.bot.sawKidChange(S.ctx, key); return; }
     var B = S.bot, s = S.st;
     // 코드 담당 아이가 pinMode·digitalWrite를 같은 핀으로 맞췄다
     if (S.role === 'code' && (key === 'modePin' || key === 'writePin') && pinsAligned() && B.alignedSeen !== s.writePin) {
@@ -2011,6 +2032,7 @@
   }
 
   function botTick() {
+    if (S.kb) { S.kb.bot.tick(S.ctx); return; }
     var B = S.bot;
     var t = clock();
     if (!B.introDone || B.busy || S.testing || S.solved) return;
@@ -2063,6 +2085,22 @@
     if (m === 'coaster') return '<svg viewBox="0 0 40 40" width="40" height="40"><path d="M4 30c6 0 7-16 14-16s6 10 10 10 5-8 8-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 34h32" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".5"/><path d="M10 34v-8M18 34V16M28 34v-9" stroke="currentColor" stroke-width="1.6" opacity=".5"/><circle cx="31" cy="12" r="3.2" fill="var(--light)"/></svg>';
     if (m === 'harmonia') return '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="17" cy="22" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17" cy="22" r="2.6" fill="currentColor"/><path d="M17 10.5v-3M17 36.5v-3M5.5 22h-3M31.5 22h-3M8.9 13.9l-2-2M27.1 32.1l-2-2M8.9 30.1l-2 2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M31 6v13" stroke="currentColor" stroke-width="2"/><ellipse cx="28.4" cy="19.5" rx="3.4" ry="2.6" fill="var(--light)"/></svg>';
     return '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="18" r="12.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 5.5v25M7.5 18h25M11.2 9.2l17.6 17.6M28.8 9.2 11.2 26.8" stroke="currentColor" stroke-width="1.2" opacity=".55"/><circle cx="20" cy="18" r="2.6" fill="currentColor"/><path d="M14 36l6-12 6 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="5.5" r="2.6" fill="currentColor"/><circle cx="32.5" cy="18" r="2.6" fill="currentColor"/><circle cx="7.5" cy="18" r="2.6" fill="currentColor"/><circle cx="28.8" cy="26.8" r="3.2" fill="var(--light)"/></svg>';
+  }
+
+  /* kitboard.js 에 넘기는 판 도구 묶음. S 는 늘 지금 판 */
+  function kitCtx() {
+    return {
+      get S() { return S; },
+      h: h, sv: sv, $: $, $$: $$, rm: rm, clock: clock, rand: rand, pick: pick, later: later, wait: wait, emit: emit, sound: sound,
+      ro: ro, eun: eun, iya: iya,
+      lockBadge: lockBadge, change: change, circuitHint: circuitHint, closePop: closePop, openChipPop: openChipPop,
+      measureBy: measureBy, ring: ring, centerOf: centerOf,
+      renderContext: renderContext, renderMeter: renderMeter, renderReady: renderReady,
+      cursorTo: cursorTo, cursorPress: cursorPress, cursorHome: cursorHome, cursorDrift: cursorDrift,
+      botRun: botRun, botSay: botSay, botSayNow: botSayNow, botReply: botReply, botChange: botChange, botProbe: botProbe,
+      nativeMood: nativeMood, sayMine: sayMine,
+      IDLE_SELF_MS: IDLE_SELF_MS, HINT_GAP_MS: HINT_GAP_MS, CELL_NAMES: CELL_NAMES
+    };
   }
 
   DL.Repair = { open: open, close: close, isOpen: isOpen };

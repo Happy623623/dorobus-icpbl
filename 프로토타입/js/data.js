@@ -62,7 +62,7 @@
   var FAULTS_TODAY = [
     { id: 'wheel-3-10', machine: 'wheel', title: '관람차 3번 줄 마지막 전구', star: 2, status: 'open', seat: 'wheel' },
     { id: 'coaster-2', machine: 'coaster', title: '롤러코스터 2번 신호등', star: 1, status: 'open', seat: 'coaster' },
-    { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 음', star: 3, status: 'open', seat: 'harmonia' }
+    { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 소절', star: 3, status: 'open', seat: 'harmonia' }
   ];
 
   /* 처음 상태 (SPEC 4-1)
@@ -73,7 +73,8 @@
       screen: 'title',
       day: 1, dateLabel: dateLabel(1),
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
-        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null },
+        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null,
+        dlsLevel: 2, seenCards: [] }   /* dlsLevel = DLS 커리큘럼에서 지금 듣는 레벨(SPARK 2). 고장 레벨과 견줘 '복습'·'미리 보기'를 단다 */,
       machines: {
         wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: WHEEL_LINES.slice() },
         coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
@@ -182,7 +183,7 @@
     jihoArrive: ['왔다~ 다들 뭐 해?', '포털 타고 왔어!'],
     coasterWork: ['선 하나가 헐거워졌나 봐', '측정기 줘 볼래?', 'GND 다시 꽂아 볼게'],
     coasterDone: ['됐다! 신호등 켜졌어', '오 초록불!'],
-    yerin: ['하모니아 앞 분수 반짝인다', '하모니아 첫 음은 언제 울릴까'],
+    yerin: ['하모니아 앞 분수 반짝인다', '하모니아 첫 소절은 언제 울릴까'],
     doyunEmote: ['👋', '😄', '✨'],
     reactLight: ['오 3번 줄 다 켜졌다!', '곤돌라에 불 들어왔어!', '와 예쁘다', '축하해!!'],
     reactSignal: ['신호등 하나 더 켜졌다', '좋아!'],
@@ -226,9 +227,9 @@
 
   /* 다시 쓰는 개념 (B가 payload로 보내지 않을 때의 예비) */
   var concepts = {
-    'wheel-3-10': ['디지털 출력', '핀 번호 맞추기', 'LED 방향'],
-    'coaster-2': ['회로 닫기(GND)'],
-    'harmonia-1': ['tone()', '주파수', '부저 방향']
+    'wheel-3-10': ['조도센서', '만약 ~라면', 'LED 방향'],
+    'coaster-2': ['적외선 센서'],
+    'harmonia-1': ['초음파 센서', '만약 · 아니면 만약', '부저 방향']
   };
 
   DL.data = {
