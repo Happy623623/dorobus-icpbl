@@ -1,0 +1,12 @@
+{
+  "source": "자료/도로랜드-섬-지도-2026-10-19.md (회사 챕터5 섬 지도, 제작 중). 이름은 지도 그대로, 좌표·3D 는 회사 허락 뒤",
+  "places": [
+    { "id": "ferris-hill", "name": "관람차", "area": "섬에서 가장 높은 언덕", "machine": "wheel" },
+    { "id": "coaster", "name": "롤러코스터", "area": "숲을 도는 우든 코스터", "machine": "coaster" },
+    { "id": "harmonia", "name": "하모니아", "area": "중앙 광장", "machine": "harmonia" },
+    { "id": "safari", "name": "사파리", "area": "관람차 3단계가 끝나면 열리는 곳", "machine": null },
+    { "id": "fountain", "name": "분수 광장", "area": "정문에서 들어오면 처음 만나는 분수", "machine": null },
+    { "id": "tree", "name": "홀로그램 고목", "area": "도로랜드 한가운데 · 섬 소식", "machine": null },
+    { "id": "gate", "name": "도로랜드 정문", "area": "섬 남쪽", "machine": null }
+  ]
+}

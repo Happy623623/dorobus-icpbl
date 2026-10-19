@@ -22,9 +22,11 @@ const KIT_KEYS = {
   ir: ['irAim', 'irPin', 'readPin', 'thenColor']
 };
 const MACHINES = ['wheel', 'coaster', 'harmonia'];
+export const NOT_FAULTS = ['concepts.json', 'places.json'];
 
 export function loadFaults(dir = DIR) {
-  const files = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'concepts.json').sort();
+  // 고장이 아닌 표: concepts.json(커리큘럼 개념) · places.json(장소 카드)
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json') && !NOT_FAULTS.includes(f)).sort();
   const list = files.map((f) => {
     const d = JSON.parse(readFileSync(join(dir, f), 'utf8'));
     d._file = f;

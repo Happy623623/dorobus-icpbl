@@ -12,16 +12,15 @@ const SCHEMA = readFileSync(resolve(HERE, '..', 'db', 'schema.sql'), 'utf8');
 const CONCEPTS = JSON.parse(readFileSync(resolve(HERE, '..', '프로토타입', 'faults', 'concepts.json'), 'utf8'));
 
 export const SEASON = { id: 1, name: '2026 가을 시즌', starts_on: '2026-09-07', ends_on: '2026-11-29' };
-// 장소 이름은 회사 섬 지도(자료/도로랜드-섬-지도-2026-10-19.md)를 따른다. 좌표·3D 는 허락 뒤
-const PLACES = [
-  ['ferris-hill', '관람차 언덕', '섬에서 가장 높은 언덕'],
-  ['coaster', '롤러코스터', '숲을 도는 우든 코스터'],
-  ['harmonia', '하모니아', '중앙 광장']
-];
+// 장소 이름은 회사 섬 지도를 따른다 — 장소 카드 한 장(프로토타입/faults/places.json)에서 읽는다. 좌표·3D 는 허락 뒤
+const PLACE_CARDS = JSON.parse(readFileSync(resolve(HERE, '..', '프로토타입', 'faults', 'places.json'), 'utf8')).places;
+const PLACES = PLACE_CARDS.map((p) => [p.id, p.name, p.area]);
+const placeOf = (m) => (PLACE_CARDS.find((p) => p.machine === m) || {}).id || null;
+// 3단계를 마치면 옆으로: 관람차 → 롤러코스터 → 하모니아 (기획/16 4절 · 기획/20 5단계)
 const MACHINES = [
-  ['wheel', '관람차', 'ferris-hill', 'coaster'],
-  ['coaster', '롤러코스터', 'coaster', 'harmonia'],
-  ['harmonia', '하모니아', 'harmonia', null]
+  ['wheel', '관람차', placeOf('wheel'), 'coaster'],
+  ['coaster', '롤러코스터', placeOf('coaster'), 'harmonia'],
+  ['harmonia', '하모니아', placeOf('harmonia'), null]
 ];
 const TITLES = [
   ['helper', '도우미', '배운 개념으로 아직 안 배운 짝을 도와 통과'],
