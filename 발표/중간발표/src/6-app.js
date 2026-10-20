@@ -3,6 +3,8 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const stage = $('#stage'), slides = $$('.slide'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = {};
+  // 글 바로 고치기(아래 맨 끝)용: 원본에 있던 요소 — 그림 코드가 나중에 채운 것과 구별한다
+  const SRC = new WeakSet($$('.slide *')), ED = { ok: false, on: false, blocks: null, q: Promise.resolve() };
 
   // 그림 채우기
   stage.insertAdjacentHTML('afterbegin', DEFS);
@@ -121,6 +123,7 @@
     const nx = cur < MAIN - 1 ? '다음 — ' + slides[cur + 1].dataset.name : main ? '다음 — 질문 목록' : 'Q — 질문 목록으로';
     $('.nh', notesEl).innerHTML = `<span>${label}</span><span class="tm">${tm}</span>${main ? `<span class="clk">여기까지 ${mmss(endAt[cur])} / 8:00</span>` : ''}<span class="nx">${nx}</span><button type="button" data-close>닫기</button>`;
     $('.nb', notesEl).innerHTML = (qa ? `<p class="qa-a"><b>15초 답</b>${qa}</p>` : '') + noteHTML(sl);
+    if (ED.on) edNotes(sl);
   }
   function toggleNotes(on) {
     notesEl.hidden = typeof on === 'boolean' ? !on : !notesEl.hidden;
@@ -167,6 +170,7 @@
   // 키 · 클릭 · 밀기
   addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target && e.target.isContentEditable) return;   // 글을 고치는 중엔 장을 넘기지 않는다
     const k = e.key;
     if (!allEl.hidden) { if (k === 'Escape' || k === 's' || k === 'S' || k === 'ㄴ') { e.preventDefault(); toggleAll(false); } return; }
     const onControl = e.target && e.target.closest && e.target.closest('a,button,li[data-go]');
@@ -179,17 +183,19 @@
     else if (k === 'm' || k === 'M' || k === 'ㅡ') toggleMusic();
     else if (k === 'f' || k === 'F' || k === 'ㄹ') toggleFS();
     else if (k === 's' || k === 'S' || k === 'ㄴ') toggleAll(true);
+    else if (ED.ok && (k === 'e' || k === 'E' || k === 'ㄷ')) edToggle();
     else if (k === 'Escape' && !notesEl.hidden) toggleNotes(false);
   });
   stage.addEventListener('click', e => {
     if (e.target.closest('[data-q-back]')) { go(MAIN); return; }
+    if (ED.on) { if (e.target.closest('a')) e.preventDefault(); return; }   // 고치기 모드: 눌러도 장이 넘어가지 않는다
     if (e.target.closest('a,button,li[data-go]') || performance.now() - (W.swipe || 0) < 500) return;
     go(cur + 1);
   });
   let tx = null;
   stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
   stage.addEventListener('touchend', e => {
-    if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
+    if (tx == null || ED.on) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
     if (Math.abs(dx) > 50) { W.swipe = performance.now(); go(cur + (dx < 0 ? 1 : -1)); }
   }, { passive: true });
 
@@ -200,6 +206,149 @@
     idleT = setTimeout(() => { if ($('#musicBtn').classList.contains('hint')) return; hud.classList.add('idle'); nav.classList.add('idle'); }, 2600);
   };
   addEventListener('mousemove', wake); addEventListener('keydown', wake); addEventListener('touchstart', wake, { passive: true }); wake();
+
+  // ── 글 바로 고치기 — `sh 발표/중간발표/edit.sh` 로 연 ?edit 화면에서만 켜진다 (공개본 · 파일로 연 화면엔 아무것도 안 생긴다)
+  // 글 덩어리 = 자식이 글과 아래 인라인 태그뿐인 가장 바깥 요소. 그림 코드가 만드는 글(NO_EDIT)은 고치지 않는다.
+  // Enter = 저장(서버가 src 원본에 쓰고 build.sh) · Shift+Enter = 줄바꿈 · Esc = 취소
+  const INLINE = 'br,mark,b,strong,em,i,small,span.num', INLINE_NOTE = INLINE + ',time,span.tab';   // 대본은 시연 순서의 시각 · 탭 이름까지
+  const NO_EDIT = 'svg,button,aside,script,style,.bg,[data-build],[data-mascot],.mascot,.ic,.count,.type,#er,#qgrid,.foot,[aria-hidden="true"]';
+  const KEEP = ['br', 'mark', 'b', 'strong', 'em', 'i', 'small'];
+  const ST = new WeakMap();   // 고칠 수 있는 요소 → { kind: slide|note|qa, slide, src(숨은 원본 쪽 요소), orig(저장된 값) }
+  const inlineOK = (el, inl, src) => (!src || SRC.has(el)) && el.matches(inl) && !el.matches(NO_EDIT) && [...el.children].every(c => inlineOK(c, inl, src));
+  function isBlock(el, inl, src) {
+    if ((src && !SRC.has(el)) || !el.textContent.trim()) return false;
+    let direct = false;
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) { if (n.data.trim()) direct = true; }
+      else if (n.nodeType !== 1 || !inlineOK(n, inl, src)) return false;
+    }
+    return direct || el.children.length < 2;   // 글 없이 인라인만 둘 이상(.from 의 em · b)이면 각각을 덩어리로
+  }
+  function blocksIn(root, inl, src) {
+    const out = [];
+    (function walk(el) { for (const c of el.children) if (!c.matches(NO_EDIT)) { if (isBlock(c, inl, src)) out.push(c); else walk(c); } })(root);
+    return out;
+  }
+  // 저장 전 정리: 위 인라인 태그만 남기고(속성은 span 의 num · tab 만), 나머지 태그는 벗기고 글만
+  function clean(html, note) {
+    const t = document.createElement('template'), out = document.createElement('div');
+    t.innerHTML = html;
+    (function copy(from, to) {
+      for (const n of from.childNodes) {
+        if (n.nodeType === 3) { to.append(n.data.replace(/ /g, ' ')); continue; }
+        if (n.nodeType !== 1) continue;
+        const tag = n.localName, cls = tag === 'span' && (n.classList.contains('num') ? 'num' : note && n.classList.contains('tab') ? 'tab' : '');
+        if (tag === 'br') to.append(document.createElement('br'));
+        else if (KEEP.includes(tag) || cls || (note && tag === 'time')) {
+          const e = document.createElement(tag); if (cls) e.className = cls; copy(n, e);
+          if (e.textContent) to.append(e); else to.append(...e.childNodes);
+        } else {
+          if (/^(div|p|li)$/.test(tag) && to.childNodes.length) to.append(document.createElement('br'));   // 줄을 나눈 흔적은 <br> 로
+          copy(n, to);
+        }
+      }
+    })(t.content, out);
+    while (out.lastChild && out.lastChild.nodeName === 'BR') out.lastChild.remove();
+    return out.innerHTML;
+  }
+  // 장(과 그 글이 든 카드) 밖으로 삐져나온 정도 — 고치기 전보다 커지면 '넘쳐요'
+  function spill(el, sl) {
+    const e = el.getBoundingClientRect(), out = o => Math.max(0, o.left - e.left, e.right - o.right, o.top - e.top, e.bottom - o.bottom);
+    let top = el; while (top.parentElement && top.parentElement !== sl) top = top.parentElement;
+    return Math.max(out(sl.getBoundingClientRect()), top === el ? 0 : out(top.getBoundingClientRect()));
+  }
+  let toastT;
+  function toast(msg, tone, ms) {
+    let t = $('#edToast');
+    if (!t) { t = document.createElement('div'); t.id = 'edToast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
+    t.textContent = msg; t.className = tone || ''; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || (tone === 'bad' ? 8000 : 3500));
+  }
+  const arm = el => { el.contentEditable = 'true'; el.spellcheck = false; el.dataset.ed = ST.get(el).kind; };
+  const disarm = el => { el.removeAttribute('contenteditable'); el.removeAttribute('spellcheck'); el.removeAttribute('data-ed'); };
+  function commit(el) {
+    const st = ST.get(el), after = clean(el.innerHTML, st.kind === 'note');
+    if (el.innerHTML !== after) el.innerHTML = after;
+    ED.q = ED.q.then(async () => {
+      if (after === st.orig) { el.classList.remove('ed-fail'); return; }
+      if (!after.replace(/<br>/g, '').trim()) { el.innerHTML = st.orig; el.classList.remove('ed-fail'); toast('빈 글은 저장하지 않아요 — 원래대로 돌렸어요', 'bad'); return; }
+      toast('저장하는 중…', '', 20000);
+      let r;
+      try {
+        const res = await fetch('/__edit/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: st.slide.id, kind: st.kind, before: st.orig, after }) });
+        r = await res.json();
+      } catch (err) { r = { ok: false, reason: '고치기 서버가 꺼져 있어요 — edit.sh 를 다시 켜 주세요' }; }
+      if (!r.ok) {
+        el.classList.add('ed-fail');
+        toast(/^(not-found|many)$/.test(r.code) ? `이 글은 여기서 못 고쳐요 — Claude에게 부탁해 주세요 (${r.reason})` : `저장 못 했어요 — ${r.reason}`, 'bad');
+        return;
+      }
+      st.orig = after; if (st.src !== el) st.src.innerHTML = after;   // 대본 · 15초 답은 숨은 aside 에도 넣어 다시 그려도 남게
+      el.classList.remove('ed-fail');
+      const over = st.kind === 'slide' && spill(el, st.slide) > (st.base || 0) + 2;
+      toast(over ? '저장했어요 · 글이 길어서 넘쳐요' : '저장했어요', over ? 'warn' : 'ok');
+    });
+  }
+  // 대본 칸: 숨은 aside 의 글 덩어리와 차례대로 짝지어 고칠 수 있게 (15초 답은 태그째 다시 그린다)
+  function edNotes(sl) {
+    const nb = $('.nb', notesEl), qa = $('aside.qa', sl), note = $('aside.note', sl);
+    const link = (v, src, kind) => { ST.set(v, { kind, slide: sl, src, orig: src.innerHTML }); arm(v); };
+    if (qa) {
+      const src = blocksIn(qa, INLINE), p = $('.qa-a', nb);
+      p.innerHTML = '<b>15초 답</b>' + src.map(b => `<span>${b.innerHTML}</span>`).join(' ');
+      $$(':scope > span', p).forEach((v, i) => link(v, src[i], 'qa'));
+    }
+    if (note) {
+      const src = blocksIn(note, INLINE_NOTE), view = blocksIn(nb, INLINE_NOTE).filter(v => !v.closest('.qa-a'));
+      if (view.length === src.length) view.forEach((v, i) => { if (v.innerHTML === src[i].innerHTML) link(v, src[i], 'note'); });
+    }
+  }
+  function edToggle(on) {
+    on = typeof on === 'boolean' ? on : !ED.on;
+    const a = document.activeElement; if (a && a.isContentEditable) a.blur();
+    if (!ED.blocks) ED.blocks = slides.flatMap(sl => blocksIn(sl, INLINE, true).map(el => { ST.set(el, { kind: 'slide', slide: sl, src: el, orig: el.innerHTML }); return el; }));
+    ED.on = on; document.body.classList.toggle('editing', on);
+    ED.blocks.forEach(el => (on ? arm : disarm)(el));
+    if (!on) $$('[data-ed]', notesEl).forEach(disarm);   // 닫혀 있는 대본 칸에 남은 것까지
+    $('#editBtn').setAttribute('aria-pressed', String(on));
+    renderNotes();
+    toast(on ? '고치기 모드 — 글을 눌러 고치고 Enter 저장 · Shift+Enter 줄바꿈 · Esc 취소 · E 끄기' : '고치기 모드를 껐어요', 'ok');
+  }
+  function edReady() {
+    ED.ok = true;
+    hud.insertAdjacentHTML('afterbegin', '<button type="button" id="editBtn" aria-pressed="false" title="E 키">✎ 글 고치기</button>');
+    $('#editBtn').addEventListener('click', () => edToggle());
+    const host = n => { const t = n && (n.nodeType === 1 ? n : n.parentElement); const h = t && t.closest('[contenteditable="true"]'); return ED.on && h && ST.has(h) ? h : null; };
+    document.addEventListener('keydown', e => {   // document 에서 먼저 받아 장 넘기기(window)까지 가지 않게
+      const el = host(e.target); if (!el || e.isComposing || e.keyCode === 229) return;   // 한글 조합 중의 Enter 는 글자 확정
+      const st = ST.get(el);
+      if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); el.blur(); }
+      else if (e.key === 'Escape') {   // 취소: 고치기 전으로 (저장 못 한 글이면 저장된 원래 글로)
+        e.preventDefault(); e.stopPropagation(); st.cancel = true;
+        el.innerHTML = el.classList.contains('ed-fail') ? st.orig : st.start; el.classList.remove('ed-fail'); el.blur();
+      }
+    });
+    document.addEventListener('focusin', e => {
+      const el = host(e.target); if (!el || el !== e.target) return; const st = ST.get(el);
+      st.start = el.innerHTML; st.cancel = false; st.base = st.kind === 'slide' ? spill(el, st.slide) : 0;
+    });
+    document.addEventListener('focusout', e => {
+      const st = ST.get(e.target); if (!st || !e.target.isContentEditable) return;
+      if (st.cancel) { st.cancel = false; return; }
+      commit(e.target);
+    });
+    document.addEventListener('paste', e => {   // 붙여넣기는 글자만
+      if (!host(e.target)) return; e.preventDefault();
+      document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s*\n\s*/g, ' '));
+    });
+    document.addEventListener('drop', e => { if (host(e.target)) e.preventDefault(); });
+  }
+  if (/^https?:$/.test(location.protocol) && new URLSearchParams(location.search).has('edit')) {
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 3000);
+    fetch('/__edit/ping', { cache: 'no-store', signal: ac.signal })
+      .then(r => r.ok ? r.json() : null).then(j => { if (j && j.app === 'midterm-edit') edReady(); }).catch(() => {});
+  }
 
   addEventListener('resize', fit); fit();
   const m = /^#s(\d+)$/.exec(location.hash);

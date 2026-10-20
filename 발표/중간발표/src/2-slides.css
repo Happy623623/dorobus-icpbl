@@ -551,3 +551,11 @@
 .qgrid li .nt{width:56px;height:56px;font-size:28px}
 .qgrid li b{font-size:38px}
 .qgrid li small{display:none}
+/* 글 바로 고치기 — edit.sh 로 연 ?edit 화면에서 E 를 눌렀을 때만 (고친 글은 src 원본에 저장) */
+body.editing [data-ed]{outline:2px dashed rgba(47,134,224,.65);outline-offset:4px;cursor:text;-webkit-user-select:text;user-select:text}
+body.editing [data-ed]:hover{outline-color:var(--blue)}
+body.editing [data-ed]:focus{outline:3px solid var(--blue);background:rgba(255,255,255,.4)}
+body.editing [data-ed].ed-fail{outline:3px dashed var(--coral)}
+#edToast{position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 12px);z-index:130;max-width:min(620px,calc(100vw - 24px));font-family:var(--f-display);font-size:16px;line-height:1.4;color:#fff;background:var(--mint-shadow);border-radius:14px;padding:10px 16px;box-shadow:0 3px 0 rgba(0,0,0,.18);pointer-events:none}
+#edToast.warn{background:var(--orange-deep)}
+#edToast.bad{background:var(--coral-shadow)}
