@@ -14,7 +14,7 @@
   var root = typeof window !== 'undefined' ? window : globalThis;
   root.DL = root.DL || {};
   root.DL.PLACES = [
-    { id: 'gate', name: '도로랜드 정문', area: '정문 광장(섬 남쪽)', pos: [0, -48], note: '포털에서 내려 처음 보는 아치 문. 문 위에 DOROLAND 글자.' },
+    { id: 'gate', name: '도로랜드 정문', area: '정문 광장(섬 남쪽)', pos: [0, -59], note: '포털에서 내려 처음 보는 아치 문. 문 위에 DOROLAND 글자. (10/22: -48이면 따라가는 카메라(아이 뒤 13m·높이 6.5m)가 아치 속에 들어가 화면을 덮어서 뒤로 뺌)' },
     { id: 'garden', name: '포시즌스 가든', area: '정문 안쪽 양옆', pos: [10, -46], note: '줄무늬 꽃밭. 가운데 토피어리 토끼.' },
     { id: 'main-street', name: '메인 스트리트', area: '정문 ↔ 분수 광장', pos: [0, -38], note: '정문에서 분수 광장까지 이어지는 축제 거리. 노점 몇 곳.' },
     { id: 'fountain-square', name: '분수 광장', area: '중앙 광장 남쪽', pos: [0, -10.5], note: '정문에서 들어오면 가장 먼저 만나는 분수. 모든 길이 여기서 갈라진다.' },

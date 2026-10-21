@@ -13,10 +13,13 @@
   'use strict';
 
   var DL = window.DL = window.DL || {};
-  var TIMEOUT_MS = 2000;
+  var TIMEOUT_MS = 8000;      // 3D가 뜨는 첫 몇 초는 느린 노트북에서 스크립트 받기도 더디다 (10/22: 2초는 Aside에서 놓쳤다)
+  var RETRY_MS = 6000;        // 못 붙으면 두 번까지 다시 시도 (서버가 나중에 켜지는 경우도)
   var socket = null;
   var timer = null;
   var trying = false;
+  var retries = 0;
+  var lastBase = null;
 
   function emit(evt, payload) { if (typeof DL.emit === 'function') DL.emit(evt, payload); }
 
@@ -39,7 +42,13 @@
       try { socket.io.opts.reconnection = false; socket.close(); } catch (e) { /* 이미 닫힘 */ }
       socket = null; Net.socket = null;
     }
-    if (!Net.connected) status(false, { reason: reason });
+    if (!Net.connected) {
+      status(false, { reason: reason });
+      if ((reason === 'timeout' || reason === 'no-server') && retries < 2) {
+        retries++;
+        setTimeout(function () { if (!socket && !trying && !Net.connected) Net.connect(lastBase); }, RETRY_MS);
+      }
+    }
   }
 
   function attach(base) {
@@ -77,6 +86,7 @@
       if (location.protocol === 'file:') { status(false, { reason: 'file' }); return false; }
       if (socket || trying) return true;
       var base = (url || location.origin).replace(/\/$/, '');
+      lastBase = base;
       trying = true;
       timer = setTimeout(function () { giveUp('timeout'); }, TIMEOUT_MS);
       if (typeof window.io === 'function') { attach(base); return true; }
@@ -84,7 +94,7 @@
       s.src = base + '/socket.io/socket.io.js';
       s.async = true;
       s.onload = function () {
-        if (!trying) return;                       // 이미 2초가 지나 포기함
+        if (!trying) return;                       // 이미 기다리다 포기함(다시 시도가 예약돼 있음)
         if (typeof window.io !== 'function') return giveUp('no-client');
         attach(base);
       };
