@@ -3376,7 +3376,7 @@ void main(void){
       case 'hill': case 'sky-cruise': return { pos: new V3(L.cruise[0] - 14, 13, L.cruise[1] - 22), target: new V3(L.wheel[0] - 6, 9 + WB(), L.wheel[1] - 8), fov: 0.95 };
       case 'mirror-lake': case 'lake': return { pos: new V3(L.lake[0] - 16, 9, L.lake[1] - 14), target: new V3(L.lake[0] + 8, 2, L.lake[1] + 2), fov: 0.95 };
       case 'lighthouse': return { pos: new V3(L.lighthouse[0] - 22, 8, L.lighthouse[1] - 16), target: new V3(L.lighthouse[0], 7, L.lighthouse[1]), fov: 0.9 };
-      case 'grand-stage': case 'stage': { const f = rotY(0, 1, yawOf(L.plaza[0] - L.stage[0], L.plaza[1] - L.stage[1])); return { pos: new V3(L.stage[0] + f[0] * 17, 8, L.stage[1] + f[1] * 17), target: new V3(L.stage[0], 2.4, L.stage[1]), fov: 0.9 }; }
+      case 'grand-stage': case 'stage': { const y = yawOf(L.plaza[0] - L.stage[0], L.plaza[1] - L.stage[1]), f = rotY(0, 1, y), r = rotY(1, 0, y); return { pos: new V3(L.stage[0] + f[0] * 13 + r[0] * 7, 9, L.stage[1] + f[1] * 13 + r[1] * 7), target: new V3(L.stage[0], 2.2, L.stage[1]), fov: 0.9 }; }
       case 'driving-test': case 'drive': return { pos: new V3(L.drive[0] + 13, 9, L.drive[1] + 9), target: new V3(L.drive[0] - 1, 0.8, L.drive[1] - 1), fov: 0.9 };
       case 'harbor': return { pos: new V3(L.harbor[0] + 14, 7, L.harbor[1] + 9), target: new V3(L.harbor[0] - 3, 0.5, L.harbor[1] - 4), fov: 0.9 };
       default: {
