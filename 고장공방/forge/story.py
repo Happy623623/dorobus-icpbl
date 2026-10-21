@@ -57,7 +57,7 @@ FORBIDDEN = [
 _FORBIDDEN_RE = [(re.compile(p), w, why) for p, w, why in FORBIDDEN]
 
 # 원인 문장은 원문이 보여 주는 평범한 말로(브리프 6-2 끝, SPEC 11): "잘못 연결된 곳", "헐거워진", "바닷바람에 흔들려"
-PLAIN_CAUSE = re.compile(r"잘못\s*연결|헐거워|바닷바람")
+PLAIN_CAUSE = re.compile(r"잘못\s*연결|헐거워|바닷바람|(?:잘못|거꾸로)\s*들어")
 # 누군가의 탓으로 만드는 말(코덱스 탓 금지의 취지)
 BLAME = re.compile(r"일부러|누군가|범인|몰래|저주|(?<![가-힣])탓")
 # 네이티 색: 빨강·보라 금지(붉은빛 = 불안정 경고, 브리프 6-2 #4)
@@ -95,7 +95,7 @@ def check_fault(fault: dict) -> dict:
 
     cause = fault.get("cause", "") or ""
     if not PLAIN_CAUSE.search(cause):
-        problems.append("원인 문장에 평범한 말('잘못 연결된 곳'·'헐거워진'·'바닷바람에 흔들려')이 없어요")
+        problems.append("원인 문장에 평범한 말('잘못 연결된 곳'·'헐거워진'·'바닷바람에 흔들려'·'잘못 들어갔어요')이 없어요")
     m = BLAME.search(cause)
     if m:
         problems.append(f"원인 문장이 누군가의 탓처럼 읽혀요('{m.group(0)}')")

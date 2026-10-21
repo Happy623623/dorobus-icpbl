@@ -502,6 +502,42 @@ tr.is-editing > td { background: var(--mist); }
 .op-warn { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .op-warn li { padding: 8px 12px; border-left: 3px solid var(--wait); background: #FFF8E1; font-size: 12px; line-height: 1.6; }
 
+/* ───────── 레벨 · 개념 · 출처 · 아이가 낸 고장 (SPEC 13-6) ───────── */
+.op-concept .op-sub.is-inline { display: inline; margin: 0 0 0 8px; font-weight: 500; }
+.op-concept b { margin-right: 6px; color: var(--dorobus-deep); }
+.op-ex2 code { font-family: var(--font-code); font-size: 12px; color: var(--ink); }
+.op-chips span.is-lv { border-color: var(--lv-line); background: var(--lv-bg); color: var(--dorobus-deep); font-weight: 700; }
+.op-lv { font-family: var(--font-code); font-size: 12px; font-weight: 700; color: var(--dorobus-deep); white-space: nowrap; }
+.op-src { display: inline-block; padding: 1px 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.op-src.is-company { background: var(--mist); color: var(--ink-2); }
+.op-src.is-ai { background: #E9F7F6; color: #17706B; }
+.op-src.is-kid { background: #FFEAF4; color: #A3326B; }
+.op-mark { display: inline-block; padding: 1px 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 700; vertical-align: 1px; }
+.op-mark.is-review { background: #E3F4E8; color: #1F6B36; }
+.op-mark.is-preview { background: var(--lv-bg); color: var(--dorobus-deep); }
+.op-mark.is-kid { background: #FFEAF4; color: #A3326B; }
+.op-mark.is-forge { background: var(--mist); color: var(--ink-2); }
+.op-pill.is-wait { background: var(--mist); color: var(--ink-2); }
+.op-pill.is-down { background: var(--line); color: var(--ink-2); }
+.op-clue { display: block; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--holo); font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+.op-table.is-kids td { vertical-align: top; }
+.op-table.is-kids tr.is-down td { opacity: .55; }
+.op-table .op-pill + .op-sub { margin-top: 4px; }
+.op-rowact .pg-link:disabled { color: var(--ink-3); cursor: default; }
+.op-note { margin-top: 12px; max-width: 64em; font-size: 12px; line-height: 1.7; color: var(--ink-2); }
+
+/* 멘토 답 — 회사 10/19 답에 답하기 */
+.ans-q { display: block; margin-top: 6px; font-size: 12px; font-weight: 500; line-height: 1.6; color: var(--ink-2); }
+.ans-table.is-1019 td:first-child { width: 190px; }
+.ans-table.is-1019 td:last-child { width: 1%; white-space: nowrap; }
+.ans-table.is-1019 .pg-see { font-size: 14px; }
+.ans-lv { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.ans-lv li { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px; border: 1px solid var(--lv-line); border-radius: var(--r-chip); background: var(--lv-bg); font-size: 14px; }
+.ans-lv b { font-size: 24px; line-height: 1; color: var(--dorobus-deep); }
+.ans-lv span { font-weight: 700; color: var(--ink); }
+.ans-lv em { font-style: normal; font-size: 12px; color: var(--ink-2); }
+.ans-note { margin-top: 20px; padding: 12px 16px; border-left: 3px solid var(--bulb); background: #FFF8E1; font-size: 14px; line-height: 1.7; color: var(--ink-2); }
+
 /* ───────── 좁은 화면 ───────── */
 @media (max-width: 1060px) {
   .ans-sheet { padding: 48px 40px 64px; }

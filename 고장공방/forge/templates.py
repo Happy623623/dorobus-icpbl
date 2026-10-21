@@ -303,7 +303,7 @@ def build(machine: str, stage: int, concept: str, star: int, recipe: tuple, rng:
     native += [{"when": "test_wrong", "color": "노랑"}, {"when": "solved", "color": "흰색"}]
 
     return {
-        "schema": schema.SCHEMA_ID,
+        "schema": schema.SCHEMA_V1,
         "id": fault_id,
         "machine": machine,
         "stage": stage,
@@ -344,7 +344,7 @@ def generate(machine: str, stage: int, concept: str, star: int, n: int = 3, seed
     pool = recipes(kit, concept, star)
     if not pool:
         raise TemplateUnavailable(
-            f"'{schema.CONCEPTS[concept]}' 개념으로는 ★{star} 틀이 없어요 "
+            f"'{schema.CONCEPTS_V1[concept]}' 개념으로는 ★{star} 틀이 없어요 "
             f"(가능: {', '.join('★%d' % s for s in available(machine, stage, concept))})")
     rng = random.Random(seed)
     passed, rejected, reports, seen = [], [], {}, set()
@@ -375,3 +375,250 @@ def example_for_prompt() -> dict:
     f = build("wheel", 2, "pwm", 2, recipe, rng, "wheel-s2-pwm-example")
     f["source"] = "example"
     return f
+
+
+# ================================================================ v2 틀: light · ir · sonar (SPEC 13-1)
+#
+# 처음 상태 = 정답 상태에서 회로 칸·코드 칸을 망가뜨린 조합. ★는 망가진 칸 수와 종류로 정한다.
+#   ★1 연습(practice): 코드 1칸만  ·  ★2: 회로 1 + 코드 1(값 맞추기 없음)  ·  ★3: 회로 1 + 코드 2
+# 짝 칸(센서 선 ↔ 읽는 핀, LED·부저 선 ↔ 켜는 핀)은 한쪽이 망가지면 반대쪽 칸을 칩으로 내놓지 않는다.
+# 그래야 한쪽이 상대 몫까지 우회해서 고치지 못한다(검사 ②가 최종 확인).
+
+_SCENES = {
+    "light": {"label": "지금은 밤이에요 · 빛 값 120", "light": 120},
+    "ir": {"label": "열차가 지나가요 · 감지됨", "train": True},
+    "sonar": {"label": "손을 7cm에 대요 · 목표 음 도(262)", "dist": 7, "note": 262},
+}
+
+_CAUSES2 = {
+    "wire": "선 하나가 바닷바람에 흔들려 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+    "part": "부품을 다시 끼우다가 잘못 연결된 곳이 생겼어요.",
+    "gnd": "바닷바람에 흔들려 GND 선이 헐거워진 곳이 있어요.",
+    "code": "코드를 다시 넣다가 블록 하나가 잘못 들어갔어요.",
+}
+
+_TITLES2 = {
+    ("wheel", "light"): "관람차 {n}번 줄 조명이 밤에 안 켜져요",
+    ("tree", "light"): "홀로그램 고목 {n}번 가지 불이 밤에 안 켜져요",
+    ("coaster", "ir"): "롤러코스터 {n}번 신호등이 열차를 못 알아봐요",
+    ("safari", "ir"): "사파리 도로 카 {n}번 정지선 불이 안 켜져요",
+    ("harmonia", "sonar"): "하모니아 {n}번 음이 손을 대도 안 울려요",
+}
+
+
+@dataclass(frozen=True)
+class Break:
+    """칸 하나를 망가뜨리는 조각. pair = 짝 칸(반대쪽, 칩으로 내놓지 않음). group = 같이 고르면 지름길이 생기는 묶음."""
+    name: str
+    side: str
+    key: str
+    bad: tuple            # 망가진 값 후보
+    group: str            # pin · logic · value · wire
+    pair: str | None = None
+    cause: str = "code"
+
+
+_BREAKS2 = {
+    "light": (
+        Break("sensor-pin", "circuit", "sensorPin", ("A0", "A1"), "pin", "readPin", "wire"),
+        Break("led-pin", "circuit", "ledPin", ("D2", "D3", "D4", "D5", "D6", "D7"), "pin", "outPin", "wire"),
+        Break("gnd-off", "circuit", "gndWire", (None,), "wire", None, "gnd"),
+        Break("flipped", "circuit", "partFlip", (True,), "wire", None, "part"),
+        Break("cmp-flip", "code", "cmp", ("<", ">"), "logic"),
+        Break("on-act", "code", "onAct", ("끄기",), "logic"),
+        Break("threshold", "code", "threshold", (100, 900), "value"),
+        Break("read-pin", "code", "readPin", ("A0", "A1"), "pin", "sensorPin"),
+        Break("out-pin", "code", "outPin", (2, 3, 4, 5, 6, 7), "pin", "ledPin"),
+    ),
+    "ir": (
+        Break("sensor-pin", "circuit", "sensorPin", ("D2", "D3", "D4", "D5", "D6", "D7"), "pin", "readPin", "wire"),
+        Break("led-pin", "circuit", "ledPin", ("D2", "D3", "D4", "D5", "D6", "D7"), "pin", "outPin", "wire"),
+        Break("gnd-off", "circuit", "gndWire", (None,), "wire", None, "gnd"),
+        Break("flipped", "circuit", "partFlip", (True,), "wire", None, "part"),
+        Break("when-flip", "code", "when", ("안 됨",), "logic"),
+        Break("on-act", "code", "onAct", ("끄기",), "logic"),
+        Break("off-act", "code", "offAct", ("켜기",), "logic"),
+        Break("read-pin", "code", "readPin", (2, 3, 4, 5, 6, 7), "pin", "sensorPin"),
+        Break("out-pin", "code", "outPin", (2, 3, 4, 5, 6, 7), "pin", "ledPin"),
+    ),
+    "sonar": (
+        Break("sensor-pin", "circuit", "sensorPin", ("D2", "D3", "D4", "D5", "D6", "D7"), "pin", "readPin", "wire"),
+        Break("buzzer-pin", "circuit", "buzzerPin", ("D2", "D3", "D4", "D5", "D6", "D7"), "pin", "outPin", "wire"),
+        Break("gnd-off", "circuit", "gndWire", (None,), "wire", None, "gnd"),
+        Break("flipped", "circuit", "partFlip", (True,), "wire", None, "part"),
+        Break("cmp-flip", "code", "cmp", ("<", ">"), "logic"),
+        Break("dist-low", "code", "dist", (5,), "value"),
+        Break("wrong-note", "code", "note", (196, 330, 440), "value"),
+        Break("read-pin", "code", "readPin", (2, 3, 4, 5, 6, 7), "pin", "sensorPin"),
+        Break("out-pin", "code", "outPin", (2, 3, 4, 5, 6, 7), "pin", "buzzerPin"),
+    ),
+}
+
+# 짝 칸: 회로 값 'D3' ↔ 코드 값 3 (A핀은 그대로)
+_PAIRS2 = {
+    "light": (("sensorPin", "readPin"), ("ledPin", "outPin")),
+    "ir": (("sensorPin", "readPin"), ("ledPin", "outPin")),
+    "sonar": (("sensorPin", "readPin"), ("buzzerPin", "outPin")),
+}
+
+# 망가지지 않은 칸 중 칩으로 같이 내놓는 '헛칸' 후보(바로 고를 수 있는 값이 정답)
+_DECOYS2 = {
+    "light": {"circuit": ("partFlip", "gndWire", "resistor"), "code": ("threshold", "offAct", "onAct")},
+    "ir": {"circuit": ("partFlip", "gndWire", "resistor"), "code": ("onAct", "offAct")},
+    "sonar": {"circuit": ("partFlip", "gndWire"), "code": ("note", "dist")},
+}
+
+
+def _correct2(kit: str, rng: random.Random) -> dict:
+    """정답 상태 하나(짝 칸이 맞고 4칸을 통과). 핀만 무작위로 바꾼다."""
+    nums = rng.sample((2, 3, 4, 5, 6, 7), 2)
+    if kit == "light":
+        a = rng.choice(("A0", "A1"))
+        return {"circuit": {"sensorPin": a, "ledPin": f"D{nums[0]}", "gndWire": "GND", "partFlip": False,
+                            "resistor": rng.choice((100, 220))},
+                "code": {"readPin": a, "cmp": "<", "threshold": rng.choice((300, 600)), "outPin": nums[0],
+                         "onAct": "켜기", "offAct": "끄기"}}
+    if kit == "ir":
+        return {"circuit": {"sensorPin": f"D{nums[0]}", "ledPin": f"D{nums[1]}", "gndWire": "GND", "partFlip": False,
+                            "resistor": 220},
+                "code": {"readPin": nums[0], "when": "감지됨", "outPin": nums[1], "onAct": "켜기", "offAct": "끄기"}}
+    if kit == "sonar":
+        return {"circuit": {"sensorPin": f"D{nums[0]}", "buzzerPin": f"D{nums[1]}", "gndWire": "GND", "partFlip": False},
+                "code": {"readPin": nums[0], "cmp": "<", "dist": rng.choice((10, 20)), "outPin": nums[1], "note": 262}}
+    raise TemplateUnavailable(f"'{kit}' 키트 틀이 없어요")
+
+
+def _opts2(kit: str, side: str, key: str, must: list, rng: random.Random) -> list:
+    dom = list(schema.SLOTS2[kit][side][key])
+    out = []
+    for m in must:
+        if not any(type(m) is type(x) and m == x for x in out):
+            out.append(m)
+    size = 4 if len(dom) > 4 else len(dom)
+    rest = [d for d in dom if not any(type(d) is type(x) and d == x for x in out)]
+    rng.shuffle(rest)
+    out += rest[:max(0, size - len(out))]
+    return sorted(out, key=lambda v: (v is None, dom.index(v) if v in dom else 0))
+
+
+def recipes2(kit: str, star: int) -> list:
+    """★별로 고를 수 있는 망가뜨리기 조합(조각 이름 묶음)."""
+    bs = _BREAKS2[kit]
+    circ = [b for b in bs if b.side == "circuit"]
+    code = [b for b in bs if b.side == "code"]
+
+    def ok(combo):
+        groups = [b.group for b in combo if b.side == "code"]
+        if len(groups) != len(set(groups)):          # 같은 묶음 둘 → 지름길
+            return False
+        keys = {b.key for b in combo}
+        return not any(b.pair in keys for b in combo)  # 짝 칸을 양쪽에서 같이 망가뜨리지 않는다
+
+    if star == 1:
+        return [(c,) for c in code if c.group != "pin"]
+    if star == 2:
+        return [(a, c) for a in circ for c in code if c.group != "value" and ok((a, c))]
+    if star == 3:
+        return [(a, c1, c2) for a in circ for i, c1 in enumerate(code) for c2 in code[i + 1:] if ok((a, c1, c2))]
+    return []
+
+
+def build2(machine: str, stage: int, star: int, recipe: tuple, rng: random.Random, fid: str,
+           entry: dict) -> dict:
+    kit = entry["kit"]
+    good = _correct2(kit, rng)
+    init = {s: dict(good[s]) for s in ("circuit", "code")}
+    must = {"circuit": {}, "code": {}}
+    for b in recipe:
+        right = good[b.side][b.key]
+        bad = [v for v in b.bad if not (type(v) is type(right) and v == right)]
+        v = rng.choice(bad)
+        init[b.side][b.key] = v
+        must[b.side][b.key] = [right, v]
+    locked = {b.pair for b in recipe if b.pair}
+    editable = {"circuit": {}, "code": {}}
+    for side in ("circuit", "code"):
+        for k, m in must[side].items():
+            editable[side][k] = _opts2(kit, side, k, m, rng)
+    # 헛칸: 각 쪽에 하나씩(★1은 회로 쪽에 칩이 꼭 하나는 있게)
+    for side in ("circuit", "code"):
+        pool = [k for k in _DECOYS2[kit][side] if k not in editable[side] and k not in locked]
+        if pool:
+            k = rng.choice(pool)
+            editable[side][k] = _opts2(kit, side, k, [good[side][k]], rng)
+    ans = {s: {k: good[s][k] for k in must[s]} for s in ("circuit", "code") if must[s]}
+    first_circuit = next((b for b in recipe if b.side == "circuit"), None)
+    cause_key = first_circuit.cause if first_circuit else "code"
+    native = [{"when": "idle", "color": "하늘"},
+              {"when": "stuck", "color": "초록", "toward": f"{recipe[0].side}.{recipe[0].key}"},
+              {"when": "test_wrong", "color": "노랑"},
+              {"when": "solved", "color": "흰색"}]
+    title = _TITLES2.get((machine, kit), "{n}번 고장").format(n=rng.randint(1, 12))
+    return {
+        "schema": schema.SCHEMA_ID, "id": fid, "machine": machine, "place": entry["place"],
+        "stage": stage, "star": star, "kit": kit, "level": entry["level"],
+        "concept": schema.concept_obj(entry["concept"]),
+        "title": title, "cause": _CAUSES2[cause_key],
+        "scene": dict(_SCENES[kit]),
+        "initial": init, "editable": editable,
+        "answers": [{"label": schema.answer_label(ans), "set": ans}],
+        "native": native,
+        "author": {"kind": "ai", "name": "고장 공방(템플릿)"},
+        "source": "template:" + "+".join(b.name for b in recipe),
+        "practice": star == 1, "legacy": False,
+    }
+
+
+def generate2(machine: str, stage: int, star: int, n: int = 3, seed: int = 0, date: str = "00000000",
+              level: int | None = None, judge="auto") -> dict:
+    """v2 틀로 n개를 찍어 검사 4개를 돌린다. level 0이면 옛 키트(v1 틀로 만들고 v2로 올림).
+
+    돌려주는 값: {'passed': [고장...], 'rejected': [...], 'reports': {id: FaultReport}, 'tries': k}
+    """
+    try:
+        entry = schema.catalog_entry(machine, stage, level)
+    except schema.FaultError as e:
+        raise TemplateUnavailable(str(e)) from None
+    if entry.get("legacy"):
+        concept = {"led": "gnd" if star == 1 else "led-direction", "buzzer": "tone"}[entry["kit"]]
+        stars = available(machine, 1, concept)
+        if star not in stars:
+            raise TemplateUnavailable(f"옛 키트 '{entry['kit']}'에는 ★{star} 틀이 없어요")
+        # 옛 틀은 v2 범위(SPEC 13-1-1) 밖 값(주파수 294 등)도 찍으므로 넉넉히 찍고 올릴 수 있는 것만 쓴다
+        res = generate(machine, 1, concept, star, n=n * 8, seed=seed, date=date)
+        up = lambda f: schema.upgrade_v1(f)  # noqa: E731
+        reports = {}
+        passed, rejected = [], []
+        for f in res["passed"] + res["rejected"]:
+            try:
+                f2 = up(f)
+            except schema.FaultError:
+                continue
+            f2["author"] = {"kind": "ai", "name": "고장 공방(템플릿)"}
+            f2["source"] = f.get("source", "template")
+            rep = checks.run_all(f2, judge=judge)
+            reports[f2["id"]] = rep
+            (passed if rep.passed else rejected).append(f2)
+        return {"passed": passed[:n], "rejected": rejected, "reports": reports, "tries": res["tries"]}
+    pool = recipes2(entry["kit"], star)
+    if not pool:
+        raise TemplateUnavailable(f"'{entry['kit']}' 키트에는 ★{star} 틀이 없어요")
+    rng = random.Random(seed)
+    passed, rejected, reports, seen = [], [], {}, set()
+    used = {r: 0 for r in pool}
+    tries, limit = 0, 40 * n
+    while len(passed) < n and tries < limit:
+        tries += 1
+        least = min(used.values())
+        recipe = rng.choice([r for r in pool if used[r] == least])
+        used[recipe] += 1
+        fid = f"{machine}-s{stage}-{entry['kit']}-l{entry['level']}-{date}-t{tries:02d}"
+        fault = build2(machine, stage, star, recipe, rng, fid, entry)
+        sig = json.dumps([fault["initial"], fault["editable"]], sort_keys=True, ensure_ascii=False)
+        if sig in seen:
+            continue
+        seen.add(sig)
+        rep = checks.run_all(fault, judge=judge)
+        reports[fid] = rep
+        (passed if rep.passed else rejected).append(fault)
+    return {"passed": passed, "rejected": rejected, "reports": reports, "tries": tries}

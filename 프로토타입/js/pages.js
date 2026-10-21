@@ -5,8 +5,9 @@
  *   DL.Pages.close()                                    숨기고 비운다(타이머·리스너 정리)
  *   DL.Pages.isOpen()                                   boolean
  * section
- *   answers : problem · q1 · q2 · q3 · q3b · q3c · q4 · q4b · metrics · confirm
- *   operator: ai · faults · templates · stats · rewards
+ *   answers : c1019 · problem · q1 · q2 · q3 · q3b · q3c · q4 · q4b · metrics · confirm
+ *   operator: ai · faults · kids · templates · stats · rewards
+ * 고장 목록(SPEC 13-6): DL.FAULTS.list() 가 있으면 그것, 없으면 DL.FAULTS 의 고장 객체 + DL.state.pool(id 또는 객체).
  * 이동: 버튼은 nav 이벤트만 보낸다({to:'island', focus:'wheel'} 등). 화면 전환은 main 이 한다.
  * 글: 합니다체(아이에게 보이는 고장 문장만 해요체). 이야기 선(SPEC 11절)을 지킨다 —
  *     금지 낱말은 아래 검사기 목록(STORY)에만 있고 화면에 목록으로 내보내지 않는다.
@@ -69,6 +70,63 @@
   var STAR_HINT = { 1: '한쪽에 하나, 연습용(혼자도 풂)', 2: '양쪽에 하나씩', 3: '양쪽에 하나씩 + 값 맞추기' };
   function stars(n) { return '★' + n; }
 
+  /* 옆으로 잇기 6기계 — 커리큘럼 레벨·개념 (기획/21 3절 · SPEC 13-1). kit 이 없으면 아직 판 틀이 없다(장소·설계만). */
+  var MACHINE_ALL = { wheel: '관람차', coaster: '롤러코스터', harmonia: '하모니아', safari: '사파리 도로 카', tree: '홀로그램 고목', stage: '그랜드 스테이지' };
+  var LEVELED = {
+    wheel:    { kit: 'light', level: 3, concept: '조도센서 회로',       dimc: '메이킹', place: '관람차 언덕' },
+    coaster:  { kit: 'ir',    level: 5, concept: '적외선 센서와 조건문', dimc: '컴퓨팅', place: '정비동' },
+    harmonia: { kit: 'sonar', level: 1, concept: '초음파로 거리 재기',  dimc: '메이킹', place: '중앙 광장' },
+    safari:   { kit: 'ir',    level: 5, concept: '적외선 센서와 조건문', dimc: '컴퓨팅', place: '운전면허 시험장' },
+    tree:     { kit: null,    level: 7, concept: 'API · JSON',          dimc: '디지털', place: '중앙 광장' },
+    stage:    { kit: null,    level: 8, concept: '조명 · 키프레임',      dimc: '디지털', place: '그랜드 스테이지' }
+  };
+  var SRC_NAME = { company: '회사', ai: 'AI', kid: '아이' };
+
+  /* 고장 목록 — DL.FAULTS(B1) 와 DL.state.pool(C) 을 방어적으로 합친다. pool 은 id 목록이거나 객체 목록일 수 있다. */
+  function faultById(id) {
+    var F = DL.FAULTS || {};
+    try { if (typeof F.get === 'function') { var g = F.get(id); if (g) return g; } } catch (e) { /* 없으면 아래 */ }
+    var v = F[id];
+    return v && typeof v === 'object' ? v : null;
+  }
+  function allFaults() {
+    var F = DL.FAULTS || {};
+    var arr = [];
+    try {
+      arr = typeof F.list === 'function' ? (F.list() || []) :
+        Object.keys(F).map(function (k) { return F[k]; }).filter(function (f) { return f && typeof f === 'object' && f.id; });
+    } catch (e) { arr = []; }
+    var pool = get('pool', []);
+    if (!Array.isArray(pool)) pool = [];
+    var seen = {}, out = [];
+    function add(f) { if (f && typeof f === 'object' && f.id && !seen[f.id]) { seen[f.id] = 1; out.push(f); } }
+    arr.forEach(add);
+    pool.forEach(function (p) { add(typeof p === 'string' ? faultById(p) : p); });
+    return out;
+  }
+  function inPool(id) {
+    var pool = get('pool', []);
+    return Array.isArray(pool) && pool.some(function (p) { return p === id || (p && p.id === id); });
+  }
+  function levelText(f) { return f && +f.level ? 'L' + (+f.level) : '—'; }
+  function conceptText(f) {
+    if (f && f.concept && f.concept.name) return f.concept.name;
+    if (f && Array.isArray(f.concepts) && f.concepts.length) return f.concepts.join(' · ');
+    return '—';
+  }
+  function srcKind(f) {
+    var k = f && f.author && f.author.kind;
+    if (SRC_NAME[k]) return k;
+    if (f && typeof f.source === 'string' && /^(llm|ai)/i.test(f.source)) return 'ai';
+    return 'company';
+  }
+  function srcHTML(f) {
+    var k = srcKind(f);
+    var who = k === 'kid' && f.author && f.author.name ? ' · ' + esc(f.author.name) : '';
+    return '<span class="op-src is-' + k + '">' + SRC_NAME[k] + '</span>' + (who ? '<span class="op-sub">' + who.slice(3) + '</span>' : '');
+  }
+  function machineAny(m) { return MACHINE_ALL[m] || MACHINE[m] || m || '—'; }
+
   /* ───────────────────────── 이야기 선 검사기 ─────────────────────────
      SPEC 11절 · 자료/웹툰-브리프 6-2. 화면에는 '걸린 낱말'만 보인다. */
   var STORY = [
@@ -122,15 +180,16 @@
     q3b: '업그레이드하면 뭐가 좋은지? 그냥 단순 셀 획득이면 안된다고 생각합니다.',
     q3c: '여러명이 함께하는 게임인지?',
     q4: '어떤 재밌는 컨텐츠를 짜임새있게 가져갈 것이고, 어떤 보상과 재미요소를 삽입할 지',
-    q4b: '만약 미니게임에 들어가는 컨텐츠라면 강의에 연결되는 부분은 없어져야하겠죠.'
+    q4b: '만약 미니게임에 들어가는 컨텐츠라면 강의에 연결되는 부분은 없어져야하겠죠.',
+    c1019: '방향 잘 잡으신 것 같습니다. 지금 주신 예시 외적으로도 계속해서 업그레이드하면서 얻는 재미와 보상이 극대화 되도록 설계 부탁드릴게요!'
   };
   var WHO = '멘토님 답장, 10월 12일';
 
   function cite(l) { return '<span class="pg-cite">[' + l + ']</span>'; }
   function ours() { return '<span class="pg-cite">우리 설정</span>'; }
 
-  function see(label, payload) {
-    return '<button type="button" class="pg-see" data-nav="' + navAttr(payload) + '">' +
+  function see(label, payload, toastText) {
+    return '<button type="button" class="pg-see" data-nav="' + navAttr(payload) + '"' + (toastText ? ' data-toast="' + esc(toastText) + '"' : '') + '>' +
       '<svg class="pg-see__icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8 10 6 3 10.2z"/></svg>' +
       '<span class="pg-see__k">직접 보기</span><span class="pg-see__to">' + label + '</span></button>';
   }
@@ -232,8 +291,35 @@
           idx('q3', '③', '관람차에 어떻게 기여하나, 올리면 뭐가 좋나, 여럿이 하나', '고장 하나가 전구 하나입니다. 단계마다 탈 것과 갈 곳이 열리고, 둘이 고쳐 모두가 함께 올립니다') +
           idx('q4', '④', '재미와 보상, 강의 연결', '핵심 재미는 협동입니다. 보상은 한 판부터 시즌까지 나눠 남기고, 게임 중에 강의는 띄우지 않습니다') +
         '</ol>' +
+        '<p class="ans-head__how">10월 19일 회사 답의 숙제 네 개(섬 컨셉 · 매칭과 음성 · 업그레이드 보상 · 처음 배우는 아이)에 대한 답은 <button type="button" class="pg-link" data-goto="c1019">바로 아래 ‘회사 10/19 답에 답하기’</button>에 있습니다.</p>' +
       '</header>'
     );
+
+    /* 회사 10/19 답에 답하기 (자료/회사-답변-2026-10-19.md · 기획/19 · 기획/21) */
+    h.push(sec('c1019', ask('10/19', '회사 2차 답', Q.c1019, '회사 답, 10월 19일'),
+      '<h2 id="pg-c1019-h">회사 10/19 답에 답하기</h2>' +
+      '<p>“방향 잘 잡으신 것 같습니다”, “열어서 해봤는데 재밌네요”라는 답과 함께 숙제 네 개를 받았습니다. 넓히기보다 이 네 곳을 메웠습니다. 고장은 이제 DLS 커리큘럼 레벨의 핵심 배움에 붙고, 말씀대로 “수업에서 배운 개념 활용 정도로” 씁니다. 개념 시험이 되지 않게, 모르는 채로도 풀리게 짰습니다.</p>' +
+      table(['회사 숙제', '우리 답', '어디서 보나'], [
+        ['① 섬 컨셉 참고<span class="ans-q">“도로랜드 섬 컨셉을 보실 수 있습니다”</span>',
+          '회사 섬 지도의 이름과 방향을 그대로 씁니다. 관람차는 가장 높은 관람차 언덕 위, 롤러코스터 점검대는 정비동, 하모니아는 중앙 광장에 둡니다. 섬은 같게 두고, 아이가 하는 일(함께 고치기)만 다르게 했습니다.',
+          see('관람차 언덕', { to: 'island', focus: 'wheel' })],
+        ['② 매칭 · 음성<span class="ans-q">“매칭시스템으로 팀을 이루나요?”</span>',
+          '[짝 찾기]를 누르면 같은 고장을 기다리는 아이와 묶습니다. 이 개념을 배운 아이와 아직 안 배운 아이를 먼저 묶고, 30초 안에 짝이 없으면 내 쪽만 고쳐 두는 ‘이어 하기’로 넘깁니다. 처음 만난 아이끼리는 음성을 켜지 않고 가리키기 · 빠른 말 · 채팅으로 풀리게 고장을 짭니다.',
+          see('같은 판 함께 고치기', { to: 'island', focus: 'coaster' })],
+        ['③ 업그레이드 재미 · 보상 극대화<span class="ans-q">“업그레이드하면서 얻는 재미와 보상이 극대화 되도록”</span>',
+          '위로 키우지 않고 옆으로 잇습니다. 관람차 → 롤러코스터 → 하모니아 → 사파리 도로 카 → 홀로그램 고목 → 그랜드 스테이지. 6기계 × 3단계 = 주간 목표 18개라 12주 시즌 안에 바닥나지 않습니다. 매일은 오늘의 고장 3개(복습 · 미리 보기 · 친구가 낸 고장)와 밤사이 소식이 바뀝니다.',
+          see('사파리 도로 카', { to: 'island', focus: 'safari' })],
+        ['④ 처음 배우는 아이<span class="ans-q">“수업을 아직 진행하지 않아 … 무지한 아이들을 위한 부분”</span>',
+          '판이 열릴 때 개념 카드 한 장(그림 + 한 문장 + 수업에서 배우는 레벨, 30초)이 뜨고, ★1은 혼자 하는 연습입니다. 짝은 배운 아이와 안 배운 아이를 먼저 묶습니다. 풀고 나면 그 개념 카드가 도감에 남고, DIMC 4역량 막대가 오릅니다.',
+          see('개념 도감', { to: 'island' }, 'G를 누르면 도감이 열려요')]
+      ], 'is-1019') +
+      '<ul class="ans-lv" aria-label="이번에 판으로 만든 레벨 세 개">' +
+        '<li><b class="pg-num">L3</b><span>관람차 · 조도센서 회로</span><em>메이킹</em></li>' +
+        '<li><b class="pg-num">L5</b><span>롤러코스터 · 적외선 센서와 조건문</span><em>컴퓨팅</em></li>' +
+        '<li><b class="pg-num">L1</b><span>하모니아 · 초음파로 거리 재기</span><em>메이킹</em></li>' +
+      '</ul>' +
+      '<p class="ans-note">지난 회신 4번에 ‘핀 · LED · 저항 · 부저’라고 쓴 것은 커리큘럼 맵을 보고 바로잡습니다. 키트는 초음파 피아노(L1) · 스마트 무드등(L3) · IR 자동차(L5)에 맞췄고, 코드 손은 엔트리 모양 블록입니다. 레벨 안 12주의 주차 순서와 도로버스가 아이의 지금 레벨을 아는지는 회사에 여쭙니다.</p>'
+    ));
 
     /* 문제 */
     h.push(sec('problem', ask('문제', '문제 정의', Q.problem, WHO),
@@ -425,62 +511,89 @@
   var VIEWS = [
     { id: 'ai', label: 'AI로 고장 만들기' },
     { id: 'faults', label: '오늘·내일 고장' },
+    { id: 'kids', label: '아이가 낸 고장' },
     { id: 'templates', label: '고장 틀' },
     { id: 'stats', label: '통계' },
     { id: 'rewards', label: '보상 설정' }
   ];
-  var VIEW_ALIAS = { tomorrow: 'faults', today: 'faults', template: 'templates', reward: 'rewards', make: 'ai' };
+  var VIEW_ALIAS = { tomorrow: 'faults', today: 'faults', list: 'faults', template: 'templates', reward: 'rewards', make: 'ai', kid: 'kids', authored: 'kids' };
   function normView(v) { v = VIEW_ALIAS[v] || v; return VIEWS.some(function (x) { return x.id === v; }) ? v : 'ai'; }
   var opView = 'ai';
 
-  /* ── 미리 만들어 둔 AI 초안 (관람차 · 2단계 움직임 · 모터·PWM · ★2) ──
-     실제 생성은 파이썬 고장 생성기(AI+X 기말). 이 화면은 결과를 받는 자리를 보여 준다.
+  /* ── 미리 만들어 둔 AI 초안 3개 — 키트 light(L3) · ir(L5) · sonar(L1), 기획/21 3절 ──
+     실제 생성은 파이썬 고장공방(AI+X 기말)이 고장 JSON v2(SPEC 13-1)로 쓰고, 판정은 node tools/judge.mjs 하나로 한다.
+     이 화면은 그 결과를 운영자가 받아 검사하고 올리는 자리를 보여 준다.
      자동 검사 '한 사람만으로는 못 푼다' = 한쪽 담당이 자기 쪽만 다 고쳤을 때 가상 시험 4칸(코드 → 연결 → 부품 → 출력) 중
-     앞에서부터 몇 칸까지 초록이 되는가. 4칸 다 가면 혼자 풀리는 고장이라 ★2로 못 올린다. */
-  var EXAMPLE = { machine: 'wheel', stage: 2, star: 2 };
+     앞에서부터 몇 칸까지 초록이 되는가. 4칸 다 가면 혼자 풀리는 고장이라 ★2 이상으로 못 올린다.
+     셋째 초안의 원인 문장은 일부러 날씨 낱말을 넣어 둔 것이다(검사 ③이 잡고 고쳐 쓰는 장면). */
   var DRAFTS = [
     {
-      title: '관람차 바퀴가 웅 소리만 내고 안 돌아요',
-      cause: '바닷바람에 흔들려 헐거워진 모터 신호선을 다시 꽂다가, 한 칸 옆 핀에 잘못 연결된 곳이 있어요.',
-      circuit: '모터 신호선이 D8에 꽂혀 있어요. D8은 속도 조절(~ 표시)이 안 되는 핀이에요.',
-      code: 'pinMode(9, OUTPUT);\nanalogWrite(9, 30);',
-      codeNote: '속도 값 30이 너무 작아 모터가 힘을 못 받아요.',
-      answer: '선을 D9로 옮기고, 속도 값을 120~180 사이로 (예: 150)',
-      native: '신호선 근처를 오래 보면 초록, 30인 채로 시험하려 하면 노랑, 다 맞으면 흰색',
-      sim: '선 D9 + 속도 150이면 4칸 모두 통과',
-      solo: '회로만 고치면 2/4칸, 코드만 고치면 1/4칸',
-      level: '양쪽에 하나씩. 고른 난이도와 같음'
-    },
-    {
-      title: '관람차가 거꾸로, 너무 빨리 돌아요',
-      cause: '헐거워진 모터 선 두 가닥을 다시 꽂다가 서로 바뀌어 잘못 연결된 곳이 있어요.',
-      circuit: '모터 선 두 가닥(+, −)이 바뀌어 꽂혀 바퀴가 거꾸로 돌아요.',
-      code: 'pinMode(9, OUTPUT);\ndigitalWrite(9, HIGH);',
-      codeNote: '켜기만 해서 늘 가장 빠르게 돌아요.',
-      answer: '모터 선 두 가닥을 바꿔 꽂고, analogWrite(9, 140)처럼 속도를 정해요',
-      native: '모터 선 쪽을 보면 초록, HIGH 그대로 시험하면 노랑, 다 맞으면 흰색',
-      sim: '선 바꿔 꽂기 + analogWrite(9, 140)이면 4칸 모두 통과',
+      machine: 'wheel', kit: 'light', stage: 1, star: 2,
+      title: '관람차 언덕 조명이 밤이 돼도 안 켜져요',
+      cause: '바닷바람에 흔들려 헐거워진 조명을 다시 끼우다가 잘못 연결된 곳이 생겼어요.',
+      circuit: '조명 LED가 거꾸로 꽂혀 있어요(긴 다리가 GND 쪽). 조도센서 선은 A0에 맞게 꽂혀 있어요.',
+      code: '빛 값 ← 빛 읽기 (A0)\n만약 빛 값 (보다 크면) (300) 이면\n    (켜기) (D3)\n아니면\n    (끄기) (D3)',
+      codeNote: '‘보다 크면’이라 낮에 켜지고 밤에 꺼져요.',
+      answer: 'LED를 바로 꽂고, 조건을 ‘보다 작으면’으로 바꿔요',
+      native: '조명 근처를 오래 보면 초록, ‘보다 크면’인 채로 시험하면 노랑, 다 맞으면 흰색',
+      sim: '밤(빛 값 120)엔 켜지고 낮(빛 값 800)엔 꺼지면 4칸 모두 통과',
       solo: '회로만 고치면 0/4칸, 코드만 고치면 2/4칸',
-      level: '양쪽에 하나씩. 고른 난이도와 같음'
+      level: '양쪽에 하나씩 → ★2'
     },
     {
-      title: '관람차가 돌다가 자꾸 멈칫해요',
-      cause: '번개가 친 뒤 모터 GND 선이 헐거워진 곳이 있어요.',
-      causeFix: '바닷바람에 흔들려 모터 GND 선이 헐거워진 곳이 있어요.',
-      circuit: '모터 GND 선이 반쯤 빠져 닿았다 떨어졌다 해요.',
-      code: 'analogWrite(9, 150);\ndelay(2000);\nanalogWrite(9, 0);\ndelay(1000);',
-      codeNote: '멈춤을 시험하던 줄(셋째 줄)이 지워지지 않고 남아 있어요.',
-      answer: 'GND 선을 끝까지 꽂고, 셋째 줄의 0을 150으로 바꿔요',
-      native: 'GND 쪽을 보면 초록, 멈춤 줄이 남은 채 시험하면 노랑, 다 맞으면 흰색',
-      sim: 'GND 다시 꽂기 + 셋째 줄 150이면 4칸 모두 통과',
+      machine: 'coaster', kit: 'ir', stage: 1, star: 2,
+      title: '롤러코스터 신호등이 열차를 못 봐요',
+      cause: '레일 옆 적외선 센서 선이 헐거워져 다시 꽂다가 한 칸 옆 핀에 잘못 연결된 곳이 생겼어요.',
+      circuit: '센서 신호선이 D5에 꽂혀 있어요. 코드는 4번 핀을 읽어요.',
+      code: '감지 ← 적외선 읽기 4\n만약 감지가 (안 됨) 이면\n    (켜기) (D6)\n아니면\n    (끄기) (D6)',
+      codeNote: '조건이 거꾸로라 열차가 없을 때 신호가 켜져요.',
+      answer: '센서 선을 D4로 옮기고, 조건을 ‘감지됨’으로 바꿔요',
+      native: '센서 선 근처를 오래 보면 초록, ‘안 됨’인 채로 시험하면 노랑, 다 맞으면 흰색',
+      sim: '열차가 지나갈 때 켜지고 없을 때 꺼지면 4칸 모두 통과',
       solo: '회로만 고치면 0/4칸, 코드만 고치면 1/4칸',
-      level: '양쪽에 하나씩. 고른 난이도와 같음'
+      level: '양쪽에 하나씩 → ★2',
+      // 사파리 도로 카도 같은 ir 키트를 쓴다(기획/21 3절 4번). 기계만 바꿔 같은 틀로 찍는다.
+      safari: {
+        title: '사파리 도로 카가 STOP 앞에서 안 멈춰요',
+        cause: '도로 카 앞 적외선 센서 선이 헐거워져 다시 꽂다가 한 칸 옆 핀에 잘못 연결된 곳이 생겼어요.',
+        native: '도로 카 센서 쪽을 오래 보면 초록, ‘안 됨’인 채로 시험하면 노랑, 다 맞으면 흰색',
+        sim: 'STOP 표지 앞에서 감지되면 멈춤 등이 켜지고, 없으면 꺼지면 4칸 모두 통과'
+      }
+    },
+    {
+      machine: 'harmonia', kit: 'sonar', stage: 1, star: 3,
+      title: '하모니아 건반에 손을 대도 첫 음이 안 나요',
+      cause: '번개가 친 뒤 부저 선이 헐거워진 곳이 있어요.',
+      causeFix: '바닷바람에 흔들려 부저가 헐거워져, 다시 끼우다가 잘못 연결된 곳이 생겼어요.',
+      circuit: '부저가 거꾸로 꽂혀 있어요. 초음파 센서 선은 D5에 맞게 꽂혀 있어요.',
+      code: '거리 ← 초음파 읽기 5\n만약 거리 (보다 작으면) (5) 이면\n    소리 (D6) (라(440))',
+      codeNote: '손을 7cm에 대면 5보다 커서 소리가 안 나요. 첫 음도 도가 아니라 라예요.',
+      answer: '부저를 바로 꽂고, 거리 기준을 10으로, 음을 도(262)로 바꿔요',
+      native: '부저 쪽을 보면 초록, 기준 5인 채로 시험하면 노랑, 다 맞으면 흰색',
+      sim: '손을 7cm에 대면 도(262) 소리가 나면 4칸 모두 통과',
+      solo: '회로만 고치면 0/4칸, 코드만 고치면 2/4칸',
+      level: '양쪽에 하나씩 + 값 맞추기(거리 기준·음) → ★3'
     }
   ];
   var FIELDS = ['title', 'cause', 'circuit', 'code', 'codeNote', 'answer', 'native'];
-  var CHECK_NAMES = ['정답이 있다', '한 사람만으로는 못 푼다', '이야기 선 통과', '난이도 추정 ★2'];
+  var CHECK_NAMES = ['정답이 있다', '한 사람만으로는 못 푼다', '이야기 선 통과', '난이도 추정'];
 
-  var ai = { phase: 'idle', sel: { machine: 'wheel', stage: 2, star: 2 }, drafts: [], note: '', run: 0 };
+  var ai = { phase: 'idle', sel: { machine: 'wheel', stage: 1, star: 2 }, drafts: [], note: '', run: 0 };
+
+  // 고른 기계의 초안을 맨 앞에. 사파리는 ir 초안을 사파리 글로 바꿔 쓴다.
+  function draftSources(machine) {
+    var lv = LEVELED[machine] || LEVELED.wheel;
+    var list = DRAFTS.map(function (d) {
+      if (machine === 'safari' && d.kit === 'ir' && d.safari) {
+        var o = Object.assign({}, d, d.safari, { machine: 'safari' });
+        delete o.safari;
+        return o;
+      }
+      return d;
+    });
+    var first = list.filter(function (d) { return lv.kit && d.kit === lv.kit; });
+    return first.concat(list.filter(function (d) { return first.indexOf(d) < 0; }));
+  }
 
   function newDraft(src, i) {
     var out = {};
@@ -492,9 +605,12 @@
 
   /* ── 내일 고장 · 고장 틀 · 보상 (이 화면 안에서만 바뀐다) ── */
   var tomorrow = [
-    { id: 't1', title: '롤러코스터 5번 신호등', machine: 'coaster', stage: 1, star: 1, source: '틀에서 찍음', cause: '헐거워진 선' },
-    { id: 't2', title: '하모니아 둘째 음 (레 294Hz)', machine: 'harmonia', stage: 1, star: 3, source: '틀에서 찍음', cause: '잘못 연결된 곳' },
-    { id: 't3', title: '관람차 12번 줄 전구', machine: 'wheel', stage: 1, star: 2, source: '틀에서 찍음', cause: '바닷바람에 선 하나가 헐거워져 다시 꽂다가 잘못 연결된 곳' }
+    { id: 't1', title: '롤러코스터 5번 신호등이 열차를 못 봐요', machine: 'coaster', stage: 1, star: 1, source: '틀에서 찍음', cause: '헐거워진 센서 선',
+      level: 5, concept: { name: '적외선 센서와 조건문' }, author: { kind: 'company' } },
+    { id: 't2', title: '하모니아 둘째 음 (레 294Hz)', machine: 'harmonia', stage: 1, star: 3, source: '틀에서 찍음', cause: '잘못 연결된 곳',
+      level: 1, concept: { name: '초음파로 거리 재기' }, author: { kind: 'company' } },
+    { id: 't3', title: '관람차 언덕 12번 줄 조명', machine: 'wheel', stage: 1, star: 2, source: '틀에서 찍음', cause: '바닷바람에 선 하나가 헐거워져 다시 꽂다가 잘못 연결된 곳',
+      level: 3, concept: { name: '조도센서 회로' }, author: { kind: 'company' } }
   ];
   var editing = null; // 수정 중인 내일 고장 id
   var tomorrowN = 3;
@@ -546,7 +662,9 @@
       '<nav class="op-nav" aria-label="고장 공방 메뉴">' +
         '<p class="op-nav__title">고장 공방</p>' +
         '<ul class="op-nav__list">' + VIEWS.map(function (v) {
-          var badge = v.id === 'faults' ? '<span class="op-nav__badge" data-badge>' + tomorrow.length + '</span>' : '';
+          var kp = v.id === 'kids' ? kidPending() : 0;
+          var badge = v.id === 'faults' ? '<span class="op-nav__badge" data-badge>' + tomorrow.length + '</span>' :
+            v.id === 'kids' ? '<span class="op-nav__badge" data-badge-kids' + (kp ? '' : ' hidden') + '>' + kp + '</span>' : '';
           return '<li><button type="button" class="op-nav__item" data-view="' + v.id + '"' + (v.id === opView ? ' aria-current="page"' : '') + '><span>' + v.label + '</span>' + badge + '</button></li>';
         }).join('') + '</ul>' +
         '<p class="op-nav__foot">시연용 운영자 화면입니다. 바꾼 값은 이 화면에서만 반영됩니다.</p>' +
@@ -557,6 +675,7 @@
 
   function viewHTML(v) {
     if (v === 'faults') return faultsHTML();
+    if (v === 'kids') return kidsHTML();
     if (v === 'templates') return templatesHTML();
     if (v === 'stats') return statsHTML();
     if (v === 'rewards') return rewardsHTML();
@@ -577,6 +696,18 @@
 
   function aiStep() { return { idle: 0, stream: 1, check: 2, done: 3 }[ai.phase] || 0; }
 
+  function leveledLine(m) {
+    var lv = LEVELED[m] || LEVELED.wheel;
+    return '<b>L' + lv.level + '</b> ' + esc(lv.concept) + ' <span class="op-sub is-inline">' + esc(lv.dimc) + ' · ' + esc(lv.place) +
+      (lv.kit ? ' · 키트 ' + lv.kit : ' · 판 키트 아직 없음') + '</span>';
+  }
+  function draftChips(src) {
+    var lv = LEVELED[src.machine] || {};
+    return ['<span>' + esc(machineAny(src.machine)) + '</span>', '<span>' + esc(lv.place || '') + '</span>',
+      '<span class="is-lv">L' + lv.level + ' ' + esc(lv.concept) + '</span>', '<span>' + esc(lv.dimc) + '</span>',
+      '<span>키트 ' + esc(src.kit) + '</span>', '<span>★' + src.star + '</span>'].join('');
+  }
+
   function aiHTML() {
     var s = ai.sel;
     var steps = ['고르기', '초안 3개', '자동 검사 4개', '내일 전광판에 올리기'];
@@ -590,9 +721,9 @@
         return '<li class="' + st + '"' + (i === cur ? ' aria-current="step"' : '') + '><span class="op-steps__n">' + (i + 1) + '</span>' + t + '</li>';
       }).join('') + '</ol>' +
       '<div class="op-make">' +
-        '<div class="op-field"><span class="op-label">기계</span>' + seg('machine', [['wheel', '관람차'], ['coaster', '롤러코스터'], ['harmonia', '하모니아']], s.machine) + '</div>' +
+        '<div class="op-field"><span class="op-label">기계</span>' + seg('machine', Object.keys(MACHINE_ALL).map(function (m) { return [m, MACHINE_ALL[m]]; }), s.machine) + '</div>' +
         '<div class="op-field"><span class="op-label">단계</span>' + seg('stage', [[1, '1 불'], [2, '2 움직임'], [3, '3 잇기']], s.stage) + '</div>' +
-        '<div class="op-field"><span class="op-label">개념</span><p class="op-concept">' + CONCEPT[s.machine][s.stage - 1] + '</p></div>' +
+        '<div class="op-field"><span class="op-label">개념</span><p class="op-concept">' + leveledLine(s.machine) + '</p></div>' +
         '<div class="op-field"><span class="op-label">난이도</span>' + seg('star', [[1, '★1'], [2, '★2'], [3, '★3']], s.star) +
           '<p class="op-hint">' + STAR_HINT[s.star] + '</p></div>' +
         '<div class="op-make__go">' +
@@ -600,8 +731,8 @@
           (busy ? '<button type="button" class="pg-btn is-quiet" data-act="ai-skip">바로 보기</button>' : '') +
         '</div>' +
       '</div>' +
-      '<p class="op-ex">예시 결과입니다 · 실제 생성은 파이썬 고장 생성기(고장공방/)</p>' +
-      '<p class="op-ex2">AI+X 기말(생성형 AI를 이용한 IC-PBL, 12월 2일)에서 이 생성기를 파이썬으로 구현합니다. 이 화면은 그 결과를 운영자가 받아 검사하고 올리는 자리입니다.</p>' +
+      '<p class="op-ex">미리 만들어 둔 예시 결과입니다 · 실제 생성은 파이썬 고장공방(판정은 judge.mjs)</p>' +
+      '<p class="op-ex2">고장공방은 고장 JSON v2(레벨 · 개념 · 키트 light/ir/sonar)를 쓰고, 판정은 시안과 서버가 같이 쓰는 <code>node tools/judge.mjs</code> 하나로 합니다. AI+X 기말(생성형 AI를 이용한 IC-PBL, 12월 2일)의 파이썬 소스이고, 이 화면은 그 결과를 운영자가 받아 검사하고 올리는 자리입니다.</p>' +
       (ai.note ? '<p class="op-notice" role="status">' + ai.note + '</p>' : '') +
       (ai.drafts.length ?
         '<p class="op-checklegend"><b>자동 검사 4개</b> 정답이 있다(회로 시뮬레이션), 한 사람만으로는 못 푼다(한쪽 담당이 자기 쪽만 다 고쳤을 때 가상 시험 4칸 중 몇 칸까지 가나), 이야기 선 통과(금지어 0개), 난이도 추정. 넷 다 통과해야 올릴 수 있습니다.</p>' : '') +
@@ -626,7 +757,7 @@
     return '<article class="op-draft' + (d.shown ? ' is-on' : '') + '" data-draft="' + d.i + '" aria-label="초안 ' + (d.i + 1) + '">' +
       '<header class="op-draft__head">' +
         '<h2 class="op-draft__n">초안 ' + (d.i + 1) + '</h2>' +
-        '<p class="op-chips"><span>' + machineOf(EXAMPLE.machine) + '</span><span>' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + '</span><span>' + CONCEPT.wheel[1] + '</span><span>★' + EXAMPLE.star + '</span></p>' +
+        '<p class="op-chips">' + draftChips(d.src) + '</p>' +
         '<p class="op-status ' + st[0] + '" data-status>' + st[1] + '</p>' +
       '</header>' +
       '<div class="op-draft__body">' +
@@ -665,7 +796,7 @@
       var word = { wait: '', run: '', pass: '통과', fail: '걸림' }[c];
       return '<li class="op-check is-' + c + '">' +
         '<span class="op-check__icon" aria-hidden="true"></span>' +
-        '<span class="op-check__name">' + name + (word ? ' <em>' + word + '</em>' : '') + '</span>' +
+        '<span class="op-check__name">' + name + (k === 3 ? ' ★' + d.src.star : '') + (word ? ' <em>' + word + '</em>' : '') + '</span>' +
         '<span class="op-check__d">' + esc(checkDetail(d, k)) + '</span></li>';
     }).join('');
     var act = '';
@@ -687,14 +818,14 @@
   function aiGo() {
     var s = ai.sel;
     ai.note = '';
-    if (s.machine !== EXAMPLE.machine || +s.stage !== EXAMPLE.stage || +s.star !== EXAMPLE.star) {
-      ai.note = '이 시연에는 ‘' + machineOf(EXAMPLE.machine) + ' · ' + EXAMPLE.stage + '단계 ' + STAGE[EXAMPLE.stage] + ' · ' + CONCEPT.wheel[1] + ' · ★' + EXAMPLE.star + '’ 예시만 들어 있어 그 조합으로 바꿔 보여 드립니다.';
-      ai.sel = { machine: EXAMPLE.machine, stage: EXAMPLE.stage, star: EXAMPLE.star };
-    }
+    var lv = LEVELED[s.machine] || LEVELED.wheel;
+    ai.note = lv.kit ?
+      '이 시연에는 레벨이 다른 예시 초안 3개(관람차 L3 조도센서 · 롤러코스터 L5 적외선 · 하모니아 L1 초음파)가 미리 들어 있습니다. 고른 ' + esc(machineAny(s.machine)) + '의 키트 초안이 맨 앞에 옵니다.' :
+      esc(machineAny(s.machine)) + '(L' + lv.level + ' ' + esc(lv.concept) + ')은 아직 판 키트가 없어 고장 틀이 없습니다. 장소와 설계만 있습니다(기획/21 3절). 대신 판이 있는 세 키트의 예시 초안을 보여 드립니다.';
     clearTimers();
     ai.run += 1;
     ai.phase = 'stream';
-    ai.drafts = DRAFTS.map(newDraft);
+    ai.drafts = draftSources(s.machine).map(newDraft);
     renderView();
     sound('click');
     if (reduced()) { aiFinish(); return; }
@@ -843,7 +974,9 @@
     if (!d || d.uploaded || d.checks.some(function (c) { return c !== 'pass'; })) return;
     d.uploaded = true;
     tomorrowN += 1;
-    tomorrow.push({ id: 't' + tomorrowN, title: d.out.title, machine: EXAMPLE.machine, stage: EXAMPLE.stage, star: EXAMPLE.star, source: 'AI 초안 · 검사 4/4', cause: d.out.cause });
+    var lvU = LEVELED[d.src.machine] || {};
+    tomorrow.push({ id: 't' + tomorrowN, title: d.out.title, machine: d.src.machine, stage: d.src.stage, star: d.src.star, source: 'AI 초안 · 검사 4/4', cause: d.out.cause,
+      level: lvU.level, concept: { name: lvU.concept }, author: { kind: 'ai', name: '' } });
     sound('chime');
     paintDraft(d);
     updateBadge();
@@ -865,38 +998,147 @@
   function updateBadge() {
     var b = $('[data-badge]');
     if (b) b.textContent = String(tomorrow.length);
+    var kb = $('[data-badge-kids]');
+    if (kb) { var kp = kidPending(); kb.textContent = String(kp); kb.hidden = !kp; }
   }
 
-  /* ── 오늘·내일 고장 ── */
+  /* ── 오늘·내일 고장 + 등록된 고장 전체(레벨 · 개념 · 출처) ── */
+  var MARK_CLS = { '복습': 'is-review', '미리 보기': 'is-preview', '친구 출제': 'is-kid', '공방': 'is-forge' };
+  function markHTML(m) { return m ? '<span class="op-mark ' + (MARK_CLS[m] || '') + '">' + esc(m) + '</span>' : ''; }
+
   function faultsHTML() {
     var today = get('faultsToday', []) || [];
     var todayRows = today.map(function (f) {
       var solved = f.status && f.status !== 'open';
-      return '<tr><td data-label="고장"><b>' + esc(f.title) + '</b></td><td data-label="기계">' + esc(machineOf(f.machine)) + '</td>' +
+      var full = faultById(f.id) || {};
+      var lv = f.level != null ? { level: f.level } : full;
+      var cn = f.conceptName ? f.conceptName : conceptText(full);
+      return '<tr><td data-label="고장"><b>' + esc(f.title) + '</b> ' + markHTML(f.mark) + '</td><td data-label="기계">' + esc(machineAny(f.machine)) + '</td>' +
+        '<td data-label="레벨" class="op-lv">' + levelText(lv) + '</td>' +
+        '<td data-label="개념">' + esc(cn) + '</td>' +
         '<td data-label="난이도">' + stars(f.star) + '</td>' +
+        '<td data-label="출처">' + srcHTML(f.author ? f : full) + '</td>' +
         '<td data-label="상태"><span class="op-pill ' + (solved ? 'is-ok' : '') + '">' + (solved ? '고침' : '열림') + '</span></td></tr>';
     }).join('');
     var tmRows = tomorrow.map(function (f) {
-      if (editing === f.id) return '<tr class="is-editing"><td colspan="5">' + editorHTML(f) + '</td></tr>';
+      if (editing === f.id) return '<tr class="is-editing"><td colspan="7">' + editorHTML(f) + '</td></tr>';
       return '<tr><td data-label="고장"><b>' + esc(f.title) + '</b><span class="op-sub">' + esc(f.cause) + '</span></td>' +
-        '<td data-label="기계">' + esc(machineOf(f.machine)) + ' ' + f.stage + '단계</td>' +
+        '<td data-label="기계">' + esc(machineAny(f.machine)) + ' ' + f.stage + '단계</td>' +
+        '<td data-label="레벨" class="op-lv">' + levelText(f) + '</td>' +
+        '<td data-label="개념">' + esc(conceptText(f)) + '</td>' +
         '<td data-label="난이도">' + stars(f.star) + '</td>' +
-        '<td data-label="출처">' + esc(f.source) + '</td>' +
+        '<td data-label="출처">' + srcHTML(f) + '<span class="op-sub">' + esc(f.source) + '</span></td>' +
         '<td data-label="동작" class="op-rowact"><button type="button" class="pg-link" data-act="f-edit" data-id="' + f.id + '">수정</button>' +
         '<button type="button" class="pg-link is-muted" data-act="f-drop" data-id="' + f.id + '">내리기</button></td></tr>';
     }).join('');
-    return viewHead('오늘·내일 고장', '매일 아침 기계마다 새 고장이 전광판에 뜹니다. 내일 목록은 틀에서 찍은 것과 AI 초안 중 검사를 통과한 것으로 채웁니다.') +
+    var all = allFaults();
+    var allRows = all.map(function (f) {
+      return '<tr><td data-label="고장"><b>' + esc(f.title || f.id) + '</b><span class="op-sub">' + esc(f.id) + (f.legacy ? ' · 옛 고장' : '') + (f.practice ? ' · 연습' : '') + '</span></td>' +
+        '<td data-label="기계">' + esc(machineAny(f.machine)) + (f.place ? '<span class="op-sub">' + esc(f.place) + '</span>' : '') + '</td>' +
+        '<td data-label="레벨" class="op-lv">' + levelText(f) + '</td>' +
+        '<td data-label="개념">' + esc(conceptText(f)) + (f.concept && f.concept.dimc ? '<span class="op-sub">' + esc(f.concept.dimc) + '</span>' : '') + '</td>' +
+        '<td data-label="난이도">' + (f.star ? stars(f.star) : '—') + '</td>' +
+        '<td data-label="출처">' + srcHTML(f) + '</td>' +
+        '<td data-label="후보">' + (inPool(f.id) ? '<span class="op-pill is-ok">오늘 후보</span>' : '') + '</td></tr>';
+    }).join('');
+    return viewHead('오늘·내일 고장', '매일 아침 오늘의 고장 3개(복습 · 미리 보기 · 친구가 낸 고장)를 아이 레벨에 맞춰 뽑습니다. 내일 목록은 틀에서 찍은 것과 AI 초안 중 검사를 통과한 것으로 채웁니다. 레벨과 개념은 DLS 커리큘럼의 핵심 배움입니다.') +
       '<h2 class="op-h2">오늘 <span>' + esc(get('dateLabel', '10월 19일 (월)')) + '</span></h2>' +
-      '<div class="op-tablewrap"><table class="op-table"><thead><tr><th>고장</th><th>기계</th><th>난이도</th><th>상태</th></tr></thead><tbody>' +
-        (todayRows || '<tr><td colspan="4">오늘의 고장이 없습니다.</td></tr>') + '</tbody></table></div>' +
+      '<div class="op-tablewrap"><table class="op-table"><thead><tr><th>고장</th><th>기계</th><th>레벨</th><th>개념</th><th>난이도</th><th>출처</th><th>상태</th></tr></thead><tbody>' +
+        (todayRows || '<tr><td colspan="7">오늘의 고장이 없습니다.</td></tr>') + '</tbody></table></div>' +
+      '<h2 class="op-h2">등록된 고장 <span>' + all.length + '개 · 회사 · AI · 아이</span></h2>' +
+      '<div class="op-tablewrap"><table class="op-table"><thead><tr><th>고장</th><th>기계 · 장소</th><th>레벨</th><th>개념</th><th>난이도</th><th>출처</th><th><span class="pg-sr">후보</span></th></tr></thead><tbody>' +
+        (allRows || '<tr><td colspan="7">불러온 고장이 없습니다.</td></tr>') + '</tbody></table></div>' +
       '<h2 class="op-h2">내일 <span>' + tomorrowLabel() + '</span></h2>' +
       '<div class="op-sign" aria-label="내일 아침 전광판 미리 보기"><span class="op-sign__k">내일 아침 전광판</span><p class="op-sign__t">' +
         (tomorrow.length ? tomorrow.map(function (f) { return esc(f.title); }).join('<i aria-hidden="true"></i>') : '아직 올린 고장이 없습니다') + '</p></div>' +
-      '<div class="op-tablewrap"><table class="op-table"><thead><tr><th>고장 · 원인 문장</th><th>기계</th><th>난이도</th><th>출처</th><th><span class="pg-sr">동작</span></th></tr></thead><tbody>' +
-        (tmRows || '<tr><td colspan="5">내일 고장이 비었습니다. <button type="button" class="pg-link" data-view="ai">AI로 고장 만들기</button>나 <button type="button" class="pg-link" data-view="templates">고장 틀</button>에서 채우세요.</td></tr>') +
+      '<div class="op-tablewrap"><table class="op-table"><thead><tr><th>고장 · 원인 문장</th><th>기계</th><th>레벨</th><th>개념</th><th>난이도</th><th>출처</th><th><span class="pg-sr">동작</span></th></tr></thead><tbody>' +
+        (tmRows || '<tr><td colspan="7">내일 고장이 비었습니다. <button type="button" class="pg-link" data-view="ai">AI로 고장 만들기</button>나 <button type="button" class="pg-link" data-view="templates">고장 틀</button>에서 채우세요.</td></tr>') +
       '</tbody></table></div>';
   }
 
+  /* ── 아이가 낸 고장 (SPEC 13-4-6 · 13-6) — pool 중 author.kind === 'kid'. 운영자는 올리기/내리기만, 상태는 이 화면 안에서만. ── */
+  var kidState = {};     // 고장 id → 'up' | 'down'
+  var kidExamples = false;
+  var soloCache = {};
+  var KID_EXAMPLES = [
+    { id: 'ex-kid-wheel', example: true, machine: 'wheel', place: '관람차 언덕', star: 2, level: 3,
+      concept: { name: '조도센서 회로', dimc: '메이킹' }, author: { kind: 'kid', name: '지안' },
+      title: '관람차 언덕 조명이 또 꺼졌어요', clue: '밤인데 조명이 꺼져 있어요. 센서 선부터 봐요.',
+      soloEx: { ok: true, circuit: 0, code: 1 } },
+    { id: 'ex-kid-harmonia', example: true, machine: 'harmonia', place: '중앙 광장', star: 2, level: 1,
+      concept: { name: '초음파로 거리 재기', dimc: '메이킹' }, author: { kind: 'kid', name: '하준' },
+      title: '하모니아 첫 음이 낮게 나요', clue: '손을 대면 소리는 나는데 악보 첫 음이 아니에요.',
+      soloEx: { ok: true, circuit: 0, code: 2 } }
+  ];
+
+  function kidFaults() {
+    var real = allFaults().filter(function (f) { return f.author && f.author.kind === 'kid'; });
+    return real.length ? real : (kidExamples ? KID_EXAMPLES : []);
+  }
+  function soloResult(f) {
+    if (f.soloEx) return f.soloEx;
+    if (soloCache[f.id]) return soloCache[f.id];
+    if (typeof f.solo !== 'function') return null;
+    try {
+      var c = f.solo('circuit'), k = f.solo('code');
+      var r = { ok: !(c && c.passes) && !(k && k.passes), circuit: c ? c.bestCells : '?', code: k ? k.bestCells : '?', practice: !!f.practice };
+      soloCache[f.id] = r;
+      return r;
+    } catch (e) { return null; }
+  }
+  function kidCheckHTML(f) {
+    var r = soloResult(f);
+    var clue = f.clue || f.notes || f.cause || '';
+    var hits = storyHits((f.title || '') + ' ' + clue);
+    var story = hits.length ? '<span class="op-pill">이야기 선 걸림</span><span class="op-sub">' + esc(hitsText(hits)) + '</span>' : '';
+    if (!r) return '<span class="op-pill is-wait">검사 대기</span>' + story;
+    var cells = '<span class="op-sub">회로만 ' + r.circuit + '/4 · 코드만 ' + r.code + '/4</span>';
+    if (r.ok) return '<span class="op-pill is-ok">둘이 풀어야 함</span>' + cells + story;
+    if (r.practice) return '<span class="op-pill is-ok">연습(혼자 풂)</span>' + cells + story;
+    return '<span class="op-pill">혼자 풀림</span>' + cells + story;
+  }
+  function kidOk(f) {
+    var r = soloResult(f);
+    var clue = f.clue || f.notes || f.cause || '';
+    return !(r && !r.ok && !r.practice) && !storyHits((f.title || '') + ' ' + clue).length;
+  }
+  function kidPending() {
+    return kidFaults().filter(function (f) { return !f.example && !kidState[f.id]; }).length;
+  }
+
+  function kidsHTML() {
+    var list = kidFaults();
+    var rows = list.map(function (f) {
+      var st = kidState[f.id];
+      var stHTML = st === 'up' ? '<span class="op-pill is-ok">올림</span>' : st === 'down' ? '<span class="op-pill is-down">내림</span>' : '<span class="op-pill is-wait">검토 대기</span>';
+      var ok = kidOk(f);
+      return '<tr' + (st === 'down' ? ' class="is-down"' : '') + '><td data-label="고장 · 단서"><b>' + esc(f.title || f.id) + '</b>' + (f.example ? ' <span class="op-mark is-forge">예시</span>' : '') +
+          '<span class="op-clue">단서 · ' + esc(f.clue || f.notes || f.cause || '—') + '</span></td>' +
+        '<td data-label="기계">' + esc(machineAny(f.machine)) + (f.place ? '<span class="op-sub">' + esc(f.place) + '</span>' : '') + '</td>' +
+        '<td data-label="레벨 · 개념"><span class="op-lv">' + levelText(f) + '</span> ' + esc(conceptText(f)) + '</td>' +
+        '<td data-label="낸 아이">' + srcHTML(f) + '</td>' +
+        '<td data-label="검사">' + kidCheckHTML(f) + '</td>' +
+        '<td data-label="상태">' + stHTML + '</td>' +
+        '<td data-label="동작" class="op-rowact">' +
+          '<button type="button" class="pg-link" data-act="kid-up" data-id="' + esc(f.id) + '"' + (ok && st !== 'up' ? '' : ' disabled') + '>올리기</button>' +
+          '<button type="button" class="pg-link is-muted" data-act="kid-down" data-id="' + esc(f.id) + '"' + (st === 'down' ? ' disabled' : '') + '>내리기</button></td></tr>';
+    }).join('');
+    var head = viewHead('아이가 낸 고장',
+      '섬에서 ★2 이상을 함께 고친 아이가 결과 카드의 [이 판으로 고장 내기]로 정답 상태의 칸 하나를 망가뜨려 냅니다. 접수할 때 혼자 풀리는지(검사 ②)와 단서 글(이야기 선 · 채팅 가림 규칙)을 자동으로 거치고, 운영자는 올리거나 내리기만 합니다. 올린 고장은 다음 날 다른 아이의 오늘의 고장에 ‘친구 출제’로 뜹니다.');
+    if (!list.length) {
+      return head + '<p class="op-empty">아직 아이가 낸 고장이 없습니다. 시연 도구의 ‘출제 하나 넣기’를 누르면 하나 생깁니다.</p>' +
+        '<div class="op-editor__act"><button type="button" class="pg-btn is-quiet" data-act="kid-ex">미리 만든 예시 2건 보기</button></div>';
+    }
+    return head +
+      (list[0].example ? '<p class="op-ex">미리 만들어 둔 예시 2건입니다 · 실제로는 아이가 섬에서 낸 고장이 여기에 쌓입니다</p>' : '') +
+      '<div class="op-tablewrap"><table class="op-table is-kids"><thead><tr><th>고장 · 단서</th><th>기계</th><th>레벨 · 개념</th><th>낸 아이</th><th>검사</th><th>상태</th><th><span class="pg-sr">동작</span></th></tr></thead><tbody>' +
+        rows + '</tbody></table></div>' +
+      '<p class="op-note">‘둘이 풀어야 함’ = 회로 쪽만, 코드 쪽만 고친 모든 조합을 돌려도 4칸이 다 통과하지 않습니다(판정 코드는 시안 · 서버 · 공방이 같이 쓰는 faults.js 하나).</p>';
+  }
+
+  function toast(text) {
+    try { if (DL.UI && typeof DL.UI.toast === 'function') DL.UI.toast(text); } catch (e) { /* 토스트는 없어도 된다 */ }
+  }
   function editorHTML(f) {
     var hits = storyHits(f.title + ' ' + f.cause);
     return '<div class="op-editor" data-editor="' + f.id + '">' +
@@ -1369,7 +1611,10 @@
     if (t.hasAttribute('data-nav')) {
       var p = null;
       try { p = JSON.parse(t.getAttribute('data-nav')); } catch (err) { p = null; }
+      var tt = t.getAttribute('data-toast');
       if (p) navTo(p);
+      // 페이지가 닫힌 뒤(섬으로 간 뒤) 한 줄 안내. close() 가 타이머를 지우므로 later 를 쓰지 않는다.
+      if (p && tt) setTimeout(function () { toast(tt); }, 1400);
       return;
     }
     if (t.hasAttribute('data-tab')) {
@@ -1468,6 +1713,24 @@
         tplMsg = '‘' + pickV.title + '’을 내일 고장에 넣었습니다.';
         sound('chime');
         renderView();
+        break;
+      }
+      case 'kid-ex':
+        kidExamples = true;
+        sound('click');
+        renderView();
+        break;
+      case 'kid-up':
+      case 'kid-down': {
+        var kf = kidFaults().filter(function (x) { return x.id === id; })[0];
+        if (!kf) return;
+        if (a === 'kid-up' && !kidOk(kf)) return;
+        kidState[id] = a === 'kid-up' ? 'up' : 'down';
+        sound(a === 'kid-up' ? 'chime' : 'click');
+        renderView();
+        toast(a === 'kid-up' ?
+          '‘' + (kf.title || id) + '’을 올렸습니다. 내일 오늘의 고장에 ‘친구 출제’로 뜹니다.' :
+          '‘' + (kf.title || id) + '’을 내렸습니다. 오늘의 고장 후보에서 빠집니다.');
         break;
       }
       case 'ch-table': {

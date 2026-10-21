@@ -10,17 +10,51 @@
 - AI가 없어도 도는 **템플릿 변형 생성기**를 같이 둔다. 핀·값·고장 조합을 바꿔 찍어 내고, 이것도 같은 검사를 거친다.
 
 ```
-요청(기계·단계·수업 개념·★·개수)
+요청(기계·단계·레벨·★·개수)
    │
-   ├─ AI 초안 (llm.py, claude-opus-5-5, 구조화 출력)      ← 키가 있을 때
-   └─ 템플릿 변형 (templates.py, LLM 없이)               ← --offline
+   ├─ 템플릿 변형 v2 (templates.generate2, LLM 없이)      ← --offline · light·ir·sonar + 옛 led·buzzer(--level 0)
+   └─ AI 초안 (llm.py, claude-opus-5-5, 구조화 출력)      ← 키가 있을 때 · 지금은 옛(v1) 개념 틀(--concept)만
    │
-   ▼ 표준 고장 JSON (schema.py)
-   ▼ 검사 4개 (checks.py ← sim.py 시뮬레이터 · story.py 이야기 선)
+   ▼ 고장 JSON v2 = doroland.fault/2 (schema.py, 프로토타입 SPEC 13-1과 같은 모양)
+   ▼ 검사 4개 (checks.py)
+   │    ①②④ ← node 프로토타입/tools/judge.mjs (judge.py가 subprocess로 부름 — 화면·서버·공방이 같은 판정 코드 하나)
+   │           판정기가 없으면: 옛 키트만 파이썬 sim.py로 대신, 새 키트는 "판정기 없음"으로 건너뜀
+   │    ③   ← story.py 이야기 선
    │
-   ├─ 통과 → out/faults-YYYYMMDD.json (내일 전광판 후보 + board 줄)
-   └─ 전부 → out/report-YYYYMMDD-….md (왜 올렸고 왜 떨어졌나)
+   ├─ 통과 → out/faults-YYYYMMDD.json (doroland.faults/2: 고장 + 내일 전광판 board 줄)
+   └─ 전부 → out/report-YYYYMMDD-….md (레벨·개념 열 + 왜 올렸고 왜 떨어졌나)
 ```
+
+## 2026-10-22 v2로 올림 (SPEC 13-1 · 기획/20 1단계 · 기획/21)
+
+- **고장 JSON v2** (`doroland.fault/2`) — 칸 이름은 camelCase(`wirePin`·`gndWire`·`partFlip`·`sensorPin`·`readPin`…),
+  `level`(DLS 레벨 0~8, 0 = 옛 고장) · `concept{id,name,dimc,card}` · `scene`(가상 시험 환경) · `answers[]` · `author{kind}` ·
+  `practice` · `legacy`가 붙는다. 프로토타입 `data/faults/*.json`과 **같은 파일 모양**이다(예시 8개 중 새 5개는 그쪽 파일 그대로).
+- **v1 파일은 읽어서 올린다**: `schema.upgrade_v1()` (wire→wirePin, gnd 없음→null, led·buzzer 거꾸로→partFlip true,
+  mode_pin→modePin, pin→writePin, answer→answers[0], 옛 개념 id→`digital-output`·`circuit-close`·`tone-frequency`).
+  값 범위도 v2(= judge.mjs)에 맞춘다: 저항 100·220·10000, 주파수 196·262·330·440. 옛 부저 '선(0Ω)'은 100Ω 칸으로 옮긴다.
+  motor·옛 light(물 펌프) 키트는 v2에 없어 v1 그대로 남는다(`--concept pwm` 등 옛 틀).
+- **판정 코드 하나**: ①②④는 `node 프로토타입/tools/judge.mjs run|solo|validate`를 부른다(`forge/judge.py`).
+  env `DORO_JUDGE=<경로>`로 판정기를 바꿔 끼울 수 있다(시험용 가짜 판정기 — 저장소에는 두지 않는다).
+- **레벨 기준 틀**(`schema.CATALOG`):
+
+| 기계 · 단계 | 키트 | 레벨 · 개념 (DIMC) | 장소 |
+|---|---|---|---|
+| 관람차 1 | `light` | L3 조도센서 회로 (메이킹) | 관람차 언덕 |
+| 롤러코스터 1 | `ir` | L5 적외선 센서와 조건문 (컴퓨팅) | 정비동 |
+| 하모니아 1 | `sonar` | L1 초음파로 거리 재기 (메이킹) | 중앙 광장 |
+| 사파리 도로 카 1 | `ir` | L5 적외선 센서와 조건문 (컴퓨팅) | 운전면허 시험장 |
+| 홀로그램 고목 1 | `light` | L7 — **아직 틀 없음**(에러 문장) | 홀로그램 고목 |
+| `--level 0` | `led`·`buzzer` | 옛 고장(디지털 출력·회로 닫기·tone()과 주파수) | |
+
+- **새 틀 3개**(light·ir·sonar): 정답 상태에서 회로 칸·코드 칸을 망가뜨려 찍는다.
+  ★1 연습 = 코드 1칸만 · ★2 = 회로 1 + 코드 1(값 맞추기 없음) · ★3 = 회로 1 + 코드 2.
+  짝 칸(센서 선 ↔ 읽는 핀, LED·부저 선 ↔ 켜는 핀)은 한쪽이 망가지면 반대쪽을 칩으로 내놓지 않아 우회 풀이를 막는다.
+  같은 묶음(조건·값·핀) 둘을 같이 망가뜨리지 않아 지름길도 막는다.
+- **확인한 것**(2026-10-22 04:15): 프로토타입 판정기(B1 가지의 `tools/judge.mjs`를 scratch에 꺼내 `DORO_JUDGE`로)로
+  예시 8개 전부 검사 4개 통과, 새 틀 4기계 × ★1~3 × 씨앗 4 × 3개 = 144개 전부 통과(실제 판정기, 탈락 0).
+  시험 79개: 판정기 없이 76 통과 + 3 건너뜀(실제 판정기 시험), 판정기를 붙이면 79 통과.
+- `examples/sample-output/`과 `out/`의 옛 결과는 **v1**(`doroland.faults/1`)이다. 그대로 두고, `--check`는 v1·v2를 다 읽는다.
 
 ## 폴더
 
@@ -30,13 +64,14 @@
 ├─ requirements.txt     anthropic (AI 초안에만 필요)
 ├─ forge/
 │  ├─ schema.py         고장 JSON 모양·검증, 기계·단계 → 키트·개념 표(CATALOG)
-│  ├─ sim.py            회로·코드 시뮬레이터: 4칸 판정, 측정기(전압), 코드 그리기
+│  ├─ judge.py          판정기 연결: node 프로토타입/tools/judge.mjs run·solo·validate (env DORO_JUDGE)
+│  ├─ sim.py            옛 키트(led·buzzer·motor) 파이썬 시뮬레이터 — 판정기가 없을 때만 대신 판정
 │  ├─ checks.py         검사 4개 (모든 칩 조합을 실제로 다 돌린다)
 │  ├─ story.py          이야기 선: 금지어·원인 문장 (금지어 목록은 이 파일에만)
 │  ├─ templates.py      템플릿 변형 생성기
 │  ├─ llm.py            Claude로 초안 생성 (anthropic은 부를 때만 import)
 │  └─ cli.py            명령줄·저장·보고서
-├─ examples/            프로토타입 고장 3개(정답 포함) + sample-output/(실행 결과 한 벌)
+├─ examples/            고장 v2 8개(옛 3 + 새 3 + 연습 2, 정답 포함) + sample-output/(v1 실행 결과 한 벌)
 └─ tests/               unittest (표준 라이브러리만)
 ```
 
@@ -46,10 +81,13 @@
 
 ```bash
 cd 고장공방
-python3 run.py --machine wheel --stage 2 --concept pwm --star 2 --n 3 --offline   # 키 없이
-python3 run.py --list                                    # 만들 수 있는 기계·단계·개념·★
-python3 run.py --check examples/harmonia-1.json          # 이미 있는 고장 검사만
-python3 -m unittest discover -s tests -v                 # 테스트
+python3 run.py --machine wheel --stage 1 --star 2 --count 2 --offline     # v2 틀(L3 조도센서), 키 없이
+python3 run.py --machine harmonia --level 0 --star 3 --n 2 --offline      # 옛 키트(레벨 0)를 v2로
+python3 run.py --machine wheel --stage 2 --concept pwm --star 2 --n 3 --offline   # 옛(v1) 개념 틀
+python3 run.py --list                                    # 만들 수 있는 기계·단계·레벨·개념·★
+python3 run.py --check examples/*.json                   # 이미 있는 고장 검사만(v1·v2)
+python3 -m unittest discover -s tests -v                 # 테스트 (판정기 없으면 3개 건너뜀)
+DORO_JUDGE=/경로/judge.mjs python3 run.py --check examples/*.json   # 판정기를 바꿔 끼우기
 ```
 
 - 같은 날짜·같은 요청이면 같은 결과가 나온다(씨앗 기본값 = 날짜, `--seed`로 바꿈).
@@ -89,7 +127,7 @@ python3 run.py --machine harmonia --stage 1 --concept tone --star 3 --n 3
 >
 > 키를 넣고 처음 돌린 보고서에서 통과율·토큰을 옮겨 적으면 실측이 된다.
 
-## 고장 JSON (doroland.fault/1)
+## 옛 고장 JSON (doroland.fault/1) — 지금은 읽어서 v2로 올린다
 
 예: `examples/harmonia-1.json`. 칸 설명은 `forge/schema.py` 맨 위에 있다.
 
@@ -194,7 +232,7 @@ harmonia-1의 "명령 + 주파수 둘"은 tone을 고르면 주파수 칩이 440
 **결과**
 - 손으로 만든 고장 3개 중 1개(wheel-3-10)를 검사가 "한 사람이 다 풀 수 있다"고 잡았다. 같은 날 고치는 방법 두 가지를 기계로 확인했고, 고친 판은 검사 4개를 통과한다.
 - 템플릿 후보 1,558개 → 1,290개 통과(83%). 탈락 사유가 전부 '혼자 풀림'이다. 그래서 검사 ②가 실제로 일한다.
-- 테스트 55개가 통과한다. 예시 판정, 한쪽만 고치기 실패, 금지어, 템플릿 전 조합, 가짜 클라이언트 LLM 경로를 다룬다.
+- 테스트 79개가 통과한다(v2 24개 추가: v1 올리기·예시 8개·새 틀·판정기 연결·명령줄). 예시 판정, 한쪽만 고치기 실패, 금지어, 템플릿 전 조합, 가짜 클라이언트 LLM 경로를 다룬다.
 - AI 초안 실측(통과율·토큰)은 키를 넣고 돌린 뒤 보고서에서 옮긴다. 아직 재지 않았다.
 
 **평가 기준과의 연결**

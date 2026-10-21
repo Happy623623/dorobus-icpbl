@@ -60,7 +60,7 @@ class DraftShapeTest(unittest.TestCase):
     def test_round_trip_examples(self):
         for name in ("wheel-3-10", "coaster-2", "harmonia-1"):
             with self.subTest(name=name):
-                f = schema.load(ROOT / "examples" / f"{name}.json")
+                f = schema.to_v1(schema.load(ROOT / "examples" / f"{name}.json"))
                 back = llm.from_draft(llm.to_draft(f, "x"), f["machine"], f["stage"], f["concept_ids"][0],
                                       f["star"], f["id"])
                 for k in ("initial", "editable", "answer", "native", "title", "cause", "goal"):
@@ -81,7 +81,7 @@ class DraftShapeTest(unittest.TestCase):
             walk(llm.draft_schema(kit))
 
     def test_bad_slot_value_raises(self):
-        d = llm.to_draft(schema.load(ROOT / "examples" / "harmonia-1.json"), "x")
+        d = llm.to_draft(schema.to_v1(schema.load(ROOT / "examples" / "harmonia-1.json")), "x")
         d["initial"][0]["value"] = "D9"
         with self.assertRaises(ValueError):
             llm.from_draft(d, "harmonia", 1, "tone", 3, "harmonia-x")

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from . import judge as judge_mod
 from . import schema, sim, story
 
 CHECK_NAMES = {
@@ -27,6 +28,7 @@ class CheckResult:
     passed: bool
     detail: str
     data: dict = field(default_factory=dict)
+    skipped: bool = False        # 판정기가 없어 건너뜀(통과로 치지만 확인은 안 됨)
 
     @property
     def name(self) -> str:
@@ -173,27 +175,157 @@ def check_difficulty(fault: dict, a: Analysis) -> CheckResult:
     return CheckResult("difficulty", False, f"요청 ★{fault['star']}인데 추정 {shown} — {why}", data)
 
 
+# ---------------------------------------------------------------- v2: judge.mjs로 ①②④ (판정 코드 하나)
+
+def _side_best(info: dict):
+    for k in ("bestCells", "best", "progress"):
+        if isinstance(info.get(k), int) and not isinstance(info.get(k), bool):
+            return info[k]
+    return None
+
+
+def _solo_summary(c: dict, d: dict) -> str:
+    def one(ko, x):
+        b = _side_best(x)
+        if b is not None:
+            return f"{ko}만 {b}/4"
+        return f"{ko}만 {'풀림' if x.get('passes') else '못 풂'}"
+    return f"{one('회로', c)} · {one('코드', d)}"
+
+
+def judge_answer(fault: dict) -> CheckResult:
+    first = judge_mod.run(fault, schema.state_after(fault))
+    if first.get("pass"):
+        return CheckResult("answer", False, "처음 상태가 이미 4칸을 통과해요 — 고장이 아니에요", {"initial": first})
+    bad = []
+    for ans in fault["answers"]:
+        r = judge_mod.run(fault, schema.state_after(fault, ans))
+        if not r.get("pass"):
+            bad.append(f"정답 '{ans['label']}'이 통과하지 못해요: {r.get('stopCell')} {r.get('why', '')}".strip())
+    if bad:
+        return CheckResult("answer", False, " / ".join(bad), {"initial_stop": first.get("stopCell")})
+    return CheckResult(
+        "answer", True,
+        f"처음: {first.get('stopCell', '?')} 칸에서 멈춤({first.get('why', '')}) · 정답 {len(fault['answers'])}개 모두 4칸 통과",
+        {"initial_stop": first.get("stopCell"), "n_answers": len(fault["answers"])},
+    )
+
+
+def judge_two_people(fault: dict, solo: dict) -> CheckResult:
+    c, d = solo.get("circuit", {}), solo.get("code", {})
+    summary = _solo_summary(c, d)
+    data = {"circuit_alone": _side_best(c), "code_alone": _side_best(d),
+            "circuit_solves": bool(c.get("passes")), "code_solves": bool(d.get("passes"))}
+    if fault["star"] == 1 or fault.get("practice"):
+        who = [n for n, x in (("회로 담당", c), ("코드 담당", d)) if x.get("passes")]
+        tail = f"{'·'.join(who)} 혼자 풀 수 있음(허용)" if who else "혼자서는 못 풂"
+        return CheckResult("two_people", True, f"★1 연습 고장이라 검사 제외 — {summary}, {tail}", data)
+    for name, info in (("회로 담당", c), ("코드 담당", d)):
+        if info.get("passes"):
+            return CheckResult("two_people", False, f"{name} 혼자 풀려요 ({summary})", data)
+    return CheckResult("two_people", True, summary, data)
+
+
+def estimate_star_v2(fault: dict, solo: dict) -> tuple:
+    """정답이 바꾸는 칸 수 + 혼자 풀림으로 ★ 추정(기획/17 5절, 템플릿 규칙과 같은 뜻).
+
+    한쪽 혼자 풀림 → ★1 · 양쪽, 합 2곳 → ★2 · 양쪽, 3곳 이상이거나 값 맞추기가 꼭 필요 → ★3.
+    """
+    edits = [schema.changed_cells(fault, a) for a in fault["answers"]]
+    best = min(edits, key=lambda e: len(e["circuit"]) + len(e["code"]))
+    n = len(best["circuit"]) + len(best["code"])
+    if any(solo.get(s, {}).get("passes") for s in ("circuit", "code")):
+        return (1, f"한쪽 혼자 {n}곳 고치면 풀림") if n <= 2 else (2, f"한쪽 혼자 풀리지만 {n}곳을 고쳐야 함")
+    value_needed = all(any(k in schema.VALUE_KEYS for k in e["circuit"] + e["code"]) for e in edits)
+    if n >= 3:
+        return 3, f"양쪽 모두 고쳐야 하고 고칠 곳이 {n}곳"
+    if value_needed:
+        return 3, f"양쪽 모두 고쳐야 하고 값 맞추기가 필요함({n}곳)"
+    return 2, f"양쪽 모두 고쳐야 함({n}곳, 값 맞추기 없음)"
+
+
+def judge_difficulty(fault: dict, solo: dict) -> CheckResult:
+    est, why = estimate_star_v2(fault, solo)
+    data = {"estimate": est}
+    if est == fault["star"]:
+        return CheckResult("difficulty", True, f"추정 ★{est} — {why}", data)
+    return CheckResult("difficulty", False, f"요청 ★{fault['star']}인데 추정 ★{est} — {why}", data)
+
+
+def _skip(key: str) -> CheckResult:
+    return CheckResult(key, True, "판정기 없음(judge.mjs) — 건너뜀", {}, skipped=True)
+
+
+# ---------------------------------------------------------------- 묶음
+
 @dataclass
 class FaultReport:
     fault: dict
     errors: list                 # 스키마 오류(있으면 검사 못 함)
     results: list                # CheckResult 4개
-    analysis: Analysis | None
+    analysis: Analysis | None    # 파이썬 sim으로 판정했을 때만
+    backend: str = "sim"         # "judge" | "sim" | "none"(판정기 없음)
 
     @property
     def passed(self) -> bool:
         return not self.errors and all(r.passed for r in self.results)
+
+    @property
+    def verified(self) -> bool:
+        """건너뛴 검사 없이 통과."""
+        return self.passed and not any(r.skipped for r in self.results)
 
     def failed_keys(self) -> list:
         if self.errors:
             return ["schema"]
         return [r.key for r in self.results if not r.passed]
 
+    def solo_cell(self) -> str:
+        r = next((x for x in self.results if x.key == "two_people"), None)
+        if r is None or r.skipped:
+            return "건너뜀"
+        c, d = r.data.get("circuit_alone"), r.data.get("code_alone")
+        if c is None or d is None:
+            cs = "풀림" if r.data.get("circuit_solves") else "못 풂"
+            ds = "풀림" if r.data.get("code_solves") else "못 풂"
+            return f"회로만 {cs}·코드만 {ds}"
+        return f"회로만 {c}/4·코드만 {d}/4"
 
-def run_all(fault: dict) -> FaultReport:
-    errors = schema.validate(fault)
+
+def _run_v1(fault: dict) -> FaultReport:
+    errors = schema.validate_v1(fault)
     if errors:
-        return FaultReport(fault, errors, [], None)
+        return FaultReport(fault, errors, [], None, "sim")
     a = analyze(fault)
     results = [check_answer(fault, a), check_two_people(fault, a), check_story(fault), check_difficulty(fault, a)]
-    return FaultReport(fault, [], results, a)
+    return FaultReport(fault, [], results, a, "sim")
+
+
+def run_all(fault: dict, judge="auto") -> FaultReport:
+    """검사 4개. v2가 기본: ①②④는 judge.mjs(있으면) → 없으면 옛 키트만 파이썬 sim → 새 키트는 건너뜀.
+
+    judge: "auto"(있으면 씀) · False(파이썬 sim만 — 옛 키트 시험용) · True(꼭 써야 함, 없으면 JudgeUnavailable).
+    v1 고장(옛 템플릿·AI 초안의 안쪽 모양)은 v1 규칙 + 파이썬 sim으로 본다.
+    """
+    if schema.is_v1(fault):
+        return _run_v1(fault)
+    errors = schema.validate_v2(fault)
+    if errors:
+        return FaultReport(fault, errors, [], None, "none")
+    use_judge = judge is True or (judge == "auto" and judge_mod.available())
+    if use_judge:
+        jv = judge_mod.validate(fault)
+        if not jv.get("ok", False):
+            errs = [f"judge: {x}" for x in jv.get("errors", [])] or ["judge: 검증 실패"]
+            return FaultReport(fault, errs, [], None, "judge")
+        solo = judge_mod.solo(fault)
+        results = [judge_answer(fault), judge_two_people(fault, solo), check_story(fault),
+                   judge_difficulty(fault, solo)]
+        return FaultReport(fault, [], results, None, "judge")
+    if fault["kit"] in schema.LEGACY_KITS:
+        f1 = schema.to_v1(fault)
+        a = analyze(f1)
+        results = [check_answer(f1, a), check_two_people(f1, a), check_story(fault), check_difficulty(f1, a)]
+        return FaultReport(fault, [], results, a, "sim")
+    return FaultReport(fault, [], [_skip("answer"), _skip("two_people"), check_story(fault), _skip("difficulty")],
+                       None, "none")
