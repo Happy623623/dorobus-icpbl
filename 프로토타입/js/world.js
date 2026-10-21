@@ -80,12 +80,25 @@
   };
 
   /* 배치(미터). 앞(포털·카메라) = -z, 오른쪽 = +x. 원문 모형 배치 [L2102]: 사파리 왼쪽, 하모니아 광장 가운데, 회전목마·관람차 그 옆 */
+  /* 회사 섬 지도 이름·방향(js/places.js의 DL.PLACES). 있으면 새 장소와 관람차 자리를 거기서 읽고, 없으면 아래 기본 자리 */
+  const PLACE_POS = (() => {
+    const out = {}, arr = (DL.PLACES && Array.isArray(DL.PLACES)) ? DL.PLACES : [];
+    for (const p of arr) if (p && p.id && Array.isArray(p.pos) && isFinite(p.pos[0]) && isFinite(p.pos[1])) out[p.id] = [+p.pos[0], +p.pos[1]];
+    return out;
+  })();
+  const at = (id, def) => (PLACE_POS[id] ? PLACE_POS[id].slice() : def);
   const L = {
     spawn: [0, -36], portal: [-6.8, -36.5], portalFace: [0.94, -0.34],
     plaza: [0, -1], plazaR: 20,
     harm: [0, 5], fountain: [0, -10.5], tree: [-10, -17], sign: [7.8, -19.4],
-    wheel: [28, 26], carousel: [10, 32], tent: [-6, 30], coaster: [-27, 22],
-    safari: [-35, -9], safariRx: 10.5, safariRz: 12.5, balloon: [6.6, -30.5]
+    wheel: at('wheel', [34, 33]), carousel: [5, 38], tent: [-6, 30], coaster: [-27, 22],
+    safari: [-35, -9], safariRx: 10.5, safariRz: 12.5, balloon: [6.6, -30.5],
+    // 회사 지도 장소 (13-3-2)
+    gate: at('gate', [0, -48]), lake: at('mirror-lake', [34, -20]), lighthouse: at('lighthouse', [58.5, -2]),
+    harbor: at('harbor', [-34, -49]), stage: at('grand-stage', [-17, -29]), drive: at('driving-test', [-36, -29]),
+    cruise: at('sky-cruise', [15, 11]), hfount: at('harmony-fountain', [2.2, 15.4]), shop: at('maintenance', [-46, 16]),
+    dorm: at('staff-housing', [16, 47]), phantom: at('phantom-house', [-12, 51]), camp: at('forest-camp', [30, -40]),
+    swing: at('light-revolution', [14, 19])
   };
   const WHEEL = { R: 14, hubY: 18.2, z: 1.15, bulbR0: 2.35, bulbStep: 1.19 };
   const FOLLOW = { beta: 1.46, radius: 13.5, lift: 5.0, fov: 0.92 };     // 섬 카메라: 수평에 가깝게 → 관람차·노을이 보인다
@@ -101,7 +114,16 @@
     if (d < 0) return -0.35 * Math.pow((d + 7) / 7, 1.7);
     return -0.35 - Math.min(d, 14) / 12 * 2.6;
   }
-  function groundY(x, z) { return profile(Math.hypot(x, z) - islandR(Math.atan2(z, x))); }
+  /* 관람차 언덕 — 섬에서 가장 높은 곳(회사 지도). 관람차 앞쪽으로 조금 당긴 둥근 고원 + 완만한 비탈, 바닷가로 가면 낮아진다 */
+  const HILL = (() => { const c = wheelLocal(0, -4); return { x: c[0], z: c[1], h: 4.2, r0: 12.6, r1: 20.5 }; })();
+  function hillY(x, z) {
+    const r = Math.hypot(x - HILL.x, z - HILL.z);
+    if (r >= HILL.r1) return 0;
+    const d = Math.hypot(x, z) - islandR(Math.atan2(z, x));
+    return HILL.h * (1 - sstep(HILL.r0, HILL.r1, r)) * (1 - sstep(-4.5, 1.5, d));
+  }
+  function groundY(x, z) { return profile(Math.hypot(x, z) - islandR(Math.atan2(z, x))) + hillY(x, z); }
+  const WB = () => hillY(L.wheel[0], L.wheel[1]);          // 관람차 받침 높이(언덕 꼭대기)
 
   /* 재질 — 거칠기 높은 단색 위주 */
   function mat(scene, name, color, o) {
@@ -510,7 +532,8 @@ void main(void){
   function buildGround(I) {
     const scene = I.scene;
     const SEG = 160;
-    const S = [0, 0.07, 0.14, 0.21, 0.28, 0.35, 0.42, 0.49, 0.56, 0.62, 0.68, 0.73, 0.78, 0.82, 0.85, 0.875, 0.895, 0.915, 0.935, 0.955, 0.975, 0.99, 1.0, 1.015, 1.04, 1.08, 1.13, 1.2];
+    // 안쪽 고리를 촘촘하게(관람차 언덕 비탈이 각지지 않게)
+    const S = [0, 0.07, 0.14, 0.21, 0.28, 0.35, 0.39, 0.43, 0.47, 0.51, 0.55, 0.59, 0.63, 0.67, 0.71, 0.75, 0.78, 0.81, 0.84, 0.865, 0.885, 0.905, 0.925, 0.945, 0.96, 0.975, 0.99, 1.0, 1.015, 1.04, 1.08, 1.13, 1.2];
     const pos = [], col = [], uv = [], idx = [];
     const r = rng(5);
     const g1 = hex('#94AD5F'), g2 = hex('#AAB868'), g3 = hex('#83A25A'), sand = hex('#E6CB9A'), wet = hex('#C4A87E'), under = hex('#9C8B6C');
@@ -521,7 +544,7 @@ void main(void){
         const rr = s <= 1 ? s * R : R + (s - 1) / 0.2 * 13;
         const x = rr * Math.cos(th), z = rr * Math.sin(th);
         const d = rr - R;
-        const y = profile(d);
+        const hy = hillY(x, z), y = profile(d) + hy;
         pos.push(x, y, z); uv.push(x / 7, z / 7);
         // 잔디 얼룩 (낮은 주파수)
         const n = 0.5 + 0.25 * Math.sin(x * 0.13 + z * 0.07) + 0.25 * Math.sin(x * 0.05 - z * 0.17 + 1.3);
@@ -581,7 +604,8 @@ void main(void){
       let tx = b.x - a.x, tz = b.z - a.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       const sx = tz, sz = -tx;
       if (i > 0) dist += V3.Distance(pts[i - 1], p);
-      pos.push(p.x + sx * width / 2, y, p.z + sz * width / 2, p.x - sx * width / 2, y, p.z - sz * width / 2);
+      const ax = p.x + sx * width / 2, az = p.z + sz * width / 2, bx = p.x - sx * width / 2, bz = p.z - sz * width / 2;
+      pos.push(ax, y + hillY(ax, az), az, bx, y + hillY(bx, bz), bz);
       nor.push(0, 1, 0, 0, 1, 0);
       uv.push(dist / tile, 0, dist / tile, width / tile);
       if (i > 0) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
@@ -609,12 +633,17 @@ void main(void){
     inlay.material = mat(scene, 'inlay', '#D7B593', { spec: 0.02, zOffset: -4 }); inlay.receiveShadows = true; stat(inlay);
 
     const paths = [
-      [[0, -46], [0, -33], [0, -19]],                                    // 포털 → 광장
+      [[0, -51], [0, -33], [0, -19]],                                    // 정문 → 메인 스트리트 → 분수 광장
       [[13, -9], [18.5, -1], wheelLocal(-2, -13), wheelLocal(0, -7.8)],   // 광장 → 관람차
       [[-13, -6], [-15.5, 2], [-14.5, 7]],                               // 광장 → 롤러코스터 점검대
       [[-17, -8], [-21, -9], [-24.5, -9]],                               // 광장 → 사파리 문
       [[-2, 18], [-4, 22.5], [-5.5, 24.6]],                              // 광장 → 서커스 천막
-      [[7, 17.5], [9, 22], [9.6, 26]]                                    // 광장 → 회전목마
+      [[6.5, 17.8], [6.4, 25], [5.6, 31.6]],                             // 광장 → 회전목마
+      // 회사 지도 장소로 가는 길 (13-3-2)
+      [[14, -13.5], [21, -17.5], [L.lake[0] - 10.2, L.lake[1] - 1.5]],  // 광장 → 미러 레이크
+      [[-12.5, -15.5], [-14, -20.5], [L.stage[0] + 2.2, L.stage[1] + 3.7]],   // 광장 → 그랜드 스테이지
+      [[-3, -41.5], [-16, -43.5], [L.harbor[0] + 4, L.harbor[1] + 4.5]],   // 메인 스트리트 → 항구
+      [[-17.5, -12.5], [-25, -18], [L.drive[0] + 9.6, L.drive[1] + 8.6]]     // 광장 → 운전면허 시험장
     ];
     I.pathLines = [];
     const strips = paths.map((p, i) => {
@@ -642,7 +671,7 @@ void main(void){
   function buildWheel(I) {
     const scene = I.scene, W = {};
     const root = new B.TransformNode('wheel', scene);
-    root.position.set(L.wheel[0], 0, L.wheel[1]); root.rotation.y = WHEEL_YAW;
+    root.position.set(L.wheel[0], WB(), L.wheel[1]); root.rotation.y = WHEEL_YAW;   // 관람차 언덕 위
     const spin = new B.TransformNode('wheel-spin', scene);
     spin.parent = root; spin.position.y = WHEEL.hubY;
     W.root = root; W.spin = spin; W.angle = 0; W.speed = 0; W.baseSpeed = TAU / 110; W.manual = false;
@@ -886,7 +915,7 @@ void main(void){
     const scene = I.scene;
     const yaw = yawOf(fx, fz);
     const root = new B.TransformNode('console-' + machine, scene);
-    root.position.set(x, 0, z); root.rotation.y = yaw;
+    root.position.set(x, Math.max(0, groundY(x, z)), z); root.rotation.y = yaw;
     const mBody = I.mats.consoleBody || (I.mats.consoleBody = mat(scene, 'console-body', '#F3EEE6', { spec: 0.1 }));
     const mTop = I.mats.consoleTop || (I.mats.consoleTop = mat(scene, 'console-top', '#5B8DEF', { spec: 0.35, power: 64 }));
     const desk = MB.CreateBox('desk', { width: 2.6, height: 0.95, depth: 0.9 }, scene); desk.position.y = 0.475;
@@ -1247,7 +1276,8 @@ void main(void){
      "도트 매트릭스라는 작은 LED 조명들" [L171]. DL.Dot.draw 로 글자를 찍고 한 칸씩 왼쪽으로 흐른다. */
   const SIGN_COLS = 64, SIGN_ROWS = 16, SIGN_DOT = 16;
   let _measure = null;
-  function signStrip(text) {
+  function signStrip(text, color) {
+    const ON = color || PAL.bulb;
     if (!_measure) _measure = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     _measure.font = `${SIGN_ROWS - 1}px ${FONT_DISPLAY}`;
     let cols = Math.max(8, Math.ceil(_measure.measureText(text).width * 1.04) + 2);
@@ -1257,21 +1287,21 @@ void main(void){
     let drawn = false;
     if (DL.Dot && typeof DL.Dot.draw === 'function') {
       try {
-        DL.Dot.draw(ctx, text, { x: 0, y: 0, w: cv.width, h: cv.height, cols, rows: SIGN_ROWS, on: PAL.bulb, off: 'rgba(0,0,0,0)', offsetX: 0 });
+        DL.Dot.draw(ctx, text, { x: 0, y: 0, w: cv.width, h: cv.height, cols, rows: SIGN_ROWS, on: ON, off: 'rgba(0,0,0,0)', offsetX: 0 });
         drawn = true;
       } catch (e) { drawn = false; }
     }
-    if (!drawn) fallbackDots(ctx, text, cols);
+    if (!drawn) fallbackDots(ctx, text, cols, ON);
     return { cv, cols, text };
   }
-  function fallbackDots(ctx, text, cols) {
+  function fallbackDots(ctx, text, cols, color) {
     // DL.Dot 이 없을 때만 쓰는 대체 그리기: 작은 캔버스에 글자를 찍어 점으로 옮긴다
     const small = document.createElement('canvas'); small.width = cols; small.height = SIGN_ROWS;
     const s = small.getContext('2d', { willReadFrequently: true });
     s.fillStyle = '#fff'; s.font = `${SIGN_ROWS - 2}px ${FONT_DISPLAY}`; s.textBaseline = 'middle';
     s.fillText(text, 1, SIGN_ROWS / 2 + 1);
     const data = s.getImageData(0, 0, cols, SIGN_ROWS).data;
-    ctx.fillStyle = PAL.bulb;
+    ctx.fillStyle = color || PAL.bulb;
     for (let y = 0; y < SIGN_ROWS; y++) for (let x = 0; x < cols; x++) {
       if (data[(y * cols + x) * 4 + 3] > 100) { ctx.beginPath(); ctx.arc(x * SIGN_DOT + SIGN_DOT / 2, y * SIGN_DOT + SIGN_DOT / 2, SIGN_DOT * 0.36, 0, TAU); ctx.fill(); }
     }
@@ -1325,14 +1355,14 @@ void main(void){
   function signNext(S) {
     let item = S.queue.shift(), isBase = false;
     if (!item) { item = { text: S.base[S.baseIdx % S.base.length], flash: false }; S.baseIdx++; isBase = true; }
-    S.cur = signStrip(item.text);
+    S.cur = signStrip(item.text, item.color);
     S.cur.isBase = isBase;
     S.pos = S.first ? 0 : SIGN_COLS - 6;          // 처음 글은 이미 들어와 있게
     S.first = true; S.flashT = item.flash ? 1300 : 0; S.dirty = true;
   }
-  function signPush(S, text, flash) {
+  function signPush(S, text, flash, color) {
     if (!text) return;
-    S.queue.push({ text: String(text), flash: flash !== false });
+    S.queue.push({ text: String(text), flash: flash !== false, color: color || null });
     if (S.queue.length > 6) S.queue.shift();
     if (flash !== false && S.cur && S.cur.isBase) signNext(S);
   }
@@ -1456,7 +1486,7 @@ void main(void){
     SF.drop.setEnabled(false);
     markGlow(SF.drop);
     const hubW = wheelLocal(0, -1.7);
-    const from = new V3(hubW[0], WHEEL.hubY, hubW[1]);
+    const from = new V3(hubW[0], WHEEL.hubY + WB(), hubW[1]);
     SF.streams = [0, 3, 7].map(k => {
       const t = SF.trees[k]; const to = new V3(t[0], 4.2, t[1]);
       const mid = from.add(to).scale(0.5);
@@ -1670,7 +1700,7 @@ void main(void){
       for (const pts of I.pathLines) for (let i = 0; i < pts.length; i += 2) if (Math.hypot(x - pts[i].x, z - pts[i].z) < 4) return true;
       if (Math.hypot(x - L.portal[0], z - L.portal[1]) < 6) return true;
       if (Math.hypot(x - L.spawn[0], z - (L.spawn[1] - 6)) < 9) return true;
-      if (Math.abs(x) < 17 && z < -14 && z > -52) return true;          // 포털에서 광장·관람차가 트여 보이게
+      if (Math.abs(x) < 17 && z < -14 && z > -62) return true;          // 포털에서 광장·관람차가 트여 보이게 + 정문 앞 바닷가까지
       return false;
     };
     let tries = 0;
@@ -1691,9 +1721,10 @@ void main(void){
     ball.material = leafM; cone.material = leafM; ball.isPickable = false; cone.isPickable = false;
     const tb = new Float32Array(spots.length * 16), bb = new Float32Array(round.length * 16), cb = new Float32Array(pine.length * 16);
     const bc = new Float32Array(round.length * 4), cc = new Float32Array(pine.length * 4);
-    spots.forEach((s, k) => composeTo(tb, k, s[2], s[2], s[2], 0, s[4], 0, s[0], 1.2 * s[2], s[1]));
-    round.forEach((s, k) => { composeTo(bb, k, s[2], s[2] * 0.95, s[2], 0, s[4], 0, s[0], 3.6 * s[2], s[1]); const c = hex(PAL.leaf[k % PAL.leaf.length]); bc.set([c.r, c.g, c.b, 1], k * 4); });
-    pine.forEach((s, k) => { composeTo(cb, k, s[2], s[2], s[2], 0, s[4], 0, s[0], 3.9 * s[2], s[1]); const c = hex(PAL.leaf[(k + 2) % PAL.leaf.length]).scale(0.88); cc.set([c.r, c.g, c.b, 1], k * 4); });
+    spots.forEach(s => { s[5] = Math.max(0, groundY(s[0], s[1])) - 0.05; });
+    spots.forEach((s, k) => composeTo(tb, k, s[2], s[2], s[2], 0, s[4], 0, s[0], 1.2 * s[2] + s[5], s[1]));
+    round.forEach((s, k) => { composeTo(bb, k, s[2], s[2] * 0.95, s[2], 0, s[4], 0, s[0], 3.6 * s[2] + s[5], s[1]); const c = hex(PAL.leaf[k % PAL.leaf.length]); bc.set([c.r, c.g, c.b, 1], k * 4); });
+    pine.forEach((s, k) => { composeTo(cb, k, s[2], s[2], s[2], 0, s[4], 0, s[0], 3.9 * s[2] + s[5], s[1]); const c = hex(PAL.leaf[(k + 2) % PAL.leaf.length]).scale(0.88); cc.set([c.r, c.g, c.b, 1], k * 4); });
     setThin(trunk, tb); setThin(ball, bb, bc); setThin(cone, cb, cc);
     for (const m of [trunk, ball, cone]) { m.freezeWorldMatrix(); I.sg.addShadowCaster(m); }
     spots.forEach(s => I.obstacles.push({ x: s[0], z: s[1], rx: 0.8, rz: 0.8, tree: true }));
@@ -1703,11 +1734,35 @@ void main(void){
     for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + 0.3; cluster(L.tree[0] + Math.cos(a) * 2.5, L.tree[1] + Math.sin(a) * 2.5, 9, 0.55); }
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; if (Math.abs(angDiff(a, -HALF)) < 0.4) continue; cluster(L.harm[0] + Math.cos(a) * 7.95, L.harm[1] + Math.sin(a) * 7.95, 8, 0.5); }
     for (const zz of [-30.5, -25]) for (const sx of [-1, 1]) cluster(sx * 4.6, zz, 10, 0.7);
-    const flower = MB.CreateSphere('flower', { diameter: 0.2, segments: 5 }, scene);
-    flower.material = mat(scene, 'flower', '#FFFFFF', { spec: 0.05 }); flower.isPickable = false;
+    const nClustered = fl.length;
+    // 포시즌스 가든 — 정문 안쪽 양옆 줄무늬 꽃밭(줄마다 한 색)
+    const gardenCols = ['#F6B2C5', '#FFD98C', '#FFFFFF', '#F7A58C', '#C9BAEE'];
+    const gardenRow = [];
+    for (const sx of [-1, 1]) for (let row = 0; row < 5; row++) for (let j = 0; j < 14; j++) {
+      const x = L.gate[0] + sx * (6.6 + j * 0.42 + (row % 2) * 0.2), z = L.gate[1] + 2.4 + row * 0.62 + (r() - 0.5) * 0.12;
+      fl.push([x, z]); gardenRow.push(row);
+    }
+    // 꽃 — 공 대신 납작한 다섯 잎 꽃(가운데는 노랑빛). 한 번에 그리는 thin instance 하나
+    const flower = (() => {
+      const pos = [0, 0.02, 0], col = [1, 0.86, 0.36, 1], idx = [], nor = [0, 1, 0], uv = [0.5, 0.5];
+      const N = 30;                                            // 둥근 꽃잎 다섯 장(반지름이 cos(5a)로 부풀었다 줄었다)
+      for (let k = 0; k <= N; k++) {
+        const a = k / N * TAU, lobe = Math.cos(5 * a), rr = 0.135 + 0.06 * lobe;
+        pos.push(Math.cos(a) * rr, 0.012 + 0.025 * lobe, Math.sin(a) * rr); col.push(1, 1, 1, 1); nor.push(0, 1, 0); uv.push(0.5 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5);
+        if (k > 0) idx.push(0, k, k + 1 > N ? 1 : k + 1);
+      }
+      const vd = new B.VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col; vd.uvs = uv;
+      const m = new B.Mesh('flower', scene); vd.applyToMesh(m); return m;
+    })();
+    flower.material = mat(scene, 'flower', '#FFFFFF', { spec: 0.05, twoSided: true }); flower.isPickable = false;
     const fb = new Float32Array(fl.length * 16), fc = new Float32Array(fl.length * 4);
     const fcols = ['#F6B2C5', '#FFD98C', '#FFFFFF', '#F7A58C', '#C9BAEE', '#9FD2F2'];
-    fl.forEach(([x, z], k) => { const s = 0.7 + r() * 0.5; composeTo(fb, k, s, s * 0.8, s, 0, 0, 0, x, 0.24 + r() * 0.1, z); const c = hex(fcols[Math.floor(k / 9) % fcols.length]); fc.set([c.r, c.g, c.b, 1], k * 4); });
+    fl.forEach(([x, z], k) => {
+      const garden = k >= nClustered;
+      const s = garden ? 0.95 + r() * 0.3 : 0.8 + r() * 0.5;
+      composeTo(fb, k, s, s, s, (r() - 0.5) * 0.5, r() * TAU, (r() - 0.5) * 0.5, x, (garden ? 0.3 : 0.36) + r() * 0.12, z);
+      const c = hex(garden ? gardenCols[gardenRow[k - nClustered]] : fcols[Math.floor(k / 9) % fcols.length]); fc.set([c.r, c.g, c.b, 1], k * 4);
+    });
     // 꽃 아래 낮은 풀더미
     const tuft = MB.CreateIcoSphere('tuft', { radius: 0.5, subdivisions: 1, flat: true }, scene);
     tuft.material = leafM; tuft.isPickable = false;
@@ -1787,6 +1842,499 @@ void main(void){
   }
 
   /* 파란 포털 — 마이룸과 섬에서 같은 모양 */
+  /* ═════════════════════════════ 8b. 회사 지도 장소 (SPEC 13-3) ═════════════════════════════
+     이름·방향만 회사 챕터5 섬 지도에 맞추고 모양은 우리 도형(낮은 폴리·둥근 장난감).
+     움직이지 않는 것은 꼭짓점 색으로 칠해 메시 하나로 합친다(그리기 한 번). 장식 전구도 thin instance 하나. */
+  function paint(mesh, color) {
+    const c = typeof color === 'string' ? hex(color) : color;
+    const n = mesh.getTotalVertices(), a = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { a[i * 4] = c.r; a[i * 4 + 1] = c.g; a[i * 4 + 2] = c.b; a[i * 4 + 3] = 1; }
+    mesh.setVerticesData(B.VertexBuffer.ColorKind, a);
+    return mesh;
+  }
+  function buildPlaces(I) {
+    const scene = I.scene, PL = {};
+    const parts = [], bulbs = [];
+    const gy = (x, z) => groundY(x, z);
+    // 지역 좌표계: (cx, cz)에서 yaw만큼 돈 틀. lz+ = 앞
+    const F = (cx, cz, yaw, y0) => ({
+      x: (lx, lz) => cx + rotY(lx, lz, yaw)[0], z: (lx, lz) => cz + rotY(lx, lz, yaw)[1], y0: y0 == null ? gy(cx, cz) : y0, yaw
+    });
+    const put = (m, f, lx, ly, lz, ry, col) => { m.position.set(f.x(lx, lz), f.y0 + ly, f.z(lx, lz)); m.rotation.y = f.yaw + (ry || 0); parts.push(paint(m, col)); return m; };
+    const box = (f, w, h, d, lx, ly, lz, col, ry) => put(MB.CreateBox('pb', { width: w, height: h, depth: d }, scene), f, lx, ly, lz, ry, col);
+    const cyl = (f, o, lx, ly, lz, col, ry) => put(MB.CreateCylinder('pc', Object.assign({ tessellation: 12 }, o), scene), f, lx, ly, lz, ry, col);
+    const ball = (f, d, lx, ly, lz, col, sy) => { const m = put(MB.CreateSphere('ps', { diameter: d, segments: 8 }, scene), f, lx, ly, lz, 0, col); if (sy) m.scaling.y = sy; return m; };
+    // 지붕용 세모 기둥: 꼭짓점이 위, 용마루가 지역 z 방향. ly = 지붕 밑면 높이
+    const prism = (f, w, h, d, lx, ly, lz, col) => {
+      const m = MB.CreateCylinder('pp', { diameter: 1, height: d, tessellation: 3 }, scene);
+      m.rotation.x = HALF; m.bakeCurrentTransformIntoVertices();
+      m.rotation.z = HALF; m.bakeCurrentTransformIntoVertices();
+      m.scaling.set(w / 0.866, h / 0.75, 1);
+      return put(m, f, lx, ly + h / 3, lz, 0, col);
+    };
+    const bulb = (f, lx, ly, lz) => bulbs.push([f.x(lx, lz), f.y0 + ly, f.z(lx, lz)]);
+    const obs = (x, z, r) => I.obstacles.push({ x, z, rx: r, rz: r });
+
+    // ── 도로랜드 정문 · 포시즌스 가든 · 메인 스트리트 (섬 남쪽)
+    {
+      const f = F(L.gate[0], L.gate[1], 0);
+      for (const sx of [-1, 1]) {
+        cyl(f, { diameterTop: 0.86, diameterBottom: 1.05, height: 4.6, tessellation: 14 }, sx * 3.5, 2.3, 0, PAL.cream);
+        for (const yy of [1.2, 2.6, 4.0]) cyl(f, { diameter: 1.1, height: 0.28, tessellation: 14 }, sx * 3.5, yy, 0, PAL.coral);
+        ball(f, 1.2, sx * 3.5, 5.0, 0, PAL.gold);
+        cyl(f, { diameter: 1.5, height: 0.4, tessellation: 14 }, sx * 3.5, 0.2, 0, PAL.stoneDark);
+      }
+      const arch = [];
+      for (let k = 0; k <= 20; k++) { const a = Math.PI * k / 20; arch.push(new V3(f.x(-Math.cos(a) * 3.5, 0), f.y0 + 4.9 + Math.sin(a) * 1.6, f.z(-Math.cos(a) * 3.5, 0))); }
+      parts.push(paint(MB.CreateTube('gate-arch', { path: arch, radius: 0.3, tessellation: 10 }, scene), PAL.hub));
+      for (let k = 1; k < 20; k += 2) { const a = Math.PI * k / 20; bulb(f, -Math.cos(a) * 3.5, 4.9 + Math.sin(a) * 1.6 + 0.36, 0); }
+      box(f, 5.4, 1.15, 0.3, 0, 5.15, 0, '#2B3156');
+      // 글자판(앞뒤 두 장, 재질 하나 → 합쳐서 그리기 한 번)
+      const tex = textTex(scene, 'gate-word', 512, 112, (c, w, h) => {
+        c.fillStyle = '#2B3156'; c.fillRect(0, 0, w, h);
+        c.font = `68px ${FONT_DISPLAY}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#FFC24B'; c.fillText('DOROLAND', w / 2, h / 2 + 4);
+      });
+      const wm = new B.StandardMaterial('gate-word', scene); wm.diffuseColor = C3.Black(); wm.specularColor = C3.Black(); wm.emissiveTexture = tex; wm.disableLighting = true;
+      const faces = [-0.16, 0.16].map((lz, k) => { const p = MB.CreatePlane('gw', { width: 5.0, height: 1.0 }, scene); p.position.set(f.x(0, lz), f.y0 + 5.15, f.z(0, lz)); p.rotation.y = k ? Math.PI : 0; return p; });
+      const word = merge(faces, 'gate-word', wm); stat(word); markGlow(word, 0.35);
+      obs(f.x(-3.5, 0), f.z(-3.5, 0), 0.75); obs(f.x(3.5, 0), f.z(3.5, 0), 0.75);
+      // 포시즌스 가든: 꽃밭 흙판 + 낮은 생울타리 + 토피어리 토끼
+      for (const sx of [-1, 1]) {
+        box(f, 6.6, 0.2, 3.5, sx * 9.5, 0.1, 3.65, '#8A6440');
+        for (const lz of [1.75, 5.55]) box(f, 7.0, 0.45, 0.4, sx * 9.5, 0.22, lz, '#5F8F55');
+        obs(f.x(sx * 9.5, 3.65), f.z(sx * 9.5, 3.65), 3.4);
+      }
+      const rb = F(L.gate[0] - 15, L.gate[1] + 3.6, 0.5);
+      ball(rb, 1.5, 0, 0.75, 0, '#5F9659', 0.9); ball(rb, 0.95, 0, 1.75, 0.25, '#6FA35E');
+      for (const sx of [-1, 1]) { const e = MB.CreateCapsule('ear', { radius: 0.13, height: 0.8, tessellation: 8 }, scene); put(e, rb, sx * 0.2, 2.45, 0.2, 0, '#6FA35E').rotation.z = sx * 0.18; }
+      cyl(rb, { diameter: 1.3, height: 0.3 }, 0, 0.15, 0, '#B98A5C'); obs(rb.x(0, 0), rb.z(0, 0), 1.0);
+      // 메인 스트리트 노점 — 츄러스·솜사탕·팝콘·도로치킨
+      const stalls = [[5.9, -43.0, -HALF, '#F2A38C'], [5.9, -39.4, -HALF, '#9FDCC6'], [-5.9, -43.2, HALF, '#FFD98C'], [-5.5, -28.4, HALF, '#C9BAEE']];
+      for (const [x, z, yaw, col] of stalls) {
+        const s = F(x, z, yaw);
+        box(s, 2.3, 1.0, 1.0, 0, 0.5, 0.15, '#F5EEE3');
+        box(s, 2.4, 0.14, 1.1, 0, 1.03, 0.2, col);
+        for (const sx of [-1, 1]) cyl(s, { diameter: 0.1, height: 1.6, tessellation: 6 }, sx * 1.08, 1.85, -0.25, '#FFFFFF');
+        for (let k = 0; k < 4; k++) box(s, 0.62, 0.12, 1.5, -0.93 + k * 0.62, 2.62, 0.05, k % 2 ? '#FFF4E6' : col, 0);
+        box(s, 2.5, 0.08, 1.55, 0, 2.55, 0.05, col);
+        for (let k = 0; k < 4; k++) bulb(s, -0.9 + k * 0.6, 2.42, 0.78);
+        obs(x, z, 1.35);
+      }
+    }
+
+    // ── 관람차 언덕 아래: 라이트 레볼루션(회전그네) — 장식으로 돈다
+    {
+      const f = F(L.swing[0], L.swing[1], 0);
+      cyl(f, { diameter: 0.5, height: 6.0 }, 0, 3.0, 0, PAL.leg);
+      cyl(f, { diameter: 2.2, height: 0.4 }, 0, 0.2, 0, PAL.stoneDark);
+      const node = new B.TransformNode('swing', scene); node.position.set(L.swing[0], f.y0 + 6.0, L.swing[1]);
+      const sp = [];
+      const canopy = MB.CreateCylinder('sw-canopy', { diameterTop: 0.4, diameterBottom: 7.2, height: 1.4, tessellation: 16 }, scene); canopy.position.y = 0.5; sp.push(paint(canopy, '#7FB2E6'));
+      const rim = MB.CreateCylinder('sw-rim', { diameter: 7.3, height: 0.3, tessellation: 16 }, scene); rim.position.y = -0.25; sp.push(paint(rim, '#FFF4E6'));
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * TAU, cx = Math.cos(a) * 3.3, cz = Math.sin(a) * 3.3;
+        const rope = MB.CreateCylinder('sw-rope', { diameter: 0.05, height: 3.0, tessellation: 4 }, scene); rope.position.set(cx * 1.08, -1.8, cz * 1.08); rope.rotation.z = 0; sp.push(paint(rope, '#EDE3D2'));
+        const seat = MB.CreateBox('sw-seat', { width: 0.55, height: 0.12, depth: 0.5 }, scene); seat.position.set(cx * 1.16, -3.3, cz * 1.16); seat.rotation.y = -a; sp.push(paint(seat, PAL.gondola[k % PAL.gondola.length]));
+      }
+      const top = merge(sp, 'swing-top', I.mats.vc || (I.mats.vc = mat(scene, 'place-vc', '#FFFFFF', { spec: 0.05 })), node);
+      top.isPickable = false; I.sg.addShadowCaster(top);
+      node.rotation.x = 0.0;
+      PL.swing = node; obs(L.swing[0], L.swing[1], 4.2);
+    }
+
+    // ── 스카이 크루즈: 중앙 광장 정류장 → 관람차 언덕 꼭대기 (곤돌라 두 대가 천천히 오간다)
+    {
+      const hs = wheelLocal(11, -5);
+      const ends = [[L.cruise[0], L.cruise[1]], hs];
+      const tops = [];
+      ends.forEach(([x, z], k) => {
+        const f = F(x, z, yawOf(ends[1 - k][0] - x, ends[1 - k][1] - z));
+        cyl(f, { diameter: 3.4, height: 0.45, tessellation: 16 }, 0, 0.22, 0, PAL.stone);
+        for (const sx of [-1, 1]) cyl(f, { diameterTop: 0.34, diameterBottom: 0.5, height: 8.6, tessellation: 8 }, sx * 1.1, 4.3, 0, PAL.leg);
+        box(f, 3.0, 0.4, 1.2, 0, 8.6, 0, PAL.hub);
+        cyl(f, { diameterTop: 0.2, diameterBottom: 3.6, height: 0.9, tessellation: 16 }, 0, 3.2, 0.8, '#7FB2E6');
+        cyl(f, { diameter: 0.18, height: 2.8, tessellation: 6 }, 0, 1.6, 0.8, '#FFFFFF');
+        bulb(f, -1.1, 8.95, 0); bulb(f, 1.1, 8.95, 0);
+        tops.push(new V3(x, f.y0 + 8.4, z));
+        obs(x, z, 1.9);
+      });
+      const A = tops[0], Bp = tops[1];
+      const dir = Bp.subtract(A); const side = new V3(dir.z, 0, -dir.x).normalize();
+      PL.cruise = { A, B: Bp, side, sag: 1.1, lines: [] };
+      const cables = [];
+      for (const s of [-0.75, 0.75]) {
+        const path = [];
+        for (let k = 0; k <= 24; k++) { const u = k / 24; const p = V3.Lerp(A, Bp, u).addInPlace(side.scale(s)); p.y -= 4 * u * (1 - u) * 1.1; path.push(p); }
+        cables.push(MB.CreateTube('cable', { path, radius: 0.045, tessellation: 4 }, scene));
+      }
+      const cm = merge(cables, 'cruise-cables', mat(scene, 'cable', '#3A3F55', { spec: 0.2 })); stat(cm);
+      // 곤돌라 두 대 = thin instance 두 개(그리기 한 번)
+      const gp = [];
+      const body = MB.CreateBox('cg', { width: 1.5, height: 1.15, depth: 1.5 }, scene); body.position.y = -1.75; gp.push(paint(body, '#FFFFFF'));
+      const band = MB.CreateBox('cgw', { width: 1.54, height: 0.42, depth: 1.54 }, scene); band.position.y = -1.6; gp.push(paint(band, '#3B4466'));
+      const roof = MB.CreateCylinder('cgr', { diameterTop: 0.5, diameterBottom: 1.9, height: 0.36, tessellation: 4 }, scene); roof.position.y = -1.02; roof.rotation.y = Math.PI / 4; gp.push(paint(roof, '#FFFFFF'));
+      const rod = MB.CreateCylinder('cgh', { diameter: 0.09, height: 0.9, tessellation: 5 }, scene); rod.position.y = -0.45; gp.push(paint(rod, '#8E94A8'));
+      const g = merge(gp, 'cruise-gondola', I.mats.vc || (I.mats.vc = mat(scene, 'place-vc', '#FFFFFF', { spec: 0.05 })));
+      g.isPickable = false; g.alwaysSelectAsActiveMesh = true;
+      PL.cruise.buf = new Float32Array(2 * 16);
+      const gc = new Float32Array(8); [hex(PAL.gondola[1]), hex(PAL.gondola[2])].forEach((c, k) => gc.set([c.r, c.g, c.b, 1], k * 4));
+      g.thinInstanceSetBuffer('matrix', PL.cruise.buf, 16, false); g.thinInstanceSetBuffer('color', gc, 4, true);
+      PL.cruise.mesh = g;
+      I.sg.addShadowCaster(g);
+    }
+
+    // ── 그랜드 스테이지 (중앙 광장 서쪽): 원형 객석 + LED 월 + 조명 트러스
+    {
+      const yaw = yawOf(L.plaza[0] - L.stage[0], L.plaza[1] - L.stage[1]);
+      const f = F(L.stage[0], L.stage[1], yaw);
+      box(f, 7.2, 0.7, 4.2, 0, 0.35, -1.5, '#3B3F6B');
+      box(f, 7.4, 0.12, 4.4, 0, 0.72, -1.5, PAL.cream);
+      box(f, 7.0, 4.0, 0.35, 0, 2.7, -3.6, '#6B7194');
+      for (let k = 0; k < 4; k++) box(f, 6.6, 0.12, 0.05, 0, 1.2 + k * 0.95, -3.8, '#8E94B4');   // 뒷면 가로 줄(정문 쪽에서 보이는 면)
+      for (const sx of [-1, 1]) {
+        box(f, 0.32, 6.4, 0.32, sx * 3.95, 3.2, -3.0, '#9AA3BC');
+        box(f, 1.0, 2.0, 0.9, sx * 4.6, 1.0, -2.2, '#2A2E45');
+        cyl(f, { diameter: 0.6, height: 0.06, tessellation: 12 }, sx * 4.6, 1.4, -1.74, '#5B6280', 0).rotation.x = HALF;
+      }
+      box(f, 8.4, 0.32, 0.32, 0, 6.3, -3.0, '#9AA3BC');
+      for (let k = 0; k < 7; k++) bulb(f, -3.0 + k, 6.05, -2.75);
+      const ledTex = textTex(scene, 'stage-led', 512, 272, (c, w, h) => {
+        const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#2B2F7A'); gr.addColorStop(0.5, '#7A3E8E'); gr.addColorStop(1, '#E0745E');
+        c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3;
+        for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(0, 150 + k * 16); c.bezierCurveTo(w * 0.3, 110 + k * 16, w * 0.6, 200 + k * 16, w, 140 + k * 16); c.stroke(); }
+        c.font = `64px ${FONT_DISPLAY}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#FFF4E6';
+        c.fillText('DOROLAND LIVE', w / 2, 86);
+        c.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < h; y += 4) c.fillRect(0, y, w, 1);
+      });
+      const lm = new B.StandardMaterial('stage-led', scene); lm.diffuseColor = C3.Black(); lm.specularColor = C3.Black(); lm.emissiveTexture = ledTex; lm.disableLighting = true;
+      const led = MB.CreatePlane('stage-led', { width: 6.4, height: 3.4 }, scene);
+      led.position.set(f.x(0, -3.4), f.y0 + 2.75, f.z(0, -3.4)); led.rotation.y = yaw + Math.PI; led.material = lm; stat(led); markGlow(led, 0.45);
+      // 객석 다섯 줄(계단식), 가운데 통로
+      for (let row = 0; row < 5; row++) {
+        const rr = 5.2 + row * 0.78, hh = 0.3 * (row + 1);
+        const col = row % 2 ? '#E2D2B8' : '#D2BC98';
+        for (let k = -6; k <= 6; k++) {
+          if (k === 0) continue;
+          const a = k * 0.155 + Math.sign(k) * 0.02, w = rr * 0.155 - 0.04;
+          box(f, w, hh, 0.78, Math.sin(a) * rr, hh / 2, Math.cos(a) * rr, col, a);
+        }
+      }
+      obs(f.x(0, -1.6), f.z(0, -1.6), 3.9);
+      for (const k of [-1, 1]) for (const a of [0.45, 0.85]) obs(f.x(Math.sin(k * a) * 6.8, Math.cos(k * a) * 6.8), f.z(Math.sin(k * a) * 6.8, Math.cos(k * a) * 6.8), 2.2);
+      PL.stageFront = [f.x(0, 3.4), f.z(0, 3.4)];
+    }
+
+    // ── 운전면허 시험장 (사파리 남쪽): 흙길 코스 · 동물 횡단 STOP · 결승 깃발 · 도로 카 · 사파리 점검대
+    {
+      const [cx, cz] = L.drive, RX = 6.8, RZ = 4.3;
+      const loop = [];
+      for (let k = 0; k <= 72; k++) { const a = k / 72 * TAU; loop.push(new V3(cx + Math.cos(a) * RX, 0, cz + Math.sin(a) * RZ)); }
+      const dirt = ribbonStrip(scene, loop, 2.3, 0.05, 2.4, 'drive-course');
+      parts.push(paint(dirt, '#C7A274'));
+      const f = F(cx, cz, 0);
+      // 동물 횡단 줄무늬(북쪽 곧은 길) + STOP 표지
+      for (let k = 0; k < 5; k++) box(f, 0.36, 0.03, 2.1, -1.2 + k * 0.6, 0.075, RZ, '#F5EEE3');
+      cyl(f, { diameter: 0.12, height: 2.0, tessellation: 6 }, -2.4, 1.0, RZ + 1.6, '#D8DCE6');
+      cyl(f, { diameter: 1.08, height: 0.06, tessellation: 8 }, -2.4, 2.25, RZ + 1.6, '#FFFFFF').rotation.x = HALF;
+      cyl(f, { diameter: 0.96, height: 0.1, tessellation: 8 }, -2.4, 2.25, RZ + 1.6, '#D9483B').rotation.x = HALF;
+      // 결승선(체크무늬) + 깃발
+      for (let k = 0; k < 6; k++) for (let j = 0; j < 2; j++) box(f, 0.38, 0.03, 0.38, RX - 0.95 + k * 0.38, 0.08, -0.19 + j * 0.38, (k + j) % 2 ? '#222838' : '#FFFFFF');
+      cyl(f, { diameter: 0.1, height: 2.4, tessellation: 6 }, RX + 1.5, 1.2, 0, '#D8DCE6');
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) box(f, 0.02, 0.26, 0.26, RX + 1.5, 2.3 - j * 0.26, 0.15 + k * 0.26, (k + j) % 2 ? '#222838' : '#FFFFFF');
+      // 주차 구역 선
+      for (let k = 0; k < 3; k++) box(f, 0.08, 0.03, 1.8, -1.0 + k * 1.2, 0.07, 0, '#F5EEE3');
+      I.obstacles.push({ x: cx, z: cz, rx: RX + 1.4, rz: RZ + 1.4 });      // 코스 안에 나무가 서지 않게(걷는 길은 둘레로)
+      obs(f.x(-2.4, RZ + 1.6), f.z(-2.4, RZ + 1.6), 0.4);
+      // 도로 카(호랑이 무늬, 위에 카메라) — 사파리 1단계부터 코스를 돈다
+      const cp = [];
+      const add = (m, col) => { cp.push(paint(m, col)); return m; };
+      add(MB.CreateBox('dc', { width: 1.25, height: 0.5, depth: 2.0 }, scene), '#F2A33A').position.y = 0.55;
+      const cab = add(MB.CreateBox('dcc', { width: 1.15, height: 0.45, depth: 0.95 }, scene), '#F7C26B'); cab.position.set(0, 1.02, -0.15);
+      for (let k = 0; k < 3; k++) { const st = add(MB.CreateBox('dcs', { width: 1.28, height: 0.52, depth: 0.12 }, scene), '#2A2430'); st.position.set(0, 0.56, -0.6 + k * 0.5); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const wv = add(MB.CreateCylinder('dcw', { diameter: 0.52, height: 0.24, tessellation: 12 }, scene), '#2A2430'); wv.rotation.z = HALF; wv.position.set(sx * 0.62, 0.28, sz * 0.66); }
+      const cam = add(MB.CreateBox('dcam', { width: 0.3, height: 0.24, depth: 0.34 }, scene), '#3B4466'); cam.position.set(0, 1.38, 0.05);
+      const lens = add(MB.CreateCylinder('dcl', { diameter: 0.16, height: 0.12, tessellation: 10 }, scene), '#9FD2F2'); lens.rotation.x = HALF; lens.position.set(0, 1.38, 0.26);
+      const carNode = new B.TransformNode('drive-car', scene);
+      const car = merge(cp, 'drive-car', I.mats.vc || (I.mats.vc = mat(scene, 'place-vc', '#FFFFFF', { spec: 0.05 })), carNode);
+      car.isPickable = false; I.sg.addShadowCaster(car);
+      PL.car = { node: carNode, u: 0, cx, cz, RX, RZ, run: false };
+      placeCar(PL.car);
+      // 사파리 점검대 (회로석·코드석) — 5절 이름 규칙 그대로: safari-seat-circuit / safari-seat-code
+      const dx = 0.55, dz = 0.835;
+      PL.console = buildConsole(I, 'safari', cx + RX + 0.9, cz + RZ + 2.4, dx, dz);
+    }
+
+    // ── 항구 (남서쪽 만): 부두 + 배 한 척 + 정비 창고
+    {
+      const out = new V3(L.harbor[0], 0, L.harbor[1]).normalize();
+      const yaw = yawOf(out.x, out.z);
+      const base = [L.harbor[0] - out.x * 3.5, L.harbor[1] - out.z * 3.5];
+      const f = F(base[0], base[1], yaw, 0);
+      box(f, 2.8, 0.3, 15, 0, 0.2, 7.0, '#A27A52');
+      for (let k = 0; k < 7; k++) for (const sx of [-1, 1]) cyl(f, { diameter: 0.3, height: 2.2, tessellation: 6 }, sx * 1.25, -0.6, 1.5 + k * 2.2, '#7A5A3C');
+      for (let k = 0; k < 8; k++) box(f, 2.8, 0.04, 0.08, 0, 0.37, 0.6 + k * 1.8, '#8A6440');
+      bulb(f, -1.25, 1.35, 14.2); cyl(f, { diameter: 0.12, height: 1.0, tessellation: 6 }, -1.25, 0.85, 14.2, '#3A3F55');
+      const wf = F(f.x(-6.5, 1.5), f.z(-6.5, 1.5), yaw);
+      box(wf, 5.0, 3.0, 4.0, 0, 1.5, 0, '#A9B8C9'); prism(wf, 5.4, 1.5, 4.3, 0, 3.0, 0, '#D9706A');
+      box(wf, 2.0, 2.2, 0.08, 0, 1.1, 2.02, '#5D6B80');
+      obs(wf.x(0, 0), wf.z(0, 0), 2.9);
+      // 배(살짝 흔들린다)
+      const bp = [];
+      const hull = MB.CreateBox('bh', { width: 2.2, height: 0.9, depth: 4.6 }, scene); hull.position.y = 0.1; bp.push(paint(hull, '#F5EEE3'));
+      const bow = MB.CreateCylinder('bb', { diameter: 2.2, height: 0.9, tessellation: 3 }, scene); bow.rotation.y = HALF; bow.scaling.set(1, 1, 1); bow.position.set(0, 0.1, 2.6); bp.push(paint(bow, '#F5EEE3'));
+      const stripe = MB.CreateBox('bs', { width: 2.24, height: 0.2, depth: 4.64 }, scene); stripe.position.y = 0.25; bp.push(paint(stripe, '#E0574F'));
+      const cabin = MB.CreateBox('bc', { width: 1.4, height: 0.9, depth: 1.5 }, scene); cabin.position.set(0, 1.0, -0.6); bp.push(paint(cabin, '#9FD2F2'));
+      const mast = MB.CreateCylinder('bm', { diameter: 0.1, height: 2.6, tessellation: 5 }, scene); mast.position.set(0, 2.2, 0.6); bp.push(paint(mast, '#8A6440'));
+      const flag = MB.CreateBox('bf', { width: 0.04, height: 0.4, depth: 0.7 }, scene); flag.position.set(0, 3.2, 0.95); bp.push(paint(flag, PAL.bulb));
+      const boatNode = new B.TransformNode('boat', scene);
+      boatNode.position.set(f.x(3.0, 9.5), -0.3, f.z(3.0, 9.5)); boatNode.rotation.y = yaw;
+      const boat = merge(bp, 'boat', I.mats.vc || (I.mats.vc = mat(scene, 'place-vc', '#FFFFFF', { spec: 0.05 })), boatNode); boat.isPickable = false;
+      PL.boat = boatNode;
+      PL.harborWp = [f.x(0, -1.5), f.z(0, -1.5)];
+    }
+
+    // ── 등대 (동쪽 곶): 빨강·하양 탑 + 해 질 녘 빛줄기 회전
+    {
+      const [x, z] = L.lighthouse; const f = F(x, z, 0, Math.max(-0.25, gy(x, z)));
+      cyl(f, { diameter: 5.2, height: 1.0, tessellation: 9 }, 0, 0.3, 0, '#B8AA95');
+      const segs = 5, H = 11;
+      for (let k = 0; k < segs; k++) {
+        const d0 = 3.0 - k / segs * 1.1, d1 = 3.0 - (k + 1) / segs * 1.1;
+        cyl(f, { diameterBottom: d0, diameterTop: d1, height: H / segs, tessellation: 16 }, 0, 0.8 + (k + 0.5) * H / segs, 0, k % 2 ? '#F5EEE3' : '#D9483B');
+      }
+      cyl(f, { diameter: 2.9, height: 0.25, tessellation: 16 }, 0, 0.8 + H, 0, '#3A3F55');
+      cyl(f, { diameter: 2.0, height: 0.6, tessellation: 16 }, 0, 0.8 + H + 1.55, 0, '#3A3F55');
+      cyl(f, { diameterTop: 0.1, diameterBottom: 2.3, height: 1.3, tessellation: 16 }, 0, 0.8 + H + 2.5, 0, '#D9483B');
+      const lamp = MB.CreateCylinder('lh-lamp', { diameter: 1.5, height: 1.2, tessellation: 16 }, scene);
+      lamp.position.set(x, f.y0 + 0.8 + H + 0.75, z); lamp.material = glowMat(scene, 'lh-lamp', '#FFE3A0', 1.1); stat(lamp); markGlow(lamp, 0.9);
+      const beamNode = new B.TransformNode('lh-beam', scene); beamNode.position.set(x, f.y0 + 0.8 + H + 0.75, z);
+      const bm = glowMat(scene, 'lh-beam', '#FFE6A8', 0.55); bm.alpha = 0.13; bm.alphaMode = B.Constants.ALPHA_ADD; bm.disableDepthWrite = true; bm.backFaceCulling = false;
+      const cones = [1, -1].map(s => { const c = MB.CreateCylinder('lhb', { diameterTop: 7, diameterBottom: 0.5, height: 34, tessellation: 12, cap: B.Mesh.NO_CAP }, scene); c.rotation.z = -s * HALF; c.position.x = s * 17; return c; });
+      const beam = merge(cones, 'lh-beam', bm, beamNode); beam.isPickable = false; beam.applyFog = false;
+      I.glow.addExcludedMesh(beam);
+      PL.lhBeam = beamNode;
+      obs(x, z, 2.6);
+    }
+
+    // ── 미러 레이크 (호수 공원): 물 + 돌 테두리 + 아치 다리 + 정자 섬
+    {
+      const [x, z] = L.lake, RX = 8.4, RZ = 6.0;
+      const water = MB.CreateDisc('lake', { radius: 1, tessellation: 48 }, scene);
+      water.rotation.x = HALF; water.scaling.set(RX, RZ, 1); water.position.set(x, 0.07, z);
+      const wm = waterMat(scene, 'lake', { deep: '#2E6E78', shallow: '#5FA7A2', haze: '#D9967F', scale: 0.5, sparkle: 0.6 });
+      water.material = wm; stat(water); I.waterMats.push(wm); I.glow.addExcludedMesh(water);
+      const rimPath = []; for (let k = 0; k <= 64; k++) { const a = k / 64 * TAU; rimPath.push(new V3(x + Math.cos(a) * (RX + 0.1), 0.1, z + Math.sin(a) * (RZ + 0.1))); }
+      parts.push(paint(MB.CreateTube('lake-rim', { path: rimPath, radius: 0.22, tessellation: 6 }, scene), PAL.stone));
+      // 정자 섬
+      const ix = x + 3.0, iz = z + 1.3;
+      const isl = MB.CreateCylinder('islet', { diameterTop: 3.6, diameterBottom: 4.0, height: 0.4, tessellation: 20 }, scene); isl.position.set(ix, 0.12, iz); parts.push(paint(isl, '#8FAE60'));
+      const pf = F(ix, iz, 0, 0.32);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; cyl(pf, { diameter: 0.14, height: 1.9, tessellation: 6 }, Math.cos(a) * 1.15, 0.95, Math.sin(a) * 1.15, PAL.cream); }
+      cyl(pf, { diameterTop: 0.15, diameterBottom: 3.2, height: 1.1, tessellation: 6 }, 0, 2.4, 0, '#D9706A');
+      cyl(pf, { diameter: 2.6, height: 0.12, tessellation: 6 }, 0, 0.06, 0, PAL.stone);
+      // 아치 다리 (서쪽 물가 → 정자 섬)
+      const sx0 = x - RX + 0.3, sz0 = z + 0.6, ex = ix - 1.7, ez = iz;
+      const by = yawOf(ex - sx0, ez - sz0), bl = Math.hypot(ex - sx0, ez - sz0);
+      const bf = F(sx0, sz0, by, 0);
+      const N = 12;
+      for (let k = 0; k < N; k++) {
+        const u = (k + 0.5) / N, h = Math.sin(u * Math.PI) * 1.3;
+        const plank = box(bf, 1.5, 0.16, bl / N + 0.03, 0, 0.12 + h, u * bl, '#C9935A');
+        plank.rotation.x = -Math.cos(u * Math.PI) * 0.42;
+      }
+      for (const s of [-0.72, 0.72]) {
+        const rail = [];
+        for (let k = 0; k <= 16; k++) { const u = k / 16; rail.push(new V3(bf.x(s, u * bl), 0.95 + Math.sin(u * Math.PI) * 1.3, bf.z(s, u * bl))); }
+        parts.push(paint(MB.CreateTube('lake-rail', { path: rail, radius: 0.06, tessellation: 5 }, scene), PAL.cream));
+      }
+      // 백조 보트
+      const sw = F(x - 2.2, z - 2.6, 0.8, 0.05);
+      ball(sw, 1.0, 0, 0.3, 0, '#FFFFFF', 0.55); const neck = cyl(sw, { diameterTop: 0.14, diameterBottom: 0.22, height: 0.8, tessellation: 6 }, 0, 0.7, 0.38, '#FFFFFF'); neck.rotation.x = -0.25;
+      ball(sw, 0.28, 0, 1.08, 0.45, '#FFFFFF'); ball(sw, 0.12, 0, 1.06, 0.62, '#F2A33A');
+      I.obstacles.push({ x, z, rx: RX + 0.6, rz: RZ + 0.6 });
+      PL.lakeWp = [x - RX - 1.6, z - 1.2];
+    }
+
+    // ── 하모니 파운틴 (하모니아 북쪽): 3단 분수 + 황동 톱니. 물줄기 열둘은 하모니아 2단계부터
+    {
+      const [x, z] = L.hfount; const f = F(x, z, 0, 0);
+      cyl(f, { diameter: 5.0, height: 0.55, tessellation: 24 }, 0, 0.27, 0, PAL.stone);
+      cyl(f, { diameter: 0.7, height: 1.6, tessellation: 12 }, 0, 0.8, 0, PAL.stoneDark);
+      cyl(f, { diameterTop: 2.7, diameterBottom: 2.0, height: 0.3, tessellation: 20 }, 0, 1.55, 0, PAL.stone);
+      cyl(f, { diameter: 0.4, height: 0.9, tessellation: 10 }, 0, 2.0, 0, PAL.stoneDark);
+      cyl(f, { diameterTop: 1.3, diameterBottom: 0.9, height: 0.22, tessellation: 16 }, 0, 2.5, 0, PAL.stone);
+      const water = MB.CreateDisc('hf-water', { radius: 2.3, tessellation: 32 }, scene); water.rotation.x = HALF; water.position.set(x, 0.6, z);
+      const wm = waterMat(scene, 'hf-water', { deep: '#3E8A8C', shallow: '#7FC7C0', scale: 1.4, sparkle: 0.5 });
+      water.material = wm; stat(water); I.waterMats.push(wm); I.glow.addExcludedMesh(water);
+      const gear = merge(makeGear(scene, 0.42, 10, 0.14), 'hf-gear', mat(scene, 'hf-gear', PAL.gold, { spec: 0.5, power: 60 })); gear.position.set(x, 2.85, z); gear.isPickable = false;
+      PL.hfGear = gear;
+      const jet = MB.CreateCylinder('hf-jet', { diameterTop: 0.05, diameterBottom: 0.16, height: 1.0, tessellation: 6 }, scene);
+      jet.position.y = 0.5; jet.bakeCurrentTransformIntoVertices();          // 밑동이 0 — 위로만 늘어난다
+      const jm = glowMat(scene, 'hf-jet', '#CFF4FF', 0.55); jm.alpha = 0.78; jet.material = jm; jet.isPickable = false; jet.alwaysSelectAsActiveMesh = true;
+      markGlow(jet, 0.4);
+      PL.jets = { mesh: jet, buf: new Float32Array(12 * 16), x, z, on: false };
+      jet.thinInstanceSetBuffer('matrix', PL.jets.buf, 16, false);
+      jet.setEnabled(false);
+      obs(x, z, 2.7);
+    }
+
+    // ── 서커스 천막 전구 줄 (하모니아 3단계부터)
+    {
+      const [x, z] = L.tent; const pts = [];
+      for (let s = 0; s < 10; s++) {
+        const a = s / 10 * TAU;
+        for (let k = 1; k <= 6; k++) { const u = k / 7; const r = lerp(0.3, 5.85, u); pts.push([x + Math.cos(a) * r, lerp(7.85, 3.22, u) + 0.08, z + Math.sin(a) * r]); }
+      }
+      for (let k = 0; k < 30; k++) { const a = k / 30 * TAU; pts.push([x + Math.cos(a) * 5.95, 3.12 - Math.abs(Math.sin(a * 5)) * 0.25, z + Math.sin(a) * 5.95]); }
+      const tb = MB.CreateSphere('tent-garland', { diameter: 0.2, segments: 6 }, scene);
+      tb.material = glowMat(scene, 'tent-garland', PAL.bulb, 1.2); tb.isPickable = false;
+      const buf = new Float32Array(pts.length * 16); pts.forEach((p, k) => composeTo(buf, k, 1, 1, 1, 0, 0, 0, p[0], p[1], p[2]));
+      setThin(tb, buf); tb.freezeWorldMatrix(); markGlow(tb); tb.setEnabled(false);
+      PL.tentBulbs = tb;
+    }
+
+    // ── 관리동·정비동 (롤러코스터 옆)
+    {
+      const f = F(L.shop[0], L.shop[1], yawOf(L.coaster[0] - L.shop[0], L.coaster[1] - L.shop[1]));
+      box(f, 6.0, 3.6, 5.0, 0, 1.8, 0, '#A9B8C9'); prism(f, 6.4, 1.6, 5.4, 0, 3.6, 0, '#5B8DEF');
+      box(f, 3.0, 2.6, 0.08, 0, 1.3, 2.52, '#3B4466');
+      for (let k = 0; k < 5; k++) box(f, 2.9, 0.06, 0.1, 0, 0.4 + k * 0.5, 2.58, '#5D6B80');
+      box(f, 2.6, 0.5, 0.1, 0, 3.2, 2.55, PAL.cream);
+      const g2 = F(f.x(4.2, 1.0), f.z(4.2, 1.0), f.yaw);
+      box(g2, 2.4, 2.4, 2.6, 0, 1.2, 0, '#C9D3DF'); prism(g2, 2.6, 0.9, 2.8, 0, 2.4, 0, '#5B8DEF');
+      for (let k = 0; k < 3; k++) cyl(f, { diameter: 0.7, height: 0.9, tessellation: 10 }, -3.6, 0.45, -1.4 + k * 0.85, k % 2 ? '#E0574F' : '#FFD98C');
+      obs(L.shop[0], L.shop[1], 3.6); obs(g2.x(0, 0), g2.z(0, 0), 1.8);
+    }
+
+    // ── 직원 숙소 (북동쪽 숲)
+    {
+      const homes = [[L.dorm[0] - 3, L.dorm[1] - 1.2, 0.3], [L.dorm[0] + 2.6, L.dorm[1] + 1.8, -0.2], [L.dorm[0] + 5.2, L.dorm[1] - 3.2, 0.6]];
+      for (const [x, z, a] of homes) {
+        const f = F(x, z, yawOf(-x, -z) + a);
+        box(f, 3.2, 2.6, 3.0, 0, 1.0, 0, '#F1E4CC'); prism(f, 3.8, 1.5, 3.5, 0, 2.3, 0, '#B8693F');
+        box(f, 0.9, 1.5, 0.08, 0.6, 0.75, 1.52, '#8A6440');
+        box(f, 0.7, 0.6, 0.08, -0.8, 1.4, 1.52, '#FFD98C');
+        bulb(f, 0.6, 1.75, 1.75);
+        obs(x, z, 2.3);
+      }
+    }
+
+    // ── 팬텀 하우스 (북쪽 숲 입구): 멀리 보이는 낡은 저택 실루엣, 창이 가끔 깜빡
+    {
+      const f = F(L.phantom[0], L.phantom[1], yawOf(-L.phantom[0], -L.phantom[1]));
+      const dark = '#43395A', roofC = '#2E2840';
+      box(f, 6.4, 4.4, 4.6, 0, 2.0, 0, dark); prism(f, 6.8, 2.2, 5.0, 0, 4.2, 0, roofC);
+      box(f, 2.0, 7.6, 2.0, 3.6, 3.6, 0.4, dark); cyl(f, { diameterTop: 0.05, diameterBottom: 2.6, height: 2.8, tessellation: 4 }, 3.6, 8.8, 0.4, roofC, Math.PI / 4);
+      box(f, 1.5, 5.4, 1.5, -3.4, 2.6, -0.6, dark); cyl(f, { diameterTop: 0.05, diameterBottom: 2.0, height: 2.2, tessellation: 4 }, -3.4, 6.4, -0.6, roofC, Math.PI / 4);
+      for (let k = 0; k < 5; k++) box(f, 0.12, 1.3, 0.12, -4.5 + k * 2.2, 0.65, 4.4, '#2E2840');
+      box(f, 9.6, 0.1, 0.1, -0.1, 1.15, 4.4, '#2E2840');
+      const wins = [];
+      for (const [lx, ly, lz] of [[-1.5, 2.6, 2.33], [1.5, 2.6, 2.33], [0, 1.2, 2.33], [3.6, 5.6, 1.43]]) { const p = MB.CreatePlane('ph-win', { width: 0.7, height: 0.9 }, scene); p.position.set(f.x(lx, lz), f.y0 + ly, f.z(lx, lz)); p.rotation.y = f.yaw + Math.PI; wins.push(p); }
+      const wm = glowMat(scene, 'ph-win', '#B8F0C8', 0.5);
+      const w = merge(wins, 'phantom-windows', wm); stat(w); markGlow(w, 0.6);
+      PL.phWin = wm;
+      obs(L.phantom[0], L.phantom[1], 5.0);
+    }
+
+    // ── 포레스트 캠프 (호수 공원 남쪽): 벨 텐트 셋 + 화덕 + 전구 줄
+    {
+      const f = F(L.camp[0], L.camp[1], yawOf(-L.camp[0], -L.camp[1]));
+      const tents = [[-3.2, 0.5], [0.4, 2.6], [3.4, 0.2]];
+      for (const [lx, lz] of tents) {
+        cyl(f, { diameterTop: 0.12, diameterBottom: 3.0, height: 2.6, tessellation: 10 }, lx, 1.3, lz, '#F3E6CF');
+        cyl(f, { diameter: 0.08, height: 0.6, tessellation: 5 }, lx, 2.85, lz, '#8A6440');
+        obs(f.x(lx, lz), f.z(lx, lz), 1.7);
+      }
+      cyl(f, { diameter: 1.2, height: 0.3, tessellation: 9 }, 0, 0.15, -1.6, '#9C8B6C');
+      for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; box(f, 0.9, 0.35, 0.35, Math.cos(a) * 1.7, 0.18, -1.6 + Math.sin(a) * 1.7, '#8A6440', -a); }
+      for (const [lx, lz] of [[-4.6, -2.6], [4.6, -2.6]]) cyl(f, { diameter: 0.14, height: 2.6, tessellation: 6 }, lx, 1.3, lz, '#8A6440');
+      for (let k = 0; k <= 10; k++) { const u = k / 10; bulb(f, lerp(-4.6, 4.6, u), 2.5 - Math.sin(u * Math.PI) * 0.5, -2.6); }
+      const fire = MB.CreateSphere('camp-fire', { diameter: 0.5, segments: 6 }, scene); fire.position.set(f.x(0, -1.6), f.y0 + 0.4, f.z(0, -1.6)); fire.scaling.y = 1.4;
+      fire.material = glowMat(scene, 'camp-fire', '#FF9A4A', 1.2); stat(fire); markGlow(fire, 0.8);
+      obs(f.x(0, -1.6), f.z(0, -1.6), 1.2);
+    }
+
+    // 합치기: 움직이지 않는 것 = 메시 하나, 장식 전구 = thin instance 하나
+    const vcMat = I.mats.vc || (I.mats.vc = mat(scene, 'place-vc', '#FFFFFF', { spec: 0.05 }));
+    const all = merge(parts, 'places-static', vcMat);
+    all.receiveShadows = true; stat(all); I.sg.addShadowCaster(all);
+    const db = MB.CreateSphere('places-bulbs', { diameter: 0.24, segments: 6 }, scene);
+    db.material = glowMat(scene, 'places-bulbs', PAL.bulb, 1.1); db.isPickable = false;
+    const dbuf = new Float32Array(bulbs.length * 16); bulbs.forEach((p, k) => composeTo(dbuf, k, 1, 1, 1, 0, 0, 0, p[0], p[1], p[2]));
+    setThin(db, dbuf); db.freezeWorldMatrix(); markGlow(db);
+    PL.bulbs = db;
+    I.PL = PL;
+    return PL;
+  }
+  function placeCar(car) {
+    const a = car.u * TAU;
+    const x = car.cx + Math.cos(a) * car.RX, z = car.cz + Math.sin(a) * car.RZ;
+    const tx = -Math.sin(a) * car.RX, tz = Math.cos(a) * car.RZ;
+    car.node.position.set(x, 0.02, z); car.node.rotation.y = yawOf(tx, tz);
+  }
+  const _cg = new V3();
+  function updatePlaces(ctl, dt, t) {
+    const PL = ctl.PL; if (!PL) return;
+    const k = dt / 1000;
+    if (PL.lhBeam) PL.lhBeam.rotation.y += k * 0.55;
+    if (PL.swing) PL.swing.rotation.y += k * 0.5;
+    if (PL.boat) { PL.boat.rotation.z = Math.sin(t * 0.8) * 0.035; PL.boat.rotation.x = Math.sin(t * 0.6 + 1) * 0.02; PL.boat.position.y = -0.3 + Math.sin(t * 0.9) * 0.05; }
+    if (PL.hfGear) PL.hfGear.rotation.y += k * 0.4;
+    if (PL.phWin) { const f = (Math.sin(t * 2.3) + Math.sin(t * 5.1 + 1) > 1.5) ? 0.15 : 0.55; PL.phWin.emissiveColor.set(0.72 * f, 0.94 * f, 0.78 * f); }
+    // 스카이 크루즈 곤돌라 — 한 대가 올라가면 한 대는 내려온다
+    const C = PL.cruise;
+    if (C) {
+      for (let j = 0; j < 2; j++) {
+        const u0 = 0.5 + 0.45 * Math.sin(t * 0.06 + (j ? Math.PI : 0));
+        V3.LerpToRef(C.A, C.B, u0, _cg); _cg.addInPlace(C.side.scale(j ? 0.75 : -0.75)); _cg.y -= 4 * u0 * (1 - u0) * C.sag;
+        composeTo(C.buf, j, 1, 1, 1, 0, yawOf(C.B.x - C.A.x, C.B.z - C.A.z), Math.sin(t * 0.9 + j) * 0.03, _cg.x, _cg.y, _cg.z);
+      }
+      C.mesh.thinInstanceBufferUpdated('matrix');
+    }
+    // 하모니 파운틴 물줄기
+    const J = PL.jets;
+    if (J && J.on) {
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * TAU, h = 0.9 + 0.55 * Math.sin(t * 2.6 + i * 0.9) * (i % 2 ? 1 : -1);
+        composeTo(J.buf, i, 1, h * 1.3, 1, -Math.sin(a) * 0.34, 0, Math.cos(a) * 0.34, J.x + Math.cos(a) * 2.0, 0.6, J.z + Math.sin(a) * 2.0);
+      }
+      J.mesh.thinInstanceBufferUpdated('matrix');
+    }
+    // 도로 카
+    if (PL.car && PL.car.run) { PL.car.u = (PL.car.u + k * 0.045) % 1; placeCar(PL.car); }
+    // 롤러코스터 LED 흐름 · 두 번째 열차
+    const Co = ctl.C;
+    if (Co && Co.led && Co.led.on) {
+      const n = Co.led.count, buf = Co.led.buf;
+      for (let j = 0; j < n; j++) {
+        const u = ((j / n + t * 0.035) % 1);
+        const i = Math.floor(u * Co.n) % Co.n, p = Co.P[i], S = Co.S[i], N = Co.N[i];
+        const s = 0.7 + 0.5 * Math.pow(0.5 + 0.5 * Math.sin(t * 7 - j * 0.9), 4);
+        composeTo(buf, j, s, s, s, 0, 0, 0, p.x + S.x * 0.6 + N.x * 0.08, p.y + S.y * 0.6 + N.y * 0.08, p.z + S.z * 0.6 + N.z * 0.08);
+      }
+      Co.led.mesh.thinInstanceBufferUpdated('matrix');
+    }
+    if (Co && Co.cars2 && Co.run) Co.cars2.forEach((node, kk) => coasterPlace(Co, Co.s + Co.total / 2 - kk * 1.75, node, 0.12));
+  }
+  // 롤러코스터: 2단계 LED 흐름, 3단계 열차 두 편성 (13-3-3)
+  function buildCoasterExtras(I) {
+    const C = I.C, scene = I.scene;
+    const m = MB.CreateSphere('c-led', { diameter: 0.16, segments: 6 }, scene);
+    m.material = glowMat(scene, 'c-led', '#9FE6FF', 1.3); m.isPickable = false; m.alwaysSelectAsActiveMesh = true;
+    const count = 90;
+    C.led = { mesh: m, buf: new Float32Array(count * 16), count, on: false };
+    m.thinInstanceSetBuffer('matrix', C.led.buf, 16, false);
+    markGlow(m); m.setEnabled(false);
+    C.cars2 = C.cars.map((node, k) => {
+      const n2 = new B.TransformNode('car2-' + k, scene); n2.rotationQuaternion = new Qn();
+      node.getChildMeshes().forEach(ch => { const c = ch.clone('car2-' + k, n2); c.isPickable = false; I.sg.addShadowCaster(c); });
+      n2.setEnabled(false);
+      return n2;
+    });
+  }
+
   function buildPortal(ctl, x, z, yaw, scale, y0) {
     const scene = ctl.scene, P = {};
     const root = new B.TransformNode('portal', scene); root.position.set(x, y0 || 0, z); root.rotation.y = yaw;
@@ -1833,7 +2381,8 @@ void main(void){
         const path = pts.map((p, i) => {
           const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
           let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-          return new V3(p.x + tz * side * 2.25, 0.16, p.z - tx * side * 2.25);
+          const qx = p.x + tz * side * 2.25, qz = p.z - tx * side * 2.25;
+          return new V3(qx, 0.16 + hillY(qx, qz), qz);
         });
         tubes.push(MB.CreateTube('pl', { path, radius: 0.045, tessellation: 4 }, scene));
       }
@@ -2213,6 +2762,7 @@ void main(void){
   /* 카메라가 큰 건물 속으로 들어가지 않게: 원기둥 가림막 [x, z, r, y0, y1] */
   const CAM_BLOCK = [];
   function camBlocked(x, y, z) {
+    if (hillY(x, z) > 0.05 && y < groundY(x, z) + 0.9) return true;     // 관람차 언덕 속으로 들어가지 않게
     for (const b of CAM_BLOCK) { if (y > b[3] && y < b[4] && (x - b[0]) * (x - b[0]) + (z - b[1]) * (z - b[1]) < b[2] * b[2]) return true; }
     return false;
   }
@@ -2410,7 +2960,8 @@ void main(void){
     return {
       wheel: { stage: w.stage || 1, progress: w.progress || 0, goal: w.goal || 120, lines: Array.isArray(w.lines) ? w.lines : DEFAULT_LINES },
       coaster: { stage: c.stage || 1, progress: c.progress || 0, goal: c.goal || 120, signals: Array.isArray(c.signals) ? c.signals : [1, 1, 0, 1, 1, 0, 1, 0] },
-      harmonia: { stage: h.stage || 1, progress: h.progress || 0, goal: h.goal || 120 }
+      harmonia: { stage: h.stage || 1, progress: h.progress || 0, goal: h.goal || 120 },
+      safari: { stage: m.safari ? (m.safari.stage | 0) : 0, progress: (m.safari && m.safari.progress) || 0, goal: (m.safari && m.safari.goal) || 120 }
     };
   }
   function harmoniaLevelNow() {
@@ -2462,11 +3013,11 @@ void main(void){
     const i = line - 1;
     return {
       // 줄 아래 앞쪽에서 올려다본다 → 노을 하늘이 배경
-      pos: () => { const b = bulbWorld(i * 10 + 6), g = gondolaWorld(i); const m = V3.Lerp(b, g, 0.4); m.y = Math.max(4, m.y - 9); return m.addInPlace(FRONT.scale(11)).addInPlace(RIGHT.scale(-1.5)); },
+      pos: () => { const b = bulbWorld(i * 10 + 6), g = gondolaWorld(i); const m = V3.Lerp(b, g, 0.4); m.y = Math.max(4 + WB(), m.y - 9); return m.addInPlace(FRONT.scale(11)).addInPlace(RIGHT.scale(-1.5)); },
       target: () => { const b = bulbWorld(i * 10 + 8), g = gondolaWorld(i); return V3.Lerp(b, g, 0.35); }
     };
   }
-  const WIDE = { pos: new V3(-1, 12.5, -27), target: new V3(13, 16.5, 12) };
+  const WIDE = { pos: new V3(-4, 14, -30), target: new V3(L.wheel[0] * 0.5, 17.5, L.wheel[1] * 0.5) };   // 관람차(언덕)와 하모니아가 한 화면에
 
   function lightBulbCine(o) {
     o = o || {};
@@ -2594,6 +3145,12 @@ void main(void){
     I.pipe.imageProcessing.exposure = lerp(1.25, 1.15, d);
   }
 
+  // 단계 연출이 끝나도 카메라는 그 기계를 계속 본다(단계 배너가 뜨는 동안 아이 쪽으로 튀지 않게).
+  // 아이가 움직이거나(키·클릭·드래그) focus('player')를 부르면 그때 아이 뒤로 돌아온다.
+  function holdOnMachine(ctl) {
+    if (G.active !== 'island' || !ctl) return;
+    cineBegin(ctl); ctl.camMode = 'focus';
+  }
   function wheelStageCine(n) {
     return cine(async () => {
       const W = I.W, rm = reduced();
@@ -2660,7 +3217,7 @@ void main(void){
       LOCK.wheel = false;
       if (OVR.stage.wheel) OVR.stage.wheel.until = performance.now() + 5000;
       G.needSync = true;
-      if (G.active === 'island') await returnToFollow(I, rm ? 1 : 1100);
+      holdOnMachine(I);
     });
   }
   function coasterStageCine(n) {
@@ -2675,9 +3232,10 @@ void main(void){
           if (!s.lit) { s.lit = true; s.lamp.material = C.sigOn; burst(s.lamp.position, 14, new C4(1, 0.8, 0.35, 1)); }
           await wait(rm ? 1 : 140);
         }
+        if (C.led) { C.led.on = true; C.led.mesh.setEnabled(true); }
         audio('chime');
       } else if (n === 3) {
-        C.run = true; audio('chime');
+        C.run = true; if (C.cars2) C.cars2.forEach(nd => nd.setEnabled(true)); audio('chime');
         await wait(rm ? 1 : 2400);
       } else if (n === 4) {
         C.long.setEnabled(true); I.pathLight.mesh.setEnabled(true);
@@ -2688,7 +3246,7 @@ void main(void){
       LOCK.coaster = false;
       if (OVR.stage.coaster) OVR.stage.coaster.until = performance.now() + 5000;
       G.needSync = true;
-      if (G.active === 'island') await returnToFollow(I, rm ? 1 : 1100);
+      holdOnMachine(I);
     });
   }
   function harmoniaStageCine() {
@@ -2700,7 +3258,7 @@ void main(void){
       await tween(rm ? 1 : 1400, kk => { I.staffFlash = Math.sin(kk * Math.PI) * 0.8; }, EASE.linear);
       I.staffFlash = 0; H.speedBoost = 0; H.burst = 0;
       G.needSync = true;
-      if (G.active === 'island') await returnToFollow(I, rm ? 1 : 1100);
+      holdOnMachine(I);
     });
   }
 
@@ -2803,7 +3361,7 @@ void main(void){
     const hub = hubWorld();
     switch (t) {
       case 'wheel': return { pos: hub.add(FRONT.scale(40)).addInPlace(RIGHT.scale(10)).addInPlace(new V3(0, -8.5, 0)), target: hub.add(new V3(0, -2, 0)), fov: 0.9 };
-      case 'wheel-ride': { const a = wheelLocal(0, -5.4); const p = new V3(a[0], 0, a[1]); return { pos: p.add(FRONT.scale(13)).addInPlace(RIGHT.scale(3)).addInPlace(new V3(0, 3.2, 0)), target: p.add(new V3(0, 5.5, 0)), fov: 0.95 }; }
+      case 'wheel-ride': { const a = wheelLocal(0, -5.4); const p = new V3(a[0], WB(), a[1]); return { pos: p.add(FRONT.scale(13)).addInPlace(RIGHT.scale(3)).addInPlace(new V3(0, 3.2, 0)), target: p.add(new V3(0, 5.5, 0)), fov: 0.95 }; }
       case 'coaster': return { pos: new V3(-6, 15, -3), target: new V3(-27, 4.5, 21), fov: 0.9 };
       case 'harmonia': return { pos: new V3(9, 7.5, -19), target: new V3(0, 7.5, 5), fov: 0.86 };
       case 'sign': { const S = I.S; return { pos: new V3(S.x + S.front[0] * 8.5 + 2.6, 3.0, S.z + S.front[1] * 8.5 + 0.3), target: new V3(S.x, S.y, S.z), fov: 0.8 }; }
@@ -2812,10 +3370,19 @@ void main(void){
       case 'portal': case 'island-portal': return { pos: new V3(L.portal[0] + L.portalFace[0] * 9, 3.5, L.portal[1] + L.portalFace[1] * 9), target: new V3(L.portal[0], 1.9, L.portal[1]), fov: 0.8 };
       case 'carousel': return { pos: new V3(14, 6, 18), target: new V3(L.carousel[0], 3, L.carousel[1]), fov: 0.85 };
       case 'plaza': return { pos: new V3(0, 22, -40), target: new V3(0, 3, 0), fov: 0.9 };
+      // 회사 지도 장소 (13-3) — 길잡이·멘토 답의 '직접 보기'용
+      case 'gate': case 'main-street': case 'garden': return { pos: new V3(L.gate[0] + 9, 9.5, L.gate[1] - 13), target: new V3(0, 3.5, L.gate[1] + 14), fov: 0.95 };
+      case 'fountain-square': return { pos: new V3(8, 7, -27), target: new V3(0, 2.5, -8), fov: 0.9 };
+      case 'hill': case 'sky-cruise': return { pos: new V3(L.cruise[0] - 14, 13, L.cruise[1] - 22), target: new V3(L.wheel[0] - 6, 9 + WB(), L.wheel[1] - 8), fov: 0.95 };
+      case 'mirror-lake': case 'lake': return { pos: new V3(L.lake[0] - 16, 9, L.lake[1] - 14), target: new V3(L.lake[0] + 8, 2, L.lake[1] + 2), fov: 0.95 };
+      case 'lighthouse': return { pos: new V3(L.lighthouse[0] - 22, 8, L.lighthouse[1] - 16), target: new V3(L.lighthouse[0], 7, L.lighthouse[1]), fov: 0.9 };
+      case 'grand-stage': case 'stage': { const f = rotY(0, 1, yawOf(L.plaza[0] - L.stage[0], L.plaza[1] - L.stage[1])); return { pos: new V3(L.stage[0] + f[0] * 17, 8, L.stage[1] + f[1] * 17), target: new V3(L.stage[0], 2.4, L.stage[1]), fov: 0.9 }; }
+      case 'driving-test': case 'drive': return { pos: new V3(L.drive[0] + 13, 9, L.drive[1] + 9), target: new V3(L.drive[0] - 1, 0.8, L.drive[1] - 1), fov: 0.9 };
+      case 'harbor': return { pos: new V3(L.harbor[0] + 14, 7, L.harbor[1] + 9), target: new V3(L.harbor[0] - 3, 0.5, L.harbor[1] - 4), fov: 0.9 };
       default: {
         const s = SEATS[t] || (t.indexOf('-') > 0 && SEATS[t.split('-')[0] + '-seat-circuit']);
-        const cons = s ? I[{ wheel: 'W', coaster: 'C', harmonia: 'H' }[s.machine]].console : null;
-        if (cons) return { pos: new V3(cons.x + cons.fx * 6, 3.4, cons.z + cons.fz * 6), target: new V3(cons.x, 1.4, cons.z), fov: 0.85 };
+        const cons = s ? (I[{ wheel: 'W', coaster: 'C', harmonia: 'H', safari: 'PL' }[s.machine]] || {}).console : null;
+        if (cons) { const cy = Math.max(0, groundY(cons.x, cons.z)); return { pos: new V3(cons.x + cons.fx * 6, 3.4 + cy, cons.z + cons.fz * 6), target: new V3(cons.x, 1.4 + cy, cons.z), fov: 0.85 }; }
         return null;
       }
     }
@@ -3067,9 +3634,10 @@ void main(void){
     ctl.pipe = pipe;
     // 세계
     buildSky(ctl); buildSea(ctl); buildGround(ctl); buildPlazaAndPaths(ctl);
-    buildWheel(ctl); buildCoaster(ctl); buildHarmonia(ctl); buildSign(ctl); buildSafari(ctl);
+    buildWheel(ctl); buildCoaster(ctl); buildCoasterExtras(ctl); buildHarmonia(ctl); buildSign(ctl); buildSafari(ctl);
     buildBigTree(ctl); buildCarousel(ctl); buildTent(ctl); buildLampsBenches(ctl); buildBalloons(ctl);
     buildBirds(ctl); buildIslets(ctl); buildPathLights(ctl);
+    buildPlaces(ctl);                                     // 회사 지도 장소 (13-3)
     ctl.portal = buildPortal(ctl, L.portal[0], L.portal[1], yawOf(L.portalFace[0], L.portalFace[1]), 1.05);
     Object.assign(ctl.portal.disc.metadata = ctl.portal.disc.metadata || {}, { hs: 'island-portal' });
     Object.assign(ctl.portal.ring.metadata = ctl.portal.ring.metadata || {}, { hs: 'island-portal' });
@@ -3077,7 +3645,7 @@ void main(void){
     buildFlora(ctl);
     // 오선지 빛줄기: 관람차 허브 → 하모니아, 롤러코스터 꼭대기 → 하모니아
     const hw = wheelLocal(0, -1.7);
-    ctl.staffW = buildStaff(ctl, 'staff-w', new V3(hw[0], WHEEL.hubY, hw[1]), ctl.H.top, 24, 0.55);
+    ctl.staffW = buildStaff(ctl, 'staff-w', new V3(hw[0], WHEEL.hubY + WB(), hw[1]), ctl.H.top, 24, 0.55);
     ctl.staffC = buildStaff(ctl, 'staff-c', ctl.C.topPoint, ctl.H.top, 13, 0.42);
     ctl.staffFlash = 0;
     const sdot = MB.CreateSphere('staff-dot', { diameter: 0.3, segments: 6 }, scene);
@@ -3113,7 +3681,7 @@ void main(void){
     const mkMat = glowMat(scene, 'marker', PAL.bulb, 1.0);
     const beamMat = glowMat(scene, 'marker-beam', PAL.bulb, 0.8); beamMat.alpha = 0.32; beamMat.alphaMode = B.Constants.ALPHA_ADD;
     for (const [mname, cons] of [['wheel', ctl.W.console], ['coaster', ctl.C.console], ['harmonia', ctl.H.console]]) {
-      const node = new B.TransformNode('marker-' + mname, scene); node.position.set(cons.x, 0, cons.z);
+      const node = new B.TransformNode('marker-' + mname, scene); node.position.set(cons.x, Math.max(0, groundY(cons.x, cons.z)), cons.z);
       const gem = MB.CreatePolyhedron('gem', { type: 1, size: 0.9 }, scene); gem.position.y = 6.5; gem.parent = node; gem.material = mkMat; gem.isPickable = false;
       const bm = MB.CreateCylinder('mbeam', { diameterTop: 0.15, diameterBottom: 0.9, height: 6, tessellation: 12 }, scene); bm.position.y = 3; bm.parent = node; bm.material = beamMat; bm.isPickable = false;
       const ring = MB.CreateTorus('mring', { diameter: 3.2, thickness: 0.14, tessellation: 40 }, scene); ring.position.y = 0.1; ring.parent = node; ring.material = mkMat; ring.isPickable = false;
@@ -3133,7 +3701,9 @@ void main(void){
     const wc = ctl.W.console, cc = ctl.C.console;
     ctl.points = {
       'island-spawn': L.spawn.slice(), 'wp-portal': [-2.5, -33], 'wp-plaza': [-7, -9], 'wp-sign': [5.2, -25.4], 'wp-tree': [-6, -23],
-      'wp-harmonia': [5.2, -5.2], 'wp-wheel': [wc.x + wc.fx * 4.4, wc.z + wc.fz * 4.4], 'wp-coaster': [cc.x + cc.fx * 4.4, cc.z + cc.fz * 4.4], 'wp-safari': [-20.5, -9]
+      'wp-harmonia': [5.2, -5.2], 'wp-wheel': [wc.x + wc.fx * 4.4, wc.z + wc.fz * 4.4], 'wp-coaster': [cc.x + cc.fx * 4.4, cc.z + cc.fz * 4.4], 'wp-safari': [-20.5, -9],
+      // 회사 지도 장소 앞 (13-3-3)
+      'wp-gate': [L.gate[0], L.gate[1] + 2.6], 'wp-lake': ctl.PL.lakeWp.slice(), 'wp-stage': ctl.PL.stageFront.slice(), 'wp-harbor': ctl.PL.harborWp.slice()
     };
     for (const id in SEATS) ctl.points[id] = [SEATS[id].ax, SEATS[id].az];
     const ride = wheelLocal(0, -6.9);
@@ -3150,22 +3720,27 @@ void main(void){
     trimGlowOccluders(ctl);
     CAM_BLOCK.length = 0;
     CAM_BLOCK.push([L.harm[0], L.harm[1], 6.6, -1, 15.5], [L.tent[0], L.tent[1], 5.6, -1, 9.5], [L.carousel[0], L.carousel[1], 5.8, -1, 7.2],
+      [L.lighthouse[0], L.lighthouse[1], 2.2, -1, 15], [L.shop[0], L.shop[1], 3.6, -1, 5.5], [L.phantom[0], L.phantom[1], 4.6, -1, 11],
+      [L.cruise[0], L.cruise[1], 1.8, -1, 9], [L.swing[0], L.swing[1], 3.8, 1.5, 7.5],
       [L.tree[0], L.tree[1], 3.8, 4.6, 11.5], [L.coaster[0], L.coaster[1], 0.1, 0, 0]);
-    for (const sz of [-1, 1]) for (const sx of [-1, 1]) { const p = wheelLocal(sx * 8.6, sz * 3.7); CAM_BLOCK.push([p[0], p[1], 1.6, -1, 8]); }
+    for (const sz of [-1, 1]) for (const sx of [-1, 1]) { const p = wheelLocal(sx * 8.6, sz * 3.7); CAM_BLOCK.push([p[0], p[1], 1.6, -1, 8 + WB()]); }
     // 핫스폿
     const vis = () => effStage('wheel', machines().wheel.stage);
     ctl.hot = [
       { id: 'island-portal', x: ctl.points['island-portal'][0], z: ctl.points['island-portal'][1], r: 3.0, y: 4.4, label: () => '마이룸으로', enabled: () => true },
       { id: 'sign', x: ctl.points.sign[0], z: ctl.points.sign[1], r: 4.2, y: 3.0, label: () => '오늘의 고장 보기', enabled: () => true },
       { id: 'wheel-ride', x: ride[0], z: ride[1], r: 2.9, y: 2.6, label: () => (vis() >= 3 ? '관람차 타기' : '2단계가 끝나면 탈 수 있어요'), enabled: () => vis() >= 3 },
-      { id: 'safari-gate', x: ctl.points['safari-gate'][0], z: ctl.points['safari-gate'][1], r: 3.4, y: 3.2, label: () => (vis() >= 4 ? '사파리 들어가기' : '관람차 3단계가 끝나면 열려요'), enabled: () => vis() >= 4 }
+      { id: 'safari-gate', x: ctl.points['safari-gate'][0], z: ctl.points['safari-gate'][1], r: 3.4, y: 3.2, label: () => (vis() >= 4 || safariOpen() ? '사파리 들어가기' : '관람차 3단계가 끝나면 열려요'), enabled: () => vis() >= 4 || safariOpen() }
     ];
+    // 사파리 점검대(운전면허 시험장)는 machines.safari가 있고 stage 1 이상일 때만 (13-3-3)
+    const safariOpen = () => machines().safari.stage >= 1;
     for (const id in SEATS) {
       const s = SEATS[id];
+      const locked = () => s.machine === 'safari' && !safariOpen();
       ctl.hot.push({
         id, x: s.ax, z: s.az, r: 1.35, y: 2.2,
-        label: () => { if (s.occ && s.occ !== 'me') { const b = G.bots.get(s.occ); return `${josa(b ? b.name : '친구', '이', '가')} 앉아 있어요`; } return s.role === 'circuit' ? '회로석 앉기' : '코드석 앉기'; },
-        enabled: () => !s.occ
+        label: () => { if (locked()) return '관람차 3단계가 끝나면 열려요'; if (s.occ && s.occ !== 'me') { const b = G.bots.get(s.occ); return `${josa(b ? b.name : '친구', '이', '가')} 앉아 있어요`; } return s.role === 'circuit' ? '회로석 앉기' : '코드석 앉기'; },
+        enabled: () => !s.occ && !locked()
       });
     }
     // 플레이어
@@ -3332,6 +3907,7 @@ void main(void){
       b.wings[0].pv.rotation.z = fl; b.wings[1].pv.rotation.z = -fl;
     }
     for (const h of ctl.holos) h.mesh.position.y = h.y + Math.sin(t * 1.6 + h.ph) * 0.06;
+    updatePlaces(ctl, dt, t);
     // 사파리: 물방울 줄기 · 동물 · 문
     if (SF.water > 0.001) {
       const per = SF.dropN / SF.streams.length;
@@ -3384,7 +3960,12 @@ void main(void){
     updateHotspots(ctl);
   }
 
-  const PERF = { acc: 0, n: 0, level: 0 };
+  const PERF = { acc: 0, n: 0, level: 0, eAcc: 0, eN: 0, early: false };
+  function perfLevel1() {
+    PERF.level = 1;
+    I.pipe.samples = 1; I.pipe.fxaaEnabled = true;
+    if (engine.getHardwareScalingLevel() < 1) engine.setHardwareScalingLevel(1);
+  }
   function frame() {
     const dt = Math.min(engine.getDeltaTime() || 16.7, 50);
     const nowMs = performance.now();
@@ -3393,6 +3974,15 @@ void main(void){
     const c = ctlActive();
     if (c === I) updateIsland(dt, nowMs); else if (c === R) updateRoom(dt, nowMs);
     if (c) { c.scene.render(); ovUpdate(c, nowMs); }
+    // 섬이 처음 그려지고 3초 안에 재서 30fps 아래면 바로 한 단계 낮춘다 (13-3-4)
+    if (!PERF.early && c === I && (DL.World.quality || 'auto') === 'auto') {
+      PERF.eAcc += dt; PERF.eN++;
+      if (PERF.eAcc > 3000) {
+        PERF.early = true;
+        PERF.firstFps = Math.round(1000 / (PERF.eAcc / PERF.eN));
+        if (PERF.eAcc / PERF.eN > 33.4 && PERF.level === 0) perfLevel1();
+      }
+    }
     // 노트북에서 60fps가 안 나오면 두 번까지 품질을 낮춘다 (5초씩 재고)
     if (PERF.level < 2 && c === I && G.active !== 'title' && (DL.World.quality || 'auto') === 'auto') {
       PERF.acc += dt; PERF.n++;
@@ -3400,11 +3990,8 @@ void main(void){
         const avg = PERF.acc / PERF.n;
         PERF.acc = 0; PERF.n = 0;
         if (avg <= 22) PERF.level = 2;                                   // 충분히 빠르다
-        else if (PERF.level === 0) {
-          PERF.level = 1;
-          I.pipe.samples = 1; I.pipe.fxaaEnabled = true;
-          if (engine.getHardwareScalingLevel() < 1) engine.setHardwareScalingLevel(1);
-        } else {
+        else if (PERF.level === 0) perfLevel1();
+        else {
           PERF.level = 2;
           I.pipe.bloomEnabled = false; I.glow.blurKernelSize = 24;
           I.sg.getShadowMap().refreshRate = 2;
@@ -3460,10 +4047,10 @@ void main(void){
       W.gond.forEach((g, i) => { const hidden = G.riding && I.ride && I.ride.gi === i; g.solar.setEnabled(st >= 4 && !hidden); g.solar.scaling.setAll(st >= 4 ? 1 : 0.001); });
       const SF = I.SF;
       safariGrow(SF, st >= 4 ? 1 : 0);
-      SF.open = st >= 4 ? 1 : 0;
+      SF.open = (st >= 4 || m.safari.stage >= 1) ? 1 : 0;              // 사파리 1단계에도 문이 열린다 (13-3-3)
       SF.water = st >= 4 ? 1 : 0; SF.drop.setEnabled(st >= 4);
       SF.brookMat.setFloat('sparkle', st >= 4 ? 0.9 : 0);
-      SF.animals.forEach(a => { a.node.setEnabled(st >= 4); a.node.scaling.setAll(1); });
+      SF.animals.forEach(a => { a.node.setEnabled(st >= 4 || m.safari.stage >= 2); a.node.scaling.setAll(1); });
     }
     // 롤러코스터
     if (!LOCK.coaster) {
@@ -3489,6 +4076,18 @@ void main(void){
       if (st < 3) { C.run = false; C.s = C.stationIdx * C.step; }
       C.long.setEnabled(st >= 4); C.longMat.alpha = st >= 4 ? 1 : 0;
       I.pathLight.mesh.setEnabled(st >= 4); I.pathLight.mat.alpha = st >= 4 ? 1 : 0;
+    }
+    // 옆으로 잇기 외관 (13-3-3): 롤러코스터 LED·두 번째 열차, 하모니 파운틴 물줄기·천막 전구, 도로 카
+    {
+      const Co = I.C, PL = I.PL;
+      const cst = effStage('coaster', m.coaster.stage), hst = effStage('harmonia', m.harmonia.stage), sst = m.safari.stage;
+      if (Co.led && !LOCK.coaster) { Co.led.on = cst >= 2; Co.led.mesh.setEnabled(cst >= 2); }
+      if (Co.cars2 && !LOCK.coaster) Co.cars2.forEach(n => n.setEnabled(cst >= 3));
+      if (PL) {
+        PL.jets.on = hst >= 2; PL.jets.mesh.setEnabled(hst >= 2);
+        PL.tentBulbs.setEnabled(hst >= 3);
+        PL.car.run = sst >= 1;
+      }
     }
     // 하모니아 밝기
     harmoniaSetLevel(I, harmoniaLevelNow());
@@ -3716,7 +4315,11 @@ void main(void){
       canvas.addEventListener('contextmenu', e => e.preventDefault());
       if (typeof DL.on === 'function') {
         DL.on('state', () => { G.needSync = true; });
-        DL.on('chat:post', p => { if (p && I && (p.kind === 'system' || p.from === 'sign')) signPush(I.S, p.text, true); });
+        DL.on('chat:post', p => {
+          if (!p || !I) return;
+          if (p.from === 'sign' && p.kind === 'news') { signPush(I.S, p.text, false, '#FFFFFF'); return; }   // 밤사이 소식: 흰 도트로 한 번 (13-3-5)
+          if (p.kind === 'system' || p.from === 'sign') signPush(I.S, p.text, true);
+        });
         // 시연 도구 '처음부터': 연출용 덮어쓰기를 지우고 상태 그대로 다시 그린다
         DL.on('demo', p => { if (p && p.kind === 'reset') { OVR.stage = {}; OVR.bulbs.clear(); OVR.signals.clear(); I.S.first = false; I.S.queue = []; G.needSync = true; } });
       }
