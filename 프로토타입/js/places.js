@@ -26,7 +26,7 @@
     { id: 'sky-cruise', name: '스카이 크루즈', area: '중앙 광장 → 관람차 언덕', pos: [15, 11], note: '중앙 광장 정류장에서 언덕 꼭대기까지 케이블로 오가는 곤돌라.' },
     { id: 'light-revolution', name: '라이트 레볼루션', area: '관람차 언덕 아래', pos: [14, 19], note: '파란 줄무늬 지붕 아래 그네 의자가 도는 회전그네.' },
     { id: 'coaster', name: '롤러코스터', area: '중앙 광장 북서쪽', pos: [-27, 22], machine: 'coaster', note: '레일이 물길 위를 지난다. 2단계부터 레일을 따라 LED, 3단계부터 열차 두 편성. 점검대가 있다.' },
-    { id: 'maintenance', name: '관리동·정비동', area: '롤러코스터 옆', pos: [-46, 16], note: '롤러코스터 차량을 손보는 정비동.' },
+    { id: 'maintenance', name: '관리동 · 정비동', area: '롤러코스터 옆', pos: [-46, 16], note: '롤러코스터 차량을 손보는 정비동.' },
     { id: 'safari', name: '사파리', area: '섬 서쪽', pos: [-35, -9], machine: 'safari', note: '사파리 1단계에 문이 열리고 2단계에 동물이 돌아온다. 점검대는 운전면허 시험장에 있다.' },
     { id: 'driving-test', name: '운전면허 시험장', area: '사파리 남쪽', pos: [-36, -29], note: '흙길 코스·동물 횡단 STOP·결승 깃발. 사파리 점검대(회로석·코드석)가 있다.' },
     { id: 'carousel', name: '회전목마', area: '중앙 광장 북쪽', pos: [5, 38], note: '노을빛 지붕 아래 목마들이 오르내린다. 장식으로만 돈다.' },
