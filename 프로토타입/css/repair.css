@@ -292,52 +292,120 @@
 .rp-file { font-family: var(--font-code, monospace); font-weight: 500; font-size: 12px; color: var(--ink, #1C2440); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rp-file::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--dorobus, #5B8DEF); vertical-align: 1px; }
 .rp-upload { font-size: 12px; color: var(--ink-3, #8A93AB); white-space: nowrap; }
-.rp-lines {
-  list-style: none;
-  margin: 0;
-  padding: 8px 0 10px;
-  counter-reset: ln;
-  font-family: var(--font-code, monospace);
-  font-weight: 500;
-  font-size: 14px;
-  line-height: 27px;
-  color: var(--ink, #1C2440);
-  background: linear-gradient(90deg, #F6F8FC 0 38px, transparent 38px);
+.rp-tabbar { flex: none; }
+/* 블록 (13-2-1) — 엔트리처럼 둥근 블록이 위아래로 맞물린다. 모양은 세 가지 색만: 정하기 파랑 · 만약 주황 · 하기 초록.
+   블록 아래 작은 혹(::after)이 다음 블록 위에 얹혀서 '끼워진' 느낌을 만든다. 모노스페이스·줄 번호 없음. */
+.rp-blocks {
+  --block-set: var(--dorobus, #5B8DEF);
+  --block-set-d: var(--dorobus-deep, #3F6FD8);
+  --block-if: #F0A04B;
+  --block-if-d: #D4802B;
+  --block-do: var(--leaf, #4FB46B);
+  --block-do-d: #36924F;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 14px 14px 18px;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(63, 111, 216, .14) 1px, transparent 1.4px) 0 0 / 14px 14px,
+    var(--paper, #fff);
+  font-family: var(--font-ui, "IBM Plex Sans KR", sans-serif);
 }
-.rp-tabbar { flex: none; }
-.rp-lines li { counter-increment: ln; position: relative; padding-left: 50px; white-space: pre; min-height: 27px; overflow: hidden; text-overflow: ellipsis; }
-.rp-lines li::before {
-  content: counter(ln);
-  position: absolute; left: 0; width: 28px;
-  text-align: right;
-  font-size: 12px;
-  color: var(--off, #A7B0C2);
+.rp-hat {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 34px; padding: 0 14px 0 11px;
+  border-radius: 17px 17px 8px 8px;
+  background: var(--ink, #1C2440);
+  color: #fff;
+  font-size: 14px; font-weight: 500;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .28);
 }
-.c-cm { color: var(--ink-3, #8A93AB); }
-.c-kw { color: var(--dorobus-deep, #3F6FD8); }
-.c-fn { color: #B4561C; }
-.c-const { color: #0D7A70; }
-.c-num { color: var(--ink, #1C2440); }
-.rp-chip {
-  display: inline-flex; align-items: center; gap: 4px;
-  height: 23px; padding: 0 6px 0 7px; margin: 0 1px;
-  vertical-align: 1px;
-  font: inherit; font-size: 14px; line-height: 1;
-  border-radius: 6px;
-  border: 1.5px dashed var(--dorobus, #5B8DEF);
-  background: #EEF4FF;
+.rp-hat i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--bulb, #FFC24B); color: var(--ink, #1C2440); }
+.rp-hat::after, .rp-blk::after {
+  content: '';
+  position: absolute;
+  left: 14px; bottom: -5px;
+  width: 18px; height: 6px;
+  border-radius: 0 0 6px 6px;
+  background: inherit;
+  box-shadow: inset 0 -2px 0 var(--bd, rgba(0, 0, 0, .28));
 }
-.rp-chip::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--dorobus-deep, #3F6FD8); }
-.rp-code.is-mine .rp-chip:hover { background: #E1EBFF; border-style: solid; }
-.rp-code.is-theirs .rp-chip { border-color: #B9C3D6; background: transparent; }
-.rp-code.is-theirs .rp-chip::after { display: none; }
+.rp-blk {
+  --bc: var(--block-set); --bd: var(--block-set-d);
+  position: relative;
+  display: inline-flex; align-items: center; flex-wrap: wrap;
+  gap: 6px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 5px 12px 7px;
+  border-radius: 9px;
+  background: var(--bc);
+  color: #fff;
+  font-size: 15px; font-weight: 500; line-height: 1.2;
+  box-shadow: inset 0 -3px 0 var(--bd);
+}
+.rp-blk.is-if, .rp-blk.is-else { --bc: var(--block-if); --bd: var(--block-if-d); }
+.rp-blk.is-do { --bc: var(--block-do); --bd: var(--block-do-d); }
+.rp-bt { white-space: nowrap; }
+.rp-bt.is-arrow { font-size: 17px; opacity: .85; }
+.rp-val {
+  display: inline-flex; align-items: center;
+  height: 26px; padding: 0 9px;
+  border-radius: var(--r-pill, 999px);
+  background: rgba(255, 255, 255, .22);
+  color: #fff;
+  font-size: 14px; font-weight: 500;
+  white-space: nowrap;
+}
+/* C자: 머리(if/else) · 팔 · 발이 같은 주황으로 이어진다 */
+.rp-cblk { position: relative; display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
+.rp-cblk > .rp-blk.is-if { border-radius: 9px 9px 9px 0; min-width: 132px; }
+.rp-cblk > .rp-blk.is-else { border-radius: 0 9px 9px 0; min-width: 96px; box-shadow: inset 0 -3px 0 var(--bd), inset 0 3px 0 rgba(0, 0, 0, .06); }
+.rp-cblk > .rp-blk.is-else::after { display: none; }
+.rp-arm {
+  position: relative;
+  display: flex; flex-direction: column; align-items: flex-start;
+  min-height: 14px;
+  padding: 4px 0 6px 0;
+  margin-left: 0;
+  border-left: 16px solid var(--block-if);
+  max-width: 100%;
+}
+.rp-arm > .rp-blk { margin-left: 2px; }
+.rp-cfoot {
+  width: 74px; height: 16px;
+  border-radius: 0 0 9px 9px;
+  background: var(--block-if);
+  box-shadow: inset 0 -3px 0 var(--block-if-d);
+}
+.rp-cblk::after { content: ''; position: absolute; left: 14px; bottom: -5px; width: 18px; height: 6px; border-radius: 0 0 6px 6px; background: var(--block-if); box-shadow: inset 0 -2px 0 var(--block-if-d); }
+.rp-blocks > .rp-blk:last-child::after, .rp-arm > .rp-blk:last-child::after, .rp-cblk:last-child::after { display: none; }
+/* 칩 = 블록 안의 흰 고르기 칸 */
+.rp .rp-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 27px; padding: 0 7px 0 10px; margin: 0;
+  font: inherit; font-size: 14px; font-weight: 700; line-height: 1;
+  color: var(--bd, var(--dorobus-deep));
+  border: 0;
+  border-radius: var(--r-pill, 999px);
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .12), inset 0 -1.5px 0 rgba(28, 36, 64, .1);
+  white-space: nowrap;
+}
+.rp-chip-caret { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: .8; }
+.rp-code.is-mine .rp-chip:hover { box-shadow: 0 0 0 2.5px rgba(255, 255, 255, .55), 0 1px 0 rgba(0, 0, 0, .12); transform: translateY(-1px); }
+.rp-code.is-mine .rp-chip { transition: transform .12s, box-shadow .12s; }
+.rp-code.is-theirs .rp-chip { background: rgba(255, 255, 255, .78); }
+.rp-code.is-theirs .rp-chip-caret { display: none; }
 .rp-chip.is-changed { animation: rpChanged 1.4s ease-out; }
 .rp-chip.is-changed.by-mate { animation-name: rpChangedMate; }
-@keyframes rpChanged { 0% { background: #FFE6A6; box-shadow: 0 0 0 4px rgba(255, 194, 75, .5); } 100% { box-shadow: 0 0 0 0 rgba(255, 194, 75, 0); } }
-@keyframes rpChangedMate { 0% { background: color-mix(in srgb, var(--mate) 60%, #fff); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mate) 60%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes rpChanged { 0% { background: #FFE6A6; box-shadow: 0 0 0 5px rgba(255, 194, 75, .65); } 100% { box-shadow: 0 0 0 0 rgba(255, 194, 75, 0); } }
+@keyframes rpChangedMate { 0% { background: color-mix(in srgb, var(--mate) 60%, #fff); box-shadow: 0 0 0 5px color-mix(in srgb, var(--mate) 70%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
 /* 악보 카드 (하모니아) */
 .rp-score {
@@ -612,7 +680,7 @@
   height: 46px; padding: 0 22px;
   border: 0; border-radius: 12px;
   background: var(--dorobus, #5B8DEF);
-  color: #fff !important;
+  color: #fff;
   font-size: 16px; font-weight: 700;
   box-shadow: 0 3px 0 var(--dorobus-deep, #3F6FD8);
   transition: background .15s, transform .1s, box-shadow .1s;
@@ -659,10 +727,6 @@
 /* ───────── 좁은 폭: 회로·코드 세로로 ───────── */
 @container rp (max-width: 780px) {
   .rp-stage { grid-template-columns: minmax(0, 1fr) minmax(262px, .9fr); }
-  .rp-lines { font-size: 13px; line-height: 25px; background: linear-gradient(90deg, #F6F8FC 0 32px, transparent 32px); }
-  .rp-lines li { padding-left: 40px; min-height: 25px; }
-  .rp-lines li::before { width: 24px; }
-  .rp-chip { font-size: 13px; height: 22px; padding: 0 4px 0 5px; }
   .rp-upload { display: none; }
   .rp-signal { gap: 10px; }
   .rp-signal-head { width: auto; }
@@ -700,7 +764,6 @@
   #repair-root { left: 0; padding: 8px 8px 80px; }
   .rp { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .rp-stage { margin: 8px 10px 0; }
-  .rp-lines { font-size: 13px; }
 }
 @media (max-height: 640px) and (min-width: 701px) {
   .rp { overflow-y: auto; grid-template-rows: auto minmax(360px, 1fr) auto auto auto; }
@@ -708,4 +771,92 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rp, .rp *, .rp *::before, .rp *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ───────── 센서 · 아날로그 핀 · 파랑 선 (13-2-2) ───────── */
+.rp-pin.is-sens .rp-pin-label { fill: #A9D6FF; }
+.rp-sens-tag { font-family: var(--font-display, "Do Hyeon", sans-serif); font-size: 15px; fill: var(--bulb-deep, #E39B12); }
+.rp-sens-silk { font-family: var(--font-ui, sans-serif); font-size: 8px; font-weight: 500; fill: rgba(255, 255, 255, .78); }
+.rp-sensor .rp-sens-rays { opacity: .55; }
+.rp.is-testing .rp-sensor-light .rp-sens-rays, .rp.is-solved .rp-sensor-light .rp-sens-rays { animation: rpRays 1.2s ease-in-out infinite alternate; }
+@keyframes rpRays { from { opacity: .25; } to { opacity: 1; } }
+.rp-circuit.is-mine .rp-sensor { cursor: pointer; }
+.rp-wire.is-selected .rp-wire-body { stroke-width: 6.5; filter: drop-shadow(0 0 4px rgba(73, 168, 255, .9)); }
+.rp-wire[data-k="wire-sig"].is-selected .rp-wire-body { filter: drop-shadow(0 0 4px rgba(244, 137, 59, .85)); }
+.rp-lcd.is-text { font-family: var(--font-ui, sans-serif); font-size: 12px; font-weight: 700; }
+
+/* ───────── 위 띠 알약: 환경 · 개념 · 복습 (13-2-3, 13-2-4) ───────── */
+.rp-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.rp-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 22px; padding: 0 9px;
+  border-radius: var(--r-pill, 999px);
+  font-size: 12px; font-weight: 500; line-height: 1;
+  white-space: nowrap;
+}
+.rp-tag i { display: inline-grid; place-items: center; line-height: 0; }
+.rp-tag.is-scene { background: var(--night, #141B33); color: #E9EEF8; }
+.rp-tag.is-scene i { color: var(--bulb, #FFC24B); }
+.rp-tag.is-concept { background: var(--mist, #F2F5FB); color: var(--ink-2, #4A5372); box-shadow: inset 0 0 0 1px var(--line, #DCE3F0); }
+.rp-tag.is-review { background: color-mix(in srgb, var(--leaf, #4FB46B) 16%, #fff); color: #2C7A44; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--leaf, #4FB46B) 45%, #fff); font-weight: 700; }
+
+/* ───────── 개념 카드 (13-2-4) — 판 위에 한 장. 그림 왼쪽, 글 오른쪽, 아래에 30초 줄 ───────── */
+.rp-card-wrap {
+  position: absolute; inset: 0;
+  z-index: 40;
+  display: grid; place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--mat, #E4EAF2) 72%, transparent);
+  backdrop-filter: blur(2px);
+  animation: rpCardIn .32s ease-out;
+}
+.rp-card-wrap.is-out { opacity: 0; transition: opacity .26s ease-in; }
+@keyframes rpCardIn { from { opacity: 0; } }
+.rp-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 4px 18px;
+  width: min(520px, 100%);
+  padding: 20px 22px 22px 14px;
+  border-radius: var(--r-panel, 18px);
+  background: var(--paper, #fff);
+  box-shadow: var(--shadow-float, 0 10px 30px rgba(20, 27, 51, .18));
+  overflow: hidden;
+  animation: rpCardUp .4s cubic-bezier(.2, .9, .3, 1.2);
+}
+@keyframes rpCardUp { from { transform: translateY(14px) scale(.97); } }
+.rp-card-pic {
+  display: grid; place-items: center;
+  align-self: start;
+  height: 132px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 62%, #FFF6DD 0 38%, var(--mist, #F2F5FB) 39%);
+}
+.rp-card-body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.rp-card-kicker { font-size: 12px; font-weight: 700; color: var(--dorobus-deep, #3F6FD8); }
+.rp-card-t { margin: 0; font-family: var(--font-display, "Do Hyeon", sans-serif); font-weight: 400; font-size: 28px; line-height: 1.15; color: var(--ink, #1C2440); }
+.rp-card-line { margin: 0; font-size: 16px; line-height: 1.55; color: var(--ink, #1C2440); }
+.rp-card-when { margin: 2px 0 0; display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--ink-2, #4A5372); }
+.rp-card-when b { font-family: var(--font-display, "Do Hyeon", sans-serif); font-weight: 400; font-size: 20px; color: var(--ink, #1C2440); }
+.rp-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-top: 8px; }
+.rp .rp-card-ok {
+  height: 40px; padding: 0 20px;
+  border: 0; border-radius: var(--r-chip, 10px);
+  background: var(--dorobus, #5B8DEF); color: #fff;
+  font-size: 16px; font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--dorobus-deep, #3F6FD8);
+}
+.rp-card-ok:hover { background: var(--dorobus-deep, #3F6FD8); }
+.rp-card-note { font-size: 12px; color: var(--ink-3, #8A93AB); }
+.rp-card-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--mist, #F2F5FB); }
+.rp-card-timer i { display: block; height: 100%; background: var(--bulb, #FFC24B); transform-origin: left; animation: rpCardTimer 30s linear forwards; }
+@keyframes rpCardTimer { to { transform: scaleX(0); } }
+@container rp (max-width: 620px) {
+  .rp-card { grid-template-columns: 1fr; padding: 16px; }
+  .rp-card-pic { height: 108px; }
+  .rp-card-pic svg { width: 92px; height: 100px; }
+  .rp-card-t { font-size: 20px; }
+  .rp-blk { font-size: 14px; min-height: 36px; }
+  .rp-chip { height: 25px; font-size: 13px; }
 }

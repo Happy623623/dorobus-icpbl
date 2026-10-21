@@ -24,6 +24,9 @@
     row: { a: 136, b: 154, c: 172, d: 190, e: 208, f: 240, g: 258, h: 276, i: 294, j: 312 },
     loose: { x: 221, y: 334 }
   };
+  G.apins = { A0: 146, A1: 168 };
+  G.aSlotX = 32;
+  G.sensX = (G.col(10) + G.col(11)) / 2;   // 센서 다리 두 개가 10·11열에 꽂힌다
   G.sigHole = { x: G.col(1), y: G.row.d };
   G.r1 = { x: G.col(1), y: G.row.b };
   G.r2 = { x: G.col(5), y: G.row.b };
@@ -70,10 +73,59 @@
   }
   function fmtV(m) {
     if (!m) return '';
+    if (m.text) return m.text;
     if (m.v == null) return '—';
     return (m.wave ? '≈' : '') + m.v.toFixed(1) + 'V';
   }
   function resLabel(v) { return v >= 1000 ? (v / 1000) + 'kΩ' : v + 'Ω'; }
+
+  /* ───────────────────────── 키트 (SPEC 13-1-1) ─────────────────────────
+     led·buzzer = 옛 키트(판정·짝 봇 대본 그대로). light·ir·sonar = 새 키트(짝 봇은 f.issues()의 side·target으로 일반 처리). */
+  var LEGACY_KITS = { led: 1, buzzer: 1 };
+  var OUT_KEYS = ['ledPin', 'buzzerPin', 'wirePin'];
+  var KEY_NAMES = {
+    wirePin: '주황 선', ledPin: '주황 선', buzzerPin: '주황 선', sensorPin: '파랑 선', gndWire: '검정 선', partFlip: '부품 방향', resistor: '저항',
+    modePin: '핀 모드 번호', mode: '핀 모드', cmd: '명령', writePin: '핀 번호', level: '켜기 끄기', freq: '음',
+    readPin: '읽는 핀', cmp: '비교', threshold: '기준 값', outPin: '내보내는 핀', onAct: '맞을 때 할 일', offAct: '아닐 때 할 일',
+    when: '감지 조건', dist: '거리', note: '음'
+  };
+  var SENSOR_NAMES = { light: '조도센서', ir: '적외선 센서', sonar: '초음파 센서' };
+  function eul(w) { return w + (tail(w).has ? '을' : '를'); }
+  function newKit() { return !!(S && S.fault.kit && !LEGACY_KITS[S.fault.kit]); }
+
+  // 칩에 보이는 글: faults.js의 f.chipText가 있으면 그것, 없으면 옛 키트용 근사
+  function chipText(key, v) {
+    var f = S && S.fault;
+    if (f && typeof f.chipText === 'function') {
+      try { var t = f.chipText(key, v); if (t != null && t !== '') return String(t); } catch (e) { /* 아래 근사로 */ }
+    }
+    if (v == null) return '—';
+    if (key === 'freq' || key === 'note') return NOTE_NAMES[v] ? NOTE_NAMES[v] + '(' + v + ')' : v + 'Hz';
+    if (key === 'outPin' || (key === 'readPin' && typeof v === 'number')) return 'D' + v;
+    if (key === 'cmp') return v === '<' ? '보다 작으면' : v === '>' ? '보다 크면' : String(v);
+    if (key === 'dist') return v + 'cm';
+    return String(v);
+  }
+
+  // 회로판에 그릴 부품: f.circuitParts()가 있으면 그것, 없으면 f.part로
+  function partsOf(f) {
+    var list = null;
+    if (typeof f.circuitParts === 'function') { try { list = f.circuitParts(); } catch (e) { list = null; } }
+    if (!Array.isArray(list) || !list.length) list = ['board', 'breadboard', 'resistor', f.part === 'buzzer' ? 'buzzer' : 'led'];
+    var sensor = null;
+    list.forEach(function (p) { if (String(p).indexOf('sensor:') === 0) sensor = String(p).slice(7); });
+    var out = list.indexOf('buzzer') >= 0 ? 'buzzer' : list.indexOf('led') >= 0 ? 'led' : (f.part === 'buzzer' ? 'buzzer' : 'led');
+    return { res: list.indexOf('resistor') >= 0, out: out, sensor: SENSOR_NAMES[sensor] ? sensor : null, list: list };
+  }
+  function outKeyOf(st) {
+    for (var i = 0; i < OUT_KEYS.length; i++) if (Object.prototype.hasOwnProperty.call(st, OUT_KEYS[i])) return OUT_KEYS[i];
+    return 'wirePin';
+  }
+  function scoreOf(f) {
+    if (f.score) return f.score;
+    var n = f.scene && f.scene.note;
+    return n ? { note: NOTE_NAMES[n] || '', hz: n } : null;
+  }
 
   // 받침 있는 말 뒤에 붙는 조사: 은/는, 이/가, 으로/로, 이야/야
   var DIGIT_BATCHIM = [1, 1, 0, 1, 0, 0, 1, 1, 1, 0];   // 영 일 이 삼 사 오 육 칠 팔 구
@@ -113,7 +165,8 @@
     opts = opts || {};
     if (S) close();
     var F = DL.FAULTS;
-    var fault = F && (F[opts.faultId] || (F.get && F.get(opts.faultId)));
+    var fault = F && ((F.get && F.get(opts.faultId)) || F[opts.faultId] ||
+      (typeof F.list === 'function' ? (F.list() || []).filter(function (x) { return x && x.id === opts.faultId; })[0] : null));
     if (!fault) { console.warn('[Repair] 모르는 고장:', opts.faultId); return false; }
     var root = document.getElementById('repair-root');
     if (!root) { console.warn('[Repair] #repair-root 없음'); return false; }
@@ -122,14 +175,24 @@
     var pIn = opts.partner || { id: 'minseo', name: '민서' };
     var friend = (DL.data && typeof DL.data.friendById === 'function' && pIn.id) ? DL.data.friendById(pIn.id) : null;
     var player = (DL.state && DL.state.player) || {};
+    var learned = Array.isArray(player.learned) ? player.learned : [];
+    var conceptId = fault.concept && fault.concept.id;
+    var parts = partsOf(fault);
+    var st0 = fault.fresh();
 
     S = {
       fault: fault,
+      parts: parts,
+      part: parts.out,
+      outKey: outKeyOf(st0),
+      wireSel: 'sig',
+      review: !!(conceptId && learned.indexOf(conceptId) >= 0),
+      showCard: !!(conceptId && fault.concept.card && learned.indexOf(conceptId) < 0),
       role: role,
       botRole: role === 'circuit' ? 'code' : 'circuit',
       partner: { id: pIn.id || 'partner', name: pIn.name || '짝', color: pIn.color || (friend && friend.color) || FRIEND_COLORS[pIn.name] || '#F7A8B8' },
       me: { name: player.name || '지안', color: player.color || '#7CC79A' },
-      st: fault.fresh(),
+      st: st0,
       attempts: 0,
       rounds: [],
       ready: { me: false, them: false },
@@ -177,7 +240,9 @@
       if (!S) return;
       S.el.panel.classList.add('is-in');
       cursorHome(true);
+      if (S.el.card) { var ok = $('.rp-card-ok', S.el.card); if (ok) ok.focus({ preventScroll: true }); }
     });
+    if (S.el.card) later(30000, function () { closeCard(); });   // 13-2-4: 30초 뒤 저절로 닫힌다
     botIntro();
     return true;
   }
@@ -202,7 +267,7 @@
   function build(root) {
     var f = S.fault, el = S.el;
     var panel = el.panel = h('section', {
-      class: 'rp', 'data-role': S.role, 'data-fault': f.id, 'data-part': f.part,
+      class: 'rp', 'data-role': S.role, 'data-fault': f.id, 'data-part': S.part,
       role: 'dialog', 'aria-label': '함께 고치기 · ' + f.title,
       style: { '--me': S.me.color, '--mate': S.partner.color, '--light': f.light || '#FFC24B', '--light-deep': f.lightDeep || f.light || '#E39B12' }
     });
@@ -216,10 +281,16 @@
       h('span', { class: 'rp-person-name', text: S.partner.name }),
       h('span', { class: 'rp-person-role', text: ROLE_NAMES[S.botRole] }),
       h('span', { class: 'rp-typing', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
+    // 환경 띠(13-2-3) · 개념 · 복습(13-2-4)
+    var tags = h('span', { class: 'rp-tags' });
+    if (f.scene && f.scene.label) tags.appendChild(h('span', { class: 'rp-tag is-scene' }, h('i', { 'aria-hidden': 'true', html: sceneIcon(f.scene) }), h('span', { text: f.scene.label })));
+    if (f.concept && f.concept.name) tags.appendChild(h('span', { class: 'rp-tag is-concept', text: f.concept.name + (f.level ? ' · 레벨 ' + f.level : '') }));
+    if (S.review) tags.appendChild(h('span', { class: 'rp-tag is-review', text: '복습' }));
     var top = h('header', { class: 'rp-top' },
       h('div', { class: 'rp-mach', 'aria-hidden': 'true', html: machineIcon(f.machine) }),
       h('div', { class: 'rp-titles' },
         h('h2', { class: 'rp-title' }, h('span', { text: f.title }), stars),
+        tags.childNodes.length ? tags : null,
         h('p', { class: 'rp-cause', text: f.cause })),
       h('div', { class: 'rp-round', 'aria-live': 'polite' }, h('span', { text: '가상 시험' }), el.round, h('span', { text: '회차' })),
       h('div', { class: 'rp-people' },
@@ -256,6 +327,7 @@
     el.passbar = h('div', { class: 'rp-passbar', role: 'status' },
       h('b', { text: '가상 시험 통과' }), h('span', { text: '진짜 섬에 적용해요' }));
     stage.appendChild(el.passbar);
+    if (S.showCard) { el.card = buildCard(); stage.appendChild(el.card); }
     stage.addEventListener('click', onStageClick);
     stage.addEventListener('keydown', onStageKey);
     stage.addEventListener('pointerover', onStageHover);
@@ -308,6 +380,34 @@
     root.appendChild(panel);
   }
 
+  /* ───────────────────────── 개념 카드 (13-2-4: 처음 배우는 아이용) ───────────────────────── */
+  function buildCard() {
+    var f = S.fault, c = f.concept.card || {};
+    var lv = f.level | 0;
+    var kicker = (f.concept.name || '') + (f.concept.dimc ? ' · ' + f.concept.dimc : '');
+    var card = h('div', { class: 'rp-card', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'rp-card-t' },
+      h('div', { class: 'rp-card-pic', 'aria-hidden': 'true', html: picSvg(c.pic || S.parts.sensor || S.part) }),
+      h('div', { class: 'rp-card-body' },
+        kicker ? h('span', { class: 'rp-card-kicker', text: kicker }) : null,
+        h('h3', { class: 'rp-card-t', id: 'rp-card-t', text: c.title || f.concept.name || '' }),
+        c.line ? h('p', { class: 'rp-card-line', text: c.line }) : null,
+        lv ? h('p', { class: 'rp-card-when' }, h('span', { text: '수업에서 배우는 날' }), h('b', { text: '레벨 ' + lv })) : null,
+        h('div', { class: 'rp-card-foot' },
+          h('button', { class: 'rp-card-ok', type: 'button', onclick: function () { closeCard(); } }, '알겠어요'),
+          h('span', { class: 'rp-card-note', text: '틀려도 괜찮아요. 시험하면서 알게 돼요' }))),
+      h('span', { class: 'rp-card-timer', 'aria-hidden': 'true' }, h('i')));
+    return h('div', { class: 'rp-card-wrap' }, card);
+  }
+  function closeCard() {
+    if (!S || !S.el.card) return;
+    var node = S.el.card;
+    S.el.card = null;
+    node.classList.add('is-out');
+    setTimeout(function () { node.remove(); }, rm() ? 0 : 280);
+    S.lastKid = clock();
+    emit('repair:card-seen', { conceptId: S.fault.concept && S.fault.concept.id });
+  }
+
   function lockBadge(owner) {
     var mine = owner === S.role;
     return h('div', { class: 'rp-pane-tag' + (mine ? ' is-mine' : ' is-theirs') },
@@ -338,15 +438,19 @@
 
     // 부품 층 (선 → 저항 → 부품 순서로 겹친다)
     el.gWires = sv('g', { class: 'rp-wires' }, svg);
-    el.halo = sv('circle', { class: 'rp-halo', cx: f.part === 'led' ? 379 : 390, cy: f.part === 'led' ? 74 : 80, r: 74, fill: 'url(#rpHalo)' }, svg);
-    drawResistor(svg);
-    if (f.part === 'led') drawLed(svg); else drawBuzzer(svg);
+    el.halo = sv('circle', { class: 'rp-halo', cx: S.part === 'led' ? 379 : 390, cy: S.part === 'led' ? 74 : 80, r: 74, fill: 'url(#rpHalo)' }, svg);
+    if (S.parts.res) drawResistor(svg);
+    if (S.part === 'led') drawLed(svg); else drawBuzzer(svg);
+    if (S.parts.sensor) drawSensor(svg);
     drawWires();
 
     // 측정 지점 (측정기를 들었을 때만 보인다)
     var probes = sv('g', { class: 'rp-probes' }, svg);
-    var p2x = f.part === 'led' ? G.col(6) : G.col(7);
-    [['leg:r1', G.r1.x + 10, G.r1.y], ['leg:r2', G.r2.x - 10, G.r2.y], ['leg:p1', G.col(5), 124], ['leg:p2', p2x, 124]].forEach(function (p) {
+    var p2x = S.part === 'led' ? G.col(6) : G.col(7);
+    var pts = [['leg:p1', G.col(5), 124], ['leg:p2', p2x, 124]];
+    if (S.parts.res) pts = [['leg:r1', G.r1.x + 10, G.r1.y], ['leg:r2', G.r2.x - 10, G.r2.y]].concat(pts);
+    if (S.parts.sensor) pts = pts.concat([['leg:s1', G.col(10), 124], ['leg:s2', G.col(11), 124]]);
+    pts.forEach(function (p) {
       var g = sv('g', { class: 'rp-probe', 'data-probe': p[0], 'data-k': p[0], tabindex: '-1', role: 'button', 'aria-label': f.measure(S.st, p[0]).label + ' 재기' }, probes);
       sv('circle', { cx: p[1], cy: p[2], r: 9, class: 'rp-probe-hit' }, g);
       sv('circle', { cx: p[1], cy: p[2], r: 4.5, class: 'rp-probe-dot' }, g);
@@ -400,6 +504,16 @@
     sv('text', { x: 188, y: 47, class: 'rp-silk-s', 'text-anchor': 'middle', text: '디지털' }, g);
     sv('text', { x: 188, y: 237, class: 'rp-silk-s', 'text-anchor': 'middle', text: '전원' }, g);
     var pinsG = S.el.pinsG = sv('g', { class: 'rp-pins' }, g);
+    // 아날로그 핀 A0·A1 (보드 왼쪽, 13-2-2) — 조도센서 선이 꽂히는 곳
+    sv('rect', { x: 20, y: 134, width: 24, height: 46, rx: 3, fill: '#191D27' }, g);
+    Object.keys(G.apins).forEach(function (name) {
+      var y = G.apins[name];
+      var pg = sv('g', { class: 'rp-pin is-analog', 'data-k': 'pin:' + name, 'data-probe': 'pin:' + name, tabindex: '0', role: 'button', 'aria-label': name + ' 핀' }, pinsG);
+      sv('rect', { x: 16, y: y - 11, width: 54, height: 22, rx: 6, class: 'rp-pin-hit' }, pg);
+      sv('rect', { x: G.aSlotX - 5, y: y - 5, width: 10, height: 10, rx: 1.5, class: 'rp-pin-slot' }, pg);
+      sv('text', { x: 49, y: y + 4, class: 'rp-pin-label', text: name }, pg);
+      sv('circle', { cx: G.aSlotX, cy: y, r: 1, class: 'rp-anchor', 'data-a': 'pin:' + name }, pg);
+    });
     Object.keys(G.pins).forEach(function (name) {
       var y = G.pins[name];
       var pg = sv('g', { class: 'rp-pin', 'data-k': 'pin:' + name, 'data-probe': 'pin:' + name, tabindex: '0', role: 'button', 'aria-label': name + ' 핀' }, pinsG);
@@ -486,7 +600,78 @@
     sv('circle', { cx: 390, cy: 84, r: 1, class: 'rp-anchor', 'data-a': 'part' }, g);
   }
 
+  /* 센서 (13-2-2) — 다리 끝이 (±11, 0). 판에선 10·11열 a줄에, 카드에선 그림으로 같은 모양을 쓴다 */
+  function sensorMarkup(kind) {
+    if (kind === 'light') return '' +
+      '<path class="rp-leg" d="M-5 -49 L-11 -24 V0"/><path class="rp-leg" d="M5 -49 L11 -24 V0"/>' +
+      '<g class="rp-sens-rays" stroke="#F2C230" stroke-width="2.2" stroke-linecap="round">' +
+      '<path d="M0 -86 V-93"/><path d="M-18 -79 L-23 -84"/><path d="M18 -79 L23 -84"/><path d="M-24 -62 H-31"/><path d="M24 -62 H31"/></g>' +
+      '<circle cx="0" cy="-62" r="15.5" fill="#F4E6BF" stroke="#C9A86A" stroke-width="1.4"/>' +
+      '<path d="M-9 -69 H8 V-64.5 H-8 V-60 H8 V-55.5 H-6" fill="none" stroke="#B5482B" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<ellipse cx="-6.5" cy="-71" rx="4.2" ry="2.4" fill="#fff" opacity=".6"/>' +
+      '<text x="20" y="-40" class="rp-sens-tag">빛</text>';
+    if (kind === 'ir') return '' +
+      '<path class="rp-leg" d="M-11 -40 V0"/><path class="rp-leg" d="M11 -40 V0"/>' +
+      '<rect x="-31" y="-80" width="62" height="42" rx="5" fill="#26324E"/>' +
+      '<rect x="-31" y="-80" width="62" height="5" rx="2.5" fill="#fff" opacity=".1"/>' +
+      '<rect x="-24" y="-101" width="19" height="25" rx="3.5" fill="#1A1C24"/>' +
+      '<rect x="5" y="-101" width="19" height="25" rx="3.5" fill="#0B0C10"/>' +
+      '<rect x="-21" y="-98" width="5" height="10" rx="2.2" fill="#fff" opacity=".24"/>' +
+      '<rect x="8" y="-98" width="5" height="10" rx="2.2" fill="#fff" opacity=".2"/>' +
+      '<circle cx="22" cy="-47" r="2.6" fill="#7CE38E"/>' +
+      '<text x="-24" y="-46" class="rp-sens-silk">적외선</text>';
+    if (kind === 'sonar') return '' +
+      '<path class="rp-leg" d="M-11 -40 V0"/><path class="rp-leg" d="M11 -40 V0"/>' +
+      '<rect x="-45" y="-84" width="90" height="46" rx="5" fill="#2F66C8"/>' +
+      [-22, 22].map(function (x) {
+        return '<circle cx="' + x + '" cy="-61" r="17.5" fill="#D5DAE2" stroke="#9AA3B2" stroke-width="1.4"/>' +
+          '<circle cx="' + x + '" cy="-61" r="11.5" fill="#2A2F3A"/>' +
+          '<circle cx="' + x + '" cy="-61" r="7" fill="none" stroke="#454C5B" stroke-width="1.2"/>' +
+          '<ellipse cx="' + (x - 7) + '" cy="-69" rx="4" ry="2.4" fill="#fff" opacity=".7"/>';
+      }).join('') +
+      '<text x="0" y="-41.5" text-anchor="middle" class="rp-sens-silk">초음파</text>';
+    return '';
+  }
+  function picSvg(kind) {
+    var body = sensorMarkup(kind);
+    if (kind === 'led') body = '<path class="rp-leg" d="M-6 -40 V-28 L-12 -20 V0"/><path class="rp-leg" d="M6 -40 V0"/>' +
+      '<path d="M-15 -40 V-76 A15 15 0 0 1 15 -76 V-40 Z" fill="#FFC24B"/><path d="M-18 -44 H18 V-37 H-18 Z" fill="#E39B12"/>' +
+      '<ellipse cx="-7" cy="-74" rx="3.2" ry="8" fill="#fff" opacity=".7"/>';
+    if (kind === 'buzzer') body = '<path class="rp-leg" d="M-8 -40 V0"/><path class="rp-leg" d="M8 -40 V0"/>' +
+      '<rect x="-25" y="-78" width="50" height="38" rx="4" fill="#22262F"/><ellipse cx="0" cy="-78" rx="25" ry="7.5" fill="#3B4150"/>' +
+      '<ellipse cx="0" cy="-78" rx="4" ry="1.6" fill="#0C0E13"/><path d="M33 -92 q9 16 0 32 M42 -98 q12 22 0 44" fill="none" stroke="#5FD0FF" stroke-width="2.4" stroke-linecap="round"/>';
+    return '<svg viewBox="-56 -112 112 122" width="112" height="122"><ellipse cx="0" cy="2" rx="40" ry="6" fill="#1C2440" opacity=".08"/>' + body + '</svg>';
+  }
+  function sceneIcon(sc) {
+    if (sc.light != null) return sc.light < 400
+      ? '<svg viewBox="0 0 14 14" width="13" height="13"><path d="M9.6 1.6A5.6 5.6 0 1 0 12.4 9 4.6 4.6 0 0 1 9.6 1.6z" fill="currentColor"/></svg>'
+      : '<svg viewBox="0 0 14 14" width="13" height="13"><circle cx="7" cy="7" r="3.2" fill="currentColor"/><path d="M7 .8v2M7 11.2v2M.8 7h2M11.2 7h2M2.6 2.6l1.4 1.4M10 10l1.4 1.4M2.6 11.4 4 10M10 4l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+    if (sc.dist != null) return '<svg viewBox="0 0 14 14" width="13" height="13"><path d="M1 9.5h12M1 7v5M13 7v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M4 4.5h6M8 2.5l2 2-2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+    return '<svg viewBox="0 0 14 14" width="13" height="13"><circle cx="7" cy="7" r="3.4" fill="currentColor"/></svg>';
+  }
+  function drawSensor(svg) {
+    var kind = S.parts.sensor;
+    var g = S.el.sensor = sv('g', { class: 'rp-sensor rp-sensor-' + kind, 'data-k': 'sensor', tabindex: '0', role: 'button', 'aria-label': SENSOR_NAMES[kind] }, svg);
+    var inner = sv('g', { transform: 'translate(' + G.sensX + ' ' + G.row.a + ')' }, g);
+    inner.innerHTML = sensorMarkup(kind);
+    sv('rect', { x: G.sensX - 48, y: G.row.a - 106, width: 96, height: 100, class: 'rp-hit' }, g);
+    sv('circle', { cx: G.sensX, cy: G.row.a - 60, r: 1, class: 'rp-anchor', 'data-a': 'sensor' }, g);
+  }
+
+  function pinPos(name) {
+    if (G.apins[name] != null) return { x: G.aSlotX, y: G.apins[name] };
+    return { x: G.slotX, y: G.pins[name] != null ? G.pins[name] : G.pins.D2 };
+  }
+  function sigHole() { return S.parts.res ? G.sigHole : { x: G.col(5), y: G.row.d }; }
+  function sensHole() { return { x: G.col(10), y: G.row.d }; }
+
   function wirePath(x1, y1, x2, y2, kind) {
+    if (kind === 'sens') {
+      // A 핀(보드 왼쪽)에서 오면 보드 아래로 크게 돌아 브레드보드로
+      var c = x1 < 100 ? [x1 - 30, y1 + 168, x2 - 120, y2 + 150] : [x1 + 70, y1 + 120, x2 - 50, y2 + 120];
+      return { d: 'M' + x1 + ' ' + y1 + ' C' + c[0] + ' ' + c[1] + ' ' + c[2] + ' ' + c[3] + ' ' + x2 + ' ' + y2,
+        mid: { x: (x1 + 3 * c[0] + 3 * c[2] + x2) / 8, y: (y1 + 3 * c[1] + 3 * c[3] + y2) / 8 } };
+    }
     if (kind === 'sig') return 'M' + x1 + ' ' + y1 + ' C' + (x1 + 52) + ' ' + y1 + ' ' + (x2 - 46) + ' ' + y2 + ' ' + x2 + ' ' + y2;
     return 'M' + x1 + ' ' + y1 + ' C' + (x1 + 70) + ' ' + (y1 + 22) + ' ' + (x2 + 12) + ' ' + (y2 + 76) + ' ' + x2 + ' ' + y2;
   }
@@ -515,17 +700,26 @@
     S.el.wGnd.at = boardEnd('gnd');
     placeWire(S.el.wSig, 'sig', S.el.wSig.at);
     placeWire(S.el.wGnd, 'gnd', S.el.wGnd.at);
+    if (S.parts.sensor) {
+      S.el.wSens = mk('wire-sensor', '#49A8FF', '#1F5FB8', '파랑 센서 선');
+      S.el.wSens.at = boardEnd('sens');
+      placeWire(S.el.wSens, 'sens', S.el.wSens.at);
+    }
   }
+  function wireOf(kind) { return kind === 'sig' ? S.el.wSig : kind === 'sens' ? S.el.wSens : S.el.wGnd; }
 
   function boardEnd(kind) {
-    if (kind === 'sig') return { x: G.slotX, y: G.pins[S.st.wirePin] || G.pins.D2 };
+    if (kind === 'sig') return pinPos(S.st[S.outKey]);
+    if (kind === 'sens') return pinPos(S.st.sensorPin);
     return S.st.gndWire === 'GND' ? { x: G.slotX, y: G.pins.GND } : { x: G.loose.x, y: G.loose.y };
   }
-  function gndHole() { return { x: S.fault.part === 'led' ? G.col(6) : G.col(7), y: G.row.d }; }
+  function gndHole() { return { x: S.part === 'led' ? G.col(6) : G.col(7), y: G.row.d }; }
 
   function placeWire(w, kind, a) {
-    var b = kind === 'sig' ? G.sigHole : gndHole();
+    var b = kind === 'sig' ? sigHole() : kind === 'sens' ? sensHole() : gndHole();
     var d = wirePath(a.x, a.y, b.x, b.y, kind);
+    var mid = null;
+    if (typeof d === 'object') { mid = d.mid; d = d.d; }
     w.shade.setAttribute('d', d);
     w.body.setAttribute('d', d);
     w.shine.setAttribute('d', d);
@@ -539,14 +733,14 @@
     w.pinB.setAttribute('transform', plugged ? 'rotate(90 ' + (a.x - 2) + ' ' + a.y + ')' : 'rotate(62 ' + a.x + ' ' + a.y + ')');
     w.headB.setAttribute('x', b.x - 4.5);
     w.headB.setAttribute('y', b.y - 4.5);
-    w.anchor.setAttribute('cx', kind === 'gnd' && !plugged ? a.x : (a.x + b.x) / 2 + (kind === 'sig' ? 0 : 30));
-    w.anchor.setAttribute('cy', kind === 'gnd' && !plugged ? a.y : (a.y + b.y) / 2 + (kind === 'sig' ? 0 : 34));
+    w.anchor.setAttribute('cx', mid ? mid.x : kind === 'gnd' && !plugged ? a.x : (a.x + b.x) / 2 + (kind === 'sig' ? 0 : 30));
+    w.anchor.setAttribute('cy', mid ? mid.y : kind === 'gnd' && !plugged ? a.y : (a.y + b.y) / 2 + (kind === 'sig' ? 0 : 34));
     w.g.classList.toggle('is-loose', !plugged);
   }
 
   // 선 끝이 핀 사이를 옮겨 가는 움직임
   function moveWire(kind, to) {
-    var w = kind === 'sig' ? S.el.wSig : S.el.wGnd;
+    var w = wireOf(kind);
     var from = w.at || to;
     w.at = to;
     if (rm()) { placeWire(w, kind, to); return; }
@@ -589,14 +783,16 @@
     var f = S.fault;
     var pane = h('section', { class: 'rp-pane rp-code' + (S.role === 'code' ? ' is-mine' : ' is-theirs'), 'data-owner': 'code', 'aria-label': '코드 · ' + (S.role === 'code' ? '내 담당' : S.partner.name + ' 담당') });
     pane.appendChild(lockBadge('code'));
-    S.el.lines = h('ol', { class: 'rp-lines' });
+    // 13-2-1: 엔트리 느낌의 블록. 줄 번호 편집기는 없앴다. (S.el.lines = 블록 더미, 이름은 옛 코드와 맞춤)
+    S.el.lines = h('div', { class: 'rp-blocks', role: 'group', 'aria-label': '코드 블록' });
     var card = h('div', { class: 'rp-codecard' },
       h('div', { class: 'rp-tabbar' },
-        h('span', { class: 'rp-file', text: f.file }),
+        h('span', { class: 'rp-file', text: f.file || ((f.place || f.machineName || '도로 보드') + ' 블록') }),
         h('span', { class: 'rp-upload', text: '도로 보드에 올라가요' })),
       S.el.lines);
     pane.appendChild(card);
-    if (f.score) pane.appendChild(buildScore(f.score));
+    var sc = scoreOf(f);
+    if (sc) pane.appendChild(buildScore(sc));
     return pane;
   }
 
@@ -611,37 +807,90 @@
       '<div class="rp-score-t"><small>악보 첫 음</small><b>' + score.note + ' (' + score.hz + 'Hz)</b></div>' });
   }
 
-  function chip(key, text) {
+  // {chip:key}: f.options에 있으면 누르는 칩, 없으면 고정 값 글
+  function chip(key) {
     var f = S.fault;
-    if (!f.options[key]) return h('span', { class: key === 'mode' || key === 'level' ? 'c-const' : 'c-num', text: text });
+    var text = chipText(key, S.st[key]);
+    var owner = f.owners ? f.owners[key] : 'code';
+    if (!f.options || !f.options[key] || (owner && owner !== 'code')) return h('span', { class: 'rp-val', text: text });
     return h('button', { class: 'rp-chip', type: 'button', 'data-k': 'chip:' + key, 'data-key': key, 'data-pop-owner': '1',
-      'aria-haspopup': 'listbox', 'aria-label': chipLabel(key) + ' ' + text, tabindex: S.role === 'code' ? '0' : '-1' }, h('span', { class: 'rp-chip-v', text: text }));
+      'aria-haspopup': 'listbox', 'aria-label': chipLabel(key) + ' ' + text, tabindex: S.role === 'code' ? '0' : '-1' },
+      h('span', { class: 'rp-chip-v', text: text }), h('i', { class: 'rp-chip-caret', 'aria-hidden': 'true' }));
   }
-  function chipLabel(key) {
-    return { modePin: 'pinMode 핀 번호', mode: 'pinMode 방향', writePin: '핀 번호', level: '켜기 끄기', cmd: '명령', freq: '주파수' }[key] || key;
+  function chipLabel(key) { return KEY_NAMES[key] || key; }
+
+  // 옛 키트(led·buzzer)용 블록: [핀 모드 (modePin) (mode)] [(cmd) (writePin) (level|freq)]
+  function legacyBlocks(s) {
+    return [
+      { kind: 'set', parts: ['핀 모드', { chip: 'modePin' }, { chip: 'mode' }] },
+      { kind: 'do', parts: [{ chip: 'cmd' }, { chip: 'writePin' }, { chip: s.cmd === 'tone' ? 'freq' : 'level' }] }
+    ];
+  }
+  function blocksOf(s) {
+    var f = S.fault, list = null;
+    if (typeof f.blocks === 'function') { try { list = f.blocks(s); } catch (e) { console.warn('[Repair] f.blocks', e); } }
+    return Array.isArray(list) && list.length ? list : legacyBlocks(s);
+  }
+  function blockEl(b, z) {
+    var kind = { set: 'set', if: 'if', else: 'else', do: 'do' }[b.kind] || 'set';
+    var node = h('div', { class: 'rp-blk is-' + kind, style: { 'z-index': String(z) } });
+    (b.parts || []).forEach(function (p) {
+      if (p && typeof p === 'object' && p.chip) node.appendChild(chip(p.chip));
+      else if (p != null && p !== '') node.appendChild(h('span', { class: p === '←' ? 'rp-bt is-arrow' : 'rp-bt', text: String(p) }));
+    });
+    return node;
   }
 
+  // 블록 더미: if 머리 → 팔(들여쓴 do) → else 머리 → 팔 → 발. C자 모양은 머리·팔·발이 같은 주황으로 이어져서 생긴다
   function renderCode() {
-    var s = S.st, f = S.fault;
-    var ol = S.el.lines;
-    var flash = S.el.lines.dataset.flash || '';
-    ol.innerHTML = '';
-    var L = function () { var li = h('li'); for (var i = 0; i < arguments.length; i++) add(li, arguments[i]); ol.appendChild(li); return li; };
-    var fn = function (t) { return h('span', { class: 'c-fn', text: t }); };
-    var kw = function (t) { return h('span', { class: 'c-kw', text: t }); };
-    L(h('span', { class: 'c-cm', text: '// ' + f.comment }));
-    L(kw('void'), ' ', fn('setup'), '() {');
-    L('  ', fn('pinMode'), '(', chip('modePin', s.modePin), ', ', chip('mode', s.mode), ');');
-    L('}');
-    L('');
-    L(kw('void'), ' ', fn('loop'), '() {');
-    var cmdNode = f.options.cmd ? chip('cmd', s.cmd) : fn(s.cmd);
-    if (s.cmd === 'tone') L('  ', cmdNode, '(', chip('writePin', s.writePin), ', ', chip('freq', s.freq), ');');
-    else L('  ', cmdNode, '(', chip('writePin', s.writePin), ', ', chip('level', s.level), ');');
-    L('}');
+    var box = S.el.lines;
+    var flash = box.dataset.flash || '';
+    var list = blocksOf(S.st);
+    var z = list.length + 3;
+    box.innerHTML = '';
+    box.appendChild(h('div', { class: 'rp-hat', style: { 'z-index': String(z + 1) } },
+      h('i', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 12 12" width="11" height="11"><path d="M3 1.6v8.8L10.2 6z" fill="currentColor"/></svg>' }),
+      h('span', { text: '시작하면' })));
+    var cblk = null, arm = null;
+    function closeC() {
+      if (!arm) cblk.appendChild(h('div', { class: 'rp-arm' }));
+      cblk.appendChild(h('div', { class: 'rp-cfoot', 'aria-hidden': 'true' }));
+      cblk = null; arm = null;
+    }
+    list.forEach(function (b, i) {
+      var zi = z - i;
+      var node = blockEl(b, zi);
+      var ind = b.indent | 0;
+      if (b.kind === 'if') {
+        if (cblk) closeC();
+        cblk = h('div', { class: 'rp-cblk', style: { 'z-index': String(zi) } });
+        box.appendChild(cblk);
+        cblk.appendChild(node);
+        return;
+      }
+      if (b.kind === 'else' && cblk) {
+        if (!arm) cblk.appendChild(h('div', { class: 'rp-arm' }));
+        arm = null;
+        cblk.appendChild(node);
+        return;
+      }
+      if (ind > 0 && cblk) {
+        if (!arm) { arm = h('div', { class: 'rp-arm', style: { 'z-index': String(zi) } }); cblk.appendChild(arm); }
+        if (ind > 1) node.style.marginLeft = (ind - 1) * 18 + 'px';
+        arm.appendChild(node);
+        return;
+      }
+      if (cblk) closeC();
+      if (ind > 0) node.style.marginLeft = ind * 18 + 'px';
+      box.appendChild(node);
+    });
+    if (cblk) closeC();
     if (flash) {
-      var c = $('[data-key="' + flash.split('|')[0] + '"]', ol);
-      if (c) { c.classList.add('is-changed'); if (flash.split('|')[1] === 'them') c.classList.add('by-mate'); }
+      var parts = flash.split('|');
+      $$('[data-key="' + parts[0] + '"]', box).forEach(function (c) {
+        c.classList.add('is-changed');
+        if (parts[1] === 'them') c.classList.add('by-mate');
+      });
     }
   }
 
@@ -695,19 +944,28 @@
 
   function renderCircuit() {
     var s = S.st, f = S.fault, el = S.el;
-    var bands = (DL.FAULTS.RES_BANDS || {})[s.resistor] || ['#D8423A', '#D8423A', '#7A4A2A'];
-    el.bands.forEach(function (b, i) { b.setAttribute('fill', bands[i]); });
-    el.resText.textContent = resLabel(s.resistor);
-    el.res.setAttribute('aria-label', '저항 ' + resLabel(s.resistor));
+    if (el.res) {
+      var bands = (DL.FAULTS.RES_BANDS || {})[s.resistor] || ['#D8423A', '#D8423A', '#7A4A2A'];
+      el.bands.forEach(function (b, i) { b.setAttribute('fill', bands[i]); });
+      el.resText.textContent = resLabel(s.resistor);
+      el.res.setAttribute('aria-label', '저항 ' + resLabel(s.resistor));
+    }
     el.part.classList.toggle('is-flipped', !!s.partFlip);
-    el.part.setAttribute('aria-label', (f.part === 'led' ? 'LED' : '부저') + (s.partFlip ? ' · 긴 다리가 오른쪽' : ' · 긴 다리가 왼쪽') + (S.role === 'circuit' ? ' · 눌러서 뒤집기' : ''));
+    el.part.setAttribute('aria-label', (S.part === 'led' ? 'LED' : '부저') + (s.partFlip ? ' · 긴 다리가 오른쪽' : ' · 긴 다리가 왼쪽') + (S.role === 'circuit' ? ' · 눌러서 뒤집기' : ''));
     $$('.rp-pin', el.svg).forEach(function (p) {
       var k = p.getAttribute('data-k').slice(4);
-      p.classList.toggle('is-sig', k === s.wirePin);
+      p.classList.toggle('is-sig', k === s[S.outKey]);
+      p.classList.toggle('is-sens', !!S.parts.sensor && k === s.sensorPin);
       p.classList.toggle('is-gnd', k === 'GND' && s.gndWire === 'GND');
     });
     var sigTo = boardEnd('sig');
     if (el.wSig.at && (el.wSig.at.x !== sigTo.x || el.wSig.at.y !== sigTo.y)) moveWire('sig', sigTo);
+    if (el.wSens) {
+      var sTo = boardEnd('sens');
+      if (el.wSens.at && (el.wSens.at.x !== sTo.x || el.wSens.at.y !== sTo.y)) moveWire('sens', sTo);
+    }
+    if (el.wSig) el.wSig.g.classList.toggle('is-selected', S.role === 'circuit' && S.wireSel === 'sig' && !!el.wSens);
+    if (el.wSens) el.wSens.g.classList.toggle('is-selected', S.role === 'circuit' && S.wireSel === 'sensor');
     var gTo = boardEnd('gnd');
     if (el.wGnd.at && (el.wGnd.at.x !== gTo.x || el.wGnd.at.y !== gTo.y)) moveWire('gnd', gTo);
     else placeWire(el.wGnd, 'gnd', el.wGnd.at);
@@ -720,11 +978,12 @@
     el.meterSvg.classList.toggle('is-probing', mine && m.probe);
     el.circuitPane.classList.toggle('is-probing', mine && m.probe);
     el.panel.classList.toggle('is-probing', mine && m.probe);
-    el.lcd.textContent = m.last ? (m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1)) : '-.-';
+    el.lcd.textContent = m.last ? (m.last.text ? m.last.text : m.last.v == null ? '- - -' : (m.last.wave ? '~' : '') + m.last.v.toFixed(1)) : '-.-';
+    el.lcd.classList.toggle('is-text', !!(m.last && m.last.text));
     el.meterWho.textContent = mine ? (m.probe ? '내가 재는 중' : '내가 들고 있어요') : S.partner.name + '가 들고 있어요';
     el.meterSvg.classList.toggle('is-stale', !!m.stale);
     el.meterRead.textContent = m.last
-      ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : ''))
+      ? (m.stale ? '아까 ' : '') + (m.lastBy === 'me' ? '' : S.partner.name + ' · ') + m.last.label + ' ' + (m.last.text ? m.last.text : m.last.v == null ? '어디에도 안 이어짐' : fmtV(m.last) + (m.last.wave ? ' 떨림' : ''))
       : (mine ? '핀이나 부품 다리에 대 보세요' : '측정기는 하나예요');
     el.meterBtns.innerHTML = '';
     if (mine) {
@@ -741,14 +1000,17 @@
     el.readyBtn.setAttribute('aria-pressed', r.me ? 'true' : 'false');
     el.readyBtn.classList.toggle('is-on', r.me);
     el.pready.classList.toggle('is-on', r.them);
-    $('.rp-pready-t', el.pready).textContent = S.partner.name + (r.them ? ' 준비됐어요' : ' 아직');
-    var can = r.me && r.them && !S.testing && !S.solved;
+    var solo = !!S.fault.practice;   // 13-2-5: 연습 고장은 혼자서도 가상 시험(짝은 응원만)
+    $('.rp-pready-t', el.pready).textContent = S.partner.name + (r.them ? ' 준비됐어요' : solo ? ' 응원 중' : ' 아직');
+    var can = r.me && (r.them || solo) && !S.testing && !S.solved;
     el.testBtn.disabled = !can;
     el.testBtn.classList.toggle('is-armed', can);
     el.readyBtn.disabled = S.testing || S.solved;
     var hint;
     if (S.solved) hint = '';
     else if (S.testing) hint = '확인 신호를 보내는 중이에요';
+    else if (can && solo && !r.them) hint = '연습 고장이라 혼자서도 가상 시험을 돌릴 수 있어요';
+    else if (solo && !r.me) hint = '연습 고장이에요. 준비를 누르면 혼자서도 시험할 수 있어요';
     else if (can) hint = '둘 다 준비했어요. 가상 시험을 눌러요';
     else if (r.them && !r.me) hint = S.partner.name + '가 준비했어요. 나도 준비를 눌러요';
     else if (r.me && !r.them) hint = S.partner.name + '가 준비하기를 기다려요';
@@ -798,11 +1060,13 @@
     if (B.choiceOpen && (has('pins-differ') || has('wire-pin'))) out = out.concat(B.choiceChips || []);
     // 짝이 "내가 할까?" 하고 물었을 때
     if (B.offer && B.offer.chip && !B.choiceOpen) out.push(B.offer.chip);
-    if (B.asked && (has(B.asked) || B.asked === 'freq')) {
+    if (B.asked && newKit() && has(B.asked) && B.asked !== 'flipped' && B.asked !== 'gnd-off') {
+      out.push({ text: '응, 네 쪽 고쳐 줘', intent: 'fix-asked' });
+    } else if (B.asked && (has(B.asked) || B.asked === 'freq')) {
       var q = B.asked;
       if (q === 'flipped') {
         out.push({ text: '긴 다리가 +야', intent: 'tell-long-plus' });
-        out.push({ text: f.part === 'led' ? '짧은 다리가 +야' : '+ 표시는 상관없어', intent: 'tell-short-plus' });
+        out.push({ text: S.part === 'led' ? '짧은 다리가 +야' : '+ 표시는 상관없어', intent: 'tell-short-plus' });
       } else if (q === 'gnd-off') out.push({ text: '검정 선이 빠졌어', intent: 'ask-gnd' });
       else if (q === 'too-dim' || q === 'too-quiet') out.push({ text: '220Ω으로 바꿔 줘', intent: 'ask-res' });
       else if (q === 'mode-input') out.push({ text: 'INPUT 말고 OUTPUT이야', intent: 'ask-output' });
@@ -815,7 +1079,7 @@
     }
     if (S.meter.last && S.meter.lastBy === 'me' && !S.meter.told) {
       var m = S.meter.last;
-      out.push({ text: m.v == null ? eun(m.label) + ' 어디에도 안 이어졌어' : eun(m.label) + ' ' + iya(fmtV(m)), intent: 'tell-reading', m: m });
+      out.push({ text: m.text ? eun(m.label) + ' ' + iya(m.text) : m.v == null ? eun(m.label) + ' 어디에도 안 이어졌어' : eun(m.label) + ' ' + iya(fmtV(m)), intent: 'tell-reading', m: m });
     }
     // 내 쪽 고장에서 멈췄을 때: 힌트 달라고 하기
     var stop = S.lastStop;
@@ -839,6 +1103,7 @@
   function onStageClick(e) {
     if (!S || S.closing) return;
     if (S.testing || S.solved) return;
+    if (e.target.closest('.rp-card-wrap')) return;
     var t = e.target.closest('[data-k]');
     var k = t ? t.getAttribute('data-k') : null;
     var pane = e.target.closest('.rp-pane');
@@ -858,6 +1123,7 @@
     if (pane && pane.getAttribute('data-owner') !== S.role) {
       if (k && k.indexOf('leg:p') === 0) k = 'part';
       else if (k && k.indexOf('leg:r') === 0) k = 'res';
+      else if (k && k.indexOf('leg:s') === 0) k = 'sensor';
       pointAt(k || 'area:' + pane.getAttribute('data-owner'), 'me', e);
       return;
     }
@@ -877,6 +1143,7 @@
   function onKeyDown(e) {
     if (!S) return;
     if (e.key === 'Escape') {
+      if (S.el.card) { closeCard(); e.stopPropagation(); return; }
       if (S.el.pop) { closePop(); e.stopPropagation(); return; }
       if (S.pointArmed) { disarmPoint(); e.stopPropagation(); return; }
       if (S.meter.probe) { S.meter.probe = false; hideLead(); renderMeter(); e.stopPropagation(); }
@@ -894,7 +1161,7 @@
     var sess = S;
     hoverTimer = setTimeout(function () {
       if (S !== sess || S.testing || S.native.mood === 'tense') return;
-      var near = S.fault.issues(S.st).some(function (i) { return i.target === k || (i.target === 'part' && k.indexOf('leg:p') === 0) || (i.target === 'wire-sig' && k === 'pin:' + S.st.wirePin); });
+      var near = S.fault.issues(S.st).some(function (i) { return i.target === k || (i.target === 'part' && k.indexOf('leg:p') === 0) || (i.target === 'wire-sig' && k === 'pin:' + S.st[S.outKey]) || (i.target === 'wire-sensor' && (k === 'sensor' || k === 'pin:' + S.st.sensorPin || k.indexOf('leg:s') === 0)); });
       if (near && S.native.mood === 'calm') nativeMood('curious', k, 4200);
     }, 2500);
   }
@@ -912,18 +1179,34 @@
           else circuitHint('검정 선은 이미 GND에 꽂혀 있어요');
           return;
         }
-        if (pin === s.wirePin) { circuitHint('주황 선이 이미 ' + pin + '에 꽂혀 있어요'); return; }
-        change('wirePin', pin, 'me');
-        circuitHint('주황 선을 ' + ro(pin) + ' 옮겼어요');
+        // 핀을 누르면 고른 선(기본 주황, 파랑 선 끝을 눌렀으면 파랑)이 그쪽으로 간다. A 핀은 센서 선 자리
+        var isA = pin.charAt(0) === 'A';
+        var useSens = !!S.parts.sensor && (isA || S.wireSel === 'sensor');
+        if (isA && !useSens) { circuitHint('A 핀은 센서 선이 꽂히는 곳이에요'); return; }
+        var key = useSens ? 'sensorPin' : S.outKey;
+        var wname = useSens ? '파랑 선' : '주황 선';
+        S.wireSel = 'sig';
+        if (!f.options[key]) { circuitHint(wname + '은 이번엔 그대로 둬요'); renderCircuit(); return; }
+        if (f.options[key].indexOf(pin) < 0) { circuitHint(wname + '은 ' + pin + '에 꽂을 수 없어요'); renderCircuit(); return; }
+        if (pin === s[key]) { circuitHint(wname + '이 이미 ' + pin + '에 꽂혀 있어요'); renderCircuit(); return; }
+        change(key, pin, 'me');
+        circuitHint(wname + '을 ' + ro(pin) + ' 옮겼어요');
         return;
       }
       if (k === 'wire-gnd' && s.gndWire !== 'GND' && f.options.gndWire) { change('gndWire', 'GND', 'me'); circuitHint('검정 선을 GND에 꽂았어요'); return; }
-      if (k === 'wire-sig') { circuitHint('옮길 D 핀을 누르면 주황 선이 그쪽으로 가요'); return; }
+      if (k === 'wire-sensor') {
+        S.wireSel = S.wireSel === 'sensor' ? 'sig' : 'sensor';
+        renderCircuit();
+        circuitHint(S.wireSel === 'sensor' ? '파랑 선을 옮길 핀을 눌러요' + (f.options.sensorPin ? ' (' + f.options.sensorPin.join(' · ') + ')' : '') : '파랑 선 고르기를 풀었어요');
+        return;
+      }
+      if (k === 'sensor') { circuitHint((SENSOR_NAMES[S.parts.sensor] || '센서') + '는 그대로 둬요. 파랑 선 끝을 눌러 핀을 바꿔요'); return; }
+      if (k === 'wire-sig') { S.wireSel = 'sig'; renderCircuit(); circuitHint('옮길 D 핀을 누르면 주황 선이 그쪽으로 가요'); return; }
       if (k === 'wire-gnd') { circuitHint('검정 선은 GND에 꽂혀 있어요'); return; }
-      if (k === 'part' || k.indexOf('leg:p') === 0) { change('partFlip', !s.partFlip, 'me'); circuitHint((f.part === 'led' ? 'LED' : '부저') + '를 뒤집었어요'); return; }
-      if (k === 'res' || k.indexOf('leg:r') === 0) { openResPop(); return; }
+      if (k === 'part' || k.indexOf('leg:p') === 0) { change('partFlip', !s.partFlip, 'me'); circuitHint((S.part === 'led' ? 'LED' : '부저') + '를 뒤집었어요'); return; }
+      if ((k === 'res' || k.indexOf('leg:r') === 0) && S.el.res) { openResPop(); return; }
     } else {
-      if (k.indexOf('chip:') === 0) { openChipPop(k.slice(5)); return; }
+      if (k.indexOf('chip:') === 0) { openChipPop(k.slice(5), t); return; }
     }
   }
 
@@ -965,8 +1248,7 @@
   }
 
   function showChangeTag(key, by) {
-    var k = { wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key;
-    var c = centerOf(k);
+    var c = centerOf(keyTarget(key));
     if (!c) return;
     var who = by === 'me' ? '내가' : S.partner.name + '가';
     var tag = h('span', { class: 'rp-changed' + (by === 'me' ? ' by-me' : ' by-mate'), text: who + ' 바꿨어요', style: { left: c.x + 'px', top: (c.y - c.h / 2 - 6) + 'px' } });
@@ -974,10 +1256,16 @@
     later(1900, function () { tag.remove(); });
   }
 
+  function keyTarget(key) {
+    if (key === 'sensorPin') return 'wire-sensor';
+    if (key === 'wirePin' || key === 'ledPin' || key === 'buzzerPin') return 'wire-sig';
+    return { gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key;
+  }
+
   /* 코드 칩 고르기 */
-  function openChipPop(key) {
+  function openChipPop(key, anchor) {
     var f = S.fault, s = S.st;
-    var btn = $('[data-key="' + key + '"]', S.el.codePane);
+    var btn = (anchor && anchor.getAttribute && anchor.getAttribute('data-key') === key) ? anchor : $('[data-key="' + key + '"]', S.el.codePane);
     if (!btn) return;
     var opts = f.options[key];
     var list = h('div', { class: 'rp-pop', role: 'listbox', 'aria-label': chipLabel(key) });
@@ -985,7 +1273,7 @@
       var on = s[key] === v;
       list.appendChild(h('button', { class: 'rp-pop-opt' + (on ? ' is-on' : ''), type: 'button', role: 'option', 'aria-selected': on ? 'true' : 'false',
         onclick: function (e) { closePop(); change(key, v, 'me'); if (e.detail === 0) { var b = $('[data-key="' + key + '"]', S.el.codePane); if (b) b.focus(); } } },
-        h('span', { class: 'rp-pop-v', text: String(v) })));
+        h('span', { class: 'rp-pop-v', text: chipText(key, v) })));
     });
     showPop(list, btn);
   }
@@ -1036,7 +1324,7 @@
     if (who === 'me') {
       renderContext();
       // 측정으로 고장 가까이 가면 네이티가 궁금해한다
-      if ((m.v == null) || (point === 'leg:p1' && S.st.partFlip && m.v > 0)) nativeMood('curious', point, 3500);
+      if ((m.v == null && !m.text) || (point === 'leg:p1' && S.st.partFlip && m.v > 0)) nativeMood('curious', point, 3500);
     }
     return m;
   }
@@ -1136,7 +1424,7 @@
   }
 
   function runTest() {
-    if (!S || S.testing || S.solved || !(S.ready.me && S.ready.them)) return;
+    if (!S || S.testing || S.solved || !(S.ready.me && (S.ready.them || S.fault.practice))) return;
     closePop(); disarmPoint();
     S.testing = true;
     S.attempts += 1;
@@ -1177,7 +1465,7 @@
     var f = S.fault, el = S.el;
     var c = centerOf('part');
     if (c) { el.stage.style.setProperty('--bx', c.x + 'px'); el.stage.style.setProperty('--by', c.y + 'px'); }
-    if (f.part === 'led') {
+    if (S.part === 'led') {
       var cls = result.level < 0.5 ? 'is-lit-dim' : 'is-lit';
       el.panel.classList.add(cls);
       if (result.level > 1.1) el.panel.classList.add('is-lit-hot');
@@ -1219,10 +1507,11 @@
     hideLead();
     cursorAway();
     nativeMood('harmony');
-    if (!S.el.panel.classList.contains('is-lit') && S.fault.part === 'led') partReact(result);
-    if (S.fault.part === 'buzzer' && !S.el.panel.classList.contains('is-sounding')) partReact(result);
+    if (!S.el.panel.classList.contains('is-lit') && S.part === 'led') partReact(result);
+    if (S.part === 'buzzer' && !S.el.panel.classList.contains('is-sounding')) partReact(result);
     later(rm() ? 200 : 520, function () { S.el.panel.classList.add('is-passed'); });
-    botSayNow(S.fault.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! 도 소리 났어!');
+    var sc = scoreOf(S.fault);
+    botSayNow(S.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! ' + (sc && sc.note ? sc.note + ' ' : '') + '소리 났어!');
     later(1400, function () { emit('chat:post', { from: S.partner.name, text: '👏', kind: 'emote' }); });
     var payload = {
       faultId: S.fault.id, machine: S.fault.machine,
@@ -1231,7 +1520,9 @@
       role: S.role,
       seconds: Math.max(1, Math.round((clock() - S.openedAt) / 1000)),
       attempts: S.attempts,
-      concepts: S.fault.concepts.slice(),
+      concepts: (S.fault.concepts || (S.fault.concept && S.fault.concept.name ? [S.fault.concept.name] : [])).slice(),
+      conceptId: S.fault.concept ? S.fault.concept.id : null,
+      level: S.fault.level || 0,
       star: S.fault.star,
       rounds: S.rounds.filter(function (r) { return !r.note; }).map(function (r) { return r.text; }),
       notes: (result.notes || []).slice()
@@ -1358,9 +1649,9 @@
   function botChange(key, value) {
     return whenIdle().then(function () {
       if (!S || S.st[key] === value) return null;
-      var target = { wirePin: 'wire-sig', gndWire: 'wire-gnd', partFlip: 'part', resistor: 'res' }[key] || 'chip:' + key;
+      var target = keyTarget(key);
       return cursorTo(target).then(cursorPress).then(function () {
-        if (key === 'wirePin') return cursorTo('pin:' + value).then(cursorPress);
+        if (key === 'wirePin' || key === S.outKey || key === 'sensorPin') return cursorTo('pin:' + value).then(cursorPress);
         if (key === 'gndWire') return cursorTo('pin:GND').then(cursorPress);
       }).then(whenIdle).then(function () { if (S) change(key, value, 'them'); });
     });
@@ -1382,6 +1673,7 @@
   }
 
   function readingLine(m) {
+    if (m.text) return m.label + '에 대 보니까 ' + m.text + (tail(m.text).has ? '이라고' : '라고') + ' 나와';
     if (m.v == null) return eun(m.label) + ' 어디에도 안 이어진 것 같아';
     if (m.wave) return m.label + '에 대 보니까 ' + m.v.toFixed(1) + 'V쯤에서 떨려';
     return m.label + '에 대 보니까 ' + (m.v === 5 ? '5V' : m.v === 0 ? '0V' : m.v.toFixed(1) + 'V') + ' 나와';
@@ -1390,11 +1682,13 @@
   function botProbeSomething(silent) {
     if (!S || S.meter.holder !== 'them') return Promise.resolve();
     var s = S.st;
-    var pts = ['pin:' + s.wirePin, 'pin:D' + s.writePin, 'leg:r1', 'leg:p1', 'leg:p2'];
+    var pts = newKit()
+      ? ['pin:' + s[S.outKey], 'leg:p1', 'leg:p2'].concat(S.parts.sensor ? ['wire-sensor', 'leg:s1'] : [])
+      : ['pin:' + s.wirePin, 'pin:D' + s.writePin, 'leg:r1', 'leg:p1', 'leg:p2'];
     return botProbe(pick(pts), silent);
   }
 
-  function wireNum() { return +String(S.st.wirePin).slice(1); }
+  function wireNum() { return +String(S.st[S.outKey]).replace(/\D/g, ''); }
   function hasIssue(id) { return S.fault.issues(S.st).some(function (i) { return i.id === id; }); }
   function pinsAligned() { return S.st.modePin === S.st.writePin; }
 
@@ -1404,21 +1698,102 @@
       return wait(900).then(function () {
         return botSay(S.botRole === 'circuit' ? '왔다! 난 회로 볼게. 코드 쪽 부탁해' : '왔다! 난 코드 볼게. 회로 쪽 부탁해', 200);
       }).then(function () {
+        if (f.practice && newKit()) {
+          var sides = f.issues(S.st).map(function (i) { return i.side; });
+          var kidOnly = sides.length && sides.every(function (x) { return x === S.role || x === 'either'; });
+          return botSay(kidOnly ? '이건 네 쪽만 보면 될 것 같아. 혼자서도 할 수 있을 거야, 응원할게!' : '연습 고장이야. 천천히 같이 보자, 응원할게!');
+        }
         if (f.practice) {
           return botSay(S.role === 'circuit'
             ? '이건 선 하나만 보면 될 것 같아. 혼자서도 할 수 있을 거야, 응원할게!'
             : '이건 회로 쪽 선 하나만 보면 될 것 같아. 뭐가 빠졌는지 같이 찾아 줘!');
         }
       }).then(function () { return wait(500); }).then(function () {
+        if (newKit()) return introKit();
         if (hasIssue('pins-differ')) return introPins();
         return botProbe('pin:D' + S.st.writePin, true).then(function (m) {
           if (!m) return null;
-          var quiet = f.part === 'buzzer' && S.st.cmd !== 'tone';
+          var quiet = S.part === 'buzzer' && S.st.cmd !== 'tone';
           return botSay(readingLine(m) + (quiet ? '. 근데 부저는 아무 소리도 안 나' : ''), 250);
         });
       }).then(function () { B.introDone = true; B.lastSelf = clock(); cursorHome(); });
     });
   }
+
+  // 새 키트 첫마디 (13-2-5): light = 센서 선과 읽는 핀 어긋남 / ir = 응원만 / sonar = 부저 방향 + 거리 비교
+  function introKit() {
+    var f = S.fault, s = S.st, kit = f.kit;
+    if (kit === 'light' && s.sensorPin != null && s.readPin != null && String(s.sensorPin) !== String(s.readPin)) {
+      // 읽는 핀이 칩이 아니면(고정) 맞출 곳은 회로 쪽 파랑 선 하나다
+      S.bot.noticed['sensor-pin'] = true;
+      var head = '센서 선이 ' + s.sensorPin + '에 꽂혀 있는데 코드는 ' + eul(String(s.readPin)) + ' 읽어… ';
+      var codeCan = !!(f.options && f.options.readPin);
+      return botProbe('wire-sensor', true).then(function () {
+        if (S.botRole === 'circuit' && !codeCan) {
+          return botSay(head + '내가 ' + ro(String(s.readPin)) + ' 옮길게', 250).then(function () { return botFix('sensor-pin', false); });
+        }
+        if (S.botRole === 'code' && !codeCan) return botSay(head + '파랑 선을 ' + ro(String(s.readPin)) + ' 옮겨 줄래?', 250);
+        return botSay(head + '하나로 맞출래?', 250);
+      });
+    }
+    if (kit === 'sonar') {
+      var lines = [];
+      if (s.partFlip) { S.bot.noticed.flipped = true; lines.push('부저 다리가 거꾸로 같아'); }
+      var d = f.scene && f.scene.dist;
+      if (d != null && s.dist != null && (s.cmp == null || s.cmp === '<') && !(d < s.dist)) lines.push(d + 'cm인데 ' + s.dist + '보다 작아야 울리면 안 울리잖아');
+      return lines.reduce(function (p, t) { return p.then(function () { return botSay(t, 300); }); }, Promise.resolve());
+    }
+    return null;
+  }
+
+  // 새 키트: 고장(issue)의 target으로 짝이 바꿀 칸·값을 찾는다. 값은 정답(answers) 먼저, 없으면 고를 수 있는 값 중 그 고장이 사라지는 것
+  function issueKey(it, role) {
+    if (it.id === 'sensor-pin') return role === 'circuit' ? 'sensorPin' : 'readPin';
+    if (it.id === 'wire-pin') return role === 'circuit' ? S.outKey : ('outPin' in S.st ? 'outPin' : 'writePin');
+    var t = it.target || '';
+    if (t.indexOf('chip:') === 0) return t.slice(5);
+    return { 'wire-sensor': 'sensorPin', 'wire-sig': S.outKey, 'wire-gnd': 'gndWire', part: 'partFlip', res: 'resistor' }[t] || null;
+  }
+  function answerSets() {
+    var list = S.fault.answers || S.fault.solutions || [];
+    return list.map(function (a) {
+      var set = (a && a.set) || {}, o = {};
+      Object.keys(set).forEach(function (k) {
+        if ((k === 'circuit' || k === 'code') && set[k] && typeof set[k] === 'object') Object.keys(set[k]).forEach(function (kk) { o[kk] = set[k][kk]; });
+        else o[k] = set[k];
+      });
+      return o;
+    });
+  }
+  function genericPlan(id) {
+    var f = S.fault;
+    var it = f.issues(S.st).filter(function (x) { return x.id === id; })[0];
+    if (!it || (it.side !== S.botRole && it.side !== 'either')) return null;
+    var key = issueKey(it, S.botRole);
+    var opts = key && f.options && f.options[key];
+    if (!opts || (f.owners && f.owners[key] !== S.botRole)) return null;
+    var tries = [];
+    answerSets().forEach(function (a) { if (Object.prototype.hasOwnProperty.call(a, key)) tries.push(a[key]); });
+    tries = tries.concat(opts);
+    for (var i = 0; i < tries.length; i++) {
+      var v = tries[i];
+      if (opts.indexOf(v) < 0 || v === S.st[key]) continue;
+      var next = {};
+      Object.keys(S.st).forEach(function (k) { next[k] = S.st[k]; });
+      next[key] = v;
+      if (!f.issues(next).some(function (x) { return x.id === id; })) return { key: key, value: v };
+    }
+    return null;
+  }
+  function genericHints(why) {
+    var it = S.fault.issues(S.st).filter(function (i) { return i.id === why; })[0];
+    if (!it) return [];
+    var nm = KEY_NAMES[issueKey(it, S.role)] || '그 칸';
+    var sc = S.fault.scene && S.fault.scene.label;
+    return [eun(nm) + ' 한번 볼래? 좀 수상해 보여',
+      sc ? "위에 있는 '" + sc + "'" + (tail(sc).has ? '을' : '를') + ' 보고 블록을 위에서부터 소리 내서 읽어 봐' : '블록을 위에서부터 소리 내서 읽어 봐'];
+  }
+  function hintList(why) { return HINTS[why] || (newKit() ? genericHints(why) : []); }
 
   // 관람차: pinMode(3)·digitalWrite(5) 어긋남을 측정으로 알려 주고, 몇 번으로 맞출지 고르게 한다
   function introPins() {
@@ -1436,7 +1811,7 @@
             .then(function () { return wait(900); })
             .then(botAskChoice);
         }
-        return botSay((both0 ? 'D' + a + '도 D' + b + '도 0V야. ' : '') + 'pinMode는 ' + a + '인데 digitalWrite는 ' + b + '네. 둘 중 뭐로 맞출까? 선은 지금 어디 꽂혀 있어?', 250)
+        return botSay((both0 ? 'D' + a + '도 D' + b + '도 0V야. ' : '') + '핀 모드는 ' + a + '인데 아래 블록은 ' + b + '네. 둘 중 뭐로 맞출까? 선은 지금 어디 꽂혀 있어?', 250)
           .then(function () { openChoice(); });
       });
   }
@@ -1497,6 +1872,7 @@
 
   // 짝 쪽에서 할 수 있는 고치기
   function canBotFix(id) {
+    if (newKit()) return !!genericPlan(id);
     if (S.botRole === 'circuit') {
       if (id === 'wire-pin') return pinsAligned();
       return id === 'flipped' || id === 'gnd-off' || id === 'too-dim' || id === 'too-quiet';
@@ -1506,8 +1882,21 @@
 
   function botFix(id, announce) {
     var s = S.st, f = S.fault, B = S.bot;
-    var partName = f.part === 'led' ? 'LED' : '부저';
+    var partName = S.part === 'led' ? 'LED' : '부저';
     var plan = null;
+    if (newKit()) {
+      var gp = genericPlan(id);
+      if (!gp) return Promise.resolve(false);
+      var vt = chipText(gp.key, gp.value);
+      var vq = /\s/.test(vt) ? "'" + vt + "'" + ro(vt).slice(vt.length) : ro(vt);   // 띄어쓴 칩 글은 따옴표로 묶는다
+      var say = gp.key === 'partFlip' ? partName + ' 뒤집을게' : gp.key === 'gndWire' ? '검정 선 GND에 꽂을게'
+        : eul(KEY_NAMES[gp.key] || gp.key) + ' ' + vq + ' 바꿀게';
+      return botSeq([
+        function () { return announce !== false ? botSay(say) : null; },
+        function () { return botChange(gp.key, gp.value); },
+        function () { return botSay(gp.key === 'partFlip' ? '뒤집었어!' : '바꿨어!', 200); }
+      ]);
+    }
     if (!canBotFix(id)) return Promise.resolve(false);
     if (S.botRole === 'circuit') {
       if (id === 'wire-pin') plan = { say: '선 ' + ro('D' + s.writePin) + ' 옮길게', key: 'wirePin', value: 'D' + s.writePin, done: '옮겼어! 이제 ' + iya('D' + s.writePin) };
@@ -1592,7 +1981,7 @@
   function botHear(intent, data) {
     if (!S || S.solved) return;
     var s = S.st, f = S.fault, B = S.bot;
-    var partName = f.part === 'led' ? 'LED' : '부저';
+    var partName = S.part === 'led' ? 'LED' : '부저';
     var circuitBot = S.botRole === 'circuit';
     var reply = botReply;
     var fix = function (id, announce) { botRun(function () { return botFix(id, announce); }); };
@@ -1603,6 +1992,13 @@
         return;
       case 'accept-offer':
         acceptOffer();
+        return;
+      case 'fix-asked':
+        var aid = B.asked;
+        B.asked = null;
+        if (aid && canBotFix(aid)) botRun(function () { return botSay(pick(['오케이!', '알겠어!']), 200).then(function () { return botFix(aid, false); }); });
+        else reply('음… 내 쪽에서 뭘 바꿔야 할지 모르겠어. 가리켜 줘!');
+        renderContext();
         return;
       case 'quick-mine':
         if (B.choiceOpen) { reply('좋아, 네가 해! 몇으로 맞출지 정하면 말해 줘'); }
@@ -1654,7 +2050,7 @@
         return;
       case 'tell-short-plus':
         B.asked = 'flipped';
-        if (circuitBot && s.partFlip) reply(f.part === 'led' ? '짧은 다리가 +? 그럼 지금이 맞는 건데… 수업 때 긴 다리가 +였던 것 같은데' : '+ 표시가 상관없으면 지금 그대로인데… 부저도 방향이 있지 않았나?');
+        if (circuitBot && s.partFlip) reply(S.part === 'led' ? '짧은 다리가 +? 그럼 지금이 맞는 건데… 수업 때 긴 다리가 +였던 것 같은데' : '+ 표시가 상관없으면 지금 그대로인데… 부저도 방향이 있지 않았나?');
         else reply('음… 긴 다리가 + 아니었어?');
         renderContext();
         return;
@@ -1670,13 +2066,13 @@
         return;
       case 'ask-output':
         if (!circuitBot) { botRun(function () { return botSay('아 INPUT이었네! 불 켜려면 내보내야지').then(function () { return botFix('mode-input', false); }); }); }
-        else reply('코드는 네 쪽이야! pinMode 칸을 눌러 봐');
+        else reply('코드는 네 쪽이야! 핀 모드 블록을 눌러 봐');
         return;
       case 'ask-level':
         if (!circuitBot) fix('level-low'); else reply('코드는 네 쪽이야!');
         return;
       case 'ask-tone':
-        if (!circuitBot) fix('need-tone'); else reply('코드는 네 쪽이야! 명령 칸을 눌러 봐');
+        if (!circuitBot) fix('need-tone'); else reply('코드는 네 쪽이야! 명령 칩을 눌러 봐');
         return;
       case 'tell-freq':
         var hz = (data && data.hz) || 262;
@@ -1700,6 +2096,7 @@
   function botHearReading(m) {
     if (!m) return;
     var s = S.st;
+    if (m.text) { botReply('오, ' + m.label + ' ' + iya(m.text) + '? 기억해 둘게'); return; }
     if (m.v == null) {
       S.bot.noticed['gnd-off'] = true;
       if (S.botRole === 'circuit') botAsk('어디에도 안 이어졌다고? 내 쪽 선이 빠졌나 봐', 'gnd-off');
@@ -1728,9 +2125,25 @@
     var s = S.st, f = S.fault, B = S.bot;
     if (!k) return;
     var circuitBot = S.botRole === 'circuit';
-    var partName = f.part === 'led' ? 'LED' : '부저';
+    var partName = S.part === 'led' ? 'LED' : '부저';
     var reply = botReply;
     var ownPane = (k.indexOf('chip:') === 0 || k === 'score' || k === 'area:code') ? 'code' : 'circuit';
+    if (newKit()) {
+      if (k === 'area:circuit' || k === 'area:code') { reply('어디? 조금만 더 정확히 눌러 줘'); return; }
+      var hit = f.issues(s).filter(function (i) {
+        return i.target === k || (i.target === 'wire-sensor' && (k === 'sensor' || k.indexOf('leg:s') === 0 || k === 'pin:' + s.sensorPin)) ||
+          (i.target === 'wire-sig' && k === 'pin:' + s[S.outKey]) || (i.target === 'part' && k.indexOf('leg:p') === 0);
+      })[0];
+      if (ownPane !== S.botRole) { reply(hit ? '응, 거기 좀 수상해 보여' : '거긴 괜찮아 보여'); return; }
+      if (hit && canBotFix(hit.id)) {
+        B.asked = null;
+        botRun(function () { return botSay('여기? 아 알겠어', 300).then(function () { return botFix(hit.id, true); }); });
+        renderContext();
+        return;
+      }
+      reply(hit ? '음, 거긴 네 쪽이랑 같이 맞춰야 할 것 같아' : '거긴 괜찮아 보여');
+      return;
+    }
     if (ownPane !== S.botRole) {
       // 아이가 자기 쪽을 가리켰다: "여기 맞아?"
       var it = f.issues(s).filter(function (i) { return i.target === k || (k === 'chip:modePin' && i.id === 'pins-differ'); })[0];
@@ -1791,7 +2204,7 @@
       return;
     }
     if (k === 'chip:cmd') {
-      if (f.part === 'buzzer' && s.cmd !== 'tone') botRun(function () { return botSay('아, 소리는 tone()이지!').then(function () { return botFix('need-tone', false); }); });
+      if (S.part === 'buzzer' && s.cmd !== 'tone') botRun(function () { return botSay('아, 소리는 tone()이지!').then(function () { return botFix('need-tone', false); }); });
       else reply(s.cmd + ' 맞는 것 같아');
       return;
     }
@@ -1828,6 +2241,19 @@
     if (/high/i.test(t)) { botHear('ask-level'); return; }
     if (/저항|220/.test(t)) { botHear('ask-res'); return; }
     if (/측정|재 ?봐|몇 ?v/i.test(t)) { if (S.meter.holder === 'them') botRun(function () { return botProbeSomething(false); }); else reply('측정기는 너한테 있어! 대 봐'); return; }
+    if (newKit()) {
+      if (/바꿔|고쳐|해 ?줘|맞춰|옮겨|꽂아/.test(t)) {
+        var own0 = botOwnIssues()[0];
+        if (own0) { botRun(function () { return botFix(own0.id); }); return; }
+        reply('내 쪽은 괜찮아 보여. 네 쪽 블록 같이 볼래?');
+        return;
+      }
+      if (/\?|뭐|어디|어떻게/.test(t)) { botCheck(); return; }
+      if (/좋아|오케|ㅇㅋ|응|그래/.test(t)) { botHear('quick-good'); return; }
+      if (/잠깐|기다/.test(t)) { botHear('quick-wait'); return; }
+      reply(pick(['응응', '오케이!', '알겠어']));
+      return;
+    }
     if (S.bot.choiceOpen && num) { botPick(+num); return; }
     if (/(선|옮겨|꽂)/.test(t)) {
       if (circuitBot) { if (num) botHearPoint('pin:D' + num); else botHear('ask-move-wire'); }
@@ -1876,24 +2302,24 @@
 
   // 힌트는 낮은 단계부터. 가상 시험 바로 뒤엔 앞에 "○○에서 멈췄어."를 붙인다.
   var HINTS = {
-    'pins-differ': ['pinMode랑 digitalWrite 숫자가 달라!', function (s) { return 'pinMode는 ' + s.modePin + '인데 digitalWrite는 ' + iya(String(s.writePin)) + '. 둘을 같은 숫자로 맞춰야 해'; }],
-    'mode-input': ['코드 쪽 한 번 같이 볼래?', 'pinMode 줄이 좀 수상해. 불 켜는 핀은 뭐라고 쓰더라?', 'INPUT은 받는 거고, 내보내는 건 OUTPUT 아니었나?'],
+    'pins-differ': ['핀 모드 블록이랑 아래 블록 숫자가 달라!', function (s) { return '핀 모드는 ' + s.modePin + '인데 아래 블록은 ' + iya(String(s.writePin)) + '. 둘을 같은 숫자로 맞춰야 해'; }],
+    'mode-input': ['코드 쪽 한 번 같이 볼래?', '핀 모드 블록이 좀 수상해. 불 켜는 핀은 뭐라고 쓰더라?', 'INPUT은 받는 거고, 내보내는 건 OUTPUT 아니었나?'],
     'level-low': ['켜는 칸 볼래?', 'LOW면 꺼지는 거 아냐? 켜려면 HIGH!'],
     'need-tone': ['부저는 소리를 어떻게 내더라?', 'digitalWrite는 켜기만 해서 안 떨린대. 소리는 tone()이었던 것 같아'],
     'wrong-note': [function (s) { return '소리 났다! 근데 ' + (NOTE_NAMES[s.freq] || s.freq) + ' 소리야. 악보 첫 음이랑 달라'; }, '악보 카드에 도는 262Hz라고 써 있어'],
-    'flipped': [function () { return S.fault.part === 'led' ? 'LED 다리 긴 쪽이 어디였지?' : '부저 + 다리가 어느 쪽이었지?'; }, '긴 다리가 +라서 저항 쪽으로 가야 하는 것 같아'],
-    'gnd-off': ['선 다 꽂혀 있어?', function () { return S.fault.part === 'led' ? 'LED 짧은 다리 쪽 검정 선이 어디에도 안 꽂혀 있는 것 같아' : '검정 선이 어디에도 안 꽂혀 있는 것 같아'; }, '검정 선 끝을 보드 GND에 꽂으면 될 것 같아'],
+    'flipped': [function () { return S.part === 'led' ? 'LED 다리 긴 쪽이 어디였지?' : '부저 + 다리가 어느 쪽이었지?'; }, '긴 다리가 +라서 저항 쪽으로 가야 하는 것 같아'],
+    'gnd-off': ['선 다 꽂혀 있어?', function () { return S.part === 'led' ? 'LED 짧은 다리 쪽 검정 선이 어디에도 안 꽂혀 있는 것 같아' : '검정 선이 어디에도 안 꽂혀 있는 것 같아'; }, '검정 선 끝을 보드 GND에 꽂으면 될 것 같아'],
     'too-dim': ['너무 어두워! 저항이 너무 큰가?', '저항 띠가 갈색-검정-주황이면 10kΩ이야. 220Ω은 빨강-빨강-갈색!'],
     'too-quiet': ['소리가 너무 작아! 저항이 너무 큰가?', '저항 띠가 갈색-검정-주황이면 10kΩ이야. 너무 커!'],
     'wire-pin': [function (s) { return '코드는 ' + s.writePin + '번인데 선은 ' + s.wirePin + '에 꽂혀 있어'; }, function (s) { return '코드를 ' + ro(String(+s.wirePin.slice(1))) + ' 바꾸거나, 선을 ' + ro('D' + s.writePin) + ' 옮기면 될 것 같아'; }]
   };
   var QUESTIONS = {
-    'flipped': function () { return S.fault.part === 'led' ? '어? LED 다리 긴 쪽이 어디였지?' : '어? 부저 + 다리가 어느 쪽이었지?'; },
+    'flipped': function () { return S.part === 'led' ? '어? LED 다리 긴 쪽이 어디였지?' : '어? 부저 + 다리가 어느 쪽이었지?'; },
     'gnd-off': '연결에서 멈췄네. 내 쪽 선 중에 뭐가 빠졌나?',
     'too-dim': '출력까지 왔는데 너무 어둡다… 저항을 뭘로 해야 하지?',
     'too-quiet': '소리가 너무 작아… 저항이 너무 큰가?',
     'mode-input': '코드에서 멈췄네? 내 코드 어디가 틀렸지…',
-    'pins-differ': function (s) { return '코드에서 멈췄어. pinMode는 ' + s.modePin + ', digitalWrite는 ' + s.writePin + '… 뭐로 맞추지? 선은 어디 꽂혀 있어?'; },
+    'pins-differ': function (s) { return '코드에서 멈췄어. 핀 모드는 ' + s.modePin + ', 아래 블록은 ' + s.writePin + '… 뭐로 맞추지? 선은 어디 꽂혀 있어?'; },
     'level-low': '코드에서 멈췄어. 켜는 게 HIGH였나 LOW였나?',
     'need-tone': '코드에서 멈췄어. 부저 소리 내는 명령이 뭐였더라?',
     'wrong-note': function () { return '소리 났다! 근데 ' + (NOTE_NAMES[S.st.freq] || S.st.freq) + ' 소리야. 몇 Hz로 하지?'; }
@@ -1909,7 +2335,7 @@
       if (asked) botReply('음… 가상 시험 한번 더 돌려 보자. 어디서 멈추는지 보면 알 것 같아');
       return;
     }
-    var list = HINTS[why] || [];
+    var list = hintList(why);
     if (!list.length) return;
     var B = S.bot;
     var lv = B.hint[why] || 0;
@@ -2035,7 +2461,7 @@
       }
       // 아이 쪽에 알고 있는 고장이 남아 있으면 한 단계 더 알려 준다
       var kidSide = S.fault.issues(S.st).filter(function (i) { return i.side === S.role && (B.noticed[i.id] || (S.lastStop && S.lastStop.why === i.id)); })[0];
-      if (kidSide && (B.hint[kidSide.id] || 0) < (HINTS[kidSide.id] || []).length) { botHint(false, kidSide.id); return; }
+      if (kidSide && (B.hint[kidSide.id] || 0) < hintList(kidSide.id).length) { botHint(false, kidSide.id); return; }
       if (!S.ready.them) {
         botRun(function () {
           return botSay(S.attempts ? '한 번 더 돌려 볼까? 난 준비할게' : '준비 누르고 가상 시험 한번 돌려 볼까? 어디서 멈추는지 보자').then(function () {
