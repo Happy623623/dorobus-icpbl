@@ -1,0 +1,20 @@
+{
+  "name": "doroland-island-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "가상의 섬 서버 — 채널 방 · 판 상태 · 서버 판정 · 전구 · 매칭 · 안전 (Node · Express 5 · Socket.IO)",
+  "type": "module",
+  "main": "index.mjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node test/three-clients.mjs && node test/load.mjs"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}
