@@ -1402,6 +1402,7 @@
       s.day += 7 * (n - 1);
       s.dateLabel = data().dateLabel(s.day);
     });
+    if (n >= 4) openSafari();   // ?stage=4로 열어도 사파리 도로 카는 열려 있어야 한다
     refreshFaultTitles();
   }
 
