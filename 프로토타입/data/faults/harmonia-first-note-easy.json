@@ -1,0 +1,37 @@
+{
+  "schema": "doroland.fault/2",
+  "id": "harmonia-first-note-easy",
+  "machine": "harmonia",
+  "place": "중앙 광장",
+  "stage": 1,
+  "star": 1,
+  "kit": "sonar",
+  "level": 1,
+  "concept": {
+    "id": "ultrasonic", "name": "초음파로 거리 재기", "dimc": "메이킹",
+    "card": { "title": "소리로 재는 거리", "line": "초음파 센서는 소리를 보내고 돌아오는 시간으로 거리를 재요. 가까울수록 숫자가 작아요.", "pic": "sonar" }
+  },
+  "title": "하모니아 첫 음이 라로 나요",
+  "cause": "악보 코드를 다시 넣다가 음 하나가 잘못 들어갔어요.",
+  "scene": { "label": "손을 7cm에 대 봐요 · 악보 첫 음 도", "dist": 7, "note": 262 },
+  "initial": {
+    "circuit": { "sensorPin": "D7", "buzzerPin": "D6", "gndWire": "GND", "partFlip": false },
+    "code": { "readPin": 7, "cmp": "<", "dist": 10, "outPin": 6, "note": 440 }
+  },
+  "editable": {
+    "circuit": { "partFlip": [false, true] },
+    "code": { "dist": [5, 10, 20, 40], "note": [196, 262, 330, 440] }
+  },
+  "answers": [
+    { "id": "note-do", "label": "음을 도(262)로", "set": { "circuit": {}, "code": { "note": 262 } } }
+  ],
+  "native": [
+    { "when": "idle", "color": "하늘", "toward": "code.note" },
+    { "when": "solved", "color": "초록", "toward": "code.note" }
+  ],
+  "author": { "kind": "company", "name": "도로랜드 프로토타입" },
+  "source": "prototype",
+  "practice": true,
+  "legacy": false,
+  "notes": "미리 보기용 ★1: note만 440. 코드 담당 혼자 풀린다."
+}

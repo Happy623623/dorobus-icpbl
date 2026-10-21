@@ -1,0 +1,38 @@
+{
+  "schema": "doroland.fault/2",
+  "id": "coaster-train-signal",
+  "machine": "coaster",
+  "place": "정비동",
+  "stage": 1,
+  "star": 1,
+  "kit": "ir",
+  "level": 5,
+  "concept": {
+    "id": "ir-condition", "name": "적외선 센서와 조건문", "dimc": "컴퓨팅",
+    "card": { "title": "보이면 켜고, 아니면 꺼요", "line": "적외선 센서는 앞에 무언가 있으면 '감지됨'을 알려 줘요. '만약 ~이면'으로 할 일을 나눠요.", "pic": "ir" }
+  },
+  "title": "롤러코스터 신호등이 열차를 못 봐요",
+  "cause": "신호등 코드를 다시 넣다가 조건 하나가 잘못 들어갔어요.",
+  "scene": { "label": "지금 열차가 지나가요", "train": true },
+  "initial": {
+    "circuit": { "sensorPin": "D2", "ledPin": "D4", "gndWire": "GND", "partFlip": false, "resistor": 220 },
+    "code": { "readPin": 2, "when": "안 됨", "outPin": 4, "onAct": "켜기", "offAct": "끄기" }
+  },
+  "editable": {
+    "circuit": { "partFlip": [false, true] },
+    "code": { "when": ["감지됨", "안 됨"], "onAct": ["켜기", "끄기"] }
+  },
+  "answers": [
+    { "id": "when-detected", "label": "감지됨이면 켜기", "set": { "circuit": {}, "code": { "when": "감지됨" } } }
+  ],
+  "native": [
+    { "when": "idle", "color": "하늘", "toward": "code.when" },
+    { "when": "solved", "color": "초록", "toward": "code.when" }
+  ],
+  "author": { "kind": "company", "name": "도로랜드 프로토타입" },
+  "source": "prototype",
+  "practice": true,
+  "legacy": false,
+  "signal": 3,
+  "notes": "★1 연습: 코드 담당 혼자 값 하나(감지됨)로 풀린다. 짝은 응원만."
+}

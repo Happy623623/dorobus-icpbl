@@ -1,0 +1,40 @@
+{
+  "schema": "doroland.fault/2",
+  "id": "coaster-2",
+  "machine": "coaster",
+  "machineName": "롤러코스터",
+  "place": "정비동",
+  "stage": 1,
+  "star": 1,
+  "kit": "led",
+  "level": 0,
+  "concept": { "id": "circuit-close", "name": "회로 닫기(GND)", "dimc": "메이킹" },
+  "concepts": ["회로 닫기(GND)"],
+  "title": "롤러코스터 2번 신호등",
+  "cause": "레일 옆 신호등 선 하나가 바닷바람에 흔들려 헐거워졌어요.",
+  "scene": {},
+  "initial": {
+    "circuit": { "wirePin": "D4", "gndWire": null, "partFlip": false, "resistor": 220 },
+    "code": { "modePin": 4, "mode": "OUTPUT", "cmd": "digitalWrite", "writePin": 4, "level": "HIGH" }
+  },
+  "editable": {
+    "circuit": { "wirePin": ["D2", "D3", "D4", "D5", "D6", "D7"], "gndWire": [null, "GND"], "partFlip": [false, true], "resistor": [100, 220, 10000] },
+    "code": { "modePin": [2, 3, 4, 5, 6, 7], "writePin": [2, 3, 4, 5, 6, 7], "level": ["HIGH", "LOW"] }
+  },
+  "answers": [
+    { "id": "plug-gnd", "label": "빠진 검정 선을 GND에", "set": { "circuit": { "gndWire": "GND" }, "code": {} } }
+  ],
+  "native": [],
+  "author": { "kind": "company", "name": "도로랜드 프로토타입" },
+  "source": "prototype",
+  "practice": true,
+  "legacy": true,
+  "signal": 2,
+  "part": "led",
+  "light": "#5FD38A",
+  "lightDeep": "#2E9E5B",
+  "lens": "#C9F2D6",
+  "file": "coaster_signal2.ino",
+  "comment": "롤러코스터 2번 신호등",
+  "notes": "★1 연습 고장: 회로 담당 혼자 풀 수 있다. 짝은 응원만."
+}

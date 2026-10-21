@@ -1,0 +1,42 @@
+{
+  "schema": "doroland.fault/2",
+  "id": "wheel-3-10",
+  "machine": "wheel",
+  "machineName": "관람차",
+  "place": "관람차 언덕",
+  "stage": 1,
+  "star": 2,
+  "kit": "led",
+  "level": 0,
+  "concept": { "id": "digital-output", "name": "디지털 출력", "dimc": "메이킹" },
+  "concepts": ["디지털 출력", "핀 번호 맞추기", "LED 방향"],
+  "title": "관람차 3번 줄 마지막 전구",
+  "cause": "바닷바람에 선 하나가 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+  "scene": {},
+  "initial": {
+    "circuit": { "wirePin": "D3", "gndWire": "GND", "partFlip": true, "resistor": 220 },
+    "code": { "modePin": 3, "mode": "OUTPUT", "cmd": "digitalWrite", "writePin": 5, "level": "HIGH" }
+  },
+  "editable": {
+    "circuit": { "wirePin": ["D2", "D3", "D4", "D5", "D6", "D7"], "partFlip": [false, true], "resistor": [100, 220, 10000] },
+    "code": { "modePin": [2, 3, 4, 5, 6, 7], "writePin": [2, 3, 4, 5, 6, 7], "level": ["HIGH", "LOW"] }
+  },
+  "answers": [
+    { "id": "code-3", "label": "코드 둘 다 3 + 선 D3", "set": { "circuit": { "partFlip": false }, "code": { "writePin": 3 } } },
+    { "id": "code-5", "label": "코드 둘 다 5 + 선 D5", "set": { "circuit": { "wirePin": "D5", "partFlip": false }, "code": { "modePin": 5 } } }
+  ],
+  "native": [],
+  "author": { "kind": "company", "name": "도로랜드 프로토타입" },
+  "source": "prototype",
+  "practice": false,
+  "legacy": true,
+  "line": 3,
+  "bulb": 10,
+  "part": "led",
+  "light": "#FFC24B",
+  "lightDeep": "#E39B12",
+  "lens": "#FFE7A8",
+  "file": "wheel_line3.ino",
+  "comment": "관람차 3번 줄 · 마지막 전구",
+  "notes": "SPEC 7-3 (10/19): 선 D3 · LED 거꾸로 / 코드 pinMode(3, OUTPUT) · digitalWrite(5, HIGH). 코드 핀은 코드 담당만, LED는 회로 담당만 고친다."
+}

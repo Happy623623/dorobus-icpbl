@@ -1,0 +1,38 @@
+{
+  "schema": "doroland.fault/2",
+  "id": "harmonia-1",
+  "machine": "harmonia",
+  "machineName": "하모니아",
+  "place": "중앙 광장",
+  "stage": 1,
+  "star": 3,
+  "kit": "buzzer",
+  "level": 0,
+  "concept": { "id": "tone-frequency", "name": "tone()과 주파수", "dimc": "메이킹" },
+  "concepts": ["tone()", "주파수", "부저 방향"],
+  "title": "하모니아 첫 음",
+  "cause": "부저를 다시 끼우다가 잘못 연결된 곳이 생겼어요.",
+  "scene": {},
+  "initial": {
+    "circuit": { "wirePin": "D6", "gndWire": "GND", "partFlip": true, "resistor": 100 },
+    "code": { "modePin": 6, "mode": "OUTPUT", "cmd": "digitalWrite", "writePin": 6, "level": "HIGH", "freq": 440 }
+  },
+  "editable": {
+    "circuit": { "wirePin": ["D2", "D3", "D4", "D5", "D6", "D7"], "partFlip": [false, true], "resistor": [100, 220, 10000] },
+    "code": { "modePin": [2, 3, 4, 5, 6, 7], "cmd": ["digitalWrite", "tone"], "writePin": [2, 3, 4, 5, 6, 7], "level": ["HIGH", "LOW"], "freq": [196, 262, 330, 440] }
+  },
+  "answers": [
+    { "id": "tone-262", "label": "tone(6, 262) + 부저 바로", "set": { "circuit": { "partFlip": false }, "code": { "cmd": "tone", "freq": 262 } } }
+  ],
+  "native": [],
+  "author": { "kind": "company", "name": "도로랜드 프로토타입" },
+  "source": "prototype",
+  "practice": false,
+  "legacy": true,
+  "part": "buzzer",
+  "light": "#5FD0FF",
+  "file": "harmonia_first_note.ino",
+  "comment": "하모니아 첫 음",
+  "score": { "note": "도", "hz": 262 },
+  "notes": "회로: 부저 거꾸로 / 코드: digitalWrite로는 떨리지 않는다 → tone(6, 262) (명령 + 주파수)"
+}
