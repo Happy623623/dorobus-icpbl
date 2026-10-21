@@ -164,6 +164,7 @@
           if (DL.Sim) DL.Sim.start();
           setTimeout(function () {
             if (S().screen !== 'island' || Main.sitting || Main.busy) return;
+            if (U.$('#modal-root') && U.$('#modal-root').childNodes.length) return;   // 창이 열려 있으면 가리지 않는다
             UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 코드석에 앉으면 함께 고쳐요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
           }, short(4200));
         }
