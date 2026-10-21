@@ -348,3 +348,161 @@ DL.Repair.isOpen()
 - 헤드리스 크롬으로 확인: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1280,720 --virtual-time-budget=8000 --user-data-dir=<자기 scratch>/chrome --screenshot=<경로>.png "file://<경로>"` 그리고 콘솔은 `--enable-logging=stderr --v=0` 출력에서 `CONSOLE` 줄을 본다.
 - 브라우저 확장 도구(claude-in-chrome)는 쓰지 않는다(메인이 쓴다).
 - git 커밋·푸시는 하지 않는다(메인이 한다).
+
+---
+
+## 13. 확장 계약 (2026-10-22 새벽 — 기획/21) — 6명이 동시에, 자기 파일만
+
+> 왜·무엇은 `기획/21-진짜-게임으로.md`. 여기는 **어떻게**. 1~12절은 그대로 유효하고, 어긋나면 이 절이 이긴다.
+> 공통: ES 모듈 금지(file://), `(function(){})();` + `DL.X`, 라이브러리 없음, 콘솔 에러 0, 이야기 선 11절, 해요체. 시험용 파일은 scratch에만.
+
+### 13-0 파일 주인 (이 밖은 건드리지 않는다)
+
+| 덩어리 | 주인 | 파일 |
+|---|---|---|
+| 판정 | B1 | `js/faults.js` · `data/faults/*.json` · `js/faults.data.js`(생성) · `tools/faults-build.mjs` · `tools/judge.mjs` · `tests/faults.test.js` |
+| 판 | B2 | `js/repair.js` · `css/repair.css` |
+| 섬 | A | `js/world.js` · `js/places.js` |
+| 흐름·화면 | C | `js/core.js` · `js/data.js` · `js/sim.js` · `js/ui.js` · `js/main.js` · `css/base.css` · `index.html` |
+| 서버·통신 | S | `server/**` · `js/net.js` |
+| 운영자·공방·문서 | D | `js/pages.js` · `css/pages.css` · `README.md` · `tools/build.mjs` · `../고장공방/**` · `../기획/22-ER-다이어그램.md` |
+
+index.html 스크립트 순서(C가 넣는다): babylon → core → data → **places** → **faults.data** → faults → world → repair → sim → ui → pages → **net** → main. 다른 사람은 이 순서가 있다고 믿고 짠다.
+
+### 13-1 고장 JSON v2 — `doroland.fault/2` (B1이 읽고, D의 공방이 쓰고, S의 서버가 같이 쓴다)
+
+파일: `프로토타입/data/faults/<id>.json` 하나에 고장 하나. `node tools/faults-build.mjs`가 전부 모아 `js/faults.data.js`(`DL.FAULT_DATA = { faults: [...] }`)를 만든다. **둘 다 커밋**(file://에선 fetch가 안 된다). `faults.js`는 `DL.FAULT_DATA.faults`를 읽어 판정 객체를 만든다(node에선 `require`로 같은 두 파일).
+
+```json
+{
+  "schema": "doroland.fault/2",
+  "id": "wheel-night-light",
+  "machine": "wheel",                     // wheel | coaster | harmonia | safari | tree | stage
+  "place": "관람차 언덕",                  // places.js의 이름
+  "stage": 1, "star": 2,
+  "kit": "light",                         // led | buzzer | light | ir | sonar
+  "level": 3,                             // DLS 레벨 1~8. 0 = 레벨 없음(옛 고장)
+  "concept": { "id": "light-sensor", "name": "조도센서 회로", "dimc": "메이킹",
+               "card": { "title": "빛을 재는 눈", "line": "조도센서는 밝을수록 큰 숫자를 줘요. 숫자가 작아지면 밤이에요.", "pic": "light" } },
+  "title": "관람차 조명이 어두워져도 안 켜져요",
+  "cause": "조도센서 선을 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+  "scene": { "label": "지금은 밤이에요 · 빛 값 120", "light": 120 },   // 가상 시험 환경(키트마다 칸이 다름, 13-1-2)
+  "initial":  { "circuit": { }, "code": { } },      // 키트의 모든 칸
+  "editable": { "circuit": { "칸": [값…] }, "code": { "칸": [값…] } },   // 칩으로 나오는 칸만, 2~8개, 처음 값 포함
+  "answers":  [ { "label": "선 A0 + 보다 작으면", "set": { "circuit": { }, "code": { } } } ],   // 하나 이상
+  "native":   [ { "when": "idle|stuck|test_wrong|solved", "color": "하늘|초록|노랑|흰색", "toward": "circuit.칸|code.칸" } ],
+  "author":   { "kind": "company|ai|kid", "name": "" },
+  "source": "prototype", "practice": false, "legacy": false,
+  "line": 3, "bulb": 10, "signal": 2,     // 선택: 섬에서 켜지는 자리(관람차 줄·전구 / 롤러코스터 신호등)
+  "notes": ""
+}
+```
+
+**13-1-1 키트와 칸** (칸 이름은 camelCase, 이것이 유일한 이름이다. 공방 파이썬도 이 이름을 쓴다)
+
+| 키트 | 회로(circuit) 칸 → 값 | 코드(code) 칸 → 값 |
+|---|---|---|
+| `led` (옛) | wirePin D2~D7 · gndWire null/GND · partFlip bool · resistor 100/220/10000 | modePin 2~7 · mode INPUT/OUTPUT · cmd digitalWrite · writePin 2~7 · level HIGH/LOW |
+| `buzzer` (옛) | 위와 같음 | 위 + cmd digitalWrite/tone · freq 196/262/330/440 |
+| `light` L3 | sensorPin A0/A1 · ledPin D2~D7 · gndWire · partFlip · resistor | readPin A0/A1 · cmp `<`/`>` · threshold 100/300/600/900 · outPin 2~7 · onAct 켜기/끄기 · offAct 켜기/끄기 |
+| `ir` L5 | sensorPin D2~D7 · ledPin D2~D7 · gndWire · partFlip · resistor | readPin 2~7 · when 감지됨/안 됨 · outPin 2~7 · onAct · offAct |
+| `sonar` L1 | sensorPin D2~D7 · buzzerPin D2~D7 · gndWire · partFlip | readPin 2~7 · cmp · dist 5/10/20/40 · outPin 2~7 · note 196/262/330/440 |
+
+**13-1-2 가상 시험 환경(scene)과 4칸 판정** — 칸은 [코드, 연결, 부품, 출력], 앞에서부터 처음 false에서 멈춘다.
+
+- `light`: scene `{light:120}`(밤). 낮 800도 같이 본다. **코드** = 블록만 보고 "밤→켜기, 낮→끄기"가 되나(`cmp`·`threshold`·`onAct`/`offAct`). 틀리면 target `chip:cmp` / `chip:threshold`(100 → "밤인데 안 켜져요", 900 → "낮에도 켜져 있어요") / `chip:onAct`. **연결** = gndWire(`gnd-off`, target `wire-gnd`) → sensorPin==readPin(`sensor-pin`, target `wire-sensor`) → ledPin=='D'+outPin(`wire-pin`, target `wire-sig`). **부품** = partFlip(`flipped`, `part`). **출력** = resistor≥10000(`too-dim`, `res`).
+- `ir`: scene `{train:true}`(열차가 지나감) + 없음도 본다. 코드 = `when`과 onAct/offAct로 "감지됨→켜기, 아니면→끄기". 나머지는 light와 같다(sensorPin은 D핀, readPin 숫자).
+- `sonar`: scene `{dist:7}`(손을 7cm에) + goal note는 `answers`가 아니라 **`scene.note`**(262 = 도). 코드 = `cmp`/`dist`로 7cm에서 소리가 나나(`dist` 5 → "소리가 안 나요") 그리고 `note`==scene.note(`wrong-note`, `chip:note`). 연결 = gnd → sensorPin==D+readPin → buzzerPin==D+outPin. 부품 = partFlip. 출력 = 항상 ok(저항 없음).
+- `led`/`buzzer`: 지금 faults.js 그대로(시험 47개가 지켜야 한다).
+
+**13-1-3 faults.js API** — 지금 것(`fresh checks explain issues run measure circuit notes logLine solo solve`)에 더해:
+
+```js
+f.kit            // 'light' …
+f.level, f.concept, f.scene, f.place, f.author, f.answers (solutions와 같은 뜻, solutions도 남긴다)
+f.blocks(s)      // 코드 손을 블록으로 (13-2-1 모양)
+f.chipText(key, value)   // 칩에 보이는 글: outPin 3 → 'D3', cmp '<' → '보다 작으면', note 262 → '도(262)', onAct → 그대로
+f.circuitParts() // 회로판에 그릴 부품 목록 (13-2-2)
+f.measure(s, point)  // point에 'wire-sensor' · 'pin:A0' · 'pin:A1' · 'leg:s1' · 'leg:s2'(센서 다리) 추가. 돌려줌 {v, wave, label, point, text?}  text = "거리 7cm"·"감지됨"처럼 V 대신 보일 글
+DL.FAULTS.list()        // 전체 배열 (legacy 포함)
+DL.FAULTS.today(opts)   // {level, learned:[ids], pool:[ids]} → 오늘의 고장 3개 id [복습, 미리 보기, 친구 출제|공방] (C가 부른다)
+DL.FAULTS.fromAuthor({ baseId, breakSide:'circuit'|'code', breakKey, breakValue, clue, author:{kind:'kid', name} })
+                        // 정답 상태에서 칸 하나를 망가뜨린 새 고장 JSON(v2)을 돌려준다. solo 검사로 혼자 풀리면 {error:'solo'}
+DL.FAULTS.register(json) // 런타임에 고장 추가(출제·서버에서 온 것). id 겹치면 덮어씀
+```
+`tools/judge.mjs`(node CLI): `node tools/judge.mjs run <fault.json> [state.json]` → `{pass, checks, stopCell, why, target}` / `solo <fault.json>` → `{circuit:{passes,...}, code:{...}}` / `validate <fault.json>` → `{ok, errors:[]}`. 공방(D)과 서버(S)가 이걸 부른다. window 없이 돌아야 한다.
+
+**13-1-4 이번 밤의 고장 파일** (B1이 만든다): 옛 3개(`wheel-3-10` `coaster-2` `harmonia-1`, `legacy:true`, level 0, 지금 값 그대로) + 새 3개:
+- `wheel-night-light` ★2 light L3 관람차 언덕 — 처음: sensorPin A1, readPin A0(연결 어긋남), cmp `>`(코드 틀림), threshold 300, onAct 켜기, offAct 끄기, ledPin D3, outPin 3, partFlip false. 정답: readPin A0 + sensorPin A0 (또는 둘 다 A1) + cmp `<`. 회로만·코드만으론 못 푼다.
+- `coaster-train-signal` ★1 ir L5 정비동 — practice. 처음: when '안 됨'(코드만 틀림). 정답: when '감지됨'. 코드 담당 혼자 풀 수 있다(연습).
+- `harmonia-first-note` ★3 sonar L1 중앙 광장 — 처음: partFlip true(회로), dist 5(코드), note 440(코드). scene {dist:7, note:262}. 정답: partFlip false + dist 10(또는 20·40) + note 262.
+- 미리 보기용 ★1 변형 둘: `wheel-night-light-easy`(light, 처음 cmp만 `>`), `harmonia-first-note-easy`(sonar, note만 440). practice.
+
+### 13-2 판 (B2) — 블록 코드 손 · 센서 부품 · 개념 카드
+
+**13-2-1 블록 모양** — `f.blocks(s)`가 돌려주는 배열. B2는 이것만 보고 그린다(키트를 몰라도 된다).
+```js
+[ { kind:'set',  parts:['빛 값', '←', '빛 읽기', {chip:'readPin'}] },
+  { kind:'if',   parts:['만약', '빛 값', {chip:'cmp'}, {chip:'threshold'}, '이면'] },
+  { kind:'do',   indent:1, parts:[{chip:'onAct'}, {chip:'outPin'}] },
+  { kind:'else', parts:['아니면'] },
+  { kind:'do',   indent:1, parts:[{chip:'offAct'}, {chip:'outPin'}] } ]
+```
+- `{chip:key}`: key가 `f.options`에 있으면 누르는 칩(지금 `chip()`과 같은 동작, `data-k="chip:key"`), 없으면 고정 값 글. 글은 `f.chipText(key, s[key])`.
+- 엔트리 느낌의 둥근 블록: set 파랑 `#5B8DEF`, if/else 주황 `#F0A04B`, do 초록 `#4FB46B`(토큰 쓰기), 흰 글자, indent는 왼쪽 들여쓰기 + 세로 팔. 모노스페이스 아님(IBM Plex Sans KR 500). 옛 키트(led/buzzer)도 블록으로 그린다(`[핀 모드 (modePin) (mode)]` `[(cmd) (writePin) (level|freq)]`) — 줄 번호 편집기는 지운다.
+- 코드 담당만 누른다. 짝 쪽은 흐림 + 자물쇠, 누르면 가리키기(지금 그대로).
+
+**13-2-2 회로 부품** — `f.circuitParts()` → `['board','breadboard','resistor','led','sensor:light']`처럼. 센서 그림 3개를 SVG로 직접: `sensor:light`(조도센서: 둥근 머리 + 다리 2, "빛"), `sensor:ir`(적외선: 검은 네모 눈 2개), `sensor:sonar`(초음파: 둥근 눈 2개). 센서 신호선 `wire-sensor`(파랑)는 `sensorPin` 핀으로 간다(A0·A1 핀을 보드 왼쪽에 추가). 측정기는 센서 다리(`leg:s1`·`leg:s2`)와 A핀에도 댈 수 있고, `measure().text`가 있으면 V 대신 그 글.
+**13-2-3 환경 띠** — 판 위 띠에 `f.scene.label`("지금은 밤이에요 · 빛 값 120")을 작은 알약으로. 가상 시험 때 "밤 → 낮" 두 번 도는 느낌은 칸 애니메이션만.
+**13-2-4 개념 카드** — `open()` 때 `f.concept.card`가 있고 `DL.state.player.learned`에 `f.concept.id`가 **없으면** 판 위에 카드(그림 `pic` SVG · 제목 · 한 문장 · "수업에서 배우는 날: 레벨 N" · [알겠어요]). 30초 뒤 자동으로 닫힌다. 있으면 띠에 '복습' 표시. 카드를 본 건 `repair:card-seen {conceptId}`로 알린다.
+**13-2-5 ★ 깊이** — practice면 [가상 시험]이 혼자 눌린다(짝 준비 불필요). 짝 봇 대본은 키트별로 짧게 하나씩(light: "센서 선이 A1에 꽂혀 있는데 코드는 A0 읽어… 하나로 맞출래?" / ir: 응원만 / sonar: "부저 다리가 거꾸로 같아", "7cm인데 5보다 작아야 울리면 안 울리잖아").
+
+### 13-3 섬 (A) — 회사 지도 이름 · 다음 기계 외관 · 품질
+
+**13-3-1 `js/places.js`** — `DL.PLACES = [{ id, name, area, pos:[x,z], machine?, note }]`. 이름은 `자료/도로랜드-섬-지도-2026-10-19.md` 그대로: 도로랜드 정문 · 포시즌스 가든 · 메인 스트리트 · 분수 광장 · 홀로그램 고목 · 하모니아 · 하모니 파운틴 · 그랜드 스테이지 · 관람차(관람차 언덕) · 스카이 크루즈 · 라이트 레볼루션 · 롤러코스터 · 관리동·정비동 · 사파리 · 운전면허 시험장 · 회전목마 · 미러 레이크 · 등대 · 항구 · 직원 숙소 · 포레스트 캠프 · 팬텀 하우스 · 눈 문양 동굴(이름만, 들어가지 않음). 배치는 지도 설명의 방향(정문 남쪽, 항구 남서, 등대 동쪽 곶, 관람차 = 가장 높은 언덕, 중앙 광장 가운데, 숙소 북동 숲, 팬텀 북쪽 숲, 동굴 북쪽 끝)만 맞춘다. 좌표·3D는 회사 허락 뒤(기획/19 8절) — 우리 도형으로 그린다.
+**13-3-2 그릴 것(낮은 폴리, 지금 스타일)**: 관람차를 **언덕 위로**(지형 솟음) · 스카이 크루즈(중앙 광장→언덕 케이블 + 천천히 오가는 곤돌라 1~2) · 등대(빨강·하양, 해 질 녘 빛줄기 회전) · 항구(부두 + 배 1) · 정문 아치 + 메인 스트리트 노점 몇 · 분수 광장 분수 · 미러 레이크(물 + 아치 다리) · 그랜드 스테이지(원형 객석 + LED 월) · 운전면허 시험장(흙길 코스 + 도로 카 1, STOP 표지) · 정비동 상자. 기존 하모니아·전광판·큰 나무(= 홀로그램 고목)·회전목마·사파리는 자리만 옮긴다. 핫스폿·자리·지점 이름(5절)은 **그대로** 유지한다(C·sim이 부른다).
+**13-3-3 옆으로 잇기 외관** — `sync()`에서: `coaster.stage>=2`면 레일 따라 LED 흐름(지도 "밤이면 LED가 레일을 따라"), `stage>=3` 열차 2편성 달림. `harmonia.stage>=2` 하모니 파운틴 물줄기, `>=3` 서커스 천막 전구. `machines.safari.stage>=1`이면 사파리 문 열림 + 도로 카가 코스를 돌고, `>=2` 동물 2~3마리. (C가 machines.safari를 둔다. 없으면 잠김으로.) 새 핫스폿 `safari-seat-circuit`·`safari-seat-code`(운전면허 시험장 점검대) + 걷는 지점 `wp-gate`·`wp-lake`·`wp-stage`·`wp-harbor`.
+**13-3-4 품질 3건(인계 노트)** — ① 단계 배너 때 카메라가 아이 대신 그 기계를 본다(`stageCinematic`가 끝날 때까지 대상 고정) ② 꽃무더기가 색 공처럼 보이지 않게(작은 꽃잎 thin instance나 납작한 십자 빌보드) ③ 프레임: 헤드리스 `--virtual-time-budget` 기준 draw call을 지금보다 늘리지 않게 thin instance·merge 사용, 첫 3초 안에 fps 측정해 30 아래면 품질 한 단계 내림(이미 있는 자동 낮춤 유지).
+**13-3-5 전광판** — `chat:post {from:'sign'}`에 `kind:'news'`가 오면 호박색 대신 **흰색 도트**로 한 번 흐른다(밤사이 소식).
+
+### 13-4 흐름·화면 (C)
+
+**13-4-1 상태 추가**
+```js
+player.level: 3                 // 자기 표시 레벨(대시보드 카드에서 바꿈)
+player.learned: ['light-sensor'] // '이 개념 배웠어요'
+player.codex: { 'light-sensor': { count:1, first:'10월 19일', mark:'복습' } }   // 도감
+player.authored: []             // 내가 낸 고장 id
+machines.safari: { name:'사파리 도로 카', stage:0, progress:0, goal:120 }   // stage 0 = 잠김. wheel.stage===4가 되면 1
+faultsToday[i] += { level, conceptId, conceptName, mark:'복습'|'미리 보기'|'친구 출제'|'공방', author }
+pool: [ids]                     // 오늘의 고장 후보(출제 포함). DL.FAULTS.today()에 넘긴다
+news: ['어젯밤 23명이 전구 9개를 켰어요', …]   // 다음 날 아침 전광판 kind:'news'
+flags: { authoring:true, net:true }
+```
+**13-4-2 오늘의 고장** — 부팅과 '다음 날'마다 `DL.FAULTS.today({level, learned, pool})`로 3개를 뽑아 `faultsToday`를 채운다(복습 1 · 미리 보기 1 · 친구 출제 1 — 없으면 공방). 대시보드 카드와 섬 전광판에 `mark`를 작은 알약으로("복습" 초록 · "미리 보기" 파랑 · "친구 출제" 분홍). 대시보드 카드에 **"내 레벨: 3 · 배운 개념"** 줄 — 누르면 레벨(1~8)과 개념 체크(learned)를 바꾸는 작은 패널. 바꾸면 오늘의 고장을 다시 뽑는다.
+**13-4-3 밤사이 소식** — '다음 날'에 `news`를 만든다(가상 친구가 밤새 고친 수 · 내 출제가 풀렸으면 그 줄 · 이번 주 목표까지 남은 수). 섬 첫 진입 때 전광판에 `kind:'news'`로 차례로.
+**13-4-4 도감** — 왼쪽 세로 바에 아이콘 + 단축키 **G**. 패널(modal-root): 위에 DIMC 막대 4개(디지털·AI·메이킹·컴퓨팅 — 다시 쓴 횟수 합), 아래 카드 격자(그림 `pic` SVG · 이름 · 레벨 · 한 문장 · 처음 쓴 날 · 다시 쓴 횟수 · 복습/미리 보기). 아직 없는 개념은 회색 빈 칸 "? · 레벨 N에서". `repair:solved`마다 `codex[conceptId]` 갱신. 결과 카드에 "도감에 '조도센서 회로' 카드가 들어왔어요" 한 줄.
+**13-4-5 옆으로 잇기** — 관람차가 stage 4가 되면 `machines.safari.stage=1` + 단계 배너 "사파리 도로 카가 열렸어요" + 사파리 고장이 pool에 들어온다(지금은 ir 키트 고장을 `machine:'safari'`로 복제해 `DL.FAULTS.register`). 시연 도구 '일주일 뒤'가 관람차 다음엔 롤러코스터 → 하모니아 → 사파리 순으로 단계를 채운다.
+**13-4-6 고장 내기(출제)** — `flags.authoring`일 때만. 결과 카드(★2 이상 통과)에 [이 판으로 고장 내기] → 패널: 정답 상태의 칸 목록(회로 칸 · 코드 칩, 이름은 `f.chipText`) 중 **하나** 고르고 값 고르기 → 단서 7개 중 하나 + 자유 글(채팅 가림 규칙 적용, 11절 금지어 막기) → [내일 전광판에 내기]. `DL.FAULTS.fromAuthor`가 `{error:'solo'}`면 안내 "한쪽만 망가뜨리면 혼자 풀려요. 다른 쪽도 하나 골라요"(두 번째 칸 고르기 허용). 접수 → `register` + `pool`에 추가 + `player.authored` + 토스트. '다음 날'에 그 고장이 `mark:'친구 출제'`로 뜨고, sim의 하준·서윤이 70초쯤 뒤 푼다 → 전광판 "하준·서윤이 지안이 낸 고장을 풀었어요" + 기여도 +10 + news.
+**13-4-7 서버 연결** — `DL.Net`이 있고 `flags.net`이면 부팅 때 `DL.Net.connect()`. `net:status {connected:true, online}`이면 `online`을 서버 값으로, 짝은 서버가 준 사람(`match:found`)으로, sim의 짝 봇은 쓰지 않는다(걷는 친구들은 그대로). 연결이 없으면 지금 그대로(가상 친구). HUD 참가자 알약 옆에 작은 점(초록 = 서버, 회색 = 혼자 연습).
+**13-4-8 시연 도구** — '다음 날' 버튼이 13-4-2·3·6을 다 돌린다. 새 버튼 '출제 하나 넣기'(지안이 낸 고장을 자동으로 하나 만들어 내일 풀리게 — 시연용).
+
+### 13-5 서버·통신 (S) — 기획/20 2-1·2-2 그대로
+
+- `프로토타입/server/`: `package.json`(express 5 · socket.io 4, 그 밖 없음), `index.mjs`, `rooms.mjs`(채널·판·잠금·버전), `match.mjs`(대기열 30초 → 이어 하기), `store.mjs`(메모리 + `server/data/state.json` 파일 저장, 1초 디바운스), `judge.mjs`(`../js/faults.data.js` + `../js/faults.js`를 require해서 같은 판정), `test/three-clients.mjs`(소켓 손님 3개: 둘이 고쳐 전구 → 셋째가 1초 안에 받는지), `test/load.mjs`(손님 30개), `.gitignore`(node_modules · data/). `node server/index.mjs` → http://127.0.0.1:8750 에서 `../` 정적 파일(index.html)을 내준다. 포트 8750.
+- 이벤트는 기획/20 2-2 표 그대로 + `channel:state`(들어올 때 전체 상태) + `fault:author`(출제 접수, judge로 solo 검사) + `net:ping`. 화면은 의도만 보내고 서버가 손을 확인한다(회로 손이 코드 칸을 바꾸면 거절 `board:reject {reason:'not-your-hand'}`).
+- 매칭: `match:find {faultId, learned:[…]}` → 같은 고장 대기열. 배운 아이 + 안 배운 아이를 먼저 묶는다. 30초 안에 없으면 `match:handoff {boardId}`(이어 하기: 내 쪽만 고쳐 저장, 다음 아이가 이어받으면 둘 다 기록).
+- 안전: 채팅·단서는 서버에서 전화번호(`01\d-?\d{3,4}-?\d{4}`)·@아이디·URL을 `****`로 가린다. 신고 `report {targetId, reason}`은 파일에 적는다.
+- `js/net.js`: `DL.Net = { connect(url?), connected, send(evt, payload), on(evt, fn) }`. socket.io 클라이언트는 서버가 내주는 `/socket.io/socket.io.js`를 **연결 시도 때만** 동적으로 `<script>`로 넣는다(없으면 2초 뒤 포기 → `net:status {connected:false}`). file://로 열면 시도도 하지 않는다. 서버 이벤트를 `DL.emit('net:'+evt, payload)`로 그대로 올리고, C가 그걸 듣는다.
+- 끝: `node server/test/three-clients.mjs` 통과(전구 알림 1초 안), `load.mjs` 30명에서도 1초 안, 서버 껐다 켜도 state.json에서 복원.
+
+### 13-6 운영자·공방·문서 (D)
+
+- `pages.js` 운영자 화면: 고장 목록에 **레벨 · 개념 · 출처(회사/AI/아이)** 열, 새 메뉴 **'아이가 낸 고장'**(`DL.state.pool` 중 author.kind==='kid' — 단서·검사 결과·[올리기]/[내리기]), 'AI로 고장 만들기'의 기계 고르기에 사파리·홀로그램 고목·그랜드 스테이지 추가(초안 예시는 light/ir/sonar 키트로). 멘토 답 페이지에 "회사 10/19 답에 답하기" 절(숙제 4개 ↔ 어디서 보나 [직접 보기]).
+- `고장공방/`: `schema.py`를 v2(13-1)로 — 키트 5개, camelCase 칸, `level`·`concept`·`scene`·`answers`·`author`. v1 파일은 읽어서 v2로 올린다. **판정은 파이썬 sim 대신 `node 프로토타입/tools/judge.mjs`를 subprocess로 부른다**(판정 코드 하나 — 기획/20 2-1). 템플릿 변형기에 light·ir·sonar 틀. `examples/`를 v2로. 시험은 `python3 -m unittest discover 고장공방/tests` 통과(node 없으면 그 시험만 skip).
+- `기획/22-ER-다이어그램.md`: 기획/20 5절 + 17 10절 + 이번(LEVEL·CONCEPT·STUDENT_CONCEPT·MATCH_TICKET·HANDOFF·AUTHORED_FAULT·PLACE·MACHINE) 한 장 mermaid + 표(테이블 · 키 · 왜). DB 수업 중간발표 최소 산출물.
+- `README.md`: 여는 법에 서버 모드(`node server/index.mjs` → 8750) · 시연 순서에 도감(G)·출제·다음 날 추가. `tools/build.mjs`에 places.js·faults.data.js·net.js 포함.
+
+### 13-7 끝난 기준 (각자)
+
+B1 `node tests/faults.test.js` 전부 통과(옛 47 + 새 키트 3 × (처음 실패 · 정답 통과 · 혼자 못 풂/연습은 됨) + today() 규칙 + fromAuthor solo 거절) · `node tools/judge.mjs` 3명령. B2 헤드리스로 세 고장 판이 열리고 블록·센서·카드가 보임(스크린샷). A 헤드리스 섬 스크린샷 3장(정문 쪽·언덕·호수)에서 깨짐 없음, 핫스폿 이름 변화 0. C 부팅→대시보드(mark·레벨 줄)→섬→도감 G→결과 카드 [고장 내기]→다음 날에 뜸, 콘솔 에러 0. S 13-5 끝. D 공방 시험 통과 + 운영자 화면 스크린샷. 모두: **`git add`·커밋은 자기 가지에서, 메시지 한국어, 푸시는 하지 않는다.**
