@@ -1887,8 +1887,10 @@
     if (newKit()) {
       var gp = genericPlan(id);
       if (!gp) return Promise.resolve(false);
+      var vt = chipText(gp.key, gp.value);
+      var vq = /\s/.test(vt) ? "'" + vt + "'" + ro(vt).slice(vt.length) : ro(vt);   // 띄어쓴 칩 글은 따옴표로 묶는다
       var say = gp.key === 'partFlip' ? partName + ' 뒤집을게' : gp.key === 'gndWire' ? '검정 선 GND에 꽂을게'
-        : eul(KEY_NAMES[gp.key] || gp.key) + ' ' + ro(chipText(gp.key, gp.value)) + ' 바꿀게';
+        : eul(KEY_NAMES[gp.key] || gp.key) + ' ' + vq + ' 바꿀게';
       return botSeq([
         function () { return announce !== false ? botSay(say) : null; },
         function () { return botChange(gp.key, gp.value); },
