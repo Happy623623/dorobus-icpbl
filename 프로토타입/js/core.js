@@ -107,6 +107,12 @@
     DL.emit('state', { path: '*', value: DL.state });
   };
 
+  // 켜고 끄는 스위치 (SPEC 13-4-1): 상태의 flags를 그대로 가리킨다. DL.flags.authoring · DL.flags.net
+  Object.defineProperty(DL, 'flags', {
+    configurable: true,
+    get: function () { return (DL.state && DL.state.flags) || { authoring: true, net: true }; }
+  });
+
   // 하모니아 밝기 = 세 기계 (stage-1 + progress/goal)/3 의 평균 (0~1)
   DL.harmoniaLevel = function () {
     var m = (DL.state && DL.state.machines) || {};

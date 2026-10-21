@@ -36,13 +36,29 @@
     wheel: '<circle cx="12" cy="10.5" r="7"/><circle cx="12" cy="10.5" r="1.3"/><path d="M12 3.5v14M5 10.5h14M7 5.5l10 10M17 5.5l-10 10"/><path d="M8.2 21 12 12l3.8 9"/>',
     coaster: '<path d="M2.5 17.5c3 0 4-9 8-9s4 6 7 6 2.6-4.5 4-4.5"/><path d="M4.5 17.5V21M10.5 11v10M17.5 15v6"/>',
     harmonia: '<path d="M9 17.5V6l10-2v11.5"/><circle cx="6.6" cy="17.5" r="2.4"/><circle cx="16.6" cy="15.5" r="2.4"/>',
-    star: '<path d="m12 4 2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z"/>'
+    star: '<path d="m12 4 2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z"/>',
+    // 개념 도감: 펼친 책 + 가운데 접힌 자리, 오른쪽 장에 카드 한 장
+    codex: '<path d="M12 6.2C9.8 4.8 6.6 4.4 3.5 5v13.2c3.1-.6 6.3-.2 8.5 1.3 2.2-1.5 5.4-1.9 8.5-1.3V5c-3.1-.6-6.3-.2-8.5 1.2z"/><path d="M12 6.2v13.3"/><rect x="14.3" y="8.6" width="3.8" height="5" rx=".8" fill="currentColor" stroke="none"/>',
+    safari: '<path d="M4 15.5V12l2.2-4.2h9.4L18.5 12h1.5v3.5z"/><circle cx="7.6" cy="16.6" r="1.9"/><circle cx="16.2" cy="16.6" r="1.9"/><path d="M7.3 11.6h9"/>'
   };
 
   function icon(name, cls) {
     return el('svg', { 'class': 'i' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', html: ICON[name] || '' });
   }
-  function mIcon(machine) { return icon(machine === 'coaster' ? 'coaster' : machine === 'harmonia' ? 'harmonia' : 'wheel'); }
+  function mIcon(machine) { return icon(machine === 'coaster' ? 'coaster' : machine === 'harmonia' ? 'harmonia' : machine === 'safari' ? 'safari' : 'wheel'); }
+  // 오늘의 고장 표시: 복습 초록 · 미리 보기 파랑 · 친구 출제 분홍 · 공방 회색 (13-4-2)
+  var MARK_CLASS = { '복습': 'm-review', '미리 보기': 'm-preview', '친구 출제': 'm-friend', '공방': 'm-forge' };
+  function markPill(mark) {
+    if (!mark) return null;
+    return el('span', { 'class': 'mark ' + (MARK_CLASS[mark] || 'm-forge') }, mark);
+  }
+  function faultMeta(f) {
+    var bits = [];
+    if (f.conceptName) bits.push((f.level ? '레벨 ' + f.level + ' · ' : '') + f.conceptName);
+    if (f.author) bits.push(f.own ? '내가 낸 고장' : f.author + particle(f.author, '이', '가') + ' 냄');
+    if (f.solvedBy) bits.push(f.solvedBy.join('·') + particle(f.solvedBy[f.solvedBy.length - 1], '이', '가') + ' 풀었어요');
+    return bits.join(' · ');
+  }
 
   var LOGO = '<svg viewBox="0 0 44 30" aria-hidden="true"><g fill="currentColor"><rect x="0" y="3.5" width="17" height="5" rx="2.5"/><rect x="5" y="12.5" width="13" height="5" rx="2.5"/><rect x="2" y="21.5" width="15" height="5" rx="2.5"/><path d="M18 1.5h8.5a13.5 13.5 0 0 1 0 27H18z"/></g><circle cx="32" cy="23.5" r="5.4" fill="#fff"/><circle cx="32" cy="23.5" r="3.4" fill="#A9C6FF"/></svg>';
   var KID = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8V4" stroke="#4E9E6A" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="3.4" r="1.7" fill="#4E9E6A"/><rect x="8.5" y="8" width="15" height="20" rx="7.5" fill="#7CC79A"/><rect x="11" y="12.5" width="10" height="5.2" rx="2.6" fill="#E9F8EE"/><circle cx="13.6" cy="15.1" r="1" fill="#2F6B47"/><circle cx="18.4" cy="15.1" r="1" fill="#2F6B47"/></svg>';
@@ -183,6 +199,7 @@
         if (space === 'island') DL.emit('nav', { to: 'room' }); else UI.toast('지금 마이룸이에요');
       } }, icon('home')),
       el('button', { type: 'button', 'aria-label': '메뉴', 'data-tip': '메뉴', onclick: function () { UI.openPanel('menu'); } }, icon('grid')),
+      el('button', { type: 'button', 'class': 'lbar-codex', 'aria-label': '개념 도감 (G)', 'data-tip': '개념 도감 · G', onclick: function () { UI.openPanel('G'); } }, icon('codex')),
       el('div', { 'class': 'sp' }),
       el('button', { type: 'button', 'class': 'on', 'aria-label': '채팅 열고 닫기', 'data-tip': '채팅', onclick: function () { UI.toggleChat(); } }, icon('chat')),
       el('button', { type: 'button', 'aria-label': '조작 도움말', 'data-tip': '도움말', onclick: function () { UI.openPanel('help'); } }, icon('help')),
@@ -209,6 +226,7 @@
     var text = mask(p.text);
     var kind = p.kind || (from === 'system' ? 'system' : 'chat');
     if (from === 'sign') {
+      if (kind === 'news') return el('div', { 'class': 'msg sign news' }, el('span', { 'class': 'msg-name' }, '밤사이 소식'), text);
       return el('div', { 'class': 'msg sign' }, el('span', { 'class': 'msg-name' }, '전광판'), text);
     }
     if (from === 'system' || kind === 'system') {
@@ -284,7 +302,7 @@
   function signMessages() {
     var st = S();
     var msgs = [];
-    st.faultsToday.forEach(function (f) { if (f.status !== 'done') msgs.push(data().sign.faultLine(f)); });
+    st.faultsToday.forEach(function (f) { if (f.status !== 'done' && !f.own) msgs.push((f.mark ? f.mark + ' · ' : '') + data().sign.faultLine(f)); });
     if (!msgs.length) msgs.push('오늘의 고장을 모두 고쳤어요. 내일 아침 새 고장이 올라와요');
     news.slice(-3).forEach(function (n) { msgs.push(n); });
     var w = st.machines.wheel;
@@ -335,9 +353,12 @@
         el('div', { 'class': 'row' }, el('span', null, '하모니아 밝기'), el('span', null, lvl + '%')),
         el('div', { 'class': 'bar' }, el('i', { style: { width: lvl + '%' } }))
       ));
+      var sf = st.machines.safari;
       box.appendChild(el('div', { 'class': 'meter-small' },
         el('span', null, '롤러코스터 ', el('b', null, stageLabel(c))), el('span', null, c.stage >= 4 ? '' : c.progress + '/' + c.goal),
-        el('span', null, '하모니아 ', el('b', null, stageLabel(h))), el('span', null, h.stage >= 4 ? '' : h.progress + '/' + h.goal)
+        el('span', null, '하모니아 ', el('b', null, stageLabel(h))), el('span', null, h.stage >= 4 ? '' : h.progress + '/' + h.goal),
+        sf ? el('span', { 'class': sf.stage < 1 ? 'locked' : '' }, '사파리 도로 카 ', sf.stage < 1 ? icon('lock', 's') : el('b', null, stageLabel(sf))) : null,
+        sf ? el('span', { 'class': sf.stage < 1 ? 'locked' : '' }, sf.stage < 1 ? '잠김' : sf.stage >= 4 ? '' : sf.progress + '/' + sf.goal) : null
       ));
     }
     draw();
@@ -346,7 +367,17 @@
   }
 
   function peopleEl(n) {
-    var p = el('div', { 'class': 'people', 'aria-label': '지금 함께 있는 사람' }, icon('people'), el('span', null, String(n)));
+    var num = el('span', null, String(n));
+    var dot = el('i', { 'class': 'net-dot' });
+    var p = el('div', { 'class': 'people', 'aria-label': '지금 함께 있는 사람' }, icon('people'), num, dot);
+    p._num = num;
+    p._draw = function () {
+      var on = !!(S().net && S().net.connected);
+      dot.className = 'net-dot' + (on ? ' on' : '');
+      dot.title = on ? '서버에 연결됐어요 · 진짜 친구와 같이' : '혼자 연습 · 가상 친구가 움직여요';
+      p.setAttribute('aria-label', '지금 함께 있는 사람 · ' + dot.title);
+    };
+    p._draw();
     return p;
   }
 
@@ -375,7 +406,8 @@
     root.appendChild(hud.hint);
     hud.refresh = onRefresh(function () {
       if (meter) meter._draw();
-      people.lastChild.textContent = String(space === 'island' ? S().online : 1);
+      people._num.textContent = String(space === 'island' ? S().online : 1);
+      people._draw();
       if (hud.ticker) hud.ticker.setMessages(signMessages());
     });
   }
@@ -417,6 +449,7 @@
     var wheelLbl = el('span');
     var wheelBar = el('i');
     var wheelHint = el('p', { 'class': 'today-hint' });
+    var lvBtn = el('button', { type: 'button', 'class': 'today-level', onclick: function () { UI.openPanel('level'); } });
 
     var page = el('div', { 'class': 'dash' },
       el('header', { 'class': 'dash-top' },
@@ -444,7 +477,7 @@
           el('div', null,
             el('h2', null, '가상의 섬 · 오늘의 고장'),
             el('p', { 'class': 'today-sub' }, '마이룸 파란 포털 너머에서 친구와 둘이 고쳐요. 고치면 모두의 화면에 불이 켜져요.'),
-            cv, list),
+            cv, lvBtn, list),
           el('div', { 'class': 'today-side' },
             el('div', { 'class': 'today-online' }, '지금 가상의 섬에', onlineEl),
             el('div', { 'class': 'today-wheel' }, wheelLbl, wheelNum),
@@ -469,11 +502,17 @@
       var s = S(), w = s.machines.wheel;
       cellsEl.textContent = U.fmt(s.player.cells);
       list.innerHTML = '';
+      var learnedN = s.player.learned.length;
+      lvBtn.innerHTML = '';
+      lvBtn.appendChild(el('span', null, '내 레벨 ', el('b', { 'class': 'num' }, String(s.player.level)), ' · 배운 개념 ', el('b', { 'class': 'num' }, String(learnedN))));
+      lvBtn.appendChild(el('span', { 'class': 'today-level-go' }, '바꾸기'));
       s.faultsToday.forEach(function (f) {
-        list.appendChild(el('li', { 'class': 'fault' + (f.status === 'done' ? ' done' : '') },
+        var meta = faultMeta(f);
+        list.appendChild(el('li', { 'class': 'fault' + (f.status === 'done' ? ' done' : '') + (f.own ? ' own' : '') },
           el('span', { 'class': 'fault-ico' }, mIcon(f.machine)),
-          el('b', null, f.title), stars(f.star),
-          el('span', { 'class': 'fault-st' }, f.status === 'done' ? '고쳤어요' : '열림')));
+          el('div', { 'class': 'fault-t' }, el('b', null, f.title), meta ? el('small', null, meta) : null),
+          markPill(f.mark), stars(f.star),
+          el('span', { 'class': 'fault-st' }, f.status === 'done' ? (f.solvedBy ? '풀렸어요' : '고쳤어요') : f.own ? '내일 친구가' : '열림')));
       });
       onlineEl.textContent = s.online + '명';
       wheelLbl.textContent = '관람차 ' + stageLabel(w);
@@ -481,7 +520,7 @@
       wheelBar.style.width = (w.stage >= 4 ? 100 : Math.round(w.progress / w.goal * 100)) + '%';
       var open = s.faultsToday.filter(function (f) { return f.machine === 'wheel' && f.status !== 'done'; })[0];
       wheelHint.textContent = w.stage === 1 && open ? (open.line || 3) + '번 줄이 ' + w.lines[(open.line || 3) - 1] + '/10이에요. 하나 남았어요' : '전구 하나 = 고장 하나 = 둘의 이름';
-      dashTicker.setMessages(s.faultsToday.map(function (f) { return data().sign.faultLine(f) + (f.status === 'done' ? ' · 고쳤어요' : ''); }).concat([data().sign.online(s.online)]));
+      dashTicker.setMessages(s.faultsToday.map(function (f) { return (f.mark ? f.mark + ' · ' : '') + data().sign.faultLine(f) + (f.status === 'done' ? ' · 고쳤어요' : ''); }).concat((s.news || []).slice(0, 2), [data().sign.online(s.online)]));
     }
     draw();
     screenRefresh = onRefresh(draw);
@@ -635,7 +674,7 @@
           var done = f.status === 'done';
           return el('div', { 'class': 'fitem' + (done ? ' done' : '') },
             el('span', { 'class': 'fault-ico' }, mIcon(f.machine)),
-            el('div', null, el('b', null, f.title), el('span', null, data().machines[f.machine].name + ' 점검대 · ', stars(f.star), done ? ' · 고쳤어요' : '')),
+            el('div', null, el('b', null, f.title, ' ', markPill(f.mark)), el('span', null, ((data().machines[f.machine] || {}).name || '') + ' 점검대 · ', stars(f.star), f.conceptName ? ' · ' + f.conceptName : '', done ? ' · 고쳤어요' : '')),
             el('button', { type: 'button', 'class': 'btn ' + (done ? 'btn-line' : 'btn-primary'), onclick: function () {
               closeAllModals(); DL.emit('nav', { to: 'island', focus: f.machine });
             } }, done ? '연습하러 가기' : '가 보기'));
@@ -666,6 +705,98 @@
       ]);
     },
 
+    // 개념 도감 (13-4-4): 위 DIMC 막대 4개, 아래 개념 카드 격자
+    G: function () {
+      var st = S(), cx = st.player.codex || {};
+      var book = data().conceptBook;
+      // 고장이 준 개념 id가 표와 다르면 이름으로 맞춘다
+      function entryFor(c) {
+        if (cx[c.id]) return cx[c.id];
+        var k = Object.keys(cx).filter(function (id) { return cx[id].name === c.name; })[0];
+        return k ? cx[k] : null;
+      }
+      var cards = book.map(function (c) { return { c: c, e: entryFor(c) }; });
+      // 모은 카드 먼저, 빈 칸은 레벨 순으로 뒤에
+      cards.sort(function (a, b) { return (a.e ? 0 : 1) - (b.e ? 0 : 1); });
+      Object.keys(cx).forEach(function (id) {
+        var e = cx[id];
+        if (!book.some(function (c) { return c.id === id || c.name === e.name; })) cards.push({ c: { id: id, name: e.name, dimc: e.dimc, level: e.level, pic: e.pic, line: e.line }, e: e });
+      });
+      var sums = {};
+      data().DIMC.forEach(function (d) { sums[d] = 0; });
+      Object.keys(cx).forEach(function (id) { var d = cx[id].dimc; if (sums[d] != null) sums[d] += cx[id].count; });
+      var max = Math.max(4, Math.max.apply(null, data().DIMC.map(function (d) { return sums[d]; })));
+      var got = Object.keys(cx).length;
+      var bars = el('div', { 'class': 'dimc', role: 'list', 'aria-label': 'DIMC 4역량 — 개념을 다시 쓴 횟수' }, data().DIMC.map(function (d) {
+        return el('div', { 'class': 'dimc-row', role: 'listitem' },
+          el('span', { 'class': 'dimc-k' }, d),
+          el('span', { 'class': 'dimc-bar' }, el('i', { 'class': 'd-' + ({ '디지털': 'dig', 'AI': 'ai', '메이킹': 'mk', '컴퓨팅': 'cp' })[d], style: { width: Math.round(sums[d] / max * 100) + '%' } })),
+          el('b', { 'class': 'dimc-n num' }, String(sums[d])));
+      }));
+      var grid = el('div', { 'class': 'codex-grid' }, cards.map(function (x) {
+        var c = x.c, e = x.e;
+        if (!e) {
+          return el('div', { 'class': 'ccard blank' + (c.locked ? ' far' : '') },
+            el('div', { 'class': 'ccard-pic' }, el('span', { 'class': 'q' }, '?')),
+            el('p', { 'class': 'ccard-when' }, c.level ? '레벨 ' + c.level + '에서' : '옛 고장에서'),
+            el('p', { 'class': 'ccard-dimc' }, c.dimc));
+        }
+        return el('div', { 'class': 'ccard' },
+          el('div', { 'class': 'ccard-pic', html: conceptPic(e.pic || c.pic) }),
+          el('div', { 'class': 'ccard-top' }, el('span', { 'class': 'ccard-lv' }, c.level ? '레벨 ' + c.level : '옛 고장'), markPill(e.mark)),
+          el('h3', null, e.name || c.name),
+          el('p', { 'class': 'ccard-line' }, e.line || c.line),
+          el('div', { 'class': 'ccard-foot' },
+            el('span', null, '처음 쓴 날 ', el('b', null, e.first)),
+            el('span', null, '다시 쓴 횟수 ', el('b', { 'class': 'num' }, String(e.count)))));
+      }));
+      return panel('개념 도감', { count: got + '/' + cards.length + '장', width: 820 }, [
+        el('p', { 'class': 'panel-note' }, '고장을 풀면 그 고장의 개념 카드가 들어와요. 같은 개념을 또 쓰면 다시 쓴 횟수가 올라가요. 막대는 점수가 아니라 다시 쓴 횟수예요.'),
+        bars, grid
+      ]);
+    },
+
+    // 내 레벨 · 배운 개념 (13-4-2) — 바꾸면 오늘의 고장을 다시 뽑는다
+    level: function () {
+      var st = S();
+      var body = el('div', { 'class': 'lv-panel' });
+      function apply(fn) {
+        DL.update(fn);
+        if (DL.Main && DL.Main.rollToday) DL.Main.rollToday();
+        draw();
+      }
+      function draw() {
+        body.innerHTML = '';
+        var lv = S().player.level, learned = S().player.learned;
+        body.appendChild(el('h3', null, '내 레벨'));
+        body.appendChild(el('div', { 'class': 'lv-row', role: 'radiogroup', 'aria-label': '내 레벨' }, [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+          return el('button', { type: 'button', role: 'radio', 'aria-checked': String(n === lv), 'class': 'lv-chip num' + (n === lv ? ' on' : ''),
+            onclick: function () { apply(function (s) { s.player.level = n; }); } }, String(n));
+        })));
+        body.appendChild(el('h3', null, '이 개념 배웠어요'));
+        body.appendChild(el('div', { 'class': 'lv-concepts' }, data().learnable.map(function (id) {
+          var c = data().conceptById(id);
+          var on = learned.indexOf(id) >= 0;
+          return el('label', { 'class': 'lv-c' + (on ? ' on' : '') },
+            el('input', { type: 'checkbox', checked: on, onchange: function () {
+              apply(function (s) {
+                var i = s.player.learned.indexOf(id);
+                if (i >= 0) s.player.learned.splice(i, 1); else s.player.learned.push(id);
+              });
+            } }),
+            el('span', null, c.name), el('small', null, c.level ? '레벨 ' + c.level : '옛'));
+        })));
+        var t = S().faultsToday;
+        body.appendChild(el('div', { 'class': 'lv-now' }, el('span', null, '지금 뽑힌 오늘의 고장'),
+          el('ul', null, t.map(function (f) { return el('li', null, markPill(f.mark), el('span', null, f.title)); }))));
+      }
+      draw();
+      return panel('내 레벨 · 배운 개념', { width: 560 }, [
+        el('p', { 'class': 'panel-note' }, '도로버스가 레벨을 알려 주기 전까지는 스스로 표시해요. 바꾸면 오늘의 고장을 다시 골라요: 내 레벨 복습 하나 · 다음 레벨 미리 보기 하나 · 친구가 낸 고장 하나.'),
+        body
+      ], [el('button', { type: 'button', 'class': 'btn btn-primary', onclick: closeTop }, '다 골랐어요')]);
+    },
+
     help: function () {
       return panel('조작 도움말', null, [
         el('div', { 'class': 'keys' },
@@ -673,6 +804,7 @@
           el('span', { 'class': 'kbd' }, 'E'), el('span', null, '가까운 곳 쓰기 · 점검대에 앉기'),
           el('span', { 'class': 'kbd' }, 'Enter'), el('span', null, '채팅 쓰기'),
           el('span', null, el('span', { 'class': 'kbd' }, 'I'), ' ', el('span', { 'class': 'kbd' }, 'T'), ' ', el('span', { 'class': 'kbd' }, 'R')), el('span', null, '인벤토리 · 칭호북 · 랭킹'),
+          el('span', { 'class': 'kbd' }, 'G'), el('span', null, '개념 도감 · 풀어서 모은 개념 카드와 DIMC 막대'),
           el('span', { 'class': 'kbd' }, 'V'), el('span', null, '감정표현 (가상의 섬에서)'),
           el('span', { 'class': 'kbd' }, 'Esc'), el('span', null, '창 닫기')),
         el('p', { 'class': 'panel-note', style: { margin: '16px 0 0' } }, '가상 친구 6명(민서·하준·서윤·도윤·예린·지호)은 컴퓨터가 움직여요. 실제 서비스에선 같은 채널의 진짜 친구들이에요.')
@@ -748,7 +880,7 @@
         el('header', { 'class': 'record-head' },
           el('h2', null, '시험 기록'), el('span', { 'class': 'sp' }), el('span', null, S().dateLabel + ' · ' + S().channel)),
         el('dl', { 'class': 'sheet-rows' },
-          el('dt', null, '고장'), el('dd', null, el('b', null, rec.title), ' ', stars(rec.star)),
+          el('dt', null, '고장'), el('dd', null, el('b', null, rec.title), ' ', stars(rec.star), ' ', markPill(info.mark)),
           el('dt', null, '짝'), el('dd', null,
             el('span', { 'class': 'pair' }, el('i', { style: { background: me.color } }), el('b', null, me.name), el('small', null, roleMe)),
             el('span', { 'class': 'pair' }, el('i', { style: { background: friendColor(partner.name) } }), el('b', null, partner.name), el('small', null, roleThem))),
@@ -762,8 +894,12 @@
           ? el('p', { 'class': 'record-cap' }, '이 고장은 오늘 이미 고쳐졌어요. 연습 시험은 보상 없이 기록만 남아요.')
           : el('p', { 'class': 'record-mutual' }, el('b', null, partner.name), '의 시험 기록에도 ', el('b', null, me.name), particle(me.name, '이', '가') + ' 짝으로 남아요.'),
         info.capReached ? el('p', { 'class': 'record-cap' }, '오늘 보상은 다 받았어요. 연습 시험은 계속할 수 있어요.') : null,
+        info.codex ? el('p', { 'class': 'record-codex' }, el('span', { 'class': 'rc-ico' }, icon('codex', 's')),
+          info.codex.isNew ? ['도감에 ', el('b', null, '‘' + info.codex.name + '’'), ' 카드가 들어왔어요'] : ['도감 ', el('b', null, '‘' + info.codex.name + '’'), ' 카드를 다시 썼어요 (' + info.codex.count + '번째)'],
+          el('button', { type: 'button', 'class': 'rc-open', onclick: function () { UI.openPanel('G'); } }, '도감 보기')) : null,
         el('div', { 'class': 'record-actions' },
           nextBtn,
+          info.canAuthor ? el('button', { type: 'button', 'class': 'btn btn-author', 'data-act': 'author' }, '이 판으로 고장 내기') : null,
           el('button', { type: 'button', 'class': 'btn btn-line', 'data-act': 'stages' }, '단계 보기'),
           el('button', { type: 'button', 'class': 'btn btn-text', 'data-act': 'island' }, '섬으로'))
       ));
@@ -787,18 +923,19 @@
   }
 
   /* ───────── 단계 배너 ───────── */
-  function showBanner(machine, completed) {
-    var sg = (data().stages[machine] || [])[completed - 1];
+  function showBanner(machine, completed, override) {
+    var sg = override || (data().stages[machine] || [])[completed - 1];
     if (!sg) return Promise.resolve('close');
     clearScreen();
     var acts = [];
+    if (machine === 'safari' && completed === 0) acts.push(['safari', '운전면허 시험장 보기', 'btn-primary']);
     if (machine === 'wheel' && completed === 2) acts.push(['ride', '직접 타 보기', 'btn-primary']);
     if (machine === 'wheel' && completed === 3) acts.push(['safari', '사파리 길 보기', 'btn-primary']);
     if (machine === 'wheel' && completed === 1) acts.push(['window', '마이룸 창밖 보기', 'btn-glass']);
     acts.push(['close', '섬으로', acts.length ? 'btn-glass' : 'btn-primary']);
     var node = el('section', { 'class': 'banner', role: 'dialog', 'aria-label': sg.title + ' ' + sg.headline },
       el('div', { 'class': 'banner-in' },
-        el('p', { 'class': 'banner-kicker rise' }, '모두가 켠 불이 다 찼어요'),
+        el('p', { 'class': 'banner-kicker rise' }, completed === 0 ? '옆으로 이어져요 · 새 기계가 열렸어요' : '모두가 켠 불이 다 찼어요'),
         el('h2', { 'class': 'rise' }, sg.title),
         el('h3', { 'class': 'rise d2' }, sg.headline),
         sg.quote ? el('blockquote', { 'class': 'rise d2' }, '“' + sg.quote + '”', el('small', null, '도로랜드 이야기책')) : null,
@@ -901,6 +1038,103 @@
     });
   }
 
+  /* ───────── 개념 카드 그림 (light · ir · sonar · led · buzzer) ───────── */
+  var PIC = {
+    // 조도센서: 둥근 머리에 꼬불한 띠 + 다리 둘, 위에 빛
+    light: '<circle cx="24" cy="18" r="9.5" fill="#FFE7A8" stroke="#E39B12" stroke-width="1.6"/><path d="M18.5 15.5h3v3h3v-3h3v3" fill="none" stroke="#B5651D" stroke-width="1.6" stroke-linejoin="round"/><path d="M20.5 27.5v13M27.5 27.5v13" stroke="#8A93AB" stroke-width="1.8" stroke-linecap="round"/><path d="M38 6.5l-3.2 3.2M41 13h-4.4M10 6.5l3.2 3.2M7 13h4.4" stroke="#FFC24B" stroke-width="1.8" stroke-linecap="round"/>',
+    // 적외선 센서: 검은 네모 몸통에 눈 두 개
+    ir: '<rect x="8" y="12" width="32" height="18" rx="3" fill="#1C2440"/><circle cx="18" cy="21" r="5" fill="#3A3F55" stroke="#8A93AB" stroke-width="1.2"/><circle cx="30" cy="21" r="5" fill="#E7EAF2" stroke="#8A93AB" stroke-width="1.2"/><path d="M18 30v10M24 30v10M30 30v10" stroke="#8A93AB" stroke-width="1.8" stroke-linecap="round"/><path d="M36 8c2.4 1.4 3.6 3.2 3.6 5.4" fill="none" stroke="#FF8CC6" stroke-width="1.6" stroke-linecap="round"/>',
+    // 초음파 센서: 파란 판에 둥근 눈 두 개
+    sonar: '<rect x="5" y="13" width="38" height="16" rx="2.5" fill="#5B8DEF"/><circle cx="15.5" cy="21" r="6.6" fill="#DCE3F0" stroke="#1C2440" stroke-width="1.4"/><circle cx="32.5" cy="21" r="6.6" fill="#DCE3F0" stroke="#1C2440" stroke-width="1.4"/><circle cx="15.5" cy="21" r="2.6" fill="#8A93AB"/><circle cx="32.5" cy="21" r="2.6" fill="#8A93AB"/><path d="M19 29v11M24 29v11M29 29v11" stroke="#8A93AB" stroke-width="1.8" stroke-linecap="round"/>',
+    // LED: 둥근 머리, 다리 하나가 길다
+    led: '<path d="M15 26V17a9 9 0 0 1 18 0v9z" fill="#FFC24B" stroke="#E39B12" stroke-width="1.6"/><rect x="13" y="26" width="22" height="3.4" rx="1" fill="#E39B12"/><path d="M20 29.4v12M28 29.4v8" stroke="#8A93AB" stroke-width="1.8" stroke-linecap="round"/><path d="M21 14a4 4 0 0 1 4-3" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>',
+    // 부저: 검은 원통 + 가운데 구멍 + 표시
+    buzzer: '<circle cx="24" cy="20" r="12" fill="#1C2440"/><circle cx="24" cy="20" r="2.6" fill="#4A5372"/><path d="M28 10.6h3.4M29.7 8.9v3.4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path d="M20 32v9M28 32v9" stroke="#8A93AB" stroke-width="1.8" stroke-linecap="round"/><path d="M38.5 14.5a9 9 0 0 1 0 11" fill="none" stroke="#5FD0FF" stroke-width="1.8" stroke-linecap="round"/>'
+  };
+  function conceptPic(name) {
+    return '<svg viewBox="0 0 48 48" aria-hidden="true">' + (PIC[name] || PIC.led) + '</svg>';
+  }
+
+  /* ───────── 고장 내기 (13-4-6) ─────────
+     ctx: {title, machineName, keys:[{key, side, label, nowText, options:[{v,text}]}], clues:[], submit(pick) -> {ok}|{error, msg}} */
+  function openAuthor(ctx) {
+    closeAllModals();
+    var st = { breaks: [], open: null, clue: null, text: '', second: false, msg: null, msgKind: null };
+    var body = el('div', { 'class': 'au' });
+    var sendBtn = el('button', { type: 'button', 'class': 'btn btn-primary', onclick: send }, '내일 전광판에 내기');
+    var keyOf = {};
+    ctx.keys.forEach(function (k) { keyOf[k.key] = k; });
+
+    function pick(k, opt) {
+      var b = { key: k.key, side: k.side, value: opt.v, text: opt.text };
+      var i = st.breaks.map(function (x) { return x.key; }).indexOf(k.key);
+      if (i >= 0) st.breaks[i] = b;
+      else if (!st.second || !st.breaks.length) st.breaks = [b];
+      else st.breaks = [st.breaks[0], b];
+      st.open = null;
+      st.msg = null;
+      draw();
+    }
+    function send() {
+      var r = ctx.submit({ breaks: st.breaks.map(function (b) { return { key: b.key, side: b.side, value: b.value }; }), clue: st.clue, text: st.text });
+      if (r && r.ok) { closeTop(); return; }
+      st.msg = (r && r.msg) || '다시 해 볼래요?';
+      st.msgKind = r && r.error;
+      if (r && r.error === 'solo') st.second = true;
+      draw();
+    }
+    function side(name, title, sub) {
+      var ks = ctx.keys.filter(function (k) { return k.side === name; });
+      return el('section', { 'class': 'au-side au-' + name },
+        el('header', null, el('h3', null, title), el('small', null, sub)),
+        el('ul', { 'class': 'au-keys' }, ks.map(function (k) {
+          var b = st.breaks.filter(function (x) { return x.key === k.key; })[0];
+          var open = st.open === k.key;
+          return el('li', { 'class': (b ? 'broken' : '') + (open ? ' open' : '') },
+            el('button', { type: 'button', 'class': 'au-key', 'aria-expanded': String(open), onclick: function () { st.open = open ? null : k.key; draw(); } },
+              el('span', { 'class': 'au-k' }, k.label),
+              el('span', { 'class': 'au-v' }, b ? [el('s', null, k.nowText), ' ', el('b', null, b.text)] : k.nowText)),
+            open ? el('div', { 'class': 'au-opts', role: 'group', 'aria-label': k.label + ' 바꿀 값' }, k.options.map(function (o) {
+              return el('button', { type: 'button', 'class': 'au-opt' + (b && b.value === o.v ? ' on' : ''), onclick: function () { pick(k, o); } }, o.text);
+            })) : null);
+        })));
+    }
+    function draw() {
+      body.innerHTML = '';
+      var need = st.second ? '두 칸까지 (회로 하나 · 코드 하나)' : '딱 한 칸';
+      body.appendChild(el('ol', { 'class': 'au-steps' },
+        el('li', { 'class': st.breaks.length ? 'done' : 'now' }, '망가뜨릴 칸 고르기 · ' + need),
+        el('li', { 'class': st.clue ? 'done' : st.breaks.length ? 'now' : '' }, '단서 한 줄'),
+        el('li', { 'class': st.breaks.length && st.clue ? 'now' : '' }, '내일 전광판에')));
+      body.appendChild(el('div', { 'class': 'au-board' },
+        side('circuit', '회로 손', '선·부품·저항'),
+        side('code', '코드 손', '블록 칩')));
+      body.appendChild(el('div', { 'class': 'au-clue' },
+        el('h3', null, '단서'),
+        el('div', { 'class': 'au-clues', role: 'radiogroup', 'aria-label': '단서 고르기' }, ctx.clues.map(function (c) {
+          return el('button', { type: 'button', role: 'radio', 'aria-checked': String(st.clue === c), 'class': 'au-c' + (st.clue === c ? ' on' : ''),
+            onclick: function () { st.clue = c; st.msg = null; draw(); } }, c);
+        })),
+        el('label', { 'class': 'au-free' },
+          el('span', null, '한마디 더 (안 써도 돼요)'),
+          (function () {
+            var count = el('small', { 'class': 'au-count num' }, st.text.length + '/40');
+            var inp = el('input', { type: 'text', maxlength: 40, value: st.text, placeholder: '예: 관람차 쪽 바람이 셌어요',
+              oninput: function () { st.text = inp.value; count.textContent = inp.value.length + '/40'; },
+              onkeydown: function (e) { e.stopPropagation(); }, onkeyup: function (e) { e.stopPropagation(); } });
+            return el('span', { 'class': 'au-in' }, inp, count);
+          })())));
+      if (st.msg) body.appendChild(el('p', { 'class': 'au-msg' + (st.msgKind === 'solo' ? ' solo' : ''), role: 'status' }, st.msg));
+      sendBtn.disabled = !(st.breaks.length && st.clue);
+    }
+    draw();
+    return panel('이 판으로 고장 내기', { count: ctx.title, width: 820 }, [
+      el('p', { 'class': 'panel-note' }, '방금 고친 판(정답)이에요. 하나만 망가뜨리면 내일 친구의 오늘의 고장이 돼요. 혼자서는 못 푸는 고장만 받아요. 글은 채팅과 같은 규칙으로 가려져요.'),
+      body
+    ], [el('button', { type: 'button', 'class': 'btn btn-line', onclick: closeTop }, '그만두기'), sendBtn]);
+  }
+
+
   /* ───────── 시연 도구 ───────── */
   var demo = { root: null, open: false, busy: false, hot: null };
   function demoBuild() {
@@ -914,16 +1148,20 @@
       return el('button', { type: 'button', 'class': 'demo-btn' + (demo.hot === kind ? ' hot' : ''), disabled: demo.busy || !!disabled,
         onclick: function () { demo.hot = null; demo.open = false; demoBuild(); DL.emit('demo', { kind: kind }); } }, el('b', null, title), el('small', null, sub));
     }
-    var stageDone = w.stage >= 4;
+    var nextK = data().machineOrder.filter(function (k) { var m = st.machines[k]; return m && m.stage >= 1 && m.stage < 4; })[0];
+    var stageDone = !nextK;
+    var nm = nextK ? st.machines[nextK] : null;
     R.demo.appendChild(el('section', { 'class': 'demo', 'aria-label': '시연 도구' },
       el('div', { 'class': 'demo-head' }, el('h2', null, '시연 도구'),
         el('button', { type: 'button', 'aria-label': '시연 도구 접기', onclick: function () { demo.open = false; demoBuild(); } }, icon('chev', 's'))),
       el('div', { 'class': 'demo-read' },
         el('span', null, el('b', null, st.dateLabel), ' · ', st.season.name.replace('2026 ', ''), ' ' + st.season.week + '/' + st.season.weeks + '주'),
-        el('span', null, '관람차 ', el('b', null, w.stage >= 4 ? '다 살림' : w.stage + '단계 ' + w.progress + '/' + w.goal), ' · 오늘 ', el('b', null, st.player.playsToday + '/' + st.player.playsCap + '판'))),
+        el('span', null, '관람차 ', el('b', null, w.stage >= 4 ? '다 살림' : w.stage + '단계 ' + w.progress + '/' + w.goal), ' · 오늘 ', el('b', null, st.player.playsToday + '/' + st.player.playsCap + '판'),
+          st.pool.length ? [' · 출제 대기 ', el('b', null, st.pool.filter(function (id) { var f = DL.Main && DL.Main.faultDef ? DL.Main.faultDef(id) : null; return f && f.author && f.author.kind === 'kid'; }).length + '개')] : null)),
       el('div', { 'class': 'demo-btns' },
-        btn('day', '다음 날', '고장 3개가 새로 · 밤사이 친구들이 고친 만큼 진행'),
-        btn('stage', '일주일 뒤', stageDone ? '관람차를 다 살렸어요. 시즌 끝을 눌러 보세요' : '관람차 ' + w.stage + '단계를 꽉 채우고 다음 단계로', stageDone),
+        btn('day', '다음 날', '오늘의 고장을 새로 뽑아요 · 밤사이 소식 · 어제 낸 고장이 친구 출제로'),
+        btn('stage', '일주일 뒤', stageDone ? '네 기계를 다 살렸어요. 시즌 끝을 눌러 보세요' : nm.name + ' ' + nm.stage + '단계를 꽉 채우고 다음 단계로', stageDone),
+        DL.flags.authoring ? btn('author', '출제 하나 넣기', st.player.name + particle(st.player.name, '이', '가') + ' 낸 고장을 하나 만들어요 · 다음 날 전광판에') : null,
         btn('season', '시즌 끝', '랭킹 · 이름 새긴 기념물 · 내 방에 놓기'),
         btn('reset', '처음부터', '모든 숫자를 처음으로 · 시작 화면')),
       el('div', { 'class': 'demo-links' },
@@ -952,6 +1190,7 @@
     if (k === 'i') { UI.openPanel('I'); e.preventDefault(); }
     else if (k === 't') { UI.openPanel('T'); e.preventDefault(); }
     else if (k === 'r') { UI.openPanel('R'); e.preventDefault(); }
+    else if (k === 'g') { UI.openPanel('G'); e.preventDefault(); }
     else if (k === 'v' && hud.space === 'island') { UI.openEmote(); e.preventDefault(); }
     else if (e.key === 'Enter' && chat.input) { chat.input.focus(); e.preventDefault(); }
   }
@@ -975,7 +1214,7 @@
       DL.on('chat:post', function (p) {
         if (!p || !p.text) return;
         chatAppend(p);
-        if (hud.ticker && (p.from === 'sign' || p.kind === 'system')) {
+        if (hud.ticker && (p.from === 'sign' || p.kind === 'system' || p.kind === 'news')) {
           hud.ticker.push(p.text, { flash: p.from === 'sign' });
           if (p.from === 'sign' && p.text !== data().sign.welcome && news.indexOf(p.text) < 0) { news.push(p.text); if (news.length > 6) news.shift(); }
         }
@@ -1078,6 +1317,9 @@
     },
     closePanels: closeAllModals,
 
+    openAuthor: openAuthor,
+    conceptPic: conceptPic,
+    markPill: markPill,
     toast: toast,
     caption: caption,
     clearToasts: clearToasts,

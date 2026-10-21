@@ -85,8 +85,9 @@
   /* ───────── 첫 진입 시나리오 ───────── */
   function minseoAsks(again) {
     if (busy.minseo) return;
-    var fault = DL.state.faultsToday.filter(function (f) { return f.machine === 'wheel'; })[0];
-    if (!fault || fault.status === 'done') return;
+    // 오늘의 고장에 관람차 고장이 없으면(뽑기가 바뀜) 이 연출은 건너뛴다
+    var fault = DL.state.faultsToday.filter(function (f) { return f.machine === 'wheel' && !f.own && f.status !== 'done'; })[0];
+    if (!fault) return;
     var seat = 'wheel-seat-circuit';
     if (occupant[seat] && occupant[seat] !== 'minseo') return;
     busy.minseo = 'asking';
@@ -98,6 +99,9 @@
   }
 
   function coasterPair() {
+    // 오늘 롤러코스터 고장이 없으면 하준·서윤은 그냥 걷는다
+    var has = DL.state.faultsToday.some(function (f) { return f.machine === 'coaster'; });
+    if (!has) { walk('hajun', 'wp-tree'); walk('seoyun', 'wp-plaza'); return; }
     busy.hajun = busy.seoyun = 'coaster';
     goSit('hajun', 'coaster-seat-circuit', 0, 8000);
     goSit('seoyun', 'coaster-seat-code', 0, 8000);
@@ -233,7 +237,7 @@
           return { id: f0.id, name: f0.name };
         });
       }
-      var prefer = { wheel: ['minseo', 'doyun', 'jiho'], coaster: ['hajun', 'seoyun', 'doyun'], harmonia: ['yerin', 'jiho', 'doyun'] }[machine] || [];
+      var prefer = { wheel: ['minseo', 'doyun', 'jiho'], coaster: ['hajun', 'seoyun', 'doyun'], harmonia: ['yerin', 'jiho', 'doyun'], safari: ['doyun', 'jiho', 'yerin'] }[machine] || [];
       var all = prefer.concat(data().friends.map(function (f) { return f.id; }));
       var pick = null;
       for (var i = 0; i < all.length; i++) {
@@ -287,6 +291,32 @@
         later(1200, function () { say(U.pick(fr).id, pool[0]); });
         later(3400, function () { say(U.pick(fr).id, pool[1]); });
       }
+    },
+
+    // 아이가 낸 고장(친구 출제)을 하준·서윤이 70초쯤 뒤 푼다 (13-4-6). 끝나면 done()
+    solveAuthored: function (fault, done) {
+      var ms = 70000;
+      // 점검대 자리는 아이 몫으로 비워 두고, 둘은 전광판 앞에 모여 푼다
+      var free = started && !busy.hajun && !busy.seoyun;
+      if (!free) { later(ms, done); return; }
+      busy.hajun = busy.seoyun = 'authored';
+      later(2000, function () { walk('hajun', 'wp-sign'); walk('seoyun', 'wp-sign'); });
+      later(20000, function () { say('hajun', '오늘 친구 출제 고장 우리가 풀어 볼래?'); });
+      later(44000, function () { say('seoyun', '단서 보니까 선 하나가 바뀐 것 같아'); });
+      later(ms, function () {
+        var wait = function () {
+          if (busyFlow()) { later(6000, wait); return; }
+          emote('hajun', '👏'); emote('seoyun', '😄');
+          say('seoyun', '풀었다! 낸 사람 대단하다');
+          done();
+          later(2400, function () {
+            stand('hajun'); stand('seoyun');
+            busy.hajun = busy.seoyun = null;
+            walk('hajun', 'wp-tree'); walk('seoyun', 'wp-plaza');
+          });
+        };
+        wait();
+      });
     },
 
     // 다음 날: 아침 인사, 민서가 다시 관람차 점검대에서 짝을 찾는다
