@@ -1,39 +1,45 @@
 {
-  "schema": "doroland.fault/1",
+  "schema": "doroland.fault/2",
   "id": "wheel-3-10",
   "machine": "wheel",
+  "place": "관람차 언덕",
   "stage": 1,
-  "kit": "led",
   "star": 2,
+  "kit": "led",
+  "level": 0,
+  "concept": {
+    "id": "digital-output",
+    "name": "디지털 출력",
+    "dimc": "메이킹",
+    "card": {
+      "title": "핀으로 켜고 끄기",
+      "line": "pinMode로 핀을 정하고 digitalWrite로 HIGH를 보내면 불이 켜져요.",
+      "pic": "led"
+    }
+  },
   "title": "관람차 3번 줄 마지막 전구",
   "cause": "바닷바람에 선 하나가 헐거워져 다시 꽂다가 잘못 연결된 곳",
-  "concepts": [
-    "디지털 출력",
-    "핀 번호 맞추기",
-    "LED 방향"
-  ],
-  "concept_ids": [
-    "digital",
-    "led-direction"
-  ],
-  "goal": {},
+  "scene": {
+    "label": "가상 시험 · 보드 5V"
+  },
   "initial": {
     "circuit": {
-      "wire": "D3",
-      "gnd": "GND",
-      "led": "거꾸로",
+      "wirePin": "D3",
+      "gndWire": "GND",
+      "partFlip": true,
       "resistor": 220
     },
     "code": {
-      "mode_pin": 3,
+      "modePin": 3,
       "mode": "OUTPUT",
-      "pin": 5,
+      "cmd": "digitalWrite",
+      "writePin": 5,
       "level": "HIGH"
     }
   },
   "editable": {
     "circuit": {
-      "wire": [
+      "wirePin": [
         "D2",
         "D3",
         "D4",
@@ -41,9 +47,9 @@
         "D6",
         "D7"
       ],
-      "led": [
-        "바로",
-        "거꾸로"
+      "partFlip": [
+        false,
+        true
       ],
       "resistor": [
         100,
@@ -52,7 +58,7 @@
       ]
     },
     "code": {
-      "mode_pin": [
+      "modePin": [
         2,
         3,
         4,
@@ -60,7 +66,7 @@
         6,
         7
       ],
-      "pin": [
+      "writePin": [
         2,
         3,
         4,
@@ -74,14 +80,19 @@
       ]
     }
   },
-  "answer": {
-    "circuit": {
-      "led": "바로"
-    },
-    "code": {
-      "pin": 3
+  "answers": [
+    {
+      "label": "부품 거꾸로 바로 + 쓰는 핀 3",
+      "set": {
+        "circuit": {
+          "partFlip": false
+        },
+        "code": {
+          "writePin": 3
+        }
+      }
     }
-  },
+  ],
   "native": [
     {
       "when": "idle",
@@ -90,7 +101,7 @@
     {
       "when": "stuck",
       "color": "초록",
-      "toward": "circuit.led"
+      "toward": "circuit.partFlip"
     },
     {
       "when": "test_wrong",
@@ -101,6 +112,23 @@
       "color": "흰색"
     }
   ],
+  "concepts": [
+    "디지털 출력",
+    "핀 번호 맞추기",
+    "LED 방향"
+  ],
+  "conceptIds": [
+    "digital",
+    "led-direction"
+  ],
+  "author": {
+    "kind": "company",
+    "name": ""
+  },
   "source": "prototype",
-  "notes": "프로토타입/SPEC.md 7-3을 2026-10-19 나안으로 고침: 처음 코드 pinMode(3, OUTPUT) + digitalWrite(5, HIGH), 선 D3, LED 거꾸로, 저항 220Ω. 정답 = (코드 둘 다 3 + 선 D3) 또는 (코드 둘 다 5 + 선 D5) + LED 바로. 여기 answer는 앞쪽. 처음엔 D3·D5 모두 0V, 핀이 맞춰지면 그 핀 5V. 고치기 전(pinMode·digitalWrite 둘 다 5)은 회로 담당 혼자 '선 D5 + LED 바로'로 끝나 검사 ②·④에서 걸렸다."
+  "practice": false,
+  "legacy": true,
+  "notes": "프로토타입/SPEC.md 7-3을 2026-10-19 나안으로 고침: 처음 코드 pinMode(3, OUTPUT) + digitalWrite(5, HIGH), 선 D3, LED 거꾸로, 저항 220Ω. 정답 = (코드 둘 다 3 + 선 D3) 또는 (코드 둘 다 5 + 선 D5) + LED 바로. 여기 answer는 앞쪽. 처음엔 D3·D5 모두 0V, 핀이 맞춰지면 그 핀 5V. 고치기 전(pinMode·digitalWrite 둘 다 5)은 회로 담당 혼자 '선 D5 + LED 바로'로 끝나 검사 ②·④에서 걸렸다.",
+  "line": 3,
+  "bulb": 10
 }

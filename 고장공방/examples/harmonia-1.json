@@ -1,41 +1,125 @@
 {
-  "schema": "doroland.fault/1",
+  "schema": "doroland.fault/2",
   "id": "harmonia-1",
   "machine": "harmonia",
+  "place": "중앙 광장",
   "stage": 1,
-  "kit": "buzzer",
   "star": 3,
+  "kit": "buzzer",
+  "level": 0,
+  "concept": {
+    "id": "tone-frequency",
+    "name": "tone()과 주파수",
+    "dimc": "메이킹",
+    "card": {
+      "title": "떨림이 소리가 돼요",
+      "line": "tone(핀, 262)은 1초에 262번 떨어서 도 소리를 내요.",
+      "pic": "buzzer"
+    }
+  },
   "title": "하모니아 첫 음",
   "cause": "잘못 연결된 곳",
-  "concepts": ["tone()", "주파수", "부저 방향"],
-  "concept_ids": ["tone"],
-  "goal": {"target_freq": 262},
+  "scene": {
+    "label": "목표 음 262Hz",
+    "note": 262
+  },
   "initial": {
-    "circuit": {"wire": "D6", "gnd": "GND", "buzzer": "거꾸로", "resistor": 0},
-    "code": {"cmd": "digitalWrite", "pin": 6, "level": "HIGH", "freq": 440}
+    "circuit": {
+      "wirePin": "D6",
+      "gndWire": "GND",
+      "partFlip": true,
+      "resistor": 100
+    },
+    "code": {
+      "modePin": 6,
+      "mode": "OUTPUT",
+      "cmd": "digitalWrite",
+      "writePin": 6,
+      "level": "HIGH",
+      "freq": 440
+    }
   },
   "editable": {
     "circuit": {
-      "wire": ["D5", "D6", "D7"],
-      "buzzer": ["바로", "거꾸로"]
+      "wirePin": [
+        "D5",
+        "D6",
+        "D7"
+      ],
+      "partFlip": [
+        false,
+        true
+      ]
     },
     "code": {
-      "cmd": ["digitalWrite", "tone"],
-      "pin": [5, 6, 7],
-      "freq": [262, 294, 330, 392, 440]
+      "cmd": [
+        "digitalWrite",
+        "tone"
+      ],
+      "writePin": [
+        5,
+        6,
+        7
+      ],
+      "freq": [
+        262,
+        330,
+        440
+      ]
     }
   },
-  "answer": {
-    "circuit": {"buzzer": "바로"},
-    "code": {"cmd": "tone", "freq": 262}
-  },
-  "native": [
-    {"when": "idle", "color": "하늘"},
-    {"when": "stuck", "color": "초록", "toward": "circuit.buzzer"},
-    {"when": "stuck", "color": "초록", "toward": "code.cmd"},
-    {"when": "test_wrong", "color": "노랑"},
-    {"when": "solved", "color": "흰색"}
+  "answers": [
+    {
+      "label": "부품 거꾸로 바로 + 명령 tone + 주파수 262",
+      "set": {
+        "circuit": {
+          "partFlip": false
+        },
+        "code": {
+          "cmd": "tone",
+          "freq": 262
+        }
+      }
+    }
   ],
+  "native": [
+    {
+      "when": "idle",
+      "color": "하늘"
+    },
+    {
+      "when": "stuck",
+      "color": "초록",
+      "toward": "circuit.partFlip"
+    },
+    {
+      "when": "stuck",
+      "color": "초록",
+      "toward": "code.cmd"
+    },
+    {
+      "when": "test_wrong",
+      "color": "노랑"
+    },
+    {
+      "when": "solved",
+      "color": "흰색"
+    }
+  ],
+  "concepts": [
+    "tone()",
+    "주파수",
+    "부저 방향"
+  ],
+  "conceptIds": [
+    "tone"
+  ],
+  "author": {
+    "kind": "company",
+    "name": ""
+  },
   "source": "prototype",
+  "practice": false,
+  "legacy": true,
   "notes": "프로토타입/SPEC.md 7-3: 선 D6, 부저 거꾸로(회로), digitalWrite(6, HIGH) → tone(6, 262)(명령 + 주파수 둘). '주파수 둘'을 tone을 고르면 주파수 칩이 440(라)에서 시작하는 것으로 옮김. 기획/17 표의 '저항 대신 선'은 SPEC 7-3에 없어 넣지 않음. 화면: 악보 첫 음 도 (262Hz)."
 }

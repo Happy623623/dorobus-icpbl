@@ -1,0 +1,39 @@
+{
+  "schema": "doroland.fault/2",
+  "id": "wheel-night-light-easy",
+  "machine": "wheel",
+  "place": "관람차 언덕",
+  "stage": 1,
+  "star": 1,
+  "kit": "light",
+  "level": 3,
+  "concept": {
+    "id": "light-sensor", "name": "조도센서 회로", "dimc": "메이킹",
+    "card": { "title": "빛을 재는 눈", "line": "조도센서는 밝을수록 큰 숫자를 줘요. 숫자가 작아지면 밤이에요.", "pic": "light" }
+  },
+  "title": "관람차 조명이 낮에만 켜져요",
+  "cause": "조명 코드를 다시 넣다가 조건 하나가 거꾸로 들어갔어요.",
+  "scene": { "label": "지금은 밤이에요 · 빛 값 120", "light": 120, "day": 800 },
+  "initial": {
+    "circuit": { "sensorPin": "A0", "ledPin": "D3", "gndWire": "GND", "partFlip": false, "resistor": 220 },
+    "code": { "readPin": "A0", "cmp": ">", "threshold": 300, "outPin": 3, "onAct": "켜기", "offAct": "끄기" }
+  },
+  "editable": {
+    "circuit": { "partFlip": [false, true] },
+    "code": { "cmp": ["<", ">"], "threshold": [100, 300, 600, 900] }
+  },
+  "answers": [
+    { "id": "less", "label": "300보다 작으면", "set": { "circuit": {}, "code": { "cmp": "<" } } }
+  ],
+  "native": [
+    { "when": "idle", "color": "하늘", "toward": "code.cmp" },
+    { "when": "solved", "color": "초록", "toward": "code.cmp" }
+  ],
+  "author": { "kind": "company", "name": "도로랜드 프로토타입" },
+  "source": "prototype",
+  "practice": true,
+  "legacy": false,
+  "line": 5,
+  "bulb": 1,
+  "notes": "미리 보기용 ★1: cmp 하나만 거꾸로. 코드 담당 혼자 풀린다."
+}

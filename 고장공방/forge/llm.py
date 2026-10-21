@@ -6,6 +6,8 @@
 - 안전 거절 대비: fallbacks="default" + 베타 헤더 server-side-fallback-2026-07-01.
 - 형식이 틀리면(JSON·스키마·거절·잘림) 틀린 이유를 붙여 한 번 더 묻는다(재시도 1회).
 - anthropic 패키지는 여기서만, 부를 때 import 한다 → 패키지가 없어도 오프라인 모드·테스트는 돈다.
+- 초안은 옛(v1) 칸 목록으로 받고, 통과한 것은 cli가 고장 JSON v2(doroland.fault/2)로 올려 저장한다.
+  새 키트(light·ir·sonar) AI 초안은 아직 없다 — 지금은 `--offline` 템플릿(templates.generate2)으로 만든다.
 
 키를 넣으면: export ANTHROPIC_API_KEY=sk-ant-... 뒤 `python3 run.py ...` (README 참고).
 """
@@ -168,7 +170,7 @@ def from_draft(d: dict, machine: str, stage: int, concept: str, star: int, fault
             item["toward"] = n["toward"]
         native.append(item)
     return {
-        "schema": schema.SCHEMA_ID,
+        "schema": schema.SCHEMA_V1,
         "id": fault_id,
         "machine": machine,
         "stage": stage,
@@ -205,8 +207,8 @@ def _kit_text(kit: sim.Kit) -> str:
 
 
 def _examples() -> list:
-    coaster = schema.load(EXAMPLES_DIR / "coaster-2.json")
-    harmonia = schema.load(EXAMPLES_DIR / "harmonia-1.json")
+    coaster = schema.to_v1(schema.load(EXAMPLES_DIR / "coaster-2.json"))
+    harmonia = schema.to_v1(schema.load(EXAMPLES_DIR / "harmonia-1.json"))
     motor = templates.example_for_prompt()
     return [
         ("롤러코스터 1단계 · 키트 led · ★1 · 개념 gnd", coaster,
@@ -223,7 +225,7 @@ def system_prompt() -> str:
     kits = "\n\n".join(_kit_text(k) for k in sim.KITS.values())
     catalog = "\n".join(
         f"- {schema.MACHINES[m]}({m}) {s}단계 → 키트 `{kit}` · 개념 {', '.join(cs)}"
-        for (m, s), (kit, cs) in schema.CATALOG.items())
+        for (m, s), (kit, cs) in schema.CATALOG_V1.items())
     ex = "\n\n".join(
         f"### 예시 {i + 1}: {head}\n```json\n{json.dumps(to_draft(f, why), ensure_ascii=False, indent=1)}\n```"
         for i, (head, f, why) in enumerate(_examples()))
@@ -263,6 +265,15 @@ def system_prompt() -> str:
 - why_two_people: 회로 담당과 코드 담당이 각각 무엇을 고쳐야 하는지 한 문장(운영자가 읽는다).
 - 초안끼리 핀·고장 조합·제목이 겹치지 않게 한다.
 
+## 저장되는 모양 — 고장 JSON v2 (doroland.fault/2)
+네 초안은 칸 목록([{{slot, value}}])으로 받고, 공방이 검사를 통과한 것만 고장 JSON v2로 바꿔 저장한다. 그래서 너는 칸 목록만 맞게 쓰면 된다.
+- v2 칸 이름(camelCase): 선 wirePin · GND 선 gndWire(빠짐 = null) · 부품 거꾸로 partFlip(true/false) · resistor ·
+  modePin · mode · cmd · writePin · level · freq. 새 키트는 light(sensorPin·ledPin·readPin·cmp·threshold·outPin·onAct·offAct) ·
+  ir(sensorPin·ledPin·readPin·when·outPin·onAct·offAct) · sonar(sensorPin·buzzerPin·readPin·cmp·dist·outPin·note).
+- v2에 더 붙는 칸: level(수업 레벨 0~8, 옛 키트는 0) · concept{{id, name, dimc, card}} · scene(가상 시험 환경) ·
+  answers[{{label, set}}](정답 여러 개) · author{{kind: ai}}.
+- 값 범위는 v2를 따른다: 저항 100·220·10000, 주파수 196·262·330·440. 이 밖의 값을 쓰면 v2로 못 올려 버린다.
+
 ## 예시 3개 (모두 검사 4개를 통과한 것)
 
 {ex}
@@ -273,7 +284,7 @@ def user_prompt(machine: str, stage: int, concept: str, star: int, n: int, feedb
     kit = schema.kit_for(machine, stage)
     txt = (f"초안 {n}개를 만들어 줘.\n"
            f"- 기계: {schema.MACHINES[machine]}({machine}) · {stage}단계 · 키트 `{kit}`\n"
-           f"- 다시 쓰는 수업 개념: {schema.CONCEPTS[concept]} ({concept}) — 고장 하나는 꼭 이 개념이어야 해\n"
+           f"- 다시 쓰는 수업 개념: {schema.CONCEPTS_V1[concept]} ({concept}) — 고장 하나는 꼭 이 개념이어야 해\n"
            f"- 난이도: ★{star}")
     if feedback:
         txt += f"\n\n지난 답은 쓸 수 없었어. 이유: {feedback}\n같은 실수를 하지 말고 처음부터 다시 만들어 줘."

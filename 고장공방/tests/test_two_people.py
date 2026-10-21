@@ -12,7 +12,7 @@ from forge import checks, schema, sim  # noqa: E402
 
 
 def load(name):
-    return schema.load(ROOT / "examples" / f"{name}.json")
+    return schema.to_v1(schema.load(ROOT / "examples" / f"{name}.json"))
 
 
 class OneSideOnlyTest(unittest.TestCase):
@@ -23,7 +23,7 @@ class OneSideOnlyTest(unittest.TestCase):
         circ_only = [sim.evaluate_state(f, {"circuit": c, "code": code0}) for c in sim.side_variants(f, "circuit")]
         code_only = [sim.evaluate_state(f, {"circuit": circ0, "code": d}) for d in sim.side_variants(f, "code")]
         self.assertEqual(len(circ_only), 6)    # 선 3 × 부저 2
-        self.assertEqual(len(code_only), 30)   # 명령 2 × 핀 3 × 주파수 5
+        self.assertEqual(len(code_only), 18)   # 명령 2 × 핀 3 × 주파수 3 (v2 범위 196·262·330·440 안의 것만)
         self.assertFalse(any(v.passed for v in circ_only))
         self.assertFalse(any(v.passed for v in code_only))
         self.assertEqual(max(v.progress for v in circ_only), 0)  # 회로만 0/4
@@ -53,7 +53,7 @@ class OneSideOnlyTest(unittest.TestCase):
 
     def test_wrong_answer_fails_check_one(self):
         f = copy.deepcopy(load("harmonia-1"))
-        f["answer"] = {"circuit": {"buzzer": "바로"}, "code": {"cmd": "tone", "freq": 294}}
+        f["answer"] = {"circuit": {"buzzer": "바로"}, "code": {"cmd": "tone", "freq": 330}}
         res = {r.key: r for r in checks.run_all(f).results}
         self.assertFalse(res["answer"].passed)
 

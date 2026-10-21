@@ -14,7 +14,7 @@ EX = ROOT / "examples"
 
 
 def load(name):
-    return schema.load(EX / f"{name}.json")
+    return schema.to_v1(schema.load(EX / f"{name}.json"))
 
 
 class SchemaTest(unittest.TestCase):

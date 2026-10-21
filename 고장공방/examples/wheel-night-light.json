@@ -1,0 +1,42 @@
+{
+  "schema": "doroland.fault/2",
+  "id": "wheel-night-light",
+  "machine": "wheel",
+  "place": "관람차 언덕",
+  "stage": 1,
+  "star": 2,
+  "kit": "light",
+  "level": 3,
+  "concept": {
+    "id": "light-sensor", "name": "조도센서 회로", "dimc": "메이킹",
+    "card": { "title": "빛을 재는 눈", "line": "조도센서는 밝을수록 큰 숫자를 줘요. 숫자가 작아지면 밤이에요.", "pic": "light" }
+  },
+  "title": "관람차 조명이 어두워져도 안 켜져요",
+  "cause": "조도센서 선을 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+  "scene": { "label": "지금은 밤이에요 · 빛 값 120", "light": 120, "day": 800 },
+  "initial": {
+    "circuit": { "sensorPin": "A1", "ledPin": "D3", "gndWire": "GND", "partFlip": false, "resistor": 220 },
+    "code": { "readPin": "A0", "cmp": ">", "threshold": 300, "outPin": 3, "onAct": "켜기", "offAct": "끄기" }
+  },
+  "editable": {
+    "circuit": { "sensorPin": ["A0", "A1"], "ledPin": ["D2", "D3", "D4", "D5", "D6", "D7"], "partFlip": [false, true] },
+    "code": { "cmp": ["<", ">"], "threshold": [100, 300, 600, 900], "onAct": ["켜기", "끄기"], "offAct": ["켜기", "끄기"] }
+  },
+  "answers": [
+    { "id": "a0-less", "label": "센서 선 A0 + 보다 작으면", "set": { "circuit": { "sensorPin": "A0" }, "code": { "cmp": "<" } } },
+    { "id": "a0-less-600", "label": "센서 선 A0 + 600보다 작으면", "set": { "circuit": { "sensorPin": "A0" }, "code": { "cmp": "<", "threshold": 600 } } }
+  ],
+  "native": [
+    { "when": "idle", "color": "하늘", "toward": "circuit.sensorPin" },
+    { "when": "stuck", "color": "노랑", "toward": "code.cmp" },
+    { "when": "test_wrong", "color": "노랑", "toward": "circuit.sensorPin" },
+    { "when": "solved", "color": "초록", "toward": "code.cmp" }
+  ],
+  "author": { "kind": "company", "name": "도로랜드 프로토타입" },
+  "source": "prototype",
+  "practice": false,
+  "legacy": false,
+  "line": 4,
+  "bulb": 1,
+  "notes": "회로: 센서 선이 A1, 코드는 A0을 읽는다(readPin은 칩이 아니라 고정 — 코드 혼자 A1로 맞추면 혼자 풀려서). 코드: 밤(120)인데 '보다 크면'이라 꺼진다."
+}

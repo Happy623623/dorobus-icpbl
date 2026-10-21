@@ -16,7 +16,7 @@ from forge import checks, cli, schema, templates  # noqa: E402
 class TemplateTest(unittest.TestCase):
     def test_every_supported_combo_passes_all_checks(self):
         n_combos = 0
-        for (machine, stage), (_kit, concepts) in schema.CATALOG.items():
+        for (machine, stage), (_kit, concepts) in schema.CATALOG_V1.items():
             for concept in concepts:
                 for star in templates.available(machine, stage, concept):
                     n_combos += 1

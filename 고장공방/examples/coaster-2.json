@@ -1,37 +1,103 @@
 {
-  "schema": "doroland.fault/1",
+  "schema": "doroland.fault/2",
   "id": "coaster-2",
   "machine": "coaster",
+  "place": "정비동",
   "stage": 1,
-  "kit": "led",
   "star": 1,
+  "kit": "led",
+  "level": 0,
+  "concept": {
+    "id": "circuit-close",
+    "name": "회로 닫기(GND)",
+    "dimc": "메이킹",
+    "card": {
+      "title": "전기가 도는 길",
+      "line": "선이 핀에서 나가 GND로 돌아와야 불이 켜져요.",
+      "pic": "led"
+    }
+  },
   "title": "롤러코스터 2번 신호등",
   "cause": "헐거워진 선",
-  "concepts": ["회로 닫기(GND)"],
-  "concept_ids": ["gnd"],
-  "goal": {},
+  "scene": {
+    "label": "가상 시험 · 보드 5V"
+  },
   "initial": {
-    "circuit": {"wire": "D4", "gnd": "없음", "led": "바로", "resistor": 220},
-    "code": {"mode_pin": 4, "mode": "OUTPUT", "pin": 4, "level": "HIGH"}
+    "circuit": {
+      "wirePin": "D4",
+      "gndWire": null,
+      "partFlip": false,
+      "resistor": 220
+    },
+    "code": {
+      "modePin": 4,
+      "mode": "OUTPUT",
+      "cmd": "digitalWrite",
+      "writePin": 4,
+      "level": "HIGH"
+    }
   },
   "editable": {
     "circuit": {
-      "wire": ["D3", "D4", "D5"],
-      "gnd": ["GND", "없음"]
+      "wirePin": [
+        "D3",
+        "D4",
+        "D5"
+      ],
+      "gndWire": [
+        "GND",
+        null
+      ]
     },
     "code": {
-      "level": ["HIGH", "LOW"]
+      "level": [
+        "HIGH",
+        "LOW"
+      ]
     }
   },
-  "answer": {
-    "circuit": {"gnd": "GND"}
-  },
-  "native": [
-    {"when": "idle", "color": "하늘"},
-    {"when": "stuck", "color": "초록", "toward": "circuit.gnd"},
-    {"when": "test_wrong", "color": "노랑"},
-    {"when": "solved", "color": "흰색"}
+  "answers": [
+    {
+      "label": "GND 선 GND",
+      "set": {
+        "circuit": {
+          "gndWire": "GND"
+        }
+      }
+    }
   ],
+  "native": [
+    {
+      "when": "idle",
+      "color": "하늘"
+    },
+    {
+      "when": "stuck",
+      "color": "초록",
+      "toward": "circuit.gndWire"
+    },
+    {
+      "when": "test_wrong",
+      "color": "노랑"
+    },
+    {
+      "when": "solved",
+      "color": "흰색"
+    }
+  ],
+  "concepts": [
+    "회로 닫기(GND)"
+  ],
+  "conceptIds": [
+    "gnd"
+  ],
+  "author": {
+    "kind": "company",
+    "name": ""
+  },
   "source": "prototype",
-  "notes": "프로토타입/SPEC.md 7-3: GND 선이 빠짐(회로 쪽만), 코드는 맞음, 혼자도 풀 수 있는 연습 고장. 핀 번호는 SPEC에 없어 D4로 정함."
+  "practice": true,
+  "legacy": true,
+  "notes": "프로토타입/SPEC.md 7-3: GND 선이 빠짐(회로 쪽만), 코드는 맞음, 혼자도 풀 수 있는 연습 고장. 핀 번호는 SPEC에 없어 D4로 정함.",
+  "signal": 2
 }
