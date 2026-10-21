@@ -343,7 +343,8 @@
     wcall('setInput', true);
   }
 
-  function openRepair(fault, role, partner, seatId, boardId) {
+  function openRepair(fault, role, partner, seatId, boardId, board) {
+    if (boardId) myBoards[boardId] = true;   // 내 판의 전구는 repair:solved 흐름이 켠다(net:island:bulb와 겹치지 않게)
     Main.repair = { fault: fault, role: role, partner: partner, seatId: seatId, startedAt: Date.now(), boardId: boardId || null };
     DL.set('screen', 'repair');
     UI().setRepairMode(true);
@@ -352,7 +353,11 @@
     wcall('setInput', false);
     if (DL.Repair && DL.Repair.open) {
       var o = { faultId: fault.id, role: role, partner: { id: partner.id, name: partner.name } };
-      if (boardId) o.boardId = boardId;
+      if (boardId) {
+        o.boardId = boardId;
+        if (partner.color) o.partner.color = partner.color;
+        if (board) { o.state = board.state; o.version = board.version; o.practice = !!board.practice; }
+      }
       try { DL.Repair.open(o); }
       catch (e) { console.error('[Main] Repair.open', e); standInRepair(fault, role, partner); }
     } else {
@@ -388,6 +393,7 @@
     if (!Main.repair) return;
     var ctx = Main.repair;
     Main.repair = null;
+    if (ctx.boardId && DL.Net && DL.Net.send) DL.Net.send('board:leave', { boardId: ctx.boardId });   // 짝에게 board:partner-left, 혼자 남았으면 서버가 이어 하기로 저장
     endSeat(ctx.partner && ctx.partner.id, false);
     if (S().screen === 'repair') DL.set('screen', 'island');
     UI().guide('island');
@@ -1189,6 +1195,7 @@
   }
 
   /* ───────── 서버 (13-4-7) ───────── */
+  var myBoards = {};
   function netOn() { return !!(DL.Net && DL.flags.net && S().net && S().net.connected); }
   function initNet() {
     DL.on('net:status', function (p) {
@@ -1204,8 +1211,31 @@
       if (!w || Main.sitToken !== w.token) return;
       Main.waitMatch = null;
       UI().tip(null);
-      var partner = p.partner && (p.partner.name || p.partner.id) ? { id: p.partner.id || 'net', name: p.partner.name || '친구' } : { id: 'net', name: '친구' };
-      openRepair(w.fault, p.role || w.role, partner, w.seatId, p.boardId);
+      var partner = p.partner && (p.partner.name || p.partner.id) ? { id: p.partner.id || 'net', name: p.partner.name || '친구', color: p.partner.color } : { id: 'net', name: '친구' };
+      openRepair(w.fault, p.role || w.role, partner, w.seatId, p.boardId, { state: p.state, version: p.version, practice: p.practice });
+    });
+    // 남의 판에서 켜진 전구: 내 판이 아니면 섬 상태에 놓고 전광판 소식 한 줄 (내 판은 repair:solved가 켠다)
+    DL.on('net:island:bulb', function (p) {
+      p = p || {};
+      if (!p.machine || (p.boardId && myBoards[p.boardId])) return;
+      var names = Array.isArray(p.names) ? p.names : [];
+      DL.update(function (s) {
+        var m = s.machines && s.machines[p.machine];
+        if (!m) return;
+        if (p.machine === 'wheel' && p.line && p.bulb && Array.isArray(m.lines)) {
+          m.lines[p.line - 1] = Math.min(10, Math.max(m.lines[p.line - 1] || 0, p.bulb));
+          s.bulbNames = s.bulbNames || {};
+          s.bulbNames['wheel:' + p.line + ':' + p.bulb] = names;
+          m.progress = m.lines.reduce(function (a, b) { return a + b; }, 0);
+        } else {
+          if (p.machine === 'coaster' && p.signal && Array.isArray(m.signals)) m.signals[p.signal - 1] = 1;
+          if (typeof m.progress === 'number' && typeof m.goal === 'number') m.progress = Math.min(m.goal, m.progress + 1);
+        }
+      });
+      wcall('sync');
+      var mname = (data().machines[p.machine] && data().machines[p.machine].name) || p.machine;
+      var who = names.length ? names.join(' · ') + particle(names[names.length - 1]) + ' ' : '';
+      DL.emit('chat:post', { from: 'sign', kind: 'news', text: who + mname + (p.line ? ' ' + p.line + '번 줄' : '') + ' 전구를 켰어요' });
     });
     if (!(DL.Net && DL.flags.net && typeof DL.Net.connect === 'function')) return;
     try { DL.Net.connect(); } catch (e) { console.warn('[Main] Net.connect', e); }

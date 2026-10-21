@@ -179,6 +179,10 @@
     var conceptId = fault.concept && fault.concept.id;
     var parts = partsOf(fault);
     var st0 = fault.fresh();
+    // 진짜 짝(서버 판): 판 상태 · 버전은 서버가 주인. 이어 하기면 앞사람이 고친 값이 들어 있다
+    var net = opts.boardId ? { boardId: opts.boardId, version: typeof opts.version === 'number' ? opts.version : 0, practice: !!opts.practice } : null;
+    if (net && opts.state && typeof opts.state === 'object') st0 = JSON.parse(JSON.stringify(opts.state));
+    if (net) net.server = JSON.parse(JSON.stringify(st0));
 
     S = {
       fault: fault,
@@ -196,7 +200,8 @@
       attempts: 0,
       rounds: [],
       ready: { me: false, them: false },
-      meter: { holder: 'them', probe: false, last: null, lastBy: null, told: false },
+      meter: { holder: net ? 'me' : 'them', probe: false, last: null, lastBy: null, told: false },
+      net: net,
       testing: false, solved: false, closing: false,
       openedAt: clock(),
       lastKid: clock(),
@@ -233,7 +238,7 @@
       ro2.observe(S.el.stage);
       S.offs.push(function () { ro2.disconnect(); });
     }
-    var tick = setInterval(function () { if (S) botTick(); }, 1000);
+    var tick = setInterval(function () { if (S && !S.net) botTick(); }, 1000);
     S.offs.push(function () { clearInterval(tick); });
 
     requestAnimationFrame(function () {
@@ -243,7 +248,8 @@
       if (S.el.card) { var ok = $('.rp-card-ok', S.el.card); if (ok) ok.focus({ preventScroll: true }); }
     });
     if (S.el.card) later(30000, function () { closeCard(); });   // 13-2-4: 30초 뒤 저절로 닫힌다
-    botIntro();
+    if (S.net) netAttach();
+    else botIntro();
     return true;
   }
 
@@ -989,7 +995,7 @@
     if (mine) {
       el.meterBtns.appendChild(h('button', { class: 'rp-btn-s' + (m.probe ? ' is-on' : ''), type: 'button', 'aria-pressed': m.probe ? 'true' : 'false',
         onclick: function () { S.meter.probe = !S.meter.probe; disarmPoint(); if (!S.meter.probe) hideLead(); renderMeter(); kidActive(); } }, m.probe ? '내려놓기' : '대 보기'));
-      el.meterBtns.appendChild(h('button', { class: 'rp-btn-s', type: 'button', onclick: giveMeter }, '측정기 넘기기'));
+      if (!S.net) el.meterBtns.appendChild(h('button', { class: 'rp-btn-s', type: 'button', onclick: giveMeter }, '측정기 넘기기'));
     } else {
       el.meterBtns.appendChild(h('button', { class: 'rp-btn-s', type: 'button', onclick: askMeter, disabled: S.meter.asked ? true : null }, S.meter.asked ? '부탁했어요' : '달라고 하기'));
     }
@@ -1016,6 +1022,15 @@
     else if (r.me && !r.them) hint = S.partner.name + '가 준비하기를 기다려요';
     else if (S.readyReset) hint = '판이 바뀌어서 준비가 풀렸어요';
     else hint = '둘 다 준비해야 가상 시험을 돌릴 수 있어요';
+    if (S.net) {   // 진짜 짝: 가상 시험은 둘 다 준비되면 서버가 바로 돌린다
+      el.testBtn.disabled = true;
+      el.testBtn.classList.remove('is-armed');
+      if (!S.solved && !S.testing) {
+        if (r.me && !(r.them || solo)) hint = S.partner.name + '가 준비하면 바로 가상 시험이 돌아요';
+        else if (r.them && !r.me) hint = S.partner.name + '가 준비했어요. 나도 준비를 누르면 바로 시험해요';
+        else if (!r.me && !S.readyReset) hint = solo ? '준비를 누르면 바로 가상 시험이 돌아요' : '둘 다 준비하면 가상 시험이 바로 돌아요';
+      }
+    }
     el.goHint.textContent = hint;
   }
 
@@ -1243,6 +1258,7 @@
     }
     showChangeTag(key, by);
     if (by === 'me') { kidActive(key); botSawKidChange(key); }
+    if (by === 'me' && S.net) netIntent(key, value);
     renderContext();
     return true;
   }
@@ -1383,6 +1399,7 @@
     if (!c) return;
     ring(c, by);
     if (by === 'me') {
+      if (S.net && k) DL.Net.send('point', { boardId: S.net.boardId, target: k });
       sayMine('여기!', 'quick');
       kidActive(k);
       botHear('point', { k: k });
@@ -1397,7 +1414,10 @@
     later(2600, function () { r.remove(); });
   }
 
-  function sayMine(text, kind) { emit('chat:post', { from: 'me', text: text, kind: kind || 'quick' }); }
+  function sayMine(text, kind) {
+    emit('chat:post', { from: 'me', text: text, kind: kind || 'quick' });
+    if (S && S.net && DL.Net) DL.Net.send('say:quick', { boardId: S.net.boardId, text: text });
+  }
 
   function onQuick(id, text) {
     if (!S || S.solved) return;
@@ -1420,16 +1440,18 @@
     S.readyReset = false;
     kidActive('ready');
     renderReady();
+    if (S.net) { DL.Net.send('board:ready', { boardId: S.net.boardId, ready: S.ready.me }); return; }
     if (S.ready.me) botOnKidReady();
   }
 
-  function runTest() {
-    if (!S || S.testing || S.solved || !(S.ready.me && (S.ready.them || S.fault.practice))) return;
+  function runTest(srv) {
+    if (S && S.net && !srv) return;   // 진짜 짝: 둘 다 준비되면 서버가 판정해 board:result로 준다
+    if (!S || S.testing || S.solved || !(srv || (S.ready.me && (S.ready.them || S.fault.practice)))) return;
     closePop(); disarmPoint();
     S.testing = true;
     S.attempts += 1;
-    var round = S.attempts;
-    var result = S.fault.run(S.st);
+    var round = srv && srv.round ? srv.round : S.attempts;
+    var result = srv ? netResult(srv) : S.fault.run(S.st);
     kidActive('test');
     renderReady();
     S.el.panel.classList.add('is-testing');
@@ -1512,7 +1534,7 @@
     later(rm() ? 200 : 520, function () { S.el.panel.classList.add('is-passed'); });
     var sc = scoreOf(S.fault);
     botSayNow(S.part === 'led' ? '됐다!! 불 켜졌어!' : '됐다!! ' + (sc && sc.note ? sc.note + ' ' : '') + '소리 났어!');
-    later(1400, function () { emit('chat:post', { from: S.partner.name, text: '👏', kind: 'emote' }); });
+    if (!S.net) later(1400, function () { emit('chat:post', { from: S.partner.name, text: '👏', kind: 'emote' }); });
     var payload = {
       faultId: S.fault.id, machine: S.fault.machine,
       line: S.fault.line, bulb: S.fault.bulb, signal: S.fault.signal,
@@ -1527,6 +1549,7 @@
       rounds: S.rounds.filter(function (r) { return !r.note; }).map(function (r) { return r.text; }),
       notes: (result.notes || []).slice()
     };
+    if (S.net) payload.boardId = S.net.boardId;
     later((rm() ? 300 : 520) + 1200, function () {
       emit('repair:solved', payload);
       later(60, close);
@@ -1613,6 +1636,7 @@
   // 사람처럼: 생각하고 → 치는 중 → 말하고, 커서로 자기 쪽만 만진다.
   // 자기 쪽 고장은 아이가 알려 주거나(빠른 말·상황 문장·가리키기·채팅·판을 바꿔 보여 주기) 25초 넘게 조용할 때만 고친다.
   function botRun(fn) {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     var sess = S;
     if (!sess) return;
     var B = sess.bot;
@@ -1643,7 +1667,7 @@
       emit('chat:post', { from: sess.partner.name, text: text, kind: 'chat' });
     });
   }
-  function botSayNow(text) { emit('chat:post', { from: S.partner.name, text: text, kind: 'chat' }); }
+  function botSayNow(text) { if (S && S.net) return; emit('chat:post', { from: S.partner.name, text: text, kind: 'chat' }); }
   function botReply(text) { botRun(function () { return botSay(text); }); }
 
   function botChange(key, value) {
@@ -1693,6 +1717,7 @@
   function pinsAligned() { return S.st.modePin === S.st.writePin; }
 
   function botIntro() {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     var f = S.fault, B = S.bot;
     botRun(function () {
       return wait(900).then(function () {
@@ -1979,6 +2004,7 @@
 
   // 아이 말(빠른 말·상황 문장·가리키기)을 듣는다
   function botHear(intent, data) {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     if (!S || S.solved) return;
     var s = S.st, f = S.fault, B = S.bot;
     var partName = S.part === 'led' ? 'LED' : '부저';
@@ -2226,6 +2252,7 @@
 
   // 자유 채팅을 쉬운 낱말로 알아듣는다
   function botHearText(text) {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     var t = text.replace(/\s+/g, ' ').trim();
     var circuitBot = S.botRole === 'circuit';
     var num = (t.match(/[2-7]/) || [])[0];
@@ -2351,6 +2378,7 @@
   }
 
   function botOnTest(result) {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     var B = S.bot, s = S.st;
     var it = S.fault.issues(s).filter(function (i) { return i.id === result.why; })[0];
     if (!it) return;
@@ -2382,6 +2410,7 @@
   }
 
   function botOnKidReady() {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     if (S.ready.them) return;
     botRun(function () {
       return wait(rand(700, 1300)).then(function () {
@@ -2395,6 +2424,7 @@
 
   // 아이가 판을 바꾼 걸 본다 (같은 판을 둘이 보니까)
   function botSawKidChange(key) {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     var B = S.bot, s = S.st;
     // 코드 담당 아이가 pinMode·digitalWrite를 같은 핀으로 맞췄다
     if (S.role === 'code' && (key === 'modePin' || key === 'writePin') && pinsAligned() && B.alignedSeen !== s.writePin) {
@@ -2437,6 +2467,7 @@
   }
 
   function botTick() {
+    if (S && S.net) return;   // 진짜 짝: 봇은 쉰다
     var B = S.bot;
     var t = clock();
     if (!B.introDone || B.busy || S.testing || S.solved) return;
@@ -2482,6 +2513,88 @@
       B.lastProbe = t;
       botRun(function () { return botProbeSomething(true).then(function () { cursorHome(); }); });
     }
+  }
+
+  /* ───────────────────────── 진짜 짝 (서버 판) ─────────────────────────
+     opts.boardId가 있을 때만. 기획/20 2-1 "서버가 주인" · 2-2 이벤트 표 · server/README.md.
+     내 손: 화면에 먼저 반영 → board:intent → board:patch로 확정(거절이면 서버 값으로 되돌림).
+     상대 손: board:patch(by가 내가 아님) → 판에 적용 + 짝 커서. 채팅엔 안 올린다. */
+  function netMe() { return DL.Net && DL.Net.me ? DL.Net.me.id : null; }
+  function netAttach() {
+    var sess = S;
+    function on(evt, fn) {
+      if (typeof DL.on !== 'function') return;
+      sess.offs.push(DL.on('net:' + evt, function (p) {
+        if (S !== sess || !p || p.boardId !== sess.net.boardId) return;
+        fn(p);
+      }));
+    }
+    on('board:patch', netPatch);
+    on('board:reject', netReject);
+    on('board:lock', function (p) { if (p.on && p.by !== netMe() && p.key) mateAt(keyTarget(p.key)); });
+    on('point', function (p) { if (p.by !== netMe() && p.target) { var k = String(p.target); if (k.indexOf('area:') === 0 || centerOf(k)) pointAt(k, 'them'); } });
+    on('say:quick', function (p) { if (p.by !== netMe() && p.text) emit('chat:post', { from: p.name || S.partner.name, text: String(p.text), kind: 'quick' }); });
+    on('board:ready', function (p) {
+      if (p.role === S.role) S.ready.me = !!p.ready; else S.ready.them = !!p.ready;
+      S.readyReset = false;
+      renderReady();
+    });
+    on('board:result', function (p) { runTest(p); });
+    on('board:partner-left', function (p) {
+      if (S.solved) return;
+      netToast((p.name || S.partner.name) + '가 판에서 나갔어요');
+      S.ready.them = false;
+      renderReady();
+    });
+  }
+  function netIntent(key, value) {
+    var ok = DL.Net && DL.Net.send('board:intent', { boardId: S.net.boardId, key: key, value: value, version: S.net.version });
+    if (!ok) netReject({ key: key, reason: 'offline' });
+  }
+  // 서버 값을 판에 그대로 놓는다(손·준비 검사 없이). 바뀐 게 없으면 그대로
+  function setKey(key, value) {
+    if (S.st[key] === value) return;
+    S.st[key] = value;
+    renderCircuit();
+    renderCode();
+    resetLamps();
+    renderReady();
+    if (S.meter.last && S.meter.lastPoint && S.leadPoint === S.meter.lastPoint) { S.meter.last = S.fault.measure(S.st, S.meter.lastPoint); renderMeter(); }
+    renderContext();
+  }
+  function netPatch(p) {
+    if (typeof p.version === 'number') S.net.version = Math.max(S.net.version, p.version);
+    S.net.server[p.key] = p.value;
+    if (p.by === netMe()) { setKey(p.key, p.value); return; }   // 내가 보낸 것이 확정됨
+    mateAt(keyTarget(p.key));
+    if (!change(p.key, p.value, 'them')) setKey(p.key, p.value);
+  }
+  function netReject(p) {
+    if (typeof p.version === 'number') S.net.version = Math.max(S.net.version, p.version);
+    if (p.key && Object.prototype.hasOwnProperty.call(S.net.server, p.key)) setKey(p.key, S.net.server[p.key]);
+    netToast(p.reason === 'not-your-hand' || p.reason === 'locked' ? '지금은 상대 손이에요' : '다시 시도해요');
+  }
+  function netToast(text) {
+    if (DL.UI && typeof DL.UI.toast === 'function') DL.UI.toast(text, { ms: 2200 });
+    else circuitHint(text);
+  }
+  // 서버 판정 + 같은 판 상태로 낸 로컬 결과(밝기·소리 높이·노트는 로컬 값)
+  function netResult(srv) {
+    var local = S.fault.run(S.st), r = {};
+    Object.keys(local).forEach(function (k) { r[k] = local[k]; });
+    r.pass = !!srv.pass;
+    if (Array.isArray(srv.checks)) r.checks = srv.checks;
+    r.stopCell = srv.stopCell; r.why = srv.why; r.target = srv.target;
+    if (local.pass !== r.pass || local.stopCell !== r.stopCell) r.stopIndex = r.pass ? -1 : Math.max(0, (r.checks || []).indexOf(false));
+    return r;
+  }
+  // 짝 커서: 상대가 만진 칸 위에 잠깐
+  function mateAt(k) {
+    if (!S || !k || !centerOf(k)) return;
+    cursorTo(k);
+    clearTimeout(S.mateTimer);
+    var sess = S;
+    S.mateTimer = later(2200, function () { if (S === sess && !S.solved) cursorHome(); });
   }
 
   /* ───────────────────────── 아이콘 ───────────────────────── */
