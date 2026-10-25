@@ -352,7 +352,7 @@
     el.readyBtn = h('button', { class: 'rp-ready', type: 'button', 'aria-pressed': 'false', onclick: toggleReady },
       h('i', { class: 'rp-ready-box', 'aria-hidden': 'true' }), h('span', { text: '준비' }));
     el.pready = h('span', { class: 'rp-pready' }, h('i', { class: 'rp-dot', 'aria-hidden': 'true' }), h('span', { class: 'rp-pready-t' }));
-    el.testBtn = h('button', { class: 'rp-test', type: 'button', disabled: true, onclick: runTest }, h('span', { text: '가상 시험' }));
+    el.testBtn = h('button', { class: 'rp-test', type: 'button', disabled: true, onclick: function () { runTest(); } }, h('span', { text: '가상 시험' }));   // 클릭 이벤트가 서버 결과(srv)로 들어가면 늘 '멈춤'이 된다
     el.goHint = h('p', { class: 'rp-go-hint', 'aria-live': 'polite' });
     var bar = h('div', { class: 'rp-bar' },
       h('div', { class: 'rp-signal', role: 'group', 'aria-label': '확인 신호' },

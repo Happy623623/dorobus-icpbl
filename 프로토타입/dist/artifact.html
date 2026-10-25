@@ -9594,7 +9594,7 @@ void main(void){
     el.readyBtn = h('button', { class: 'rp-ready', type: 'button', 'aria-pressed': 'false', onclick: toggleReady },
       h('i', { class: 'rp-ready-box', 'aria-hidden': 'true' }), h('span', { text: '준비' }));
     el.pready = h('span', { class: 'rp-pready' }, h('i', { class: 'rp-dot', 'aria-hidden': 'true' }), h('span', { class: 'rp-pready-t' }));
-    el.testBtn = h('button', { class: 'rp-test', type: 'button', disabled: true, onclick: runTest }, h('span', { text: '가상 시험' }));
+    el.testBtn = h('button', { class: 'rp-test', type: 'button', disabled: true, onclick: function () { runTest(); } }, h('span', { text: '가상 시험' }));   // 클릭 이벤트가 서버 결과(srv)로 들어가면 늘 '멈춤'이 된다
     el.goHint = h('p', { class: 'rp-go-hint', 'aria-live': 'polite' });
     var bar = h('div', { class: 'rp-bar' },
       h('div', { class: 'rp-signal', role: 'group', 'aria-label': '확인 신호' },
@@ -15771,10 +15771,9 @@ void main(void){
       if (S().screen !== 'island' || Main.busy || Main.sitting || Main.riding || repairOpen()) return;
       var occ = function (id) { return DL.Sim && DL.Sim.occupant(id); };
       var code = target + '-seat-code', circ = target + '-seat-circuit';
-      // ★1 연습 고장은 회로 손 혼자 푸는 판이라 회로석부터
+      // ★1 연습 고장은 혼자 풀리는 손의 자리부터(회로 혼자면 회로석, 아니면 코드석)
       var f = faultForMachine(target);
-      var def = f && faultDef(f.id);
-      var order = def && def.practice ? [circ, code] : [code, circ];
+      var order = f && soloSide(f.id) === 'circuit' ? [circ, code] : [code, circ];
       var seat = order.filter(function (id) { return !occ(id); })[0] || null;
       if (seat) { wcall('player.goUse', seat); return; }
       var names = order.map(function (id) { var who = data().friendById(occ(id)); return who ? who.name : '친구'; });
@@ -15900,6 +15899,13 @@ void main(void){
 
   function botPartner(seatId, token, fault, role, hasPartner) {
     var machine = seatId.split('-')[0];
+    // 연습 고장은 혼자 푸는 판: 앉은 자리와 상관없이 혼자 풀리는 쪽 손을 내가 맡는다(가상 짝일 때만 — 서버 짝은 손을 서버가 맞춘다)
+    var side = soloSide(fault.id);
+    if (side && side !== role) {
+      role = side;
+      var sideName = side === 'code' ? '코드' : '회로';
+      UI().toast('이번 판은 ' + sideName + ' 칩 하나만 고치면 돼요', { sub: '연습 고장이라 내가 ' + sideName + ' 손을 맡아요 · 칩 하나 바꾸고 준비 → 가상 시험', ms: 5200 });
+    }
     if (!hasPartner) {
       DL.emit('chat:post', { from: 'me', text: data().machines[machine].name + ' 점검대에서 같이 고칠 사람!', kind: 'help' });
       UI().tip('짝을 기다리고 있어요 · 같은 채널 친구들에게 [도와줘]가 떴어요', [{ label: '일어나기', onClick: function () { cancelSit(); } }]);
@@ -16374,6 +16380,15 @@ void main(void){
     }
     return clone(s);
   }
+  // 연습 고장 중 한 손 혼자 풀리는 것이면 그 손('circuit'|'code'), 아니면 null (★2·★3은 늘 null)
+  function soloSide(id) {
+    var f = faultDef(id);
+    if (!f || !f.practice || typeof f.solo !== 'function') return null;
+    try {
+      var c = !!f.solo('circuit').passes, k = !!f.solo('code').passes;
+      return c && !k ? 'circuit' : k && !c ? 'code' : null;
+    } catch (e) { return null; }
+  }
   // 오늘 이 기계 점검대에서 고칠 고장: 아직 안 고친 것 먼저, 내가 낸 고장은 빼고
   function faultForMachine(machine) {
     var list = S().faultsToday.filter(function (f) { return f.machine === machine && !f.own; });
@@ -16459,6 +16474,18 @@ void main(void){
       e.day = st.day;
       list.push(e);
     });
+    // 관람차 점검대는 칩 하나로 풀리는 연습판(<id>-easy)부터 연다(준우 10/25). ★2 판은 그다음으로 그대로 남긴다
+    var wi = -1;
+    list.forEach(function (x, i) { if (wi < 0 && x.machine === 'wheel' && !x.own) wi = i; });
+    var easyId = wi >= 0 ? list[wi].id + '-easy' : null;
+    if (easyId && soloSide(easyId) && !list.some(function (x) { return x.id === easyId; })) {
+      var ee = entryFrom(easyId, list[wi].mark);
+      if (ee) {
+        if (before[easyId] && before[easyId].day === st.day) { ee.status = before[easyId].status; if (before[easyId].solvedBy) ee.solvedBy = before[easyId].solvedBy; }
+        ee.day = st.day;
+        list.splice(wi, 0, ee);
+      }
+    }
     // 새로 열린 기계(사파리)는 오늘의 고장에 늘 하나 뜬다
     var sf = st.machines.safari;
     if (sf && sf.stage >= 1 && sf.stage < 4 && !list.some(function (x) { return x.machine === 'safari'; })) {
