@@ -186,11 +186,27 @@
     else if (ED.ok && (k === 'e' || k === 'E' || k === 'ㄷ')) edToggle();
     else if (k === 'Escape' && !notesEl.hidden) toggleNotes(false);
   });
+  // data-open(4장 관람차 줄): 더블클릭 = 그 주소를 새 탭으로. 한 번 클릭은 그대로 장 넘기기 — 두 번째 클릭이 오는지 잠깐 기다렸다가 넘긴다.
+  // ?edit 화면에선 열지 않는다(더블클릭 = 글 고르기).
+  const OPEN_OK = !new URLSearchParams(location.search).has('edit');
+  document.body.classList.toggle('can-open', OPEN_OK);
+  let openT;
   stage.addEventListener('click', e => {
     if (e.target.closest('[data-q-back]')) { go(MAIN); return; }
     if (ED.on) { if (e.target.closest('a')) e.preventDefault(); return; }   // 고치기 모드: 눌러도 장이 넘어가지 않는다
     if (e.target.closest('a,button,li[data-go]') || performance.now() - (W.swipe || 0) < 500) return;
+    if (OPEN_OK && e.target.closest('[data-open]')) {
+      clearTimeout(openT);
+      if (e.detail < 2) openT = setTimeout(() => go(cur + 1), 320);
+      return;
+    }
     go(cur + 1);
+  });
+  stage.addEventListener('dblclick', e => {
+    const el = OPEN_OK && !ED.on && e.target.closest('[data-open]');
+    if (!el) return;
+    clearTimeout(openT); e.preventDefault();
+    window.open(el.dataset.open, '_blank', 'noopener');
   });
   let tx = null;
   stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });

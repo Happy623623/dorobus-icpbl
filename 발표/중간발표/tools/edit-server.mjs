@@ -1,6 +1,7 @@
 // 글 바로 고치기 서버 — 발표 폴더를 내주고, 화면에서 고친 글을 src 원본에 써 넣은 뒤 build.sh 를 돌린다
 //   보통은 sh 발표/중간발표/edit.sh  (직접: node 발표/중간발표/tools/edit-server.mjs)
 // - 127.0.0.1:8742 에서만 듣는다 (바깥 기기에서는 못 붙는다).
+//   노트북에서 고칠 땐 EDIT_HOST=<맥미니 테일스케일 IP> — 그 주소에서만 듣는다(테일스케일에 묶인 내 기기만 닿음).
 // - 쓰는 파일은 src/3-plain.html · src/4-qa.html 두 개뿐. 다른 파일은 읽어서 내주기만 한다.
 // - 저장 요청 { id, kind: slide|note|qa, before, after } — 그 장(<section id>) 안에서 'before'가
 //   한 덩어리(태그 사이 글 전체)로 정확히 한 번 나올 때만 'after'로 바꾼다. 못 찾거나 여러 번이면 안 쓴다.
@@ -11,7 +12,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const HOST = '127.0.0.1', PORT = 8742;
+const HOST = process.env.EDIT_HOST || '127.0.0.1', PORT = 8742;
 const ROOT = await realpath(path.resolve(fileURLToPath(new URL('..', import.meta.url))));   // 발표/중간발표
 const FILES = ['3-plain.html', '4-qa.html'];                                 // 쓸 수 있는 파일 — 이 둘뿐
 const MAX_BODY = 64 * 1024, MAX_TEXT = 16 * 1024;

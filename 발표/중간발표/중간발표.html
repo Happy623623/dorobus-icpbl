@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>함께 고치는 섬 중간발표</title>
+<title>도로랜드 중간발표</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&family=Jua&display=swap">
@@ -680,6 +680,7 @@ p{margin:0}
 .lnk .to em{font-style:normal;font-family:var(--f-display);font-size:28px;color:var(--orange-deep)}
 .lnk .to b{font-weight:700;font-size:40px;color:var(--ink)}
 .lnk.today .to{box-shadow:inset 0 0 0 6px var(--sun),0 6px 0 #e6c33a}
+.can-open .lnk[data-open]{cursor:pointer;user-select:none;-webkit-user-select:none}
 .lnk .m-today{right:36px;bottom:auto;top:50%;translate:0 -50%;font-size:28px;padding:10px 20px}
 .m-ladder i{font-style:normal}
 .m-label{font-family:var(--f-display);font-weight:400;font-size:32px;line-height:1.2;color:var(--mint-shadow)}
@@ -717,6 +718,48 @@ p{margin:0}
 .qgrid li .nt{width:56px;height:56px;font-size:28px}
 .qgrid li b{font-size:38px}
 .qgrid li small{display:none}
+/* 10/20 준우 장별 피드백 — 2장 목적 판 · 6장 핵심 표 5개(Workbench 꼴) · 8장 넓히기 카드 */
+.m-goal{display:flex;align-items:center;gap:48px;padding:0 64px;border-radius:36px;background:var(--mint-deep);box-shadow:0 6px 0 var(--mint-shadow),0 14px 28px rgba(20,80,70,.12)}
+.m-goal .ic{width:132px;height:132px;background:rgba(255,255,255,.16);color:#fff}
+.m-goal>div{display:flex;flex-direction:column;gap:10px}
+.m-goal .m-tag{color:var(--mint-soft)}
+.m-goal .m-big{font-size:60px;color:#fff}
+.erl{pointer-events:none}
+.erl>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.erl .ln{fill:none;stroke:var(--khaki-deep);stroke-width:4;stroke-linecap:round}
+.erl .ln.o{fill:#e6f4fb}
+.slide.on .erl .dr{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .7s ease both;animation-delay:calc(var(--d,0)*1s + .2s)}
+.erl .via-k,.erl .lg{font-family:var(--f-display);font-size:24px;fill:var(--ink-soft)}
+.erl .via{font-family:var(--f-mono);font-size:18px;fill:var(--ink-soft)}
+.etb{position:absolute;width:420px;height:256px;background:var(--paper);border-radius:24px;box-shadow:0 6px 0 var(--cream-deep),0 14px 28px rgba(60,40,10,.06);overflow:hidden}
+.etb h3{margin:0;height:60px;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--mint-deep);color:#fff}
+.etb h3 b{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1}
+.etb h3 code{margin-left:auto;font-family:var(--f-mono);font-size:20px;color:var(--mint-soft)}
+.etb ul{list-style:none;margin:0;padding:6px 24px}
+.etb li{display:flex;align-items:center;gap:12px;height:46px;border-top:2px dashed rgba(164,139,67,.22)}
+.etb li:first-child{border-top:0}
+.etb li svg{flex:none;width:22px;height:22px}
+.etb li code{font-family:var(--f-mono);font-size:22px;color:var(--ink)}
+.etb li span{margin-left:auto;font-size:21px;color:var(--ink-soft);white-space:nowrap}
+.etb .pk{fill:none;stroke:#d99a00;stroke-width:3.2;stroke-linecap:round}
+.etb .fk{fill:var(--coral)}
+.etb .co{fill:none;stroke:var(--mint-deep);stroke-width:2.6}
+.etb.hot{background:var(--butter-hi);box-shadow:0 0 0 5px var(--sun),0 6px 0 5px #e6c33a}
+.etb.hot h3{background:var(--sun);color:var(--ink)}
+.etb.hot h3 code{color:var(--ink-soft)}
+.erl-take{font-family:var(--f-display);font-size:46px;line-height:1.25;color:var(--ink)}
+.m-facts{display:flex;justify-content:center;align-items:baseline;gap:72px;font-size:26px;color:var(--ink-soft)}
+.m-facts span{display:inline-flex;align-items:baseline;gap:12px}
+.m-facts b{font-family:var(--f-num);font-weight:600;font-size:40px;line-height:1;color:var(--mint-shadow)}
+.m-facts b small{font-size:24px;margin-left:2px}
+.m-facts b.t{font-family:var(--f-display);font-weight:400;font-size:36px}
+.m-plan{justify-content:center;gap:44px;padding:50px 60px}
+.pl-h{display:flex;align-items:center;gap:32px}
+.pl-h .ic{width:120px;height:120px}
+.pl-h .m-big{font-size:52px}
+.pl-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:24px}
+.pl-l li{position:relative;padding-left:40px;font-size:34px;line-height:1.4;color:var(--ink)}
+.pl-l li::before{content:"";position:absolute;left:4px;top:.5em;width:16px;height:16px;border-radius:50%;background:var(--khaki)}
 /* 글 바로 고치기 — edit.sh 로 연 ?edit 화면에서 E 를 눌렀을 때만 (고친 글은 src 원본에 저장) */
 body.editing [data-ed]{outline:2px dashed rgba(47,134,224,.65);outline-offset:4px;cursor:text;-webkit-user-select:text;user-select:text}
 body.editing [data-ed]:hover{outline-color:var(--blue)}
@@ -730,152 +773,140 @@ body.editing [data-ed].ed-fail{outline:3px dashed var(--coral)}
 <!-- 1 표지 -->
 <section class="slide" id="s-cover" data-bg="beach" data-palm="lr" data-name="표지" data-time="12">
   <svg class="cover-isle" viewBox="0 0 560 220" style="left:1450px;top:430px;width:430px;height:170px" aria-hidden="true" data-build="isle"></svg>
-  <svg class="logo" viewBox="0 0 1100 470" style="left:480px;top:34px;width:960px;height:410px" role="img" aria-label="도로랜드 가상의 섬" data-build="logo"></svg>
+  <svg class="logo" viewBox="0 0 1100 470" style="left:480px;top:34px;width:960px;height:410px" role="img" aria-label="모여봐요 도로랜드" data-build="logo"></svg>
   <div class="cover-card pop" style="--d:1.05;left:460px;top:548px;width:1000px;height:424px">
     <span class="pill mint">IC-PBL 중간발표</span>
     <p class="cc-1">친구와 함께 <br>도로랜드를 고쳐봐요!</p>
     <p class="cc-2"><mark>수업 없는 날에도 들어오고 싶은 도로버스</mark></p>
-    <p class="cc-3">한양대 ERICA 인공지능학과 · 데베이야 × ㈜도로</p>
+    <p class="cc-3">한양대 ERICA 인공지능학과 · 팀 : 데베이야 </p>
     <p class="cc-4">김윤호 · 임준우 · 백경운 · 김민규 · 정영균 · 최연우</p>
   </div>
   <div class="mascot pop" data-mascot style="--d:1.4;--w:190px;left:150px;top:752px"></div>
   <aside class="note">
-    <p>안녕하세요, 데베이야 팀 임준우입니다. 저희는 도로버스에 '친구와 함께 고장을 고치는 섬'을 만들었습니다.</p>
+    <p>안녕하세요, 데베이야 팀 임준우입니다. 저희는 도로버스 안에, 아이들이 고장 난 놀이기구를 직접 고치는 놀이공원 '도로랜드'를 만들었습니다.</p>
   </aside>
 </section>
 
 <!-- 2 문제 -->
-<section class="slide" id="s-task" data-bg="tint" data-tone="sky" data-name="문제" data-time="20">
+<section class="slide" id="s-task" data-bg="tint" data-tone="sky" data-name="문제" data-time="25">
   <header class="head"><span class="pill pop">문제</span><h2 class="h-title rise" style="--d:.08">수업은 일주일에 한 번뿐!</h2></header>
-  <div class="wk" style="left:120px;top:270px;width:1680px">
-    <div class="day pop" style="--d:.15"><b>월</b><small>조용…</small></div>
-    <div class="day pop" style="--d:.2"><b>화</b><small>조용…</small></div>
-    <div class="day on pop" style="--d:.25"><b>수</b><small>수업!</small></div>
-    <div class="day pop" style="--d:.3"><b>목</b><small>조용…</small></div>
-    <div class="day pop" style="--d:.35"><b>금</b><small>조용…</small></div>
-    <div class="day pop" style="--d:.4"><b>토</b><small>조용…</small></div>
-    <div class="day pop" style="--d:.45"><b>일</b><small>조용…</small></div>
-  </div>
-  <div class="m-card pop" style="--d:.6;left:120px;top:570px;width:760px;height:300px"><span class="m-tag">지금</span><p class="m-big">나머지 6일은<br>들어올 이유가 없어요 ㅜㅜ</p></div>
-  <i class="m-arrow pop" style="--d:.7;left:900px;top:680px" aria-hidden="true">▶</i>
-  <div class="m-card hot pop" style="--d:.8;left:1040px;top:570px;width:760px;height:300px"><span class="m-tag">목표</span><p class="m-big">수업 없는 날에도<br><mark>스스로</mark> 들어오게끔 만들자!</p></div>
+  <div class="m-goal pop" style="--d:.2;left:120px;top:270px;width:1680px;height:240px"><i class="ic" data-i="book"></i><div><span class="m-tag">목적</span><p class="m-big">일주일에 한 번 배운 걸,<br>나머지 날에도 직접 다시 써 보기</p></div></div>
+  <div class="m-card pop" style="--d:.45;left:120px;top:570px;width:760px;height:300px"><span class="m-tag">지금</span><p class="m-big">나머지 6일은<br>들어올 이유가 없어요 ㅜㅜ</p></div>
+  <i class="m-arrow pop" style="--d:.55;left:900px;top:680px" aria-hidden="true">▶</i>
+  <div class="m-card hot pop" style="--d:.65;left:1040px;top:570px;width:760px;height:300px"><span class="m-tag">목표</span><p class="m-big">수업 없는 날에도<br><mark>스스로</mark> 들어오게끔 만들자!</p></div>
   <aside class="note">
-    <p>도로 수업은 일주일에 한 번입니다. 나머지 6일은 아이들이 도로버스에 들어올 이유가 없습니다.</p>
-    <p>그래서 목표를 <b>'수업 없는 날에도 아이가 스스로 들어오게'</b>로 잡았습니다.</p>
+    <p>도로 수업은 일주일에 한 번입니다. 저희 목적은 <b>일주일에 한 번 배운 걸, 나머지 날에도 아이가 직접 다시 써 보게</b> 하는 것입니다.</p>
+    <p>그런데 지금은 나머지 6일 동안 도로버스에 들어올 이유가 없습니다. 그래서 목표를 <b>'수업 없는 날에도 아이가 스스로 들어오게'</b>로 잡았습니다.</p>
   </aside>
 </section>
 
 <!-- 3 아이디어 -->
 <section class="slide" id="s-concept" data-bg="tint" data-tone="butter" data-name="아이디어" data-time="25">
-  <header class="head"><span class="pill pop">아이디어</span><h2 class="h-title rise" style="--d:.08">친구와 둘이 고치면, 섬에 불이 켜져요</h2></header>
-  <div class="m-card m-step pop" style="--d:.2;left:120px;top:270px;width:520px;height:440px"><span class="nt">1</span><i class="ic" data-i="wrench"></i><p class="m-big">놀이기구가<br>고장 났어요</p><p class="m-sub">섬에 매일 새 고장</p></div>
-  <i class="m-arrow sm pop" style="--d:.3;left:648px;top:460px" aria-hidden="true">▶</i>
-  <div class="m-card m-step pop" style="--d:.35;left:700px;top:270px;width:520px;height:440px"><span class="nt">2</span><i class="ic" data-i="users"></i><p class="m-big">둘이 나눠서<br>고쳐요</p><p class="m-sub">한 명은 전선, 한 명은 코딩</p></div>
-  <i class="m-arrow sm pop" style="--d:.45;left:1228px;top:460px" aria-hidden="true">▶</i>
-  <div class="m-card m-step hot pop" style="--d:.5;left:1280px;top:270px;width:520px;height:440px"><span class="nt">3</span><i class="ic sun" data-i="bulb"></i><p class="m-big">불이<br>켜져요</p><p class="m-sub">접속한 모두가 함께 봐요</p></div>
-  <div class="m-band hot pop" style="--d:.7;left:120px;top:780px;width:1680px"><b>핵심</b><span>혼자서는 못 고쳐요 — 말로 서로 도와야 풀려요</span></div>
+  <header class="head"><span class="pill pop">아이디어</span><h2 class="h-title rise" style="--d:.08">도로랜드를 직접 고치면</h2></header>
+  <div class="m-card m-step pop" style="--d:.2;left:120px;top:290px;width:520px;height:520px"><span class="nt">1</span><i class="ic" data-i="wrench"></i><p class="m-big">고장 난<br>놀이기구</p><p class="m-sub">도로랜드에 매일 새 고장</p></div>
+  <i class="m-arrow sm pop" style="--d:.3;left:648px;top:520px" aria-hidden="true">▶</i>
+  <div class="m-card m-step pop" style="--d:.35;left:700px;top:290px;width:520px;height:520px"><span class="nt">2</span><i class="ic" data-i="book"></i><p class="m-big">배운 걸로<br>직접 수리</p><p class="m-sub">혼자서도, 친구와 함께도</p></div>
+  <i class="m-arrow sm pop" style="--d:.45;left:1228px;top:520px" aria-hidden="true">▶</i>
+  <div class="m-card m-step hot pop" style="--d:.5;left:1280px;top:290px;width:520px;height:520px"><span class="nt">3</span><i class="ic sun" data-i="bulb"></i><p class="m-big">화려해지는<br>놀이공원</p><p class="m-sub">불이 켜질수록 예뻐지는 도로랜드</p></div>
   <aside class="note">
-    <p>방법은 이렇습니다. 섬의 놀이기구가 고장 나 있고, 친구와 둘이 나눠서 고칩니다. 한 명은 전선, 한 명은 코딩을 맡습니다.</p>
-    <p>혼자서는 못 고치고, 말로 서로 도와야 풀립니다. 고치면 불이 켜지고, 접속한 모두가 그 불을 함께 봅니다.</p>
+    <p>방법은 간단합니다. 도로랜드의 놀이기구가 고장 나 있습니다. 아이는 수업에서 배운 걸로 직접 고칩니다. 혼자서도 고칠 수 있고, 친구와 함께 고칠 수도 있습니다.</p>
+    <p>고친 곳마다 불이 켜지고, 고칠수록 놀이공원이 점점 화려하고 예뻐집니다.</p>
   </aside>
 </section>
 
 <!-- 4 수업과 연결 -->
-<section class="slide" id="s-journey" data-bg="tint" data-tone="mint" data-name="수업과 연결" data-time="25">
-  <header class="head"><span class="pill pop">수업과 연결</span><h2 class="h-title rise" style="--d:.08">수업에서 배운 걸로 고쳐요</h2></header>
-  <div class="lnk pop" style="--d:.2;left:120px;top:270px;width:1680px"><div class="from"><em>레벨 1 수업</em><b>초음파 센서</b></div><i aria-hidden="true">→</i><div class="to"><em>하모니아</em><b>피아노 첫 소리가 어긋나요</b></div></div>
-  <div class="lnk today pop" style="--d:.35;left:120px;top:440px;width:1680px"><div class="from"><em>레벨 3 수업</em><b>빛 센서</b></div><i aria-hidden="true">→</i><div class="to"><em>관람차</em><b>조명이 낮에만 켜져요</b><span class="m-today">오늘 시연</span></div></div>
-  <div class="lnk pop" style="--d:.5;left:120px;top:610px;width:1680px"><div class="from"><em>레벨 5 수업</em><b>적외선 센서</b></div><i aria-hidden="true">→</i><div class="to"><em>롤러코스터</em><b>신호등이 열차를 못 봐요</b></div></div>
-  <div class="m-band pop" style="--d:.7;left:120px;top:790px;width:1680px"><b>2년 과정</b><span>레벨 8개를 배우면, 섬의 8곳을 하나씩 고쳐요</span></div>
+<section class="slide" id="s-journey" data-bg="tint" data-tone="mint" data-name="수업과 연결" data-time="20">
+  <header class="head"><span class="pill pop">수업과 연결</span><h2 class="h-title rise" style="--d:.08">수업에서 배운 걸 실습으로 직접 경험해봐요!</h2></header>
+  <div class="lnk pop" style="--d:.2;left:120px;top:290px;width:1680px;height:170px"><div class="from"><em>레벨 1 수업</em><b>초음파 센서</b></div><i aria-hidden="true">→</i><div class="to"><em>하모니아</em><b>피아노 첫 소리가 어긋나는 문제 </b></div></div>
+  <div class="lnk today pop" data-open="https://claude.ai/artifact/TK3y4kZUhtXCU1Me89MCTH" style="--d:.35;left:120px;top:500px;width:1680px;height:170px"><div class="from"><em>레벨 3 수업</em><b>빛 센서</b></div><i aria-hidden="true">→</i><div class="to"><em>관람차</em><b>조명이 낮에만 켜지는 문제</b><span class="m-today">오늘 시연</span></div></div>
+  <div class="lnk pop" style="--d:.5;left:120px;top:710px;width:1680px;height:170px"><div class="from"><em>레벨 5 수업</em><b>적외선 센서</b></div><i aria-hidden="true">→</i><div class="to"><em>롤러코스터</em><b>신호등이 열차를 인식 못하는 문제</b></div></div>
   <aside class="note">
-    <p>고장은 수업에서 배운 내용으로 만들었습니다. 레벨 1에서 초음파 센서를 배우면 하모니아 피아노를, 레벨 3에서 빛 센서를 배우면 관람차 조명을 고칩니다.</p>
-    <p>2년 동안 레벨 8개가 섬의 장소 8곳이 됩니다. 오늘은 이 <b>관람차</b>를 고쳐 보겠습니다.</p>
+    <p>고장은 수업에서 배운 내용으로 만들었습니다. 레벨 1에서 초음파 센서를 배우면 하모니아 피아노를, 레벨 3에서 빛 센서를 배우면 관람차 조명을, 레벨 5에서 적외선 센서를 배우면 롤러코스터 신호등을 고칩니다.</p>
+    <p>오늘은 이 <b>관람차</b>를 고쳐 보겠습니다.</p>
+    <p class="cue">관람차 줄을 <b>더블클릭</b>하면 도로랜드가 새 탭으로 열려요(파워포인트는 <b>한 번 클릭</b>). 거기서 바로 실습합니다.</p>
   </aside>
 </section>
 
 <!-- 5 시연 -->
-<section class="slide" id="s-demo" data-bg="tint" data-tone="sand" data-name="시연" data-time="10" data-demo="240">
-  <header class="head"><span class="pill coral pop">시연 · 4분</span><h2 class="h-title rise" style="--d:.08">직접 보여 드릴게요</h2></header>
-  <div class="m-card m-step pop" style="--d:.2;left:120px;top:270px;width:540px;height:440px"><span class="nt">1</span><i class="ic" data-i="users"></i><p class="m-big">둘이 나눠서<br>고치기</p></div>
-  <div class="m-card m-step hot pop" style="--d:.32;left:690px;top:270px;width:540px;height:440px"><span class="nt">2</span><i class="ic sun" data-i="bulb"></i><p class="m-big">관람차에<br>불 켜지기</p></div>
-  <div class="m-card m-step pop" style="--d:.44;left:1260px;top:270px;width:540px;height:440px"><span class="nt">3</span><i class="ic" data-i="robot"></i><p class="m-big">AI가<br>새 고장 만들기</p></div>
+<section class="slide" id="s-demo" data-bg="tint" data-tone="sand" data-name="시연" data-time="10" data-demo="180">
+  <header class="head"><span class="pill coral pop">시연 · 3분</span><h2 class="h-title rise" style="--d:.08">관람차 고치기, 직접 시연</h2></header>
+  <div class="m-card m-step pop" style="--d:.2;left:120px;top:270px;width:540px;height:440px"><span class="nt">1</span><i class="ic" data-i="map"></i><p class="m-big">도로랜드<br>둘러보기</p></div>
+  <div class="m-card m-step pop" style="--d:.32;left:690px;top:270px;width:540px;height:440px"><span class="nt">2</span><i class="ic" data-i="users"></i><p class="m-big">친구와 함께<br>고치기</p></div>
+  <div class="m-card m-step hot pop" style="--d:.44;left:1260px;top:270px;width:540px;height:440px"><span class="nt">3</span><i class="ic sun" data-i="bulb"></i><p class="m-big">관람차에<br>불 켜지기</p></div>
   <div class="dbtns pop" style="--d:.6;left:120px;top:790px">
     <a class="btn" href="http://localhost:5173/?name=%EC%A7%80%EC%9A%B0" target="_blank" rel="noopener">▶ 시연 (노트북 서버)</a>
     <a class="btn ghost" href="https://claude.ai/artifact/N5buHn9RCvjXyeRNxDFBaf" target="_blank" rel="noopener">인터넷 시안 (서버 없을 때)</a>
   </div>
   <aside class="note">
-    <p>직접 보여 드리겠습니다. 둘이 나눠서 고치고, 불이 켜지고, AI가 새 고장을 만드는 것까지 보겠습니다.</p>
-    <p class="cue">시작 전 준비 — ① 저장소 server 폴더에서 <b>npm start</b> (리허설 뒤엔 껐다가 <b>다시</b> 켜기 — 그래야 전구 87개에서 시작) ② 탭 A <b>localhost:5173/?name=지우</b> ③ 탭 B <b>localhost:5173/?screen=sit&amp;seat=wheel-seat-circuit&amp;name=민서</b> — 주소만 쳐 두고, A가 자리에 앉은 뒤 30초 안에 엔터 ④ 탭 C <b>localhost:5173/api/records</b> ⑤ 인터넷 연결 필요.</p>
+    <p>직접 보여 드리겠습니다. 도로랜드를 잠깐 둘러보고, 친구와 함께 관람차를 고쳐서 불이 켜지는 것까지 보겠습니다.</p>
+    <p class="cue">시작 전 준비 — ① 저장소 server 폴더에서 <b>npm start</b> (리허설 뒤엔 껐다가 <b>다시</b> 켜기 — 그래야 전구 87개에서 시작) ② 탭 A <b>localhost:5173/?name=지우</b> ③ 탭 B <b>localhost:5173/?screen=sit&amp;seat=wheel-seat-circuit&amp;name=민서</b> — 주소만 쳐 두고, A가 의자에 앉은 뒤 30초 안에 엔터 ④ 인터넷 연결 필요.</p>
     <ol class="dsteps">
       <li><time>0:00</time><span class="tab">A</span><b>직접 해 보기</b> — “도로버스 첫 화면에 ‘오늘의 고장’ 카드 하나만 추가했습니다.” → <b>마이룸에서 들어가기</b></li>
-      <li><time>0:20</time><span class="tab">A</span>파란 포털 클릭 — “마이룸에서 포털로 섬에 들어갑니다.”</li>
-      <li><time>0:30</time><span class="tab">A</span><b>M</b>(섬 지도) 5초 → Esc — “회사 지도와 같은 크기의 섬입니다.”</li>
-      <li><time>0:40</time><span class="tab">A</span>전광판 클릭 → 관람차 <b>가 보기</b> → 자리에 저절로 앉음(약 10초)</li>
-      <li><time>0:55</time><span class="tab">B</span>엔터 → 바로 짝 — “다른 아이가 들어오면 바로 짝이 됩니다. 지우는 코딩, 민서는 전선.” → 두 탭 다 <b>알겠어요, 고치러 가요</b></li>
-      <li><time>1:10</time><span class="tab">A</span><b>&gt;</b> → <b>&lt; 작으면</b>, <b>90</b> → <b>50</b>, <b>준비</b> — “코딩 쪽은 ‘어두우면 켜기’로 고칩니다. 친구 화면에도 바로 보여요.”</li>
-      <li><time>1:25</time><span class="tab">B</span><b>준비</b> → <b>가상 시험</b> → ‘부품’에서 멈춤 — “틀려도 괜찮습니다. 어디가 문제인지만 알려 줘요.”</li>
-      <li><time>1:35</time><span class="tab">A</span>빠른 말 <b>긴 다리가 +야. 뒤집어 줘</b> — “전선은 제가 못 만지니까, 친구에게 말로 부탁합니다.”</li>
-      <li><time>1:40</time><span class="tab">B</span>LED 클릭(뒤집기) → <b>준비</b> · <span class="tab">A</span><b>준비</b> → <b>가상 시험</b></li>
-      <li><time>1:52</time><span class="tab">A·B</span>성공 → 불 켜짐 → 결과 카드 — “두 화면에 동시에 불이 켜졌습니다. 관람차 전구 88개째입니다.”</li>
-      <li><time>2:20</time><span class="tab">A</span><b>섬으로</b> → 시연 도구 <b>일주일 뒤</b> — “전구가 다 모이면 관람차가 다음 단계로 바뀝니다.” (이 탭만 바뀌니 ‘모두에게’라고 하지 않기)</li>
-      <li><time>2:40</time><span class="tab">A</span><b>섬으로</b> → 시연 도구 → <b>운영자 화면</b> → <b>초안 만들기</b>(<b>바로 보기</b>) → 아래로 내려 초안 3 ‘걸림 1개’ — “AI가 만든 고장도 자동 검사로 걸러 냅니다.” → <b>원인 문장 고쳐 쓰기</b> → <b>내일 전광판에 올리기</b> — “내일 아침 섬에 새 고장으로 올라갑니다.”</li>
-      <li><time>3:20</time><span class="tab">C</span>새로고침 — “방금 고친 기록이 두 사람 이름으로 저장됐습니다.” → 발표 탭으로</li>
+      <li><time>0:20</time><span class="tab">A</span>파란 포털 클릭 — “마이룸에서 포털로 도로랜드에 들어갑니다.”</li>
+      <li><time>0:30</time><span class="tab">A</span><b>M</b>(지도) — “회사 지도와 같은 크기의 도로랜드입니다. 놀이기구가 이렇게 많습니다.” → 지도에서 <b>하모니아</b> 누르기(그쪽으로 걸어감)</li>
+      <li><time>0:45</time><span class="tab">A</span>걸어가며 가리키기 — 위 전광판 띠 “오늘의 고장과 소식이 흐릅니다.” · 오른쪽 위 관람차 “지금 전구 87개, 고칠 때마다 하나씩 켜집니다.” · 왼쪽 아래 채팅 “같은 곳에 있는 친구들과 이야기합니다.”</li>
+      <li><time>1:05</time><span class="tab">A</span>전광판 클릭 → 관람차 <b>가 보기</b> → 의자에 저절로 앉음(약 10초)</li>
+      <li><time>1:20</time><span class="tab">B</span>엔터 → 바로 같이 — “친구가 들어오면 바로 함께 고칩니다. 지우는 코딩, 민서는 전선.” → 두 탭 다 <b>알겠어요, 고치러 가요</b></li>
+      <li><time>1:35</time><span class="tab">A</span><b>&gt;</b> → <b>&lt; 작으면</b>, <b>90</b> → <b>50</b>, <b>준비</b> — “코딩 쪽은 ‘어두우면 켜기’로 고칩니다. 친구 화면에도 바로 보여요.”</li>
+      <li><time>1:50</time><span class="tab">B</span><b>준비</b> → <b>가상 시험</b> → ‘부품’에서 멈춤 — “틀려도 괜찮습니다. 어디가 문제인지만 알려 줘요.”</li>
+      <li><time>2:00</time><span class="tab">A</span>빠른 말 <b>긴 다리가 +야. 뒤집어 줘</b> — “전선은 제가 못 만지니까, 친구에게 말로 부탁합니다.”</li>
+      <li><time>2:05</time><span class="tab">B</span>LED 클릭(뒤집기) → <b>준비</b> · <span class="tab">A</span><b>준비</b> → <b>가상 시험</b></li>
+      <li><time>2:17</time><span class="tab">A·B</span>성공 → <b>관람차에 불 켜짐</b> → 결과 카드 — “두 화면에 동시에 불이 켜졌습니다. 관람차 전구 88개째입니다. 고칠수록 도로랜드가 점점 화려해집니다.” → 발표 탭으로 (3:00까지)</li>
     </ol>
-    <p class="cue">서버가 안 되면 — <b>인터넷 시안</b>으로 같은 순서. 짝은 컴퓨터 친구 민서가 맡아요: 채팅의 ‘[도와줘] … <b>가 보기</b>’ → 자리에 앉음 → 코딩 고치고 준비 → 시험이 멈추면 <b>긴 다리가 +야. 뒤집어 줘</b> → 민서가 고쳐 줌. 탭 C 대신 결과 카드를 보여 줘요.</p>
+    <p class="cue">서버가 안 되면 — <b>인터넷 시안</b>으로 같은 순서. 짝은 컴퓨터 친구 민서가 맡아요: 채팅의 ‘[도와줘] … <b>가 보기</b>’ → 의자에 앉음 → 코딩 고치고 준비 → 시험이 멈추면 <b>긴 다리가 +야. 뒤집어 줘</b> → 민서가 고쳐 줌.</p>
   </aside>
 </section>
 
 <!-- 6 DB -->
 <section class="slide" id="s-dbflow" data-bg="tint" data-tone="sky" data-name="DB 설계" data-time="30">
-  <header class="head"><span class="pill pop">DB 설계</span><h2 class="h-title rise" style="--d:.08">고칠 때마다 이렇게 저장돼요</h2></header>
-  <div class="dbp" style="left:120px;top:270px;width:1680px">
-    <div class="bx pop" style="--d:.2"><i class="ic" data-i="users"></i><b>아이 2명</b><span>같이 고친 두 친구</span><code>student</code></div>
-    <i class="pop" style="--d:.25" aria-hidden="true">→</i>
-    <div class="bx pop" style="--d:.3"><i class="ic" data-i="wrench"></i><b>고치기 1번</b><span>어떤 고장을 같이</span><code>repair_session</code></div>
-    <i class="pop" style="--d:.35" aria-hidden="true">→</i>
-    <div class="bx pop" style="--d:.4"><i class="ic" data-i="flask"></i><b>시험 여러 번</b><span>몇 번 만에 됐는지</span><code>attempt</code></div>
-    <i class="pop" style="--d:.45" aria-hidden="true">→</i>
-    <div class="bx pop" style="--d:.5"><i class="ic" data-i="check"></i><b>성공 기록</b><span>언제, 누구랑</span><code>repair_record</code></div>
-    <i class="pop" style="--d:.55" aria-hidden="true">→</i>
-    <div class="bx sun pop" style="--d:.6"><i class="ic sun" data-i="bulb"></i><b>전구 1개</b><span>섬에 남는 불빛</span><code>light_point</code></div>
-  </div>
-  <div class="stats c3" style="left:120px;top:660px;width:1680px;height:230px">
-    <div class="stat pop" style="--d:.7"><b>25<small>개</small></b><span>표로 설계</span></div>
-    <div class="stat pop" style="--d:.8"><b class="t">PostgreSQL</b><span>회사와 같은 DB</span></div>
-    <div class="stat pop" style="--d:.9"><b>30<small>명</small></b><span>동시에 해도 문제없음</span></div>
-  </div>
+  <header class="head"><span class="pill pop">DB 설계</span><h2 class="h-title rise" style="--d:.08">고칠 때마다 남는 기록</h2></header>
+  <div class="erl" data-build="erlite" style="left:0;top:0;width:1920px;height:1080px" role="img" aria-label="표 5개의 관계: 아이와 고치기는 여럿 대 여럿, 고장 하나에 고치기 여럿, 고치기 하나에 고친 기록은 없거나 하나, 고친 기록 하나에 전구는 없거나 하나"></div>
+  <p class="erl-take fade" style="--d:1.1;left:124px;top:684px;width:540px">고친 기록 하나가<br>관람차 전구 하나</p>
+  <div class="m-facts fade" style="--d:1.3;left:120px;top:922px;width:1680px"><span><b>25<small>개</small></b>표로 설계</span><span><b class="t">PostgreSQL</b>회사와 같은 DB</span><span><b>30<small>명</small></b>동시에 해도 문제없음</span></div>
   <aside class="note">
-    <p>방금 고친 기록은 이렇게 저장됩니다. 아이 두 명이 고장 하나를 같이 고치고, 시험을 몇 번 했는지, 언제 성공했는지가 남고, <b>성공 기록 하나가 관람차 전구 하나</b>가 됩니다.</p>
-    <p>표는 25개로 설계했고, 회사와 같은 PostgreSQL을 씁니다. 30명이 동시에 해도 문제없었습니다.</p>
+    <p>방금 고친 기록은 이렇게 저장됩니다. 아이가 고장 하나를 고치면 <b>고치기</b>가 한 번 생기고, 성공하면 <b>고친 기록</b>이 남고, <b>고친 기록 하나가 관람차 전구 하나</b>가 됩니다.</p>
+    <p>아이와 고치기는 참여 표로 이어져 있어서, 혼자 고쳐도 친구와 고쳐도 같은 방식으로 저장됩니다. 고장과 전구에는 어느 놀이기구인지가 함께 남습니다.</p>
+    <p>표는 모두 25개로 설계했고, 회사와 같은 PostgreSQL을 씁니다. 30명이 동시에 해도 문제없었습니다.</p>
   </aside>
 </section>
 
 <!-- 7 기대 효과 -->
 <section class="slide" id="s-effect" data-bg="tint" data-tone="butter" data-name="기대 효과" data-time="25">
-  <header class="head"><span class="pill pop">기대 효과</span><h2 class="h-title rise" style="--d:.08">아이도, 회사도 좋아져요</h2></header>
+  <header class="head"><span class="pill pop">기대 효과</span><h2 class="h-title rise" style="--d:.08">아이에게도, 회사에도 좋은 점</h2></header>
   <p class="m-label fade" style="--d:.15;left:124px;top:262px">아이는</p>
-  <div class="m-card m-step pop" style="--d:.2;left:120px;top:318px;width:540px;height:380px"><i class="ic" data-i="sprout"></i><p class="m-big">수업 없는 날에도<br>들어와요</p><p class="m-sub">매일 새 고장이 생겨요</p></div>
-  <div class="m-card m-step pop" style="--d:.32;left:690px;top:318px;width:540px;height:380px"><i class="ic" data-i="book"></i><p class="m-big">배운 걸<br>다시 써 봐요</p><p class="m-sub">수업 내용 = 섬의 고장</p></div>
-  <div class="m-card m-step pop" style="--d:.44;left:1260px;top:318px;width:540px;height:380px"><i class="ic" data-i="star"></i><p class="m-big">얼마나 늘었는지<br>보여요</p><p class="m-sub">고친 기록이 쌓여요</p></div>
-  <div class="m-band hot pop" style="--d:.6;left:120px;top:760px;width:1680px"><b>회사는</b><span>선생님 손이 안 가요 — AI가 고장을 만들어요</span></div>
+  <div class="m-card m-step pop" style="--d:.2;left:120px;top:318px;width:540px;height:380px"><i class="ic" data-i="sprout"></i><p class="m-big">수업 없는 날에도<br>스스로 접속</p><p class="m-sub">매일 생기는 새 고장</p></div>
+  <div class="m-card m-step pop" style="--d:.32;left:690px;top:318px;width:540px;height:380px"><i class="ic" data-i="book"></i><p class="m-big">배운 걸<br>다시 쓰는 복습</p><p class="m-sub">수업 내용 = 도로랜드의 고장</p></div>
+  <div class="m-card m-step pop" style="--d:.44;left:1260px;top:318px;width:540px;height:380px"><i class="ic" data-i="star"></i><p class="m-big">점점 화려해지는<br>도로랜드</p><p class="m-sub">고칠수록 쌓이는 성취감</p></div>
+  <div class="m-band hot pop" style="--d:.6;left:120px;top:760px;width:1680px"><b>회사는</b><span>AI가 고장을 만들어, 선생님 손이 덜 가는 구조</span></div>
   <aside class="note">
-    <p>기대 효과는 세 가지입니다. 매일 새 고장이 생기니 수업 없는 날에도 들어오고, 배운 걸 다시 써 보며 복습이 되고, 고친 기록이 쌓여 얼마나 늘었는지 보입니다.</p>
+    <p>기대 효과는 세 가지입니다. 매일 새 고장이 생기니 수업 없는 날에도 들어오고, 배운 걸 다시 써 보며 복습이 되고, 고칠수록 도로랜드가 점점 화려해져서 '내가 해냈다'는 성취감을 줍니다.</p>
     <p>회사 입장에서는 AI가 고장을 만들어서 선생님 손이 가지 않습니다.</p>
   </aside>
 </section>
 
 <!-- 8 앞으로 -->
-<section class="slide" id="s-plan" data-bg="tint" data-tone="mint" data-name="앞으로 할 일" data-time="25">
-  <header class="head"><span class="pill pop">앞으로 할 일</span><h2 class="h-title rise" style="--d:.08">다음엔 진짜 아이들과 해 봐요</h2></header>
-  <div class="m-card m-step pop" style="--d:.2;left:120px;top:270px;width:520px;height:440px"><span class="nt">1</span><i class="ic" data-i="users"></i><p class="m-big">실제 아이 2명과<br>테스트</p><p class="m-sub">노트북 + 휴대폰</p></div>
-  <i class="m-arrow sm pop" style="--d:.3;left:648px;top:460px" aria-hidden="true">▶</i>
-  <div class="m-card m-step pop" style="--d:.35;left:700px;top:270px;width:520px;height:440px"><span class="nt">2</span><i class="ic" data-i="book"></i><p class="m-big">수업 진도와<br>연결</p><p class="m-sub">배운 만큼 고장이 열려요</p></div>
-  <i class="m-arrow sm pop" style="--d:.45;left:1228px;top:460px" aria-hidden="true">▶</i>
-  <div class="m-card m-step pop" style="--d:.5;left:1280px;top:270px;width:520px;height:440px"><span class="nt">3</span><i class="ic" data-i="map"></i><p class="m-big">회사 섬 지도에<br>올리기</p><p class="m-sub">진짜 섬 모양 그대로</p></div>
-  <div class="m-band hot pop" style="--d:.7;left:120px;top:780px;width:1680px"><b>그다음</b><span>시범 반에서 2주 운영해, 효과를 숫자로 확인해요</span></div>
+<section class="slide" id="s-plan" data-bg="tint" data-tone="mint" data-name="앞으로 할 일" data-time="30">
+  <header class="head"><span class="pill pop">앞으로 할 일</span><h2 class="h-title rise" style="--d:.08">고장은 더 많이, 도로랜드는 더 넓게</h2></header>
+  <div class="m-card m-plan pop" style="--d:.2;left:120px;top:290px;width:810px;height:520px">
+    <div class="pl-h"><i class="ic" data-i="book"></i><p class="m-big">수업 내용으로<br>고장 더 만들기</p></div>
+    <ul class="pl-l">
+      <li>레벨마다 배운 내용으로 새 고장 설계</li>
+      <li>AI가 고장 초안 제작</li>
+      <li>자동 검사를 거쳐 도로랜드에 등록</li>
+    </ul>
+  </div>
+  <div class="m-card m-plan pop" style="--d:.35;left:990px;top:290px;width:810px;height:520px">
+    <div class="pl-h"><i class="ic" data-i="map"></i><p class="m-big">도로랜드<br>맵 넓히기</p></div>
+    <ul class="pl-l">
+      <li>지금은 관람차 · 롤러코스터 · 하모니아</li>
+      <li>회사 지도의 장소 · 놀이기구를 하나씩 추가</li>
+      <li>맵이 넓어질수록 고칠 곳도 더 많이</li>
+    </ul>
+  </div>
   <aside class="note">
-    <p>앞으로는 실제 아이 두 명이 기기 두 대로 테스트하고, 수업 진도와 연결하고, 회사 섬 지도에 올리겠습니다.</p>
-    <p>그다음, 허락해 주시면 시범 반에서 2주 운영해 효과를 숫자로 확인하겠습니다.</p>
+    <p>앞으로는 두 가지를 넓히겠습니다.</p>
+    <p>첫째, <b>수업 내용과 연결해 고장을 더 만듭니다.</b> 레벨마다 배운 내용으로 새 고장을 정하고, AI가 초안을 만들면 자동 검사로 걸러서 도로랜드에 올립니다. 배운 만큼 고칠 고장이 늘어납니다.</p>
+    <p>둘째, <b>도로랜드 맵을 넓힙니다.</b> 지금은 관람차, 롤러코스터, 하모니아를 고칠 수 있는데, 회사 도로랜드 지도의 장소와 놀이기구를 하나씩 고칠 곳으로 열어 갑니다. 맵이 넓어질수록 고칠 곳도 늘어납니다.</p>
   </aside>
 </section>
 
@@ -904,35 +935,35 @@ body.editing [data-ed].ed-fail{outline:3px dashed var(--coral)}
 </section>
 
 <!-- Q 처음 하는 아이 -->
-<section class="slide" id="s-q-new" data-bg="tint" data-tone="mint" data-name="처음 하는 아이" data-time="20" data-apx data-q="처음 하는 아이도 할 수 있나요?">
-  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">처음 하는 아이도 할 수 있나요?</h2></header>
+<section class="slide" id="s-q-new" data-bg="tint" data-tone="mint" data-name="처음 하는 아이" data-time="20" data-apx data-q="처음 하는 아이도 할 수 있을까?">
+  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">처음 하는 아이도 할 수 있을까?</h2></header>
   <div class="m-list" style="left:120px;top:270px;width:1680px">
-    <div class="row pop" style="--d:.2"><i class="ic" data-i="book"></i><div><b>시작 전에 30초 설명 카드</b><span>무엇을 배우는 고장인지 먼저 보여 줘요</span></div></div>
-    <div class="row pop" style="--d:.3"><i class="ic" data-i="star"></i><div><b>혼자 연습하는 쉬운 고장</b><span>별 하나짜리는 혼자서도 풀 수 있어요</span></div></div>
-    <div class="row pop" style="--d:.4"><i class="ic" data-i="users"></i><div><b>이미 배운 친구와 먼저 짝</b><span>배운 아이 + 처음 아이를 묶어 줘요</span></div></div>
+    <div class="row pop" style="--d:.2"><i class="ic" data-i="book"></i><div><b>시작 전에 30초 설명 카드</b><span>무엇을 배우는 고장인지 먼저 안내</span></div></div>
+    <div class="row pop" style="--d:.3"><i class="ic" data-i="star"></i><div><b>혼자 연습하는 쉬운 고장</b><span>별 하나짜리는 혼자서도 해결 가능</span></div></div>
+    <div class="row pop" style="--d:.4"><i class="ic" data-i="users"></i><div><b>이미 배운 친구와 먼저 짝</b><span>배운 아이 + 처음 아이를 한 팀으로</span></div></div>
   </div>
   <aside class="qa"><p>네. 시작 전에 30초 설명 카드를 보여 주고, 혼자 연습하는 쉬운 고장이 있고, 이미 배운 친구와 먼저 짝지어 줍니다.</p></aside>
   <aside class="note"><p>처음 하는 아이도 할 수 있게 세 가지를 넣었습니다. 시작 전 30초 설명 카드, 혼자 연습하는 쉬운 고장, 그리고 이미 배운 친구와 먼저 짝지어 주기입니다.</p></aside>
 </section>
 
 <!-- Q 안전 -->
-<section class="slide" id="s-q-safe" data-bg="tint" data-tone="sky" data-name="안전" data-time="20" data-apx data-q="모르는 아이끼리 안전한가요?">
-  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">모르는 아이끼리 안전한가요?</h2></header>
+<section class="slide" id="s-q-safe" data-bg="tint" data-tone="sky" data-name="안전" data-time="20" data-apx data-q="모르는 아이끼리 안전할까?">
+  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">모르는 아이끼리 안전할까?</h2></header>
   <div class="m-list" style="left:120px;top:270px;width:1680px">
     <div class="row pop" style="--d:.2"><i class="ic" data-i="shield"></i><div><b>처음 만난 친구와는 음성 채팅 없음</b><span>정해진 말(“여기!” “내가 할게”)과 가리키기로만 소통</span></div></div>
-    <div class="row pop" style="--d:.3"><i class="ic" data-i="chat"></i><div><b>전화번호 · 링크 · 욕설은 자동으로 가려요</b><span>서버가 걸러 낸 뒤에 보내요</span></div></div>
-    <div class="row pop" style="--d:.4"><i class="ic" data-i="check"></i><div><b>신고 버튼</b><span>신고한 아이의 글은 내 화면에서 바로 가려져요</span></div></div>
+    <div class="row pop" style="--d:.3"><i class="ic" data-i="chat"></i><div><b>전화번호 · 링크 · 욕설 자동 가림</b><span>서버가 걸러 낸 뒤에 전달</span></div></div>
+    <div class="row pop" style="--d:.4"><i class="ic" data-i="check"></i><div><b>신고 버튼</b><span>신고한 아이의 글은 내 화면에서 바로 숨김</span></div></div>
   </div>
   <aside class="qa"><p>처음 만난 친구와는 음성 채팅이 없고 정해진 말로만 소통합니다. 전화번호·링크·욕설은 서버가 자동으로 가리고, 신고 버튼이 있습니다.</p></aside>
   <aside class="note"><p>처음 만난 아이끼리는 음성 채팅을 넣지 않았습니다. 정해진 말과 가리키기로만 소통하고, 채팅의 전화번호·링크·욕설은 서버가 자동으로 가립니다. 신고 버튼도 있습니다.</p></aside>
 </section>
 
 <!-- Q 과몰입 -->
-<section class="slide" id="s-q-much" data-bg="tint" data-tone="butter" data-name="너무 빠지지 않나" data-time="20" data-apx data-q="게임에 너무 빠지지 않나요?">
-  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">게임에 너무 빠지지 않나요?</h2></header>
+<section class="slide" id="s-q-much" data-bg="tint" data-tone="butter" data-name="너무 빠지지 않나" data-time="20" data-apx data-q="게임에 너무 빠지지 않을까?">
+  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">게임에 너무 빠지지 않을까?</h2></header>
   <div class="m-list" style="left:120px;top:270px;width:1680px">
-    <div class="row pop" style="--d:.2"><i class="ic" data-i="cell"></i><div><b>보상은 하루 3번까지만</b><span>그 뒤로는 고쳐도 포인트가 없어요</span></div></div>
-    <div class="row pop" style="--d:.3"><i class="ic" data-i="shield"></i><div><b>뽑기 · 연속 출석 보상 없음</b><span>안 들어오면 손해 보는 구조는 뺐어요</span></div></div>
+    <div class="row pop" style="--d:.2"><i class="ic" data-i="cell"></i><div><b>보상은 하루 3번까지만</b><span>그 뒤로는 고쳐도 포인트 없음</span></div></div>
+    <div class="row pop" style="--d:.3"><i class="ic" data-i="shield"></i><div><b>뽑기 · 연속 출석 보상 없음</b><span>안 들어오면 손해 보는 구조는 제외</span></div></div>
     <div class="row pop" style="--d:.4"><i class="ic" data-i="sprout"></i><div><b>30분이 지나면 쉬자는 안내</b><span>목표는 오래가 아니라 ‘자주, 짧게’</span></div></div>
   </div>
   <aside class="qa"><p>보상은 하루 3번까지만 주고, 뽑기나 연속 출석 보상은 넣지 않았습니다. 30분이 지나면 쉬자는 안내가 뜹니다.</p></aside>
@@ -940,12 +971,12 @@ body.editing [data-ed].ed-fail{outline:3px dashed var(--coral)}
 </section>
 
 <!-- Q AI 고장 -->
-<section class="slide" id="s-q-ai" data-bg="tint" data-tone="sand" data-name="새 고장은 누가" data-time="20" data-apx data-q="새 고장은 누가 만들어요?">
-  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">새 고장은 누가 만들어요?</h2></header>
+<section class="slide" id="s-q-ai" data-bg="tint" data-tone="sand" data-name="새 고장은 누가" data-time="20" data-apx data-q="새 고장은 누가 만들까?">
+  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">새 고장은 누가 만들까?</h2></header>
   <div class="dbp" style="left:120px;top:270px;width:1680px">
-    <div class="bx pop" style="--d:.2"><i class="ic" data-i="robot"></i><b>AI가 초안</b><span>고장 후보를 만들어요</span></div>
+    <div class="bx pop" style="--d:.2"><i class="ic" data-i="robot"></i><b>AI가 초안</b><span>고장 후보 제작</span></div>
     <i class="pop" style="--d:.25" aria-hidden="true">→</i>
-    <div class="bx pop" style="--d:.3"><i class="ic" data-i="flask"></i><b>자동 검사</b><span>정답이 있나 · 혼자 풀리진 않나</span></div>
+    <div class="bx pop" style="--d:.3"><i class="ic" data-i="flask"></i><b>자동 검사</b><span>정답이 있나 · 난이도가 맞나</span></div>
     <i class="pop" style="--d:.35" aria-hidden="true">→</i>
     <div class="bx pop" style="--d:.4"><i class="ic" data-i="check"></i><b>운영자 확인</b><span>버튼 한 번</span></div>
     <i class="pop" style="--d:.45" aria-hidden="true">→</i>
@@ -953,12 +984,12 @@ body.editing [data-ed].ed-fail{outline:3px dashed var(--coral)}
   </div>
   <div class="m-band hot pop" style="--d:.6;left:120px;top:660px;width:1680px"><b>시험해 보니</b><span>후보 1,558개 중 1,290개(83%)가 검사 통과</span></div>
   <aside class="qa"><p>AI가 초안을 만들고, 자동 검사를 통과한 것만 운영자가 확인해 다음 날 섬에 올립니다. 시험해 보니 후보 1,558개 중 83%가 통과했습니다.</p></aside>
-  <aside class="note"><p>AI가 고장 초안을 만들고, 정답이 있는지·혼자 풀리진 않는지 자동으로 검사한 뒤, 운영자가 버튼 한 번으로 확인하면 다음 날 섬에 올라갑니다. 선생님이 매번 만들 필요가 없습니다.</p></aside>
+  <aside class="note"><p>AI가 고장 초안을 만들고, 정답이 있는지·난이도가 맞는지 자동으로 검사한 뒤, 운영자가 버튼 한 번으로 확인하면 다음 날 섬에 올라갑니다. 선생님이 매번 만들 필요가 없습니다.</p></aside>
 </section>
 
 <!-- Q 회사 시스템 -->
-<section class="slide" id="s-q-sys" data-bg="tint" data-tone="mint" data-name="회사 시스템" data-time="20" data-apx data-q="회사 시스템에 붙일 수 있나요?">
-  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">회사 시스템에 붙일 수 있나요?</h2></header>
+<section class="slide" id="s-q-sys" data-bg="tint" data-tone="mint" data-name="회사 시스템" data-time="20" data-apx data-q="회사 시스템에 붙일 수 있을까?">
+  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">회사 시스템에 붙일 수 있을까?</h2></header>
   <div class="stats c3" style="left:120px;top:290px;width:1680px;height:360px">
     <div class="stat pop" style="--d:.2"><b class="t">같은 기술</b><span>Node.js · Socket.IO · PostgreSQL</span></div>
     <div class="stat pop" style="--d:.3"><b>0.05<small>초</small></b><span>30명이 동시에 해도<br>불이 켜지기까지</span></div>
@@ -969,21 +1000,21 @@ body.editing [data-ed].ed-fail{outline:3px dashed var(--coral)}
 </section>
 
 <!-- Q 효과 측정 -->
-<section class="slide" id="s-q-measure" data-bg="tint" data-tone="sky" data-name="효과 측정" data-time="20" data-apx data-q="효과는 어떻게 확인해요?">
-  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">효과는 어떻게 확인해요?</h2></header>
+<section class="slide" id="s-q-measure" data-bg="tint" data-tone="sky" data-name="효과 측정" data-time="20" data-apx data-q="효과는 어떻게 확인할까?">
+  <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">효과는 어떻게 확인할까?</h2></header>
   <div class="stats c4" style="left:120px;top:280px;width:1680px;height:330px">
     <div class="stat pop" style="--d:.2"><b>40<small>%</small></b><span>수업 없는 날에도<br>주 2일 이상 접속</span></div>
     <div class="stat pop" style="--d:.3"><b>70<small>%</small></b><span>시작한 고장을<br>끝까지 성공</span></div>
     <div class="stat pop" style="--d:.4"><b>60<small>%</small></b><span>30초 안에<br>짝 찾기</span></div>
     <div class="stat pop" style="--d:.5"><b>10~20<small>분</small></b><span>하루에<br>머무는 시간</span></div>
   </div>
-  <div class="m-band pop" style="--d:.6;left:120px;top:680px;width:1680px"><b>어떻게</b><span>목표 숫자는 예상치 — 시범 반 2주 동안 서버 기록으로 바로 재요</span></div>
-  <aside class="qa"><p>수업 없는 날 접속, 끝까지 성공한 비율, 짝 찾기, 머무는 시간을 서버 기록으로 잽니다. 목표 숫자는 예상치이고 시범 반 2주로 확인합니다.</p></aside>
-  <aside class="note"><p>네 가지 숫자로 확인합니다. 수업 없는 날 접속, 끝까지 성공한 비율, 30초 안에 짝 찾기, 하루 머무는 시간입니다. 목표는 아직 예상치이고, 시범 반 2주 동안 서버 기록으로 바로 재겠습니다.</p></aside>
+  <div class="m-band pop" style="--d:.6;left:120px;top:680px;width:1680px"><b>어떻게</b><span>목표 숫자는 예상치 — 운영하면 서버 기록으로 바로 측정</span></div>
+  <aside class="qa"><p>수업 없는 날 접속, 끝까지 성공한 비율, 짝 찾기, 머무는 시간을 서버 기록으로 잽니다. 목표 숫자는 예상치이고, 운영하면 서버 기록으로 바로 확인합니다.</p></aside>
+  <aside class="note"><p>네 가지 숫자로 확인합니다. 수업 없는 날 접속, 끝까지 성공한 비율, 30초 안에 짝 찾기, 하루 머무는 시간입니다. 목표는 아직 예상치이고, 운영하면 서버 기록으로 바로 잴 수 있습니다.</p></aside>
 </section>
 
 <!-- Q DB 전체 -->
-<section class="slide" id="s-er" data-bg="paper" data-name="DB 전체 구조" data-time="40" data-apx data-q="DB 전체 구조는요?">
+<section class="slide" id="s-er" data-bg="paper" data-name="DB 전체 구조" data-time="40" data-apx data-q="DB 전체 구조는?">
   <header class="head"><span class="pill pop">질문 답변</span><h2 class="h-title rise" style="--d:.08">DB 전체 구조 — 표 25개</h2></header>
   <p class="erlegend fade" style="--d:.4;left:1140px;top:120px;width:660px"><b>1 — N</b> 하나 ↔ 여럿 · <b>0..1</b> 없거나 하나 · <mark>노란 길</mark> 고치기 한 번의 흐름</p>
   <div id="er" style="left:0;top:0;width:1920px;height:1080px"></div>
@@ -1134,16 +1165,15 @@ const BG = {
   }
 };
 
-// ── 표지 로고 · 섬 ──
+// ── 표지 로고 · 섬 ── 윗줄 '모여봐요'(초록 탭 넷) · 아랫줄 '도로랜드'(색 블록 넷, 높이를 조금씩 엇갈려 통통 튀게) — 10/20 준우
 function logoSVG() {
   const TAB = 'M0 22Q0 0 22 0H96Q118 0 118 22V98Q108 118 98 102Q88 118 78 102Q69 118 59 102Q50 118 40 102Q30 118 20 102Q10 118 0 98Z';
   const tab = (x, ch, d) => `<g transform="translate(${x} 34)"><g class="drop" style="--d:${d}"><path d="${TAB}" fill="#237a33" transform="translate(0 9)"/><path d="${TAB}" fill="#3aa64a"/><ellipse cx="34" cy="20" rx="16" ry="7" fill="#fff" opacity=".28"/><text x="59" y="82" text-anchor="middle" class="lg-t1">${ch}</text></g></g>`;
   const blk = (x, y, w, c, dk, ch, d, cls) => `<g transform="translate(${x} ${y})"><g class="pop" style="--d:${d}"><rect y="14" width="${w}" height="${w}" rx="${w * .18}" fill="${dk}"/><rect width="${w}" height="${w}" rx="${w * .18}" fill="${c}"/><rect x="${w * .1}" y="${w * .08}" width="${w * .36}" height="${w * .08}" rx="${w * .04}" fill="#fff" opacity=".28"/><text x="${w / 2}" y="${w * .76}" text-anchor="middle" class="${cls}" fill="${dk}" opacity=".45" transform="translate(0 6)">${ch}</text><text x="${w / 2}" y="${w * .76}" text-anchor="middle" class="${cls}">${ch}</text></g></g>`;
-  const ISL = 'M40 170C10 120 50 60 110 70C130 20 220 20 240 70C300 60 330 130 300 175C320 230 260 270 210 252C200 268 186 276 172 276V300H128V276C110 276 96 268 88 252C40 270 0 220 40 170Z';
-  return tab(250, '도', .05) + tab(382, '로', .13) + tab(514, '랜', .21) + tab(646, '드', .29)
+  return tab(250, '모', .05) + tab(382, '여', .13) + tab(514, '봐', .21) + tab(646, '요', .29)
     + `<g transform="translate(784 8)"><g class="drop" style="--d:.4"><path d="M18 64C20 44 24 30 32 18" stroke="#2f8a43" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M32 18C20 6 6 8 0 14C12 12 22 16 32 18ZM32 18C40 2 56 0 64 6C50 8 40 12 32 18ZM32 18C44 16 56 22 60 32C48 24 40 22 32 18Z" fill="#2f9a4c"/></g></g>`
-    + blk(150, 196, 196, '#f0558a', '#c3346a', '가', .5, 'lg-t2') + blk(366, 196, 196, '#2f8ff0', '#1d63c2', '상', .6, 'lg-t2') + blk(584, 290, 108, '#f6a524', '#c97b0c', '의', .7, 'lg-t3')
-    + `<g transform="translate(712 150)"><g class="pop" style="--d:.82"><g class="wobble"><path d="${ISL}" fill="#227a33" transform="translate(0 12)"/><path d="${ISL}" fill="#38a64b"/><path d="M226 52c20-26 52-28 66-12-22 2-42 10-66 12z" fill="#7fd36b"/><text x="170" y="214" text-anchor="middle" class="lg-t2">섬</text></g></g></g>`;
+    + blk(146, 200, 186, '#f0558a', '#c3346a', '도', .5, 'lg-t2') + blk(350, 216, 186, '#2f8ff0', '#1d63c2', '로', .6, 'lg-t2')
+    + blk(554, 196, 186, '#f6a524', '#c97b0c', '랜', .7, 'lg-t2') + blk(758, 212, 186, '#38a64b', '#227a33', '드', .82, 'lg-t2');
 }
 function isleSVG() {
   const GC = ['#f27a89', '#f6a83c', '#7dd6c4', '#3a95ee', '#9b84dc', '#ffd94a', '#f27a89', '#7dd6c4'];
@@ -1164,6 +1194,7 @@ function roadSVG(pts, wide) {
 const BUILD = {
   logo: el => { el.innerHTML = logoSVG(); },
   isle: el => { el.innerHTML = isleSVG(); },
+  erlite: el => { buildERLite(el); },
   trail: el => {
     const X = [240, 540, 840, 1140, 1440, 1640], Y = [560, 584, 560, 584, 560, 580];
     let s = roadSVG([[40, 566]].concat(X.map((x, i) => [x, Y[i]])).concat([[1890, 560]]), 30);
@@ -1301,6 +1332,52 @@ function buildER(host) {
   const note = `<p class="er-note fade" style="--d:1.1;left:${X(2) - 150}px;top:${Y(1) - 62}px;width:300px">고치기 한 번<br>→ 성공 기록 하나<br>→ <mark>전구 하나</mark></p>`;
   const path = ['student', 'session_seat', 'repair_session', 'repair_record', 'light_point'].map((n, i) => (i ? 'L' : 'M') + C(n).join(' ')).join('');
   host.innerHTML = `<svg class="er-lines" viewBox="0 0 1920 1080" aria-hidden="true">${lines}${labs}</svg>${cards}${note}<span class="er-dot" style="offset-path:path('${path}')"></span>`;
+}
+
+// ── 6장 DB: 핵심 표 5개 (db/schema.sql 의 실제 표 · 열 이름 그대로, MySQL Workbench 꼴) ──
+// 표: [왼쪽, 위, 한국어 이름, 열 [표시, 열, 뜻], 노란 표] · 표시 k = 기본키(열쇠) · f = 외래키(빨간 마름모) · '' = 보통 열
+// 아이 ↔ 고치기는 schema 의 연결 표 session_seat 로 이어진 여럿 대 여럿 — 상자 대신 선 이름으로만 적는다
+// 표 크기(420 × 256)는 2-slides.css 의 .etb 와 맞춘다 — 선 끝 좌표가 이 크기를 가정한다
+const ERL = {
+  student: [120, 252, '아이', [['k', 'id', '계정'], ['', 'display_name', '이름'], ['f', 'dls_level', '듣는 레벨'], ['', 'class_weekday', '수업 요일']]],
+  repair_session: [750, 252, '고치기', [['k', 'id', '고유 번호'], ['f', 'template_id', '어떤 고장'], ['', 'opened_at', '시작한 때'], ['', 'outcome', '결과']]],
+  fault_template: [1380, 252, '고장', [['k', 'id', '고유 번호'], ['f', 'machine_id', '놀이기구'], ['f', 'concept_id', '수업 개념'], ['', 'title', '고장 이름']]],
+  repair_record: [750, 612, '고친 기록', [['k', 'id', '고유 번호'], ['f', 'session_id', '어느 고치기'], ['', 'solved_at', '고친 때'], ['', 'attempts', '시험 횟수']]],
+  light_point: [1380, 612, '전구', [['k', 'machine_id', '놀이기구'], ['k', 'line', '몇째 줄'], ['k', 'bulb', '몇째 전구'], ['f', 'record_id', '고친 기록']], 1]
+};
+// 선: [x1, y1, x2, y2, 앞 끝, 뒤 끝] — one 하나(두 줄) · many 여러 개(세 갈래) · zone 없거나 하나(동그라미 + 줄)
+const ERL_REL = [[540, 380, 750, 380, 'many', 'many'], [1170, 380, 1380, 380, 'many', 'one'], [960, 508, 960, 612, 'one', 'zone'], [1170, 740, 1380, 740, 'one', 'zone']];
+function erlEnd(kind, x, y, ux, uy) {
+  const px = -uy, py = ux, at = d => [x - ux * d, y - uy * d];
+  const bar = d => { const [cx, cy] = at(d); return `<line class="ln" x1="${f1(cx + px * 15)}" y1="${f1(cy + py * 15)}" x2="${f1(cx - px * 15)}" y2="${f1(cy - py * 15)}"/>`; };
+  if (kind === 'one') return bar(12) + bar(22);
+  if (kind === 'zone') { const [cx, cy] = at(31); return bar(12) + `<circle class="ln o" cx="${f1(cx)}" cy="${f1(cy)}" r="8.5"/>`; }
+  const [ax, ay] = at(30);
+  return [-17, 0, 17].map(s => `<line class="ln" x1="${f1(ax)}" y1="${f1(ay)}" x2="${f1(x + px * s)}" y2="${f1(y + py * s)}"/>`).join('') + bar(38);
+}
+function buildERLite(host) {
+  const KEY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="pk" cx="7" cy="12" r="4.6"/><path class="pk" d="M11.6 12H21M17.5 12v3.6M20.5 12v2.8"/></svg>';
+  const DIA = c => `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="${c}" d="M12 4l7.5 8-7.5 8-7.5-8z"/></svg>`;
+  let cards = '';
+  Object.keys(ERL).forEach((n, i) => {
+    const [x, y, ko, cols, hot] = ERL[n];
+    const rows = cols.map(([m, c, t]) => `<li>${m === 'k' ? KEY : DIA(m === 'f' ? 'fk' : 'co')}<code>${c}</code><span>${t}</span></li>`).join('');
+    cards += `<div class="etb pop${hot ? ' hot' : ''}" style="--d:${(.15 + i * .1).toFixed(2)};left:${x}px;top:${y}px"><h3><b>${ko}</b><code>${n}</code></h3><ul>${rows}</ul></div>`;
+  });
+  let s = '';
+  ERL_REL.forEach(([x1, y1, x2, y2, a, b], i) => {
+    const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, d = (.65 + i * .1).toFixed(2);
+    s += `<line class="ln dr" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="1" style="--d:${d}"/>`;
+    s += `<g class="fade" style="--d:${(+d + .35).toFixed(2)}">${erlEnd(a, x1, y1, -ux, -uy)}${erlEnd(b, x2, y2, ux, uy)}</g>`;
+  });
+  s += '<g class="fade" style="--d:1"><text class="via-k" x="645" y="364" text-anchor="middle">참여</text><text class="via" x="645" y="410" text-anchor="middle">session_seat</text></g>';
+  // 읽는 법 (오른쪽 위): 선 끝 모양 셋
+  let lx = 1222; s += '<g class="fade" style="--d:1.2">';
+  [['one', '하나', 48], ['many', '여러 개', 86], ['zone', '없거나 하나', 132]].forEach(([k, t, w]) => {
+    s += `<line class="ln" x1="${lx}" y1="164" x2="${lx + 66}" y2="164"/>${erlEnd(k, lx + 66, 164, 1, 0)}<text class="lg" x="${lx + 80}" y="173">${t}</text>`;
+    lx += 80 + w + 42;
+  });
+  host.innerHTML = `<svg viewBox="0 0 1920 1080" aria-hidden="true">${s}</g></svg>${cards}`;
 }
 // ── 배경음악 '섬의 오후' (자작곡) — 녹음 파일 없이 브라우저가 그 자리에서 연주한다 ──
 // F장조 · 90bpm · 16마디 반복. 마림바 선율 + 우쿨렐레풍 코드 + 부드러운 베이스 + 셰이커.
@@ -1596,11 +1673,27 @@ const Music = (() => {
     else if (ED.ok && (k === 'e' || k === 'E' || k === 'ㄷ')) edToggle();
     else if (k === 'Escape' && !notesEl.hidden) toggleNotes(false);
   });
+  // data-open(4장 관람차 줄): 더블클릭 = 그 주소를 새 탭으로. 한 번 클릭은 그대로 장 넘기기 — 두 번째 클릭이 오는지 잠깐 기다렸다가 넘긴다.
+  // ?edit 화면에선 열지 않는다(더블클릭 = 글 고르기).
+  const OPEN_OK = !new URLSearchParams(location.search).has('edit');
+  document.body.classList.toggle('can-open', OPEN_OK);
+  let openT;
   stage.addEventListener('click', e => {
     if (e.target.closest('[data-q-back]')) { go(MAIN); return; }
     if (ED.on) { if (e.target.closest('a')) e.preventDefault(); return; }   // 고치기 모드: 눌러도 장이 넘어가지 않는다
     if (e.target.closest('a,button,li[data-go]') || performance.now() - (W.swipe || 0) < 500) return;
+    if (OPEN_OK && e.target.closest('[data-open]')) {
+      clearTimeout(openT);
+      if (e.detail < 2) openT = setTimeout(() => go(cur + 1), 320);
+      return;
+    }
     go(cur + 1);
+  });
+  stage.addEventListener('dblclick', e => {
+    const el = OPEN_OK && !ED.on && e.target.closest('[data-open]');
+    if (!el) return;
+    clearTimeout(openT); e.preventDefault();
+    window.open(el.dataset.open, '_blank', 'noopener');
   });
   let tx = null;
   stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });

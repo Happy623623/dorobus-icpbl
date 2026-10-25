@@ -22,7 +22,7 @@ const md = h => h
 const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 const main = secs.slice(0, secs.findIndex(s => s.id === 's-qindex')), apx = secs.filter(s => s.apx);
 const talk = main.reduce((a, s) => a + s.time, 0), demo = main.reduce((a, s) => a + s.demo, 0);
-let t = 0, out = `# 중간발표 대본 — 함께 고치는 섬\n\n8분 발표 + 2분 질의응답. 슬라이드 약 ${mmss(talk)} + 시연 ${mmss(demo)} = **${mmss(talk + demo)}**. 질문은 부록 ${apx.length}장으로 답합니다.\n\n단축키 — → 다음 · ← 이전 · N 이 장의 대본 · Q 질문 목록 · M 음악 · F 전체 화면 · S 전체 대본\n`;
+let t = 0, out = `# 중간발표 대본 — 모여봐요 도로랜드\n\n8분 발표 + 2분 질의응답. 슬라이드 약 ${mmss(talk)} + 시연 ${mmss(demo)} = **${mmss(talk + demo)}**. 질문은 부록 ${apx.length}장으로 답합니다.\n\n단축키 — → 다음 · ← 이전 · N 이 장의 대본 · Q 질문 목록 · M 음악 · F 전체 화면 · S 전체 대본\n`;
 main.forEach((s, i) => {
   const from = t; t += s.time + s.demo;
   out += `\n## ${i + 1}. ${s.name}  \`${mmss(from)} – ${mmss(t)}\`${s.demo ? ` (시연 ${s.demo / 60}분 포함)` : ''}\n\n${md(s.note)}\n`;

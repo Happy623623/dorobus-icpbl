@@ -140,16 +140,15 @@ const BG = {
   }
 };
 
-// ── 표지 로고 · 섬 ──
+// ── 표지 로고 · 섬 ── 윗줄 '모여봐요'(초록 탭 넷) · 아랫줄 '도로랜드'(색 블록 넷, 높이를 조금씩 엇갈려 통통 튀게) — 10/20 준우
 function logoSVG() {
   const TAB = 'M0 22Q0 0 22 0H96Q118 0 118 22V98Q108 118 98 102Q88 118 78 102Q69 118 59 102Q50 118 40 102Q30 118 20 102Q10 118 0 98Z';
   const tab = (x, ch, d) => `<g transform="translate(${x} 34)"><g class="drop" style="--d:${d}"><path d="${TAB}" fill="#237a33" transform="translate(0 9)"/><path d="${TAB}" fill="#3aa64a"/><ellipse cx="34" cy="20" rx="16" ry="7" fill="#fff" opacity=".28"/><text x="59" y="82" text-anchor="middle" class="lg-t1">${ch}</text></g></g>`;
   const blk = (x, y, w, c, dk, ch, d, cls) => `<g transform="translate(${x} ${y})"><g class="pop" style="--d:${d}"><rect y="14" width="${w}" height="${w}" rx="${w * .18}" fill="${dk}"/><rect width="${w}" height="${w}" rx="${w * .18}" fill="${c}"/><rect x="${w * .1}" y="${w * .08}" width="${w * .36}" height="${w * .08}" rx="${w * .04}" fill="#fff" opacity=".28"/><text x="${w / 2}" y="${w * .76}" text-anchor="middle" class="${cls}" fill="${dk}" opacity=".45" transform="translate(0 6)">${ch}</text><text x="${w / 2}" y="${w * .76}" text-anchor="middle" class="${cls}">${ch}</text></g></g>`;
-  const ISL = 'M40 170C10 120 50 60 110 70C130 20 220 20 240 70C300 60 330 130 300 175C320 230 260 270 210 252C200 268 186 276 172 276V300H128V276C110 276 96 268 88 252C40 270 0 220 40 170Z';
-  return tab(250, '도', .05) + tab(382, '로', .13) + tab(514, '랜', .21) + tab(646, '드', .29)
+  return tab(250, '모', .05) + tab(382, '여', .13) + tab(514, '봐', .21) + tab(646, '요', .29)
     + `<g transform="translate(784 8)"><g class="drop" style="--d:.4"><path d="M18 64C20 44 24 30 32 18" stroke="#2f8a43" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M32 18C20 6 6 8 0 14C12 12 22 16 32 18ZM32 18C40 2 56 0 64 6C50 8 40 12 32 18ZM32 18C44 16 56 22 60 32C48 24 40 22 32 18Z" fill="#2f9a4c"/></g></g>`
-    + blk(150, 196, 196, '#f0558a', '#c3346a', '가', .5, 'lg-t2') + blk(366, 196, 196, '#2f8ff0', '#1d63c2', '상', .6, 'lg-t2') + blk(584, 290, 108, '#f6a524', '#c97b0c', '의', .7, 'lg-t3')
-    + `<g transform="translate(712 150)"><g class="pop" style="--d:.82"><g class="wobble"><path d="${ISL}" fill="#227a33" transform="translate(0 12)"/><path d="${ISL}" fill="#38a64b"/><path d="M226 52c20-26 52-28 66-12-22 2-42 10-66 12z" fill="#7fd36b"/><text x="170" y="214" text-anchor="middle" class="lg-t2">섬</text></g></g></g>`;
+    + blk(146, 200, 186, '#f0558a', '#c3346a', '도', .5, 'lg-t2') + blk(350, 216, 186, '#2f8ff0', '#1d63c2', '로', .6, 'lg-t2')
+    + blk(554, 196, 186, '#f6a524', '#c97b0c', '랜', .7, 'lg-t2') + blk(758, 212, 186, '#38a64b', '#227a33', '드', .82, 'lg-t2');
 }
 function isleSVG() {
   const GC = ['#f27a89', '#f6a83c', '#7dd6c4', '#3a95ee', '#9b84dc', '#ffd94a', '#f27a89', '#7dd6c4'];
@@ -170,6 +169,7 @@ function roadSVG(pts, wide) {
 const BUILD = {
   logo: el => { el.innerHTML = logoSVG(); },
   isle: el => { el.innerHTML = isleSVG(); },
+  erlite: el => { buildERLite(el); },
   trail: el => {
     const X = [240, 540, 840, 1140, 1440, 1640], Y = [560, 584, 560, 584, 560, 580];
     let s = roadSVG([[40, 566]].concat(X.map((x, i) => [x, Y[i]])).concat([[1890, 560]]), 30);
@@ -307,4 +307,50 @@ function buildER(host) {
   const note = `<p class="er-note fade" style="--d:1.1;left:${X(2) - 150}px;top:${Y(1) - 62}px;width:300px">고치기 한 번<br>→ 성공 기록 하나<br>→ <mark>전구 하나</mark></p>`;
   const path = ['student', 'session_seat', 'repair_session', 'repair_record', 'light_point'].map((n, i) => (i ? 'L' : 'M') + C(n).join(' ')).join('');
   host.innerHTML = `<svg class="er-lines" viewBox="0 0 1920 1080" aria-hidden="true">${lines}${labs}</svg>${cards}${note}<span class="er-dot" style="offset-path:path('${path}')"></span>`;
+}
+
+// ── 6장 DB: 핵심 표 5개 (db/schema.sql 의 실제 표 · 열 이름 그대로, MySQL Workbench 꼴) ──
+// 표: [왼쪽, 위, 한국어 이름, 열 [표시, 열, 뜻], 노란 표] · 표시 k = 기본키(열쇠) · f = 외래키(빨간 마름모) · '' = 보통 열
+// 아이 ↔ 고치기는 schema 의 연결 표 session_seat 로 이어진 여럿 대 여럿 — 상자 대신 선 이름으로만 적는다
+// 표 크기(420 × 256)는 2-slides.css 의 .etb 와 맞춘다 — 선 끝 좌표가 이 크기를 가정한다
+const ERL = {
+  student: [120, 252, '아이', [['k', 'id', '계정'], ['', 'display_name', '이름'], ['f', 'dls_level', '듣는 레벨'], ['', 'class_weekday', '수업 요일']]],
+  repair_session: [750, 252, '고치기', [['k', 'id', '고유 번호'], ['f', 'template_id', '어떤 고장'], ['', 'opened_at', '시작한 때'], ['', 'outcome', '결과']]],
+  fault_template: [1380, 252, '고장', [['k', 'id', '고유 번호'], ['f', 'machine_id', '놀이기구'], ['f', 'concept_id', '수업 개념'], ['', 'title', '고장 이름']]],
+  repair_record: [750, 612, '고친 기록', [['k', 'id', '고유 번호'], ['f', 'session_id', '어느 고치기'], ['', 'solved_at', '고친 때'], ['', 'attempts', '시험 횟수']]],
+  light_point: [1380, 612, '전구', [['k', 'machine_id', '놀이기구'], ['k', 'line', '몇째 줄'], ['k', 'bulb', '몇째 전구'], ['f', 'record_id', '고친 기록']], 1]
+};
+// 선: [x1, y1, x2, y2, 앞 끝, 뒤 끝] — one 하나(두 줄) · many 여러 개(세 갈래) · zone 없거나 하나(동그라미 + 줄)
+const ERL_REL = [[540, 380, 750, 380, 'many', 'many'], [1170, 380, 1380, 380, 'many', 'one'], [960, 508, 960, 612, 'one', 'zone'], [1170, 740, 1380, 740, 'one', 'zone']];
+function erlEnd(kind, x, y, ux, uy) {
+  const px = -uy, py = ux, at = d => [x - ux * d, y - uy * d];
+  const bar = d => { const [cx, cy] = at(d); return `<line class="ln" x1="${f1(cx + px * 15)}" y1="${f1(cy + py * 15)}" x2="${f1(cx - px * 15)}" y2="${f1(cy - py * 15)}"/>`; };
+  if (kind === 'one') return bar(12) + bar(22);
+  if (kind === 'zone') { const [cx, cy] = at(31); return bar(12) + `<circle class="ln o" cx="${f1(cx)}" cy="${f1(cy)}" r="8.5"/>`; }
+  const [ax, ay] = at(30);
+  return [-17, 0, 17].map(s => `<line class="ln" x1="${f1(ax)}" y1="${f1(ay)}" x2="${f1(x + px * s)}" y2="${f1(y + py * s)}"/>`).join('') + bar(38);
+}
+function buildERLite(host) {
+  const KEY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="pk" cx="7" cy="12" r="4.6"/><path class="pk" d="M11.6 12H21M17.5 12v3.6M20.5 12v2.8"/></svg>';
+  const DIA = c => `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="${c}" d="M12 4l7.5 8-7.5 8-7.5-8z"/></svg>`;
+  let cards = '';
+  Object.keys(ERL).forEach((n, i) => {
+    const [x, y, ko, cols, hot] = ERL[n];
+    const rows = cols.map(([m, c, t]) => `<li>${m === 'k' ? KEY : DIA(m === 'f' ? 'fk' : 'co')}<code>${c}</code><span>${t}</span></li>`).join('');
+    cards += `<div class="etb pop${hot ? ' hot' : ''}" style="--d:${(.15 + i * .1).toFixed(2)};left:${x}px;top:${y}px"><h3><b>${ko}</b><code>${n}</code></h3><ul>${rows}</ul></div>`;
+  });
+  let s = '';
+  ERL_REL.forEach(([x1, y1, x2, y2, a, b], i) => {
+    const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, d = (.65 + i * .1).toFixed(2);
+    s += `<line class="ln dr" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="1" style="--d:${d}"/>`;
+    s += `<g class="fade" style="--d:${(+d + .35).toFixed(2)}">${erlEnd(a, x1, y1, -ux, -uy)}${erlEnd(b, x2, y2, ux, uy)}</g>`;
+  });
+  s += '<g class="fade" style="--d:1"><text class="via-k" x="645" y="364" text-anchor="middle">참여</text><text class="via" x="645" y="410" text-anchor="middle">session_seat</text></g>';
+  // 읽는 법 (오른쪽 위): 선 끝 모양 셋
+  let lx = 1222; s += '<g class="fade" style="--d:1.2">';
+  [['one', '하나', 48], ['many', '여러 개', 86], ['zone', '없거나 하나', 132]].forEach(([k, t, w]) => {
+    s += `<line class="ln" x1="${lx}" y1="164" x2="${lx + 66}" y2="164"/>${erlEnd(k, lx + 66, 164, 1, 0)}<text class="lg" x="${lx + 80}" y="173">${t}</text>`;
+    lx += 80 + w + 42;
+  });
+  host.innerHTML = `<svg viewBox="0 0 1920 1080" aria-hidden="true">${s}</g></svg>${cards}`;
 }

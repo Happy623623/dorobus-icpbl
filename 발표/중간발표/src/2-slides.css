@@ -514,6 +514,7 @@
 .lnk .to em{font-style:normal;font-family:var(--f-display);font-size:28px;color:var(--orange-deep)}
 .lnk .to b{font-weight:700;font-size:40px;color:var(--ink)}
 .lnk.today .to{box-shadow:inset 0 0 0 6px var(--sun),0 6px 0 #e6c33a}
+.can-open .lnk[data-open]{cursor:pointer;user-select:none;-webkit-user-select:none}
 .lnk .m-today{right:36px;bottom:auto;top:50%;translate:0 -50%;font-size:28px;padding:10px 20px}
 .m-ladder i{font-style:normal}
 .m-label{font-family:var(--f-display);font-weight:400;font-size:32px;line-height:1.2;color:var(--mint-shadow)}
@@ -551,6 +552,48 @@
 .qgrid li .nt{width:56px;height:56px;font-size:28px}
 .qgrid li b{font-size:38px}
 .qgrid li small{display:none}
+/* 10/20 준우 장별 피드백 — 2장 목적 판 · 6장 핵심 표 5개(Workbench 꼴) · 8장 넓히기 카드 */
+.m-goal{display:flex;align-items:center;gap:48px;padding:0 64px;border-radius:36px;background:var(--mint-deep);box-shadow:0 6px 0 var(--mint-shadow),0 14px 28px rgba(20,80,70,.12)}
+.m-goal .ic{width:132px;height:132px;background:rgba(255,255,255,.16);color:#fff}
+.m-goal>div{display:flex;flex-direction:column;gap:10px}
+.m-goal .m-tag{color:var(--mint-soft)}
+.m-goal .m-big{font-size:60px;color:#fff}
+.erl{pointer-events:none}
+.erl>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.erl .ln{fill:none;stroke:var(--khaki-deep);stroke-width:4;stroke-linecap:round}
+.erl .ln.o{fill:#e6f4fb}
+.slide.on .erl .dr{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .7s ease both;animation-delay:calc(var(--d,0)*1s + .2s)}
+.erl .via-k,.erl .lg{font-family:var(--f-display);font-size:24px;fill:var(--ink-soft)}
+.erl .via{font-family:var(--f-mono);font-size:18px;fill:var(--ink-soft)}
+.etb{position:absolute;width:420px;height:256px;background:var(--paper);border-radius:24px;box-shadow:0 6px 0 var(--cream-deep),0 14px 28px rgba(60,40,10,.06);overflow:hidden}
+.etb h3{margin:0;height:60px;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--mint-deep);color:#fff}
+.etb h3 b{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1}
+.etb h3 code{margin-left:auto;font-family:var(--f-mono);font-size:20px;color:var(--mint-soft)}
+.etb ul{list-style:none;margin:0;padding:6px 24px}
+.etb li{display:flex;align-items:center;gap:12px;height:46px;border-top:2px dashed rgba(164,139,67,.22)}
+.etb li:first-child{border-top:0}
+.etb li svg{flex:none;width:22px;height:22px}
+.etb li code{font-family:var(--f-mono);font-size:22px;color:var(--ink)}
+.etb li span{margin-left:auto;font-size:21px;color:var(--ink-soft);white-space:nowrap}
+.etb .pk{fill:none;stroke:#d99a00;stroke-width:3.2;stroke-linecap:round}
+.etb .fk{fill:var(--coral)}
+.etb .co{fill:none;stroke:var(--mint-deep);stroke-width:2.6}
+.etb.hot{background:var(--butter-hi);box-shadow:0 0 0 5px var(--sun),0 6px 0 5px #e6c33a}
+.etb.hot h3{background:var(--sun);color:var(--ink)}
+.etb.hot h3 code{color:var(--ink-soft)}
+.erl-take{font-family:var(--f-display);font-size:46px;line-height:1.25;color:var(--ink)}
+.m-facts{display:flex;justify-content:center;align-items:baseline;gap:72px;font-size:26px;color:var(--ink-soft)}
+.m-facts span{display:inline-flex;align-items:baseline;gap:12px}
+.m-facts b{font-family:var(--f-num);font-weight:600;font-size:40px;line-height:1;color:var(--mint-shadow)}
+.m-facts b small{font-size:24px;margin-left:2px}
+.m-facts b.t{font-family:var(--f-display);font-weight:400;font-size:36px}
+.m-plan{justify-content:center;gap:44px;padding:50px 60px}
+.pl-h{display:flex;align-items:center;gap:32px}
+.pl-h .ic{width:120px;height:120px}
+.pl-h .m-big{font-size:52px}
+.pl-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:24px}
+.pl-l li{position:relative;padding-left:40px;font-size:34px;line-height:1.4;color:var(--ink)}
+.pl-l li::before{content:"";position:absolute;left:4px;top:.5em;width:16px;height:16px;border-radius:50%;background:var(--khaki)}
 /* 글 바로 고치기 — edit.sh 로 연 ?edit 화면에서 E 를 눌렀을 때만 (고친 글은 src 원본에 저장) */
 body.editing [data-ed]{outline:2px dashed rgba(47,134,224,.65);outline-offset:4px;cursor:text;-webkit-user-select:text;user-select:text}
 body.editing [data-ed]:hover{outline-color:var(--blue)}
