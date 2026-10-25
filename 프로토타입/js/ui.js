@@ -801,6 +801,7 @@
       return panel('조작 도움말', null, [
         el('div', { 'class': 'keys' },
           el('span', null, el('span', { 'class': 'kbd' }, 'W'), el('span', { 'class': 'kbd' }, 'A'), el('span', { 'class': 'kbd' }, 'S'), el('span', { 'class': 'kbd' }, 'D')), el('span', null, '걷기 (방향키도 돼요). 땅을 누르면 그쪽으로 걸어가요'),
+          el('span', null, el('span', { 'class': 'kbd' }, 'Space'), ' ', el('span', { 'class': 'kbd' }, 'Shift')), el('span', null, 'Space 점프 · Shift를 누른 채 걸으면 달리기'),
           el('span', { 'class': 'kbd' }, 'E'), el('span', null, '가까운 곳 쓰기 · 점검대에 앉기'),
           el('span', { 'class': 'kbd' }, 'Enter'), el('span', null, '채팅 쓰기'),
           el('span', null, el('span', { 'class': 'kbd' }, 'I'), ' ', el('span', { 'class': 'kbd' }, 'T'), ' ', el('span', { 'class': 'kbd' }, 'R')), el('span', null, '인벤토리 · 칭호북 · 랭킹'),

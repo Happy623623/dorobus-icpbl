@@ -139,7 +139,7 @@
       }).then(function () {
         if (S().screen !== 'room') return;
         wcall('setInput', true);
-        if (worldOK) UI().tip('파란 포털로 걸어가면 가상의 섬이에요 · WASD·방향키·클릭');
+        if (worldOK) UI().tip('파란 포털로 걸어가면 가상의 섬이에요 · WASD·방향키·클릭 · Space 점프 · Shift 달리기');
         else UI().tip('3D 없이 보는 중이에요', [{ label: '가상의 섬으로', primary: true, onClick: function () { go('island'); } }]);
       });
     }
