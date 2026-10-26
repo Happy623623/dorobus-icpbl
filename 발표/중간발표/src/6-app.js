@@ -206,7 +206,8 @@
     const el = OPEN_OK && !ED.on && e.target.closest('[data-open]');
     if (!el) return;
     clearTimeout(openT); e.preventDefault();
-    window.open(el.dataset.open, '_blank', 'noopener');
+    // 아티팩트 안에선 window.open 이 막힐 때가 있다 — 그땐 새 탭 링크를 눌러 연다
+    if (!window.open(el.dataset.open, '_blank', 'noopener')) Object.assign(document.createElement('a'), { href: el.dataset.open, target: '_blank', rel: 'noopener' }).click();
   });
   let tx = null;
   stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });

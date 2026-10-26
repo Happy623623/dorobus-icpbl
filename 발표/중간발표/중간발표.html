@@ -834,8 +834,8 @@ body.editing [data-ed].ed-fail{outline:3px dashed var(--coral)}
   <div class="m-card m-step pop" style="--d:.32;left:690px;top:270px;width:540px;height:440px"><span class="nt">2</span><i class="ic" data-i="users"></i><p class="m-big">친구와 함께<br>고치기</p></div>
   <div class="m-card m-step hot pop" style="--d:.44;left:1260px;top:270px;width:540px;height:440px"><span class="nt">3</span><i class="ic sun" data-i="bulb"></i><p class="m-big">관람차에<br>불 켜지기</p></div>
   <div class="dbtns pop" style="--d:.6;left:120px;top:790px">
-    <a class="btn" href="http://localhost:5173/?name=%EC%A7%80%EC%9A%B0" target="_blank" rel="noopener">▶ 시연 (노트북 서버)</a>
-    <a class="btn ghost" href="https://claude.ai/artifact/N5buHn9RCvjXyeRNxDFBaf" target="_blank" rel="noopener">인터넷 시안 (서버 없을 때)</a>
+    <a class="btn" href="https://claude.ai/artifact/TK3y4kZUhtXCU1Me89MCTH" target="_blank" rel="noopener">▶ 시연 (도로랜드 바로 열기)</a>
+    <a class="btn ghost" href="http://localhost:5173/?name=%EC%A7%80%EC%9A%B0" target="_blank" rel="noopener">노트북 서버 (npm start 했을 때)</a>
   </div>
   <aside class="note">
     <p>직접 보여 드리겠습니다. 도로랜드를 잠깐 둘러보고, 친구와 함께 관람차를 고쳐서 불이 켜지는 것까지 보겠습니다.</p>
@@ -1693,7 +1693,8 @@ const Music = (() => {
     const el = OPEN_OK && !ED.on && e.target.closest('[data-open]');
     if (!el) return;
     clearTimeout(openT); e.preventDefault();
-    window.open(el.dataset.open, '_blank', 'noopener');
+    // 아티팩트 안에선 window.open 이 막힐 때가 있다 — 그땐 새 탭 링크를 눌러 연다
+    if (!window.open(el.dataset.open, '_blank', 'noopener')) Object.assign(document.createElement('a'), { href: el.dataset.open, target: '_blank', rel: 'noopener' }).click();
   });
   let tx = null;
   stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
