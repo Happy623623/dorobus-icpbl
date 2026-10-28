@@ -5,9 +5,19 @@
 
 ## 다시 만들기
 
+양식 원본은 `양식/` 폴더에 있다(읽기만 한다).
+
+맥 미니:
 ```bash
-~/.venvs/doroland-pptx/bin/python tools/build-report.py            # 기본 양식 경로 사용
-~/.venvs/doroland-pptx/bin/python tools/build-report.py <양식.pptx> -o <출력.pptx>
+~/.venvs/doroland-pptx/bin/python tools/build-report.py
+```
+
+노트북(맥·윈도우 같음, 이 폴더에서):
+```bash
+git fetch origin && git checkout junwoo/two-year-journey && git pull
+python -m pip install python-pptx Pillow lxml      # 윈도우는 python 대신 py 도 됨
+python tools/build-report.py                        # → 도로-IC-PBL M유형_중간보고서_데베이야-2026년.pptx
+python tools/build-report.py <다른 양식.pptx> -o <출력.pptx>
 ```
 
 - 필요한 것: python-pptx, Pillow, lxml

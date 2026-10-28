@@ -24,8 +24,8 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 HERE = Path(__file__).resolve().parent.parent  # 발표/중간보고서
-FORM = Path("/Users/user/orca/projects/doroland/.orca/drops/"
-            "[양식]기업명-IC-PBL M유형_중간보고서_표지(과제명)-2026년.pptx")
+# 양식은 저장소 안에 둔다 — 노트북에서 clone 만 하면 그대로 다시 만들 수 있게
+FORM = HERE / "양식" / "[양식]기업명-IC-PBL M유형_중간보고서_표지(과제명)-2026년.pptx"
 DECK = HERE.parent / "중간발표" / "도로랜드-중간발표.pptx"
 OUT = HERE / "도로-IC-PBL M유형_중간보고서_데베이야-2026년.pptx"
 
