@@ -10,6 +10,7 @@
 """
 import argparse
 import io
+import math
 import zipfile
 from pathlib import Path
 
@@ -46,6 +47,17 @@ WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
 CONTENT_X = 0.6
 CONTENT_W = 12.13
+
+# 멘토 피드백 답이 실린 쪽 (표지 = 1쪽). main() 끝에서 제목으로 맞는지 확인한다.
+PAGE = {"수업 분리": 16, "친구 모으기": 17, "협동 판별": 18, "시즌": 19, "튜토리얼": 20}
+PAGE_TITLE = {"수업 분리": "콘텐츠를 수업과 분리",
+              "친구 모으기": "오픈월드와 친구 모으기",
+              "협동 판별": "파티에서 '같이 고쳤는지' 판별",
+              "시즌": "시즌 설계: 주기와 고칠 곳",
+              "튜토리얼": "막히는 아이와 튜토리얼"}
+
+# 응답 꼬리표: 구현됨 = 남색 채움, 계획 = 남색 테두리
+TAG_W, TAG_H = 1.15, 0.3
 
 
 # ---------------------------------------------------------------- 도우미
@@ -162,6 +174,52 @@ def picture(slide, png_bytes, x, y, w, name, alt):
     return pic
 
 
+def tag(slide, x, y, kind, name):
+    """'구현됨' / '계획' / '계획(제안)' 꼬리표. 모두 같은 폭."""
+    done = kind == "구현됨"
+    sp = box(slide, x, y, TAG_W, TAG_H, name, fill=NAVY if done else WHITE,
+             line=None if done else NAVY, line_w=1.0, shape=MSO_SHAPE.ROUNDED_RECTANGLE,
+             paras=[{"text": kind, "size": 11, "bold": True, "color": WHITE if done else NAVY,
+                     "align": PP_ALIGN.CENTER}],
+             anchor=MSO_ANCHOR.MIDDLE, margin=(0, 0, 0, 0))
+    sp.adjustments[0] = 0.5
+    return sp
+
+
+def est_lines(s, size, width):
+    """대략 몇 줄로 접힐지 (미리보기 글꼴이 더 넓어 10% 여유)."""
+    em = size / 72
+    w = 0.0
+    for ch in s:
+        if "가" <= ch <= "힣" or ch in "·…→─★":
+            w += em
+        elif ch == " ":
+            w += em * 0.3
+        else:
+            w += em * 0.55
+    return max(1, math.ceil(w * 1.1 / width))
+
+
+def tagged(slide, x, y, w, items, name, size=15, gap=0.2, step=None):
+    """[(꼬리표, 글)] 을 위에서부터 쌓고, 끝난 y 를 돌려준다. 꼬리표가 None 이면 글만."""
+    tx, tw = x + TAG_W + 0.15, w - TAG_W - 0.15
+    for i, (kind, body) in enumerate(items):
+        if kind:
+            tag(slide, x, y + 0.02, kind, f"{name} 꼬리표 {i + 1}")
+        lines = est_lines(body, size, tw)
+        h = lines * size * 1.25 / 72 + 0.05
+        text(slide, tx, y, tw, h, [{"text": body, "size": size, "spacing": 1.15}], f"{name} {i + 1}")
+        y += step if step else max(h, TAG_H + 0.05) + gap
+    return y
+
+
+def mentor_line(slide, body, y=1.22):
+    """그 장이 답하는 멘토 의견 한 줄."""
+    box(slide, CONTENT_X, y, CONTENT_W, 0.55, "멘토 의견", fill=TINT,
+        paras=[{"runs": [("멘토 의견   ", {"bold": True, "color": NAVY}), (body, {"color": INK})], "size": 15}],
+        anchor=MSO_ANCHOR.MIDDLE, margin=(0.25, 0.05, 0.25, 0.05))
+
+
 def notes(slide, body):
     slide.notes_slide.notes_text_frame.text = body
 
@@ -200,17 +258,18 @@ def s_toc(prs):
     rows = [
         ("1", "과제 개요", "과제 배경과 목표, 해결 방안: 모여봐요 도로랜드, 수업과 연결"),
         ("2", "중간 수행 내용", "구현한 것, 시스템 구조, DB 설계, 검증 결과, 안전·과몰입·운영 설계"),
-        ("3", "기대 효과와 향후 계획", "기대 효과와 측정 지표, 향후 계획"),
+        ("3", "멘토 피드백과 반영 계획", "피드백 요약, 수업과 분리, 친구 모으기, 협동 판별, 시즌 설계, 튜토리얼"),
+        ("4", "기대 효과와 향후 계획", "기대 효과와 측정 지표, 향후 계획"),
     ]
     for i, (n, head, sub) in enumerate(rows):
-        y = 1.65 + i * 1.6
+        y = 1.45 + i * 1.3
         box(s, 1.0, y, 0.8, 0.8, f"목차 번호 {n}", fill=NAVY, shape=MSO_SHAPE.OVAL,
             paras=[{"text": n, "size": 24, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER}],
             anchor=MSO_ANCHOR.MIDDLE, margin=(0, 0, 0, 0))
         text(s, 2.15, y - 0.05, 10.0, 0.5, [{"text": head, "size": 24, "bold": True, "color": NAVY}],
              f"목차 {n} 제목")
         text(s, 2.15, y + 0.5, 10.0, 0.4, [{"text": sub, "size": 16, "color": MUTED}], f"목차 {n} 내용")
-    notes(s, "보고서는 과제 개요, 중간까지 수행한 내용, 기대 효과와 향후 계획의 세 부분으로 되어 있습니다.")
+    notes(s, "보고서는 과제 개요, 중간까지 수행한 내용, 멘토 피드백과 반영 계획, 기대 효과와 향후 계획의 네 부분으로 되어 있습니다.")
 
 
 def s_divider(prs, title, note):
@@ -272,7 +331,7 @@ def s_class_link(prs):
             ("레벨 3", "빛 센서", "관람차 조명", True),
             ("레벨 5", "적외선 센서", "롤러코스터 신호등", False)]
     for i, (lv, sensor, ride, demo) in enumerate(rows):
-        y = 2.1 + i * 1.4
+        y = 2.0 + i * 1.37
         box(s, CONTENT_X, y, 4.2, 1.1, f"{lv} 수업", fill=NAVY,
             paras=[{"text": f"{lv} 수업", "size": 14, "color": NAVY_SOFT},
                    {"text": sensor, "size": 22, "bold": True, "color": WHITE}],
@@ -287,9 +346,11 @@ def s_class_link(prs):
             text(s, 10.2, y + 0.33, 2.3, 0.45,
                  [{"text": "중간발표 시연", "size": 14, "bold": True, "color": NAVY, "align": PP_ALIGN.RIGHT}],
                  "시연 표시", anchor=MSO_ANCHOR.MIDDLE)
-    text(s, CONTENT_X, 6.3, CONTENT_W, 0.4,
+    text(s, CONTENT_X, 6.05, CONTENT_W, 0.7,
          [{"text": "중간발표에서는 관람차 조명 고장을 친구와 함께 고치는 과정을 직접 시연했습니다.",
-           "size": 14, "color": MUTED}], "시연 설명")
+           "size": 14, "color": MUTED, "after": 4},
+          {"text": f"→ 멘토 피드백 반영: 개념 단위로 분리 (3. 멘토 피드백과 반영 계획, {PAGE['수업 분리']}쪽)",
+           "size": 14, "bold": True, "color": NAVY}], "시연 설명")
     notes(s, "레벨 1에서 초음파 센서를 배우면 하모니아 피아노를, 레벨 3에서 빛 센서를 배우면 관람차 조명을, "
              "레벨 5에서 적외선 센서를 배우면 롤러코스터 신호등을 고칩니다.")
 
@@ -517,46 +578,288 @@ def s_effects(prs):
              "효과는 수업 없는 날 접속, 끝까지 성공한 비율, 짝 찾기, 머무는 시간으로 재며, 목표 숫자는 운영하면서 서버 기록으로 확인합니다.")
 
 
-def s_plan(prs):
-    s = new_slide(prs, L_BODY, "향후 계획")
-    w, gap = 5.9, 0.33
-    xs = [CONTENT_X, CONTENT_X + w + gap]
-    y, h = 1.35, 5.35
-    for x, head in zip(xs, ["수업 내용과 연결한 고장 늘리기", "도로랜드 맵 넓히기"]):
-        box(s, x, y, w, h, head, fill=TINT)
-        text(s, x + 0.3, y + 0.25, w - 0.6, 0.5, [{"text": head, "size": 22, "bold": True, "color": NAVY}],
-             f"{head} 제목")
-    # 왼쪽: 고장 만드는 흐름
-    x = xs[0] + 0.3
-    text(s, x, y + 0.85, w - 0.6, 0.45, [{"text": "레벨마다 배운 내용으로 새 고장을 정합니다.", "size": 16}], "고장 늘리기 설명")
-    steps = ["레벨별 새 고장 정하기", "AI가 초안 만들기", "자동 검사로 거르기", "도로랜드에 올리기"]
-    sy, sh, sg = y + 1.5, 0.5, 0.25
-    for i, st in enumerate(steps):
-        box(s, x, sy, 3.6, sh, f"고장 늘리기 단계 {i + 1}", fill=WHITE, line=NAVY, line_w=1.25,
-            paras=[{"text": st, "size": 15, "bold": True, "color": NAVY}],
-            anchor=MSO_ANCHOR.MIDDLE, margin=(0.2, 0, 0.1, 0))
-        if i < len(steps) - 1:
-            arrow(s, x + 1.8, sy + sh + 0.04, x + 1.8, sy + sh + sg - 0.04, f"고장 늘리기 화살표 {i + 1}", width=1.5)
-        sy += sh + sg
-    text(s, x, y + h - 0.7, w - 0.6, 0.45, [{"text": "배운 만큼 고칠 고장이 늘어납니다.", "size": 16, "bold": True}],
-         "고장 늘리기 결과")
-    # 오른쪽: 맵 넓히기
-    x = xs[1] + 0.3
-    text(s, x, y + 0.85, w - 0.6, 0.45, [{"text": "지금 고칠 수 있는 곳", "size": 16}], "지금 고칠 곳 이름")
-    for i, ride in enumerate(["관람차", "롤러코스터", "하모니아"]):
-        box(s, x + i * 1.75, y + 1.4, 1.6, 0.6, f"지금 {ride}", fill=AMBER_BG, line=AMBER, line_w=1.25,
-            paras=[{"text": ride, "size": 15, "bold": True, "color": NAVY, "align": PP_ALIGN.CENTER}],
+def s_fb_summary(prs):
+    s = new_slide(prs, L_BODY, "중간발표 멘토 피드백")
+    # 왼쪽: 좋았던 점 + 꼬리표 읽는 법
+    lw = 3.75
+    box(s, CONTENT_X, 1.3, lw, 2.6, "좋았던 점", fill=TINT,
+        paras=[{"text": "좋았던 점", "size": 20, "bold": True, "color": NAVY, "after": 10},
+               {"text": "2인 협동 구조: 회로·코드 분담", "size": 16, "bullet": True, "after": 8},
+               {"text": "함께 이루는 공동 목표", "size": 16, "bullet": True}],
+        margin=(0.25, 0.25, 0.3, 0.2))
+    text(s, CONTENT_X, 4.25, lw, 0.4, [{"text": "다음 장부터 답마다 붙인 꼬리표", "size": 14, "color": MUTED}],
+         "꼬리표 설명 제목")
+    tag(s, CONTENT_X, 4.75, "구현됨", "범례 구현됨")
+    text(s, CONTENT_X + TAG_W + 0.15, 4.72, lw - TAG_W - 0.15, 0.4,
+         [{"text": "지금 돌아가는 것", "size": 14}], "범례 구현됨 설명", anchor=MSO_ANCHOR.MIDDLE)
+    tag(s, CONTENT_X, 5.25, "계획", "범례 계획")
+    text(s, CONTENT_X + TAG_W + 0.15, 5.22, lw - TAG_W - 0.15, 0.4,
+         [{"text": "앞으로 만들 것", "size": 14}], "범례 계획 설명", anchor=MSO_ANCHOR.MIDDLE)
+    # 오른쪽: 보완할 점 7가지와 답하는 쪽
+    rx = CONTENT_X + lw + 0.4
+    rw = CONTENT_X + CONTENT_W - rx
+    text(s, rx, 1.3, rw - 1.6, 0.45, [{"text": "보완할 점", "size": 20, "bold": True, "color": NAVY}], "보완할 점 제목")
+    text(s, rx + rw - 1.6, 1.33, 1.6, 0.4,
+         [{"text": "답하는 쪽", "size": 14, "color": MUTED, "align": PP_ALIGN.RIGHT}], "답하는 쪽 제목")
+    rows = [("수업과 콘텐츠 분리", "수업 분리"),
+            ("오픈월드와 친구 모으기 (파티·서버, 같은 반 초대)", "친구 모으기"),
+            ("시즌 초기화 주기의 이유", "시즌"),
+            ("시즌마다 고칠 곳", "시즌"),
+            ("파티에서 같이 고쳤는지 판별", "협동 판별"),
+            ("배선 등 막히는 아이 대책", "튜토리얼"),
+            ("튜토리얼", "튜토리얼")]
+    rh, rg, y = 0.58, 0.1, 1.9
+    for i, (item, key) in enumerate(rows):
+        box(s, rx, y, rw, rh, f"보완할 점 {i + 1}", fill=TINT,
+            paras=[{"text": item, "size": 16}], anchor=MSO_ANCHOR.MIDDLE, margin=(0.25, 0, 1.3, 0))
+        text(s, rx + rw - 1.25, y, 1.05, rh,
+             [{"text": f"{PAGE[key]}쪽", "size": 16, "bold": True, "color": NAVY, "align": PP_ALIGN.RIGHT}],
+             f"보완할 점 {i + 1} 쪽", anchor=MSO_ANCHOR.MIDDLE)
+        y += rh + rg
+    notes(s, "멘토는 두 아이가 회로와 코드를 나눠 맡고 공동 목표를 향하는 협동 구조를 좋게 보았습니다. "
+             "보완할 점 일곱 가지는 다음 장부터 하나씩 답하고, 이미 돌아가는 것은 '구현됨', 앞으로 만들 것은 '계획'으로 나눠 표시했습니다.")
+
+
+def s_fb_class(prs):
+    s = new_slide(prs, L_BODY, PAGE_TITLE["수업 분리"])
+    mentor_line(s, "수업 내용과 연관지어 구성하면 운영 관점에서 관리하기 어렵다.")
+    # 왼쪽: 바꿀 구조 그림 (계획)
+    text(s, CONTENT_X, 2.05, 3.0, 0.4, [{"text": "바꿀 구조", "size": 18, "bold": True, "color": NAVY}],
+         "바꿀 구조 제목", anchor=MSO_ANCHOR.MIDDLE)
+    tag(s, CONTENT_X + 1.55, 2.1, "계획", "바꿀 구조 꼬리표")
+    pw, bx, bw = 2.0, 3.3, 2.9
+    concepts = ["초음파 센서", "빛 센서", "적외선 센서", "…"]
+    py = 2.65
+    for i, c in enumerate(concepts):
+        box(s, CONTENT_X, py + i * 0.62, pw, 0.48, f"개념 꼬리표 {i + 1}", fill=WHITE, line=NAVY, line_w=1.25,
+            shape=MSO_SHAPE.ROUNDED_RECTANGLE,
+            paras=[{"text": c, "size": 15, "bold": True, "color": NAVY, "align": PP_ALIGN.CENTER}],
             anchor=MSO_ANCHOR.MIDDLE, margin=(0.05, 0, 0.05, 0))
-    arrow(s, x + 2.55, y + 2.1, x + 2.55, y + 2.6, "맵 넓히기 화살표", width=1.5)
-    box(s, x, y + 2.7, w - 0.6, 1.0, "다음에 열 곳", fill=WHITE, line=NAVY, line_w=1.25,
-        dash=MSO_LINE_DASH_STYLE.DASH,
-        paras=[{"text": "회사 도로랜드 지도의 장소와 놀이기구를", "size": 16, "color": NAVY, "spacing": 1.2},
-               {"text": "하나씩 고칠 곳으로 엽니다.", "size": 16, "color": NAVY, "spacing": 1.2}],
-        anchor=MSO_ANCHOR.MIDDLE, margin=(0.25, 0.05, 0.4, 0.05))
-    text(s, x, y + h - 0.7, w - 0.6, 0.45, [{"text": "맵이 넓어질수록 고칠 곳도 늘어납니다.", "size": 16, "bold": True}],
-         "맵 넓히기 결과")
-    notes(s, "앞으로 두 가지를 넓힙니다. 레벨마다 배운 내용으로 새 고장을 정해 AI 초안과 자동 검사를 거쳐 올리고, "
-             "지금의 관람차·롤러코스터·하모니아에 더해 회사 도로랜드 지도의 장소와 놀이기구를 하나씩 고칠 곳으로 엽니다.")
+        arrow(s, CONTENT_X + pw + 0.08, py + i * 0.62 + 0.24, bx - 0.08, py + i * 0.62 + 0.24,
+              f"개념 화살표 {i + 1}", width=1.25)
+    box(s, bx, py, bw, 3 * 0.62 + 0.48, "공용 고장 모음", fill=NAVY,
+        paras=[{"text": "공용 고장 모음", "size": 18, "bold": True, "color": WHITE, "after": 6},
+               {"text": "개념 꼬리표만 단다", "size": 14, "color": WHITE, "after": 2},
+               {"text": "언제든 열려 있다", "size": 14, "color": WHITE}],
+        anchor=MSO_ANCHOR.MIDDLE, margin=(0.25, 0.1, 0.2, 0.1))
+    ly = py + 4 * 0.62 + 0.2
+    box(s, CONTENT_X, ly, pw, 0.9, "아이 레벨", fill=TINT,
+        paras=[{"text": "아이 레벨", "size": 15, "bold": True, "color": NAVY, "align": PP_ALIGN.CENTER}],
+        anchor=MSO_ANCHOR.MIDDLE, margin=(0.05, 0, 0.05, 0))
+    arrow(s, CONTENT_X + pw + 0.08, ly + 0.45, bx - 0.08, ly + 0.45, "레벨 화살표", width=1.25)
+    box(s, bx, ly, bw, 0.9, "레벨 쓰임", fill=TINT,
+        paras=[{"text": "'복습'·'미리 보기' 표시", "size": 14, "color": NAVY, "after": 2},
+               {"text": "난이도 추천에만", "size": 14, "color": NAVY}],
+        anchor=MSO_ANCHOR.MIDDLE, margin=(0.2, 0.05, 0.2, 0.05))
+    # 오른쪽: 답
+    rx = 6.75
+    tagged(s, rx, 2.1, CONTENT_X + CONTENT_W - rx, [
+        ("계획", "고장은 수업 회차가 아니라 '개념'(초음파 센서·빛 센서·적외선…) 꼬리표만 단 공용 고장 모음으로 "
+                "운영합니다. 수업 일정과 상관없이 언제든 열려 있습니다."),
+        ("계획", "아이의 레벨은 '복습'/'미리 보기' 표시와 난이도 추천에만 씁니다."),
+        ("구현됨", "DB에 커리큘럼(레벨·개념) 표와 고장 틀이 따로 있어, 고장은 개념에만 연결하면 됩니다."),
+        ("구현됨", "새 고장은 AI 초안 → 자동 검사 → 운영자 확인을 거칩니다. 후보 1,558개 중 83%가 통과했고, "
+                  "수업 담당 선생님 손이 가지 않습니다."),
+    ], "수업 분리 답")
+    notes(s, "고장을 수업 회차에 묶지 않고, 개념 꼬리표만 단 공용 고장 모음으로 운영하겠습니다. "
+             "DB에는 이미 커리큘럼 표와 고장 틀이 따로 있어 연결만 바꾸면 되고, 새 고장은 AI 초안과 자동 검사, 운영자 확인을 거쳐 선생님 손이 가지 않습니다.")
+
+
+def s_fb_world(prs):
+    s = new_slide(prs, L_BODY, PAGE_TITLE["친구 모으기"])
+    mentor_line(s, "오픈월드로 가져가고, 파티·서버로 함께할 친구를 모을 수 있게. 같은 반 친구는 더 쉽게 초대.")
+    lw = 4.9
+    text(s, CONTENT_X, 2.05, lw, 0.4, [{"text": "지금 있는 섬", "size": 18, "bold": True, "color": NAVY}],
+         "지금 있는 섬 제목", anchor=MSO_ANCHOR.MIDDLE)
+    box(s, CONTENT_X, 2.6, lw, 1.45, "장소 카드 수", fill=AMBER_BG, line=AMBER, line_w=1.5,
+        paras=[{"text": "40곳", "size": 40, "bold": True, "color": NAVY, "after": 2},
+               {"text": "회사 도로랜드 지도 크기의 섬, 장소 카드", "size": 14, "color": MUTED}],
+        anchor=MSO_ANCHOR.MIDDLE, margin=(0.3, 0.05, 0.2, 0.05))
+    tagged(s, CONTENT_X, 4.3, lw, [
+        ("구현됨", "회사 도로랜드 지도 크기로 넓힌 섬에 장소 카드 40곳. 어디로든 걸어가고 지도(M)로 이동합니다."),
+        ("구현됨", "같은 곳에 있는 친구와 채팅합니다."),
+    ], "지금 있는 섬")
+    rx = CONTENT_X + lw + 0.45
+    rw = CONTENT_X + CONTENT_W - rx
+    text(s, rx, 2.05, rw, 0.4, [{"text": "함께할 친구 모으기", "size": 18, "bold": True, "color": NAVY}],
+         "친구 모으기 제목", anchor=MSO_ANCHOR.MIDDLE)
+    cards = [("파티 맺기", "친구와 묶여 섬을 같이 다니며 아무 고장이나 함께 고칩니다."),
+             ("같은 반 친구 초대", "도로버스 반 정보로 같은 반 친구가 목록에 바로 떠서, 한 번에 초대합니다."),
+             ("모르는 친구", "지금처럼 짝 찾기로 묶습니다.")]
+    cy, ch, cg = 2.6, 1.25, 0.2
+    for i, (head, body) in enumerate(cards):
+        box(s, rx, cy, rw, ch, f"친구 모으기 {head}", fill=TINT)
+        tag(s, rx + 0.25, cy + 0.2, "계획", f"친구 모으기 꼬리표 {i + 1}")
+        text(s, rx + 0.25 + TAG_W + 0.2, cy + 0.15, rw - TAG_W - 0.7, 0.4,
+             [{"text": head, "size": 18, "bold": True, "color": NAVY}], f"친구 모으기 {head} 제목")
+        text(s, rx + 0.25, cy + 0.62, rw - 0.55, 0.55, [{"text": body, "size": 15}], f"친구 모으기 {head} 설명")
+        cy += ch + cg
+    notes(s, "섬은 이미 회사 도로랜드 지도 크기로 넓혀 장소 카드 40곳을 걸어 다닐 수 있고, 같은 곳의 친구와 채팅합니다. "
+             "여기에 파티 맺기와 같은 반 친구 한 번에 초대하기를 더하고, 모르는 친구와는 지금처럼 짝 찾기로 묶겠습니다.")
+
+
+def s_fb_party(prs):
+    s = new_slide(prs, L_BODY, PAGE_TITLE["협동 판별"])
+    box(s, CONTENT_X, 1.22, CONTENT_W, 0.55, "문제", fill=TINT,
+        paras=[{"runs": [("문제   ", {"bold": True, "color": NAVY}),
+                         ("파티를 맺은 상태에서 정말 함께 고쳤는지, 가만히 있어도 고친 것으로 인정되는지", {})],
+                "size": 15}],
+        anchor=MSO_ANCHOR.MIDDLE, margin=(0.25, 0.05, 0.25, 0.05))
+    lw = 6.2
+    tagged(s, CONTENT_X, 2.15, lw, [
+        ("구현됨", "연습 고장이 아니면 두 자리가 모두 차야 가상 시험을 할 수 있습니다."),
+        ("구현됨", "★2 이상 고장은 한 손만 고쳐서는 풀리지 않게 만들고, 고장마다 자동 검사로 확인합니다."),
+        ("계획", "시험 기록에 자리마다 '내가 바꾼 칩·배선'을 남깁니다. 아무것도 바꾸지 않은 자리는 "
+                "성공 기록·보상·순위에서 뺍니다."),
+    ], "협동 판별 답")
+    # 오른쪽: 자리별 인정 그림 (계획)
+    rx = CONTENT_X + lw + 0.45
+    rw = CONTENT_X + CONTENT_W - rx
+    text(s, rx, 2.1, 2.6, 0.4, [{"text": "자리별 인정 (예)", "size": 18, "bold": True, "color": NAVY}],
+         "자리별 인정 제목", anchor=MSO_ANCHOR.MIDDLE)
+    tag(s, rx + 2.55, 2.15, "계획", "자리별 인정 꼬리표")
+    seats = [("코딩 손 자리", "바꾼 칩이 있음", "성공 기록·보상·순위에 인정", True),
+             ("전선 손 자리", "바꾼 것이 없음", "성공 기록·보상·순위에서 제외", False)]
+    sw, aw = 2.1, 0.45
+    for i, (seat, did, result, ok) in enumerate(seats):
+        y = 2.7 + i * 1.25
+        box(s, rx, y, sw, 1.0, f"자리 {i + 1}", fill=WHITE, line=NAVY, line_w=1.25,
+            paras=[{"text": seat, "size": 15, "bold": True, "color": NAVY, "after": 2},
+                   {"text": did, "size": 14}],
+            anchor=MSO_ANCHOR.MIDDLE, margin=(0.2, 0.05, 0.1, 0.05))
+        arrow(s, rx + sw + 0.07, y + 0.5, rx + sw + aw - 0.07, y + 0.5, f"자리 {i + 1} 화살표", width=1.5)
+        box(s, rx + sw + aw, y, rw - sw - aw, 1.0, f"자리 {i + 1} 결과",
+            fill=AMBER_BG if ok else TINT, line=AMBER if ok else None, line_w=1.25,
+            paras=[{"text": result, "size": 15, "bold": ok, "color": NAVY}],
+            anchor=MSO_ANCHOR.MIDDLE, margin=(0.2, 0.05, 0.2, 0.05))
+    box(s, rx, 5.35, rw, 1.3, "파티와 인정", fill=NAVY,
+        paras=[{"text": "파티는 '같이 들어가는 사이'일 뿐,", "size": 16, "bold": True, "color": WHITE, "after": 4},
+               {"text": "인정은 자리에서 한 행동으로 합니다.", "size": 16, "bold": True, "color": WHITE}],
+        anchor=MSO_ANCHOR.MIDDLE, margin=(0.3, 0.1, 0.3, 0.1))
+    notes(s, "지금도 연습 고장이 아니면 두 자리가 다 차야 시험할 수 있고, ★2 이상 고장은 한 손만으로는 풀리지 않게 자동 검사로 확인합니다. "
+             "여기에 자리마다 바꾼 칩과 배선을 기록해, 아무것도 바꾸지 않은 자리는 성공 기록과 보상, 순위에서 빼겠습니다.")
+
+
+def s_fb_season(prs):
+    s = new_slide(prs, L_BODY, PAGE_TITLE["시즌"])
+    mentor_line(s, "시즌 초기화 주기의 이유, 그리고 시즌마다 고칠 곳이 다른지(가을 내내 관람차만인지) 설명이 부족하다.")
+    text(s, CONTENT_X, 1.95, CONTENT_W, 0.4,
+         [{"runs": [("시즌 하나 = 12주 = 레벨 하나. ", {"bold": True, "color": NAVY}),
+                    ("회사 DLS 과정이 레벨마다 12주, 2년에 8레벨이라 2년 = 8시즌입니다.", {})],
+           "size": 16}], "시즌 주기 설명")
+    g = 0.12
+    bw = (CONTENT_W - 7 * g) / 8
+    goals = ["관람차", "사파리", "롤러코스터", "…"]
+    for i in range(8):
+        x = CONTENT_X + i * (bw + g)
+        box(s, x, 2.5, bw, 0.8, f"시즌 {i + 1}", fill=TINT,
+            paras=[{"text": f"레벨 {i + 1}", "size": 15, "bold": True, "color": NAVY,
+                    "align": PP_ALIGN.CENTER, "after": 1},
+                   {"text": "12주", "size": 14, "color": MUTED, "align": PP_ALIGN.CENTER}],
+            anchor=MSO_ANCHOR.MIDDLE, margin=(0.03, 0, 0.03, 0))
+        if i < len(goals):
+            box(s, x, 3.42, bw, 0.45, f"공동 목표 {i + 1}", fill=AMBER_BG if goals[i] != "…" else WHITE,
+                line=AMBER if goals[i] != "…" else None, line_w=1.25,
+                paras=[{"text": goals[i], "size": 14, "bold": True, "color": NAVY, "align": PP_ALIGN.CENTER}],
+                anchor=MSO_ANCHOR.MIDDLE, margin=(0.03, 0, 0.03, 0))
+    gx = CONTENT_X + 4 * (bw + g)
+    text(s, gx, 3.42, CONTENT_X + CONTENT_W - gx, 0.45,
+         [{"text": "← 시즌마다 한 곳씩 바뀌는 섬 공동 목표 장소 (예)", "size": 14, "color": MUTED}],
+         "공동 목표 설명", anchor=MSO_ANCHOR.MIDDLE)
+    cw = (CONTENT_W - 0.3) / 2
+    cy, chh = 4.15, 2.55
+    box(s, CONTENT_X, cy, cw, chh, "시즌마다 고칠 곳", fill=TINT,
+        paras=[{"text": "시즌마다 고칠 곳", "size": 18, "bold": True, "color": NAVY, "after": 8},
+               {"text": "모든 고장은 언제든 풀 수 있습니다.", "size": 15, "bullet": True, "after": 6},
+               {"text": "관람차는 그 시즌의 공동 목표일 뿐입니다. 가을 내내 관람차만 고치는 것이 아니라, "
+                        "다른 곳도 계속 고칠 수 있습니다.", "size": 15, "bullet": True}],
+        margin=(0.25, 0.2, 0.3, 0.15))
+    rx = CONTENT_X + cw + 0.3
+    box(s, rx, cy, cw, chh, "시즌이 끝나면", fill=TINT,
+        paras=[{"text": "시즌이 끝나면", "size": 18, "bold": True, "color": NAVY, "after": 8},
+               {"text": "기여도·순위만 초기화합니다.", "size": 15, "bullet": True, "after": 6},
+               {"text": "살린 장소와 켠 전구는 그대로 남습니다.", "size": 15, "bullet": True}],
+        margin=(0.25, 0.2, 0.3, 0.15))
+    tagged(s, rx + 0.25, cy + 1.55, cw - 0.5, [
+        ("계획(제안)", "초기화 이유: 시즌마다 새로 들어오는 1년차도 다음 시즌 순위에 다시 설 수 있게."),
+    ], "초기화 이유")
+    notes(s, "시즌 하나는 12주, 레벨 하나에 맞췄습니다. 시즌마다 섬의 공동 목표 장소가 바뀌지만 모든 고장은 언제든 풀 수 있고, "
+             "시즌이 끝나면 기여도와 순위만 초기화해 새로 들어온 1년차도 다시 순위에 설 수 있게 하자는 것이 저희 제안입니다.")
+
+
+def s_fb_stuck(prs):
+    s = new_slide(prs, L_BODY, PAGE_TITLE["튜토리얼"])
+    mentor_line(s, "배선을 못 하는 아이처럼 막히는 부분은 분명히 생긴다. 해소 방법과 튜토리얼이 필요하다.")
+    lw = 5.0
+    text(s, CONTENT_X, 2.05, lw, 0.4, [{"text": "지금 있는 도움", "size": 18, "bold": True, "color": NAVY}],
+         "지금 있는 도움 제목", anchor=MSO_ANCHOR.MIDDLE)
+    tagged(s, CONTENT_X, 2.65, lw, [
+        ("구현됨", "혼자 연습하는 ★1 고장. 관람차는 코드 칩 하나만 고치면 풀립니다."),
+        ("구현됨", "가상 시험이 문제 있는 칸에서 멈춰 위치를 알려 줍니다. 벌점은 없습니다."),
+        ("구현됨", "빠른 말로 짝에게 부탁합니다. “긴 다리가 +야. 뒤집어 줘”"),
+    ], "지금 있는 도움", step=1.05)
+    rx = CONTENT_X + lw + 0.45
+    rw = CONTENT_X + CONTENT_W - rx
+    text(s, rx, 2.05, rw, 0.4, [{"text": "더할 도움", "size": 18, "bold": True, "color": NAVY}],
+         "더할 도움 제목", anchor=MSO_ANCHOR.MIDDLE)
+
+    def flow(y, steps, name, w):
+        ag = 0.4
+        x = rx
+        for i, st in enumerate(steps):
+            box(s, x, y, w, 0.62, f"{name} {i + 1}", fill=WHITE, line=NAVY, line_w=1.25,
+                paras=[{"text": st, "size": 14, "bold": True, "color": NAVY, "align": PP_ALIGN.CENTER}],
+                anchor=MSO_ANCHOR.MIDDLE, margin=(0.05, 0, 0.05, 0))
+            if i < len(steps) - 1:
+                arrow(s, x + w + 0.06, y + 0.31, x + w + ag - 0.06, y + 0.31, f"{name} 화살표 {i + 1}", width=1.5)
+            x += w + ag
+
+    tag(s, rx, 2.67, "계획", "튜토리얼 꼬리표")
+    text(s, rx + TAG_W + 0.15, 2.6, rw - TAG_W - 0.15, 0.42,
+         [{"text": "튜토리얼: 첫 접속 때", "size": 15, "bold": True}], "튜토리얼 이름", anchor=MSO_ANCHOR.MIDDLE)
+    flow(3.15, ["개념 카드 30초", "연습 고장 따라 하기", "첫 짝 고치기"], "튜토리얼 단계", (rw - 0.8) / 3)
+    tag(s, rx, 4.12, "계획", "힌트 꼬리표")
+    text(s, rx + TAG_W + 0.15, 4.05, rw - TAG_W - 0.15, 0.42,
+         [{"text": "힌트 두 단계", "size": 15, "bold": True}], "힌트 이름", anchor=MSO_ANCHOR.MIDDLE)
+    flow(4.6, ["어디를 볼까", "무엇을 할까"], "힌트 단계", (rw - 0.4) / 2)
+    tagged(s, rx, 5.55, rw, [
+        ("계획", "배선이 어려운 아이는 코딩 손부터 시작하고, 배선 손은 먼저 배운 선배(2년차)와 짝지어 줍니다."),
+    ], "배선 도움")
+    notes(s, "지금도 혼자 연습하는 ★1 고장, 문제 칸에서 멈추는 가상 시험, 짝에게 부탁하는 빠른 말이 있습니다. "
+             "여기에 첫 접속 튜토리얼과 두 단계 힌트를 더하고, 배선이 어려운 아이는 코딩 손부터 시작해 2년차 선배와 짝짓겠습니다.")
+
+
+def s_plan(prs):
+    s = new_slide(prs, L_BODY, "향후 계획: 피드백 반영 우선순위")
+    rows = [("튜토리얼·힌트",
+             "첫 접속 튜토리얼(개념 카드 → 연습 고장 → 첫 짝 고치기)과 두 단계 힌트",
+             f"{PAGE['튜토리얼']}쪽"),
+            ("파티·같은 반 초대 + 협동 판별",
+             "파티 맺기, 같은 반 친구 한 번에 초대, 자리마다 바꾼 칩·배선을 남겨 인정",
+             f"{PAGE['친구 모으기']}·{PAGE['협동 판별']}쪽"),
+            ("개념 단위 고장 모음",
+             "수업 회차가 아니라 개념 꼬리표로 운영하고, 레벨은 표시와 난이도 추천에만",
+             f"{PAGE['수업 분리']}쪽"),
+            ("섬 넓히기와 시즌 공동 목표",
+             "회사 도로랜드 지도의 장소를 하나씩 고칠 곳으로 열고, 시즌마다 공동 목표를 둔다",
+             f"{PAGE['시즌']}쪽")]
+    y, h, g = 1.3, 1.2, 0.18
+    for i, (head, body, ref) in enumerate(rows):
+        yy = y + i * (h + g)
+        box(s, CONTENT_X, yy, CONTENT_W, h, f"우선순위 {i + 1}", fill=TINT)
+        box(s, CONTENT_X + 0.3, yy + (h - 0.7) / 2, 0.7, 0.7, f"우선순위 번호 {i + 1}", fill=NAVY,
+            shape=MSO_SHAPE.OVAL,
+            paras=[{"text": str(i + 1), "size": 22, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER}],
+            anchor=MSO_ANCHOR.MIDDLE, margin=(0, 0, 0, 0))
+        text(s, CONTENT_X + 1.3, yy + 0.16, 8.0, 0.9,
+             [{"text": head, "size": 20, "bold": True, "color": NAVY, "after": 4},
+              {"text": body, "size": 15}], f"우선순위 {i + 1} 내용")
+        tag(s, CONTENT_X + CONTENT_W - 2.55, yy + (h - TAG_H) / 2, "계획", f"우선순위 꼬리표 {i + 1}")
+        text(s, CONTENT_X + CONTENT_W - 1.3, yy, 1.05, h,
+             [{"text": ref, "size": 15, "bold": True, "color": NAVY, "align": PP_ALIGN.RIGHT}],
+             f"우선순위 {i + 1} 쪽", anchor=MSO_ANCHOR.MIDDLE)
+    notes(s, "멘토 피드백을 반영해 앞으로 할 일을 우선순위로 정리했습니다. "
+             "막히는 아이를 돕는 튜토리얼과 힌트를 먼저 만들고, 파티와 협동 판별, 개념 단위 고장 모음, 섬 넓히기와 시즌 공동 목표 순으로 진행합니다.")
 
 
 def s_end(prs):
@@ -610,10 +913,23 @@ def main():
     s_db_decisions(prs)
     s_verification(prs)
     s_safety(prs)
-    s_divider(prs, "3. 기대 효과와 향후 계획", "마지막으로 기대 효과와 측정 지표, 향후 계획입니다.")
+    s_divider(prs, "3. 멘토 피드백과 반영 계획",
+              "중간발표 뒤 멘토가 준 피드백과, 각 항목에 대한 답을 구현된 것과 계획으로 나눠 말씀드립니다.")
+    s_fb_summary(prs)
+    s_fb_class(prs)
+    s_fb_world(prs)
+    s_fb_party(prs)
+    s_fb_season(prs)
+    s_fb_stuck(prs)
+    s_divider(prs, "4. 기대 효과와 향후 계획", "마지막으로 기대 효과와 측정 지표, 피드백을 반영한 향후 계획입니다.")
     s_effects(prs)
     s_plan(prs)
     s_end(prs)
+
+    # 피드백 표·캡션에 적은 쪽 번호가 실제 슬라이드와 맞는지
+    for key, page in PAGE.items():
+        got = prs.slides[page - 1].shapes.title.text
+        assert got == PAGE_TITLE[key], f"{page}쪽 제목이 '{got}' (기대: '{PAGE_TITLE[key]}')"
 
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     save_deterministic(prs, a.out)
