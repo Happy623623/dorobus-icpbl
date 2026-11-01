@@ -36,7 +36,7 @@ t('자리가 빠진 장소 카드는 크게 알린다', () => {
   delete copy.places.find((p) => p.id === 'coaster').at;
   assert.throws(() => DL.Island.layout(copy), /coaster/);
 });
-t('섬 접속점 24가지', () => assert.strictEqual(DL.Island.HOST.length, 24));
+t('섬 접속점 32가지 (최종 흐름 8가지 포함)', () => assert.strictEqual(DL.Island.HOST.length, 32));
 
 console.log('\n결과: ' + pass + '개 통과, ' + fail + '개 실패');
 process.exit(fail ? 1 : 0);
