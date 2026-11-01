@@ -59,11 +59,12 @@ async function layout(name) {
 }
 
 try {
-  /* A. 관람차 곤돌라 조명 (L3 조도센서) — 나 = 코드 손, 짝 = 회로 손 */
+  /* A. 관람차 곤돌라 조명 (조도센서) — 나 = 코드 손(컴퓨팅 자리), 짝 = 회로 손(메이킹 자리) */
   console.log('\n[A] 관람차 곤돌라 조명 · 코드 손');
   ok('판이 열림', await openFault('wheel-3-10', 'code'));
-  ok('개념 카드가 먼저 뜸 (L3 미리 보기)', await b.waitFor('!!document.querySelector(".kb-card")', 3000));
-  ok('레벨 칩: L3 · 조도센서 회로 · 미리 보기', (await b.eval('document.querySelector(".kb-lv").textContent')).replace(/\s/g, '') === 'L3조도센서회로미리보기');
+  ok('처음 보는 개념이라 개념 카드가 먼저 뜸', await b.waitFor('!!document.querySelector(".kb-card")', 3000));
+  const chipA = await b.eval('document.querySelector(".kb-lv").textContent');
+  ok('개념 칩 = 내 자리 분야 + 개념 (수업 레벨 없음)', /^컴퓨팅/.test(chipA.replace(/\s/g, '')) && chipA.includes('조도센서') && !/L\d|복습|미리 보기/.test(chipA), chipA);
   await b.shot(join(SHOTS, 'A1-card.png'));
   await clickText('.kb-card-ok', '알겠어요');
   ok('블록 칩 4종 (읽는 핀 · 비교 · 기준 · 내보내는 핀)', (await b.eval('[].slice.call(document.querySelectorAll(".kb-blocks [data-key]")).map(function(x){return x.dataset.key}).filter(function(v,i,a){return a.indexOf(v)===i}).join(",")')) === 'readPin,op,limit,outPin');
@@ -103,12 +104,13 @@ try {
   line = await readyAndTest();
   ok('1회차에 통과', await b.waitFor('!!window.__solved', 8000), line);
 
-  /* C. 하모니아 첫 소절 (L1 초음파) — 나 = 회로 손, 짝 = 블록 */
+  /* C. 하모니아 첫 소절 (초음파) — 나 = 회로 손(메이킹 자리), 짝 = 블록 */
   console.log('\n[C] 하모니아 첫 소절 · 회로 손');
   ok('판이 열림', await openFault('harmonia-1', 'circuit'));
   await b.sleep(700);
-  ok('L1 은 복습이라 개념 카드가 저절로 안 뜸', !(await b.eval('!!document.querySelector(".kb-card")')));
-  ok('레벨 칩에 복습', (await b.eval('document.querySelector(".kb-lv").textContent')).includes('복습'));
+  if (await b.eval('!!document.querySelector(".kb-card")')) await click('.kb-card-ok');
+  ok('개념 카드를 닫으면 판을 만질 수 있음', !(await b.eval('!!document.querySelector(".kb-card")')));
+  ok('개념 칩에 내 자리 분야(메이킹)', (await b.eval('document.querySelector(".kb-lv").textContent')).includes('메이킹'));
   await click('[data-k="wire-trig"]');
   await click('[data-k="part"]');
   await b.sleep(300);
