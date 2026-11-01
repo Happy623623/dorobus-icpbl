@@ -1,17 +1,34 @@
-// node 프로토타입/tests/kits.test.js — 커리큘럼 키트 고장(조도센서 · 초음파 · 적외선) 판정 시험
+// node 프로토타입/tests/kits.test.js — 키트 고장(조도센서 · 초음파 · 적외선 · 도트 전광판) 판정 시험
 // ① 4칸 판정과 시험 상황 흉내(sim)가 모든 상태에서 같은 답을 내는가 (값만 보는 판정이 실제 동작과 어긋나지 않게)
 // ② 회로 손 · 코드 손 한쪽만으론 못 푸는가 (★1 연습은 회로 손 혼자 풀림)
 // ③ fix() 가 그 손의 칸만 고치고, 고치면 그 문제가 사라지는가
-// ④ 측정기 · 기록 문장 · 커리큘럼 레벨 연결
+// ④ 측정기 · 기록 문장 · 개념 표 · 자리 분야(fields) · 3단계 힌트 — 수업 레벨은 읽지 않는다 (기획/24)
+//
+// 고장은 faults/*.json 을 바로 읽는다(서버 engine.mjs 와 같은 길). 묶음(faults-data.js)이 늦어도 새 고장을 시험할 수 있게.
 'use strict';
 const path = require('path');
+const fs = require('fs');
 const assert = require('assert');
 const REPO = path.join(__dirname, '..', '..');
-require(path.join(REPO, '프로토타입/js/faults-data.js'));
+const FAULT_DIR = path.join(REPO, '프로토타입/faults');
+const NOT_FAULTS = ['concepts.json', 'places.json', 'rules.json'];
+const DATA = fs.readdirSync(FAULT_DIR).filter((f) => f.endsWith('.json') && !NOT_FAULTS.includes(f)).sort()
+  .map((f) => JSON.parse(fs.readFileSync(path.join(FAULT_DIR, f), 'utf8')));
+const CONCEPTS = JSON.parse(fs.readFileSync(path.join(FAULT_DIR, 'concepts.json'), 'utf8'));
+globalThis.DL = { FAULT_DATA: DATA, CONCEPTS };
 require(path.join(REPO, '프로토타입/js/faults.js'));
 require(path.join(REPO, '프로토타입/js/kits.js'));
 const F = globalThis.DL.FAULTS;
-const CONCEPTS = globalThis.DL.CONCEPTS;
+
+// 개념 표: 새 모양 {fields:{M:[..]}} · 옛 모양 {levels:[{concepts}]} 둘 다 읽는다 (바뀌는 중)
+function allConcepts(c) {
+  const out = [];
+  if (c.fields) Object.keys(c.fields).forEach((k) => (c.fields[k] || []).forEach((x) => out.push(x.id)));
+  if (c.levels) c.levels.forEach((l) => (l.concepts || []).forEach((x) => out.push(x.id)));
+  (c.extra || []).forEach((x) => out.push(x.id));
+  return out;
+}
+const FIELD_IDS = ['M', 'C', 'I', 'D'];
 
 let pass = 0, fail = 0;
 function t(name, fn) {
@@ -32,12 +49,12 @@ function allStates(f) {
 }
 
 const KIT_IDS = Object.keys(F).filter((id) => F[id].kit && F[id].kit !== 'arduino');
-t('키트 고장 3개 (조도 · 적외선 · 초음파)', () => assert.deepStrictEqual(KIT_IDS.map((id) => F[id].kit).sort(), ['ir', 'mood', 'sonar']));
+t('키트 고장 4개 (조도 · 적외선 · 초음파 · 도트)', () => assert.deepStrictEqual(KIT_IDS.map((id) => F[id].kit).sort(), ['dots', 'ir', 'mood', 'sonar']));
 
 for (const id of KIT_IDS) {
   const f = F[id];
   const states = allStates(f);
-  console.log('\n[' + id + '] ' + f.kitName + ' · L' + f.level + ' ' + f.concept + ' · ★' + f.star + ' · 상태 ' + states.length + '개');
+  console.log('\n[' + id + '] ' + f.kitName + ' · ' + f.concept + ' · ★' + f.star + ' · 상태 ' + states.length + '개');
 
   t('① 모든 상태: 4칸 모두 초록 ⇔ 모든 시험 상황이 기대대로', () => {
     let bad = 0, first = null;
@@ -89,16 +106,14 @@ for (const id of KIT_IDS) {
     }
     assert.strictEqual(f.run(s).pass, true, JSON.stringify(f.issues(s)));
   });
-  t('④ 모든 문제 id 에 힌트 두 단계가 있다', () => {
+  t('④ 모든 문제 id 에 짝 말(hints) 두 단계가 있다', () => {
     const ids = new Set();
     states.forEach((s) => f.issues(s).forEach((i) => ids.add(i.id)));
     ids.forEach((i) => assert.ok(f.hints[i] && f.hints[i].length >= 2, i));
   });
-  t('④ 처음 아이용 개념 카드 · 커리큘럼 레벨 · 개념 표 연결', () => {
+  t('④ 처음 아이용 개념 카드 · 개념 표 연결 (수업 레벨 없이)', () => {
     assert.ok(f.card && f.card.title && f.card.lines.length >= 2);
-    const lv = CONCEPTS.levels.find((l) => l.level === f.level);
-    assert.ok(lv, 'L' + f.level + ' 없음');
-    assert.ok(lv.concepts.some((c) => c.id === f.conceptId), f.conceptId + ' 가 L' + f.level + ' 핵심 배움에 없음');
+    assert.ok(allConcepts(CONCEPTS).includes(f.conceptId), f.conceptId + ' 가 concepts.json 에 없음');
   });
   t('④ 기록 문장: 멈춘 칸 이름으로 시작, 통과는 "통과"', () => {
     const r = f.run(f.fresh());
@@ -108,7 +123,34 @@ for (const id of KIT_IDS) {
   t('④ 이야기 선: 원인 문장에 비밀 낱말 없음', () => {
     ['일루아', '환원', '응축', '코덱스', '원류민', '이상 현상', '폭풍'].forEach((w) => assert.ok(!f.cause.includes(w), w));
   });
+  // 기획/24 §4: 자리 분야 · 3단계 힌트. 다른 고장은 다른 작업에서 붙는 중이라, 붙어 있으면 모양을 본다
+  if (f.fields || id === 'sign-dots') {
+    t('④ 자리 분야: circuit · code 가 M·C·I·D 중 하나', () => {
+      assert.ok(f.fields, 'fields 없음');
+      ['circuit', 'code'].forEach((r) => assert.ok(FIELD_IDS.includes(f.fields[r]), r + ' = ' + f.fields[r]));
+    });
+  }
+  if (f.hintSteps || id === 'sign-dots') {
+    t('④ 3단계 힌트(hintSteps): 글 3개 (작은 → 중간 → 답에 가까운)', () => {
+      const hs = f.hintSteps;
+      assert.ok(Array.isArray(hs) && hs.length === 3 && hs.every((x) => typeof x === 'string' && x.length > 5), JSON.stringify(hs));
+    });
+  }
 }
+
+console.log('\n[수업과 분리 (기획/24)]');
+t('키트 정의에 수업 레벨 없음', () => Object.keys(DL.KITS).forEach((k) => assert.ok(!('level' in DL.KITS[k]), k + '.level')));
+t('새 고장(전광판 도트)에 level 키 없음 · (L숫자) 표시 없음', () => {
+  const d = DATA.find((x) => x.id === 'sign-dots');
+  assert.ok(!('level' in d));
+  assert.ok(!/\(L\d\)/.test(JSON.stringify(d)));
+});
+t('kits.js · kitboard.js 가 수업 정보를 읽지 않음', () => {
+  for (const file of ['kits.js', 'kitboard.js']) {
+    const src = fs.readFileSync(path.join(REPO, '프로토타입/js', file), 'utf8');
+    ['dlsLevel', 'CONCEPTS.levels', '배웠어요', 'f.level', "'L' + "].forEach((w) => assert.ok(!src.includes(w), file + ' 에 ' + w));
+  }
+});
 
 console.log('\n[wheel-3-10 무드등 세부]');
 const M = F['wheel-3-10'];
@@ -156,6 +198,56 @@ t('처음: 센서가 하늘 → 부품에서 멈춤 · "열차가 와도 초록 
 });
 t('감지되면 초록으로 바꾸면 코드에서 멈춤', () => assert.strictEqual(I.run(set(I, { irAim: 'rail', thenColor: 'green' })).why, 'then-green'));
 t('정답: 열차 → 빨강, 빈 레일 → 초록', () => assert.deepStrictEqual(I.sim(I.solve(0)).map((x) => x.got), ['red', 'green']));
+
+console.log('\n[sign-dots 전광판 도트 세부]');
+const D = F['sign-dots'];
+const picture = DATA.find((x) => x.id === 'sign-dots').picture;
+t('자리 분야: 도트 자리 = 디지털(D) · 코드 자리 = 컴퓨팅(C) · 전광판 · ★2', () => {
+  assert.deepStrictEqual(D.fields, { circuit: 'D', code: 'C' });
+  assert.strictEqual(D.machine, 'sign'); assert.strictEqual(D.star, 2); assert.strictEqual(D.conceptId, 'pixel-dots');
+});
+t('그림은 좌우가 다르다 (뒤집힘이 눈에 보인다)', () => assert.notDeepStrictEqual(picture.map((r) => r.split('').reverse().join('')), picture));
+t('처음: 반복 7줄 · 모듈 거꾸로 · 7번째 줄 거꾸로 → 코드에서 멈춤 "맨 아래 줄이 안 켜져요"', () => {
+  const r = D.run(D.fresh());
+  assert.strictEqual(r.pass, false); assert.strictEqual(r.why, 'loop-short');
+  assert.ok(D.logLine(D.fresh(), 1, r).includes('맨 아래 줄이 안 켜져요'));
+  assert.deepStrictEqual(D.issues(D.fresh()).map((i) => i.id), ['loop-short', 'panel-flipped', 'row-wrong']);
+});
+t('처음 전광판: 거꾸로 적힌 7번째 줄만 (모듈이 거꾸로라) 맞아 보이고, 나머지 줄은 좌우가 뒤집힘', () => {
+  const g = D.sim(D.fresh())[0].grid;
+  assert.strictEqual(g[6], picture[6]);
+  assert.strictEqual(g[0], picture[0].split('').reverse().join(''));
+  assert.strictEqual(g[7], '00000000');
+});
+t('정답: 전광판이 그림과 같다 (match)', () => {
+  const r = D.run(D.solve(0)); assert.strictEqual(r.pass, true);
+  assert.deepStrictEqual(D.sim(D.solve(0))[0].grid, picture);
+});
+t('반쪽 고침 ① 도트 자리만 (모듈 바로) → 코드에서 멈춤', () => assert.strictEqual(D.run(set(D, { panelFlip: false })).why, 'loop-short'));
+t('반쪽 고침 ② 코드 자리만 (반복 8 · 7번째 줄 바로) → 부품에서 멈춤 · 글자 좌우 뒤집힘', () => {
+  const s = set(D, { rows: 8, r6: picture[6] }); const r = D.run(s);
+  assert.strictEqual(r.why, 'panel-flipped'); assert.ok(D.logLine(s, 2, r).includes('좌우로 뒤집혀'));
+});
+t('반쪽 고침 ③ 모듈 바로 + 반복 8 (줄은 그대로) → 출력에서 멈춤 · 7번째 줄만 다름', () => {
+  const s = set(D, { panelFlip: false, rows: 8 }); const r = D.run(s);
+  assert.strictEqual(r.stopCell, 'output'); assert.strictEqual(r.why, 'row-wrong'); assert.strictEqual(r.target, 'blk:r6');
+  const g = D.sim(s)[0].grid;
+  assert.deepStrictEqual(g.map((row, i) => row === picture[i]), [true, true, true, true, true, true, false, true]);
+});
+t('신호 선 핀이 다르면 → 연결에서 멈춤 · 전광판이 깜깜', () => {
+  const s = Object.assign(D.solve(0), { dataPin: 'D7' }); const r = D.run(s);
+  assert.strictEqual(r.why, 'data-pin'); assert.strictEqual(D.sim(s)[0].got, 'blank');
+});
+t('짝 말: 틀린 줄은 7번째, 답에 가까운 말에 ●○ 모양', () => {
+  assert.ok(D.hints['row-wrong'][0].includes('7번째 줄'));
+  assert.ok(D.hints['row-wrong'][1].includes('○●○○○●○○'));
+  assert.ok(D.asks['row-wrong'].chip.includes('○●○○○●○○'));
+});
+t('측정: 내보내는 핀 D6 은 그림 신호, D7 은 0V · 모듈은 켜진 칸 수', () => {
+  assert.strictEqual(D.measure(D.fresh(), 'pin:D6').wave, true);
+  assert.strictEqual(D.measure(D.fresh(), 'pin:D7').v, 0);
+  assert.strictEqual(D.measure(D.solve(0), 'part').v, picture.join('').split('').filter((x) => x === '1').length);
+});
 
 console.log('\n결과: ' + pass + '개 통과, ' + fail + '개 실패');
 process.exit(fail ? 1 : 0);
