@@ -10,6 +10,8 @@
 
   var FRIEND_COLORS = { '민서': '#F7A8B8', '하준': '#8EC5FF', '서윤': '#FFD27A', '도윤': '#B9A6F2', '예린': '#9AE0C8', '지호': '#FFB38A' };
   var ROLE_NAMES = { circuit: '회로 담당', code: '코드 담당' };
+  // 자리 이름은 그 고장의 분야로(메이킹 자리 · 컴퓨팅 자리 · 디지털 자리 …). 분야를 모르면 옛 이름
+  function roleName(r) { return DL.Flow && S && S.fault ? DL.Flow.seatName(S.fault, r) : ROLE_NAMES[r]; }
   var CELLS = ['code', 'link', 'parts', 'output'];
   var CELL_NAMES = { code: '코드', link: '연결', parts: '부품', output: '출력' };
   var NOTE_NAMES = { 196: '솔', 262: '도', 330: '미', 440: '라' };
@@ -229,7 +231,7 @@
     el.mateChip = h('span', { class: 'rp-person is-mate' },
       h('i', { class: 'rp-dot', 'aria-hidden': 'true' }),
       h('span', { class: 'rp-person-name', text: S.partner.name }),
-      h('span', { class: 'rp-person-role', text: ROLE_NAMES[S.botRole] }),
+      h('span', { class: 'rp-person-role', text: roleName(S.botRole) }),
       h('span', { class: 'rp-typing', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
     var top = h('header', { class: 'rp-top' },
       h('div', { class: 'rp-mach', 'aria-hidden': 'true', html: machineIcon(f.machine) }),
@@ -239,7 +241,7 @@
       h('div', { class: 'rp-round', 'aria-live': 'polite' }, h('span', { text: '가상 시험' }), el.round, h('span', { text: '회차' })),
       h('div', { class: 'rp-people' },
         h('span', { class: 'rp-person is-me' }, h('i', { class: 'rp-dot', 'aria-hidden': 'true' }),
-          h('span', { class: 'rp-person-name', text: '나' }), h('span', { class: 'rp-person-role', text: ROLE_NAMES[S.role] })),
+          h('span', { class: 'rp-person-name', text: '나' }), h('span', { class: 'rp-person-role', text: roleName(S.role) })),
         el.mateChip),
       h('button', { class: 'rp-leave', type: 'button', onclick: function () { close(); } }, '일어나기'));
 
