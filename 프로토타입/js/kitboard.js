@@ -1,10 +1,11 @@
-/* kitboard.js — 커리큘럼 키트 판 화면 (주인: B). 기획/20 1단계.
+/* kitboard.js — 키트 판 화면 (주인: B). 기획/20 1단계 · 기획/24(수업과 분리: 레벨 대신 자리 분야).
    repair.js 의 판 껍데기(위 띠 · 확인 신호 · 준비 · 가상 시험 · 말하기 · 기록 · 짝 커서)는 그대로 쓰고,
    키트 고장일 때만 회로판 그림 · 블록 코드 · 시험 상황 재생 · 개념 카드 · 짝 봇을 이 파일이 맡는다.
    repair.js 가 open 때 ctx(판 도구 묶음)를 만들어 넘긴다 — ctx.S 는 늘 지금 판.
 
    회로판: SVG viewBox 0 0 560 346 (repair.js 와 같은 자리 규칙). 코드: 엔트리 모양 블록, 바꿀 수 있는 값만 칩.
-   판 위 자리 이름(data-k): 'pin:A0' · 'sensor' · 'part' · 'wire-*' · 'blk:<칸>' — 고장 정의의 target 과 같다. */
+   판 위 자리 이름(data-k): 'pin:A0' · 'sensor' · 'part' · 'wire-*' · 'blk:<칸>' — 고장 정의의 target 과 같다.
+   도트 전광판: 'row:<i>'(모듈의 한 줄) · 'line:<i>'(코드의 한 줄). 목표 그림은 도트 자리(circuit)에서만 그린다. */
 (function () {
   'use strict';
 
@@ -38,6 +39,14 @@
       goal: '열차가 지나가면 빨강, 레일이 비면 초록이어야 해',
       probes: function (s) { return ['sensor', 'pin:' + s.irPin]; },
       want: { red: '빨강', green: '초록' }
+    },
+    dots: {
+      groups: [{ t: '디지털', pins: ['D6', 'D7'] }, { t: '전원', pins: ['5V', 'GND'] }],
+      noBreadboard: true,
+      file: '전광판_도트 · 블록',
+      goal: '전광판에 DOROLAND의 D가 또렷하게 떠야 해. 목표 그림은 도트 자리에서만 보여',
+      probes: function (s) { return ['part', 'pin:' + s.outPin]; },
+      want: { match: '그림 그대로', broken: '엉뚱한 그림', blank: '깜깜' }
     }
   };
 
@@ -45,31 +54,61 @@
   var TARGET = {
     sensePin: 'wire-sense', ledPin: 'wire-led', ledFlip: 'part', sensorFace: 'sensor',
     sonarSwap: 'wire-trig', buzzPin: 'wire-buzz', buzzFlip: 'part',
-    irAim: 'sensor', irPin: 'wire-ir'
+    irAim: 'sensor', irPin: 'wire-ir',
+    panelFlip: 'part', dataPin: 'wire-data'
   };
   var CHIP_LABEL = {
     readPin: '읽는 핀', op: '비교', limit: '기준 값', outPin: '내보내는 핀',
-    cutA: '첫째 구간', cutB: '둘째 구간', thenColor: '감지됐을 때 색'
+    cutA: '첫째 구간', cutB: '둘째 구간', thenColor: '감지됐을 때 색', rows: '몇 줄까지'
   };
+  var FIELD_NAMES = { M: '메이킹', C: '컴퓨팅', I: 'AI', D: '디지털' };   // rules.json 이 아직 없을 때만 쓰는 이름
+  var SEAT_NAMES = { dots: { circuit: '도트 자리', code: '코드 자리' } };
 
   function supports(f) { return !!(f && f.kit && f.kit !== 'arduino' && LAYOUT[f.kit]); }
   function L(c) { return LAYOUT[c.S.fault.kit]; }
   function targetOf(key) { return TARGET[key] || 'blk:' + key; }
-  function chipLabel(key) { return CHIP_LABEL[key] || key; }
+  function isRowKey(key) { return /^r\d+$/.test(key); }
+  function dots(bits) { return DL.Kits && DL.Kits.dotsOf ? DL.Kits.dotsOf(bits) : String(bits); }
+  function chipLabel(key) { return isRowKey(key) ? (+key.slice(1) + 1) + '번째 줄' : (CHIP_LABEL[key] || key); }
   function valueLabel(key, v) {
     if (key === 'op') return OP_KO[v] || v;
     if (key === 'thenColor') return COLOR_KO[v] || v;
     if (key === 'cutA' || key === 'cutB') return v + 'cm';
+    if (key === 'rows') return v + '줄까지';
+    if (isRowKey(key)) return dots(v);
     return String(v);
   }
   function chipText(key, v) {
     if (key === 'thenColor') return COLOR_KO[v] || v;
+    if (isRowKey(key)) return dots(v);
     return String(v);
+  }
+
+  /* 분야 이름 · 개념 이름 — 규칙표(DL.RULES)와 개념 표(DL.CONCEPTS.fields)에서 읽고, 없으면 조용히 물러선다 */
+  function fieldName(id) {
+    var list = DL.RULES && DL.RULES.fields;
+    var hit = Array.isArray(list) ? list.filter(function (x) { return x.id === id; })[0] : null;
+    return (hit && hit.name) || FIELD_NAMES[id] || '';
+  }
+  function conceptName(f) {
+    var fields = DL.CONCEPTS && DL.CONCEPTS.fields;
+    if (fields && typeof fields === 'object') {
+      var all = [];
+      Object.keys(fields).forEach(function (k) { if (Array.isArray(fields[k])) all = all.concat(fields[k]); });
+      var hit = all.filter(function (c) { return c && c.id === f.conceptId; })[0];
+      if (hit && hit.name) return hit.name;
+    }
+    return f.concept || (f.card && f.card.title) || '';
+  }
+  function seatName(f, role) {
+    var named = SEAT_NAMES[f.kit] && SEAT_NAMES[f.kit][role];
+    return named || (role === 'circuit' ? '회로' : '블록 코드');
   }
 
   // 짝 봇이 선을 옮길 때 커서가 들르는 곳 (선 → 새 핀)
   function moveTo(key, value, s) {
     if (key === 'sensePin' || key === 'ledPin' || key === 'buzzPin' || key === 'irPin') return 'pin:' + value;
+    if (key === 'dataPin') return 'pin:' + value;
     if (key === 'sonarSwap') return 'wire-echo';
     return null;
   }
@@ -93,7 +132,7 @@
       '<radialGradient id="kbCds" cx=".4" cy=".35"><stop offset="0" stop-color="#F6E2A8"/><stop offset="1" stop-color="#C98F3A"/></radialGradient>';
 
     el.pinY = drawBoard(c, svg, L(c).groups);
-    drawBreadboard(c, svg);
+    if (!L(c).noBreadboard) drawBreadboard(c, svg);
     el.gStatic = sv('g', { class: 'kb-static' }, svg);
     el.gWires = sv('g', { class: 'rp-wires' }, svg);
     el.wires = {};
@@ -406,6 +445,70 @@
     drawNowChip(c);
   };
 
+  /* 도트 전광판: 8×8 도트 모듈(D6/D7 신호) + 목표 그림 카드(도트 자리에서만 그림이 보인다) */
+  var DOT = { x: 324, y: 136, cell: 24, r: 8.5 };
+  DRAW.dots = function (c, svg) {
+    var S = c.S, sv = c.sv, el = S.el, f = S.fault;
+    var H = f.picture.length, W = f.picture[0].length;
+    var mine = S.role === 'circuit';
+    // 모듈 (누르면 돌려 끼우기). 줄마다 'row:i' — 도트 자리는 목표와 비교, 코드 자리는 짝에게 가리키기
+    var pg = el.part = sv('g', { class: 'rp-part kb-dotmod', 'data-k': 'part', 'data-probe': 'part', tabindex: '0', role: 'button', 'aria-label': '도트 모듈' }, svg);
+    sv('rect', { x: 292, y: 110, width: 248, height: 228, rx: 10, class: 'kb-dotmod-pcb', filter: 'url(#rpShadow)' }, pg);
+    sv('text', { x: 304, y: 127, class: 'kb-silk', text: 'DOT 8×8' }, pg);
+    var handle = sv('g', { class: 'kb-dot-turn', 'aria-hidden': 'true' }, pg);
+    sv('rect', { x: 452, y: 115, width: 80, height: 17, rx: 8.5 }, handle);
+    sv('text', { x: 492, y: 127.5, 'text-anchor': 'middle', text: '⇋ 돌려 끼우기' }, handle);
+    // 꽂는 곳(왼쪽 고정) · IN 표시(모듈 방향에 따라 왼쪽/오른쪽)
+    [['VCC', 202], ['DIN', 226], ['GND', 250]].forEach(function (p) {
+      sv('rect', { x: 292, y: p[1] - 4, width: 9, height: 8, rx: 1.5, fill: '#C3CAD6' }, pg);
+    });
+    el.inL = sv('text', { x: 306, y: 330, class: 'kb-dot-in', text: '◀ IN' }, pg);
+    el.inR = sv('text', { x: 526, y: 330, 'text-anchor': 'end', class: 'kb-dot-in', text: 'IN ▶' }, pg);
+    el.dots = [];
+    for (var i = 0; i < H; i++) {
+      var y = DOT.y + i * DOT.cell;
+      var rg = sv('g', { class: 'kb-dotrow', 'data-k': 'row:' + i, tabindex: mine ? '0' : '-1', role: 'button', 'aria-label': (i + 1) + '번째 줄' }, pg);
+      sv('rect', { x: DOT.x - 14, y: y - 12, width: W * DOT.cell + 4, height: DOT.cell, rx: 6, class: 'kb-dotrow-hit' }, rg);
+      sv('text', { x: DOT.x - 18, y: y + 3.5, 'text-anchor': 'end', class: 'kb-dot-n', text: String(i + 1) }, rg);
+      var row = [];
+      for (var j = 0; j < W; j++) row.push(sv('circle', { cx: DOT.x + j * DOT.cell, cy: y, r: DOT.r, class: 'kb-dot' }, rg));
+      el.dots.push(row);
+    }
+    sv('circle', { cx: DOT.x + (W - 1) * DOT.cell / 2, cy: DOT.y + (H - 1) * DOT.cell / 2, r: 1, class: 'rp-anchor', 'data-a': 'part' }, pg);
+    // 고정 선: 5V · GND. 바꿀 수 있는 선: 초록 신호 선
+    fixedWire(c, '#D8423A', '#9E2B25', '5V', { x: 292, y: 202 });
+    fixedWire(c, '#30364A', '#151821', 'GND', { x: 292, y: 250 });
+    el.wires.data = makeWire(c, 'wire-data', '#4FB46B', '#2E7F45', '초록 신호 선', { x: 292, y: 226 });
+    // 목표 그림 카드
+    var tg = el.target = sv('g', { class: 'kb-target' + (mine ? '' : ' is-hidden'), 'data-k': 'target', 'aria-label': mine ? '목표 그림 · ' + (f.pictureName || '') : '목표 그림 · 도트 자리에서만 보여요' }, svg);
+    sv('rect', { x: 292, y: 4, width: 248, height: 100, rx: 10, class: 'kb-target-bg' }, tg);
+    sv('text', { x: 306, y: 30, class: 'kb-target-t', text: '목표 그림' }, tg);
+    sv('text', { x: 306, y: 50, class: 'kb-target-s', text: mine ? (f.pictureName || '') : '도트 자리에서만' }, tg);
+    sv('text', { x: 306, y: 66, class: 'kb-target-s', text: mine ? '이대로 떠야 해요' : '보여요' }, tg);
+    var tc = 10.5, tx = 446, ty = 12;
+    if (mine) {
+      f.picture.forEach(function (bits, i) {
+        bits.split('').forEach(function (b, j) {
+          sv('circle', { cx: tx + j * tc + tc / 2, cy: ty + i * tc + tc / 2, r: 4, class: 'kb-tdot' + (b === '1' ? ' is-on' : '') }, tg);
+        });
+      });
+    } else {
+      sv('rect', { x: tx, y: ty, width: W * tc, height: H * tc, rx: 6, class: 'kb-target-cover' }, tg);
+      sv('text', { x: tx + W * tc / 2, y: ty + H * tc / 2 + 11, 'text-anchor': 'middle', class: 'kb-target-q', text: '?' }, tg);
+    }
+  };
+
+  /* 도트 모듈에 그림 칠하기 (grid = '0'/'1' 줄 배열, 없으면 모두 끔) */
+  function paintDots(c, grid) {
+    var el = c.S.el;
+    if (!el.dots) return;
+    el.dots.forEach(function (row, i) {
+      var bits = grid ? grid[i] || '' : '';
+      row.forEach(function (d, j) { d.classList.toggle('is-on', bits.charAt(j) === '1'); });
+    });
+  }
+  function liveGrid(c) { var r = c.S.fault.sim(c.S.st)[0]; return r && r.grid; }
+
   /* 그리기 갱신 */
   function renderCircuit(c) {
     var S = c.S, s = S.st, f = S.fault, el = S.el;
@@ -434,6 +537,15 @@
       el.sensorHead.style.transform = s.irAim === 'rail' ? 'rotate(58deg)' : 'rotate(0deg)';
       el.sensorTag.textContent = s.irAim === 'rail' ? '보는 곳: 레일' : '보는 곳: 하늘';
       el.sensor.setAttribute('aria-label', '적외선 센서 · ' + el.sensorTag.textContent + (S.role === 'circuit' ? ' · 눌러서 돌리기' : ''));
+    } else if (f.kit === 'dots') {
+      wireTo(c, el.wires.data, s.dataPin);
+      pinsOn[s.dataPin] = 'is-sig';
+      el.part.classList.toggle('is-turned', !!s.panelFlip);
+      el.inL.style.display = s.panelFlip ? 'none' : '';
+      el.inR.style.display = s.panelFlip ? '' : 'none';
+      el.part.setAttribute('aria-label', '도트 모듈 · IN 표시가 ' + (s.panelFlip ? '오른쪽' : '왼쪽') + (S.role === 'circuit' ? ' · 눌러서 돌려 끼우기' : ''));
+      // 지금 코드가 그리는 그림이 늘 보인다 (가상 시험 땐 react 가 더 밝게)
+      if (!S.playing) paintDots(c, liveGrid(c));
     }
     c.$$('.rp-pin', el.svg).forEach(function (p) {
       var k = p.getAttribute('data-k').slice(4);
@@ -516,6 +628,19 @@
         [blk(c, 'hw', [word(c, '신호'), chip(c, 'thenColor'), word(c, '켜기')])]);
       cond.appendChild(elseRow(c, [word(c, '아니면')], [blk(c, 'hw', [word(c, '신호'), c.h('span', { class: 'kb-val', text: COLOR_KO[other] }), word(c, '켜기')])]));
       return [blk(c, 'start', [word(c, '시작하기를 눌렀을 때')]), blk(c, 'flow', [word(c, '계속 반복하기')], [cond])];
+    },
+    // 그림 줄 8개(●켜기 ○끄기) → 1줄부터 N줄까지 차례로 켠다. 고칠 수 있는 줄만 칩
+    dots: function (c) {
+      var f = c.S.fault;
+      var lines = c.h('div', { class: 'kb-dotlines', role: 'group', 'aria-label': '그림 줄' });
+      f.picture.forEach(function (_, i) {
+        lines.appendChild(c.h('span', { class: 'kb-dotline', 'data-k': 'line:' + i },
+          c.h('i', { class: 'kb-dotline-n', text: (i + 1) + '줄' }), chip(c, 'r' + i)));
+      });
+      return [blk(c, 'start', [word(c, '시작하기를 눌렀을 때')]),
+        blk(c, 'hw', [word(c, '그림 줄 ' + f.picture.length + '개 만들기'), word(c, '(● 켜기 ○ 끄기)')], [lines]),
+        blk(c, 'flow', [word(c, '줄을 1부터'), chip(c, 'rows'), word(c, '까지 반복하기')],
+          [blk(c, 'hw', [chip(c, 'outPin'), word(c, '전광판에 그 줄 켜기')])])];
     }
   };
 
@@ -533,7 +658,7 @@
   /* 시험 상황 카드: 무엇을 해야 통과인지 늘 보인다 (처음 아이에게 목표) */
   function buildScenarios(c) {
     var S = c.S, f = S.fault, h = c.h;
-    var want = L(c).want;
+    var want = wantWords(c);
     var list = h('ol', { class: 'kb-scen-list' });
     S.el.scen = f.scenarios.map(function (sc) {
       var li = h('li', { class: 'kb-scen-item', 'data-scen': sc.id, 'aria-label': sc.name + '에는 ' + (want[sc.want] || sc.want) },
@@ -544,14 +669,22 @@
       list.appendChild(li);
       return li;
     });
-    var title = f.kit === 'sonar' ? '악보' : '시험 상황';
+    var title = f.kit === 'sonar' ? '악보' : f.kit === 'dots' ? '전광판' : '시험 상황';
     return h('div', { class: 'kb-scen', 'data-k': 'scen' }, h('span', { class: 'kb-scen-title', text: title }), list);
   }
 
+  // 시험 상황 기대 · 결과 낱말. 도트는 목표 이름(예: D 글자)을 쓴다 — 그림 자체는 도트 자리에만
+  function wantWords(c) {
+    var f = c.S.fault, w = L(c).want, out = {};
+    Object.keys(w).forEach(function (k) { out[k] = w[k]; });
+    if (f.kit === 'dots' && f.pictureName) out.match = f.pictureName;
+    return out;
+  }
   function gotWord(c, sc, r) {
     var f = c.S.fault;
     if (f.kit === 'mood') return { on: '켜짐', off: '꺼짐', flicker: '깜빡임' }[r.got];
     if (f.kit === 'sonar') return r.got === '없음' ? '소리 없음' : r.got;
+    if (f.kit === 'dots') return wantWords(c)[r.got] || r.got;
     return COLOR_KO[r.got];
   }
 
@@ -576,14 +709,14 @@
     c.later(sims.length * step + 200, function () {
       el.scen.forEach(function (x) { x.classList.remove('is-run'); });
       S.playing = false;
-      if (!result.pass) { clearOutput(c); setNow(c, nowScenario(f)); }
+      if (!result.pass) { clearOutput(c); setNow(c, nowScenario(f)); if (f.kit === 'dots') paintDots(c, liveGrid(c)); }
       else { var last = sims[sims.length - 1]; setNow(c, f.scenarios[sims.length - 1]); showOutput(c, last, f.scenarios[sims.length - 1], true); }
     });
   }
 
   function clearOutput(c) {
     var el = c.S.el;
-    el.panel.classList.remove('is-lit', 'is-lit-dim', 'is-sounding', 'kb-flicker', 'kb-red', 'kb-green');
+    el.panel.classList.remove('is-lit', 'is-lit-dim', 'is-sounding', 'kb-flicker', 'kb-red', 'kb-green', 'kb-dots-show');
     if (el.train) el.train.classList.remove('is-in');
     if (el.noteBubble) el.noteBubble.classList.remove('is-on');
   }
@@ -608,6 +741,9 @@
     } else if (f.kit === 'ir') {
       if (sc.train) el.train.classList.add('is-in');
       el.panel.classList.add(r.got === 'red' ? 'kb-red' : 'kb-green');
+    } else if (f.kit === 'dots') {
+      paintDots(c, r.grid);
+      el.panel.classList.add('kb-dots-show');
     }
   }
 
@@ -649,7 +785,21 @@
         if (pin === s.irPin) { hint('노랑 센서 선이 이미 ' + pin + '에 꽂혀 있어요'); return; }
         c.change('irPin', pin, 'me'); hint('노랑 센서 선을 ' + c.ro(pin) + ' 옮겼어요'); return;
       }
+      if (f.kit === 'dots') {
+        if (!can('dataPin')) { hint('신호 선은 그대로 둬도 돼요'); return; }
+        if (pin === s.dataPin) { hint('초록 신호 선이 이미 ' + pin + '에 꽂혀 있어요'); return; }
+        c.change('dataPin', pin, 'me'); hint('초록 신호 선을 ' + c.ro(pin) + ' 옮겼어요'); return;
+      }
     }
+    if (k.indexOf('row:') === 0 && f.picture) {
+      // 도트 자리만 목표 그림을 본다: 한 줄을 눌러 목표와 지금을 나란히 (짝에게 말로 알려 줄 거리)
+      var ri = +k.slice(4), want = f.picture[ri] || '', now = (liveGrid(c) || [])[ri] || '';
+      hint((ri + 1) + '번째 줄 · 목표 ' + dots(want) + ' · 지금 ' + dots(now) + (want === now ? ' · 같아요' : ' · 달라요'));
+      var lc = c.centerOf('line:' + ri);
+      if (lc) c.ring(lc, 'me');
+      return;
+    }
+    if (k === 'target') { hint('목표 그림은 내 자리에서만 보여요. 다른 줄은 짝에게 말로 알려 줘요'); return; }
     if (k === 'wire-trig' || k === 'wire-echo') {
       if (!can('sonarSwap')) { hint('센서 선은 그대로 둬도 돼요'); return; }
       c.change('sonarSwap', !s.sonarSwap, 'me'); hint('Trig·Echo 선을 서로 바꿔 꽂았어요'); return;
@@ -658,6 +808,13 @@
     if (k === 'part') {
       if (f.kit === 'mood' && can('ledFlip')) { c.change('ledFlip', !s.ledFlip, 'me'); hint('LED를 뒤집었어요'); return; }
       if (f.kit === 'sonar' && can('buzzFlip')) { c.change('buzzFlip', !s.buzzFlip, 'me'); hint('부저를 뒤집었어요'); return; }
+      if (f.kit === 'dots' && can('panelFlip')) {
+        var turned = !s.panelFlip;
+        c.change('panelFlip', turned, 'me');
+        hint(turned ? '모듈을 돌려 끼웠어요 · IN 표시가 오른쪽' : '모듈을 돌려 끼웠어요 · IN 표시가 왼쪽');
+        return;
+      }
+      if (f.kit === 'dots') { hint('모듈은 그대로 둬도 돼요'); return; }
       hint('신호등은 그대로 둬도 돼요'); return;
     }
     if (k === 'sensor') {
@@ -668,20 +825,23 @@
     }
   }
 
-  /* ───────────────────────── 개념 카드 (처음 아이 길) ───────────────────────── */
+  /* ───────────────────────── 개념 카드 (처음 아이 길) ─────────────────────────
+     제목 옆 칩 = 내 자리 분야(능력치가 오르는 칸) + 개념 이름. 수업 레벨은 보지 않는다 (기획/24) */
   function decorate(c) {
     var S = c.S, f = S.fault, h = c.h, el = S.el;
-    var p = (DL.state && DL.state.player) || {};
-    var tag = '';
-    if (typeof p.dlsLevel === 'number' && f.level) tag = p.dlsLevel >= f.level || (p.learned || []).indexOf(f.conceptId) >= 0 ? '복습' : '미리 보기';
-    var btn = h('button', { class: 'kb-lv', type: 'button', 'aria-haspopup': 'dialog', onclick: function () { openCard(c); } },
-      h('b', { text: 'L' + f.level }), h('span', { text: f.concept }),
-      tag ? h('i', { class: 'kb-lv-tag' + (tag === '복습' ? ' is-review' : ''), text: tag }) : null);
+    var field = f.fields && f.fields[S.role];
+    var fname = field ? fieldName(field) : '';
+    var cname = conceptName(f);
+    var btn = h('button', { class: 'kb-lv', type: 'button', 'aria-haspopup': 'dialog',
+      'aria-label': '개념 카드 · ' + cname + (fname ? ' · 내 자리 ' + seatName(f, S.role) + ' · ' + fname : ''),
+      onclick: function () { openCard(c); } },
+      fname ? h('b', { class: 'kb-lv-field', 'data-field': field, text: fname }) : null,
+      h('span', { text: cname }));
     var title = c.$('.rp-title', el.panel);
     if (title) title.appendChild(btn);
     el.lvBtn = btn;
     var seen = (DL.state && DL.state.player && DL.state.player.seenCards) || [];
-    if (seen.indexOf(f.conceptId) < 0 && tag !== '복습') c.later(c.rm() ? 50 : 420, function () { openCard(c, true); });
+    if (seen.indexOf(f.conceptId) < 0) c.later(c.rm() ? 50 : 420, function () { openCard(c, true); });
   }
 
   function openCard(c, first) {
@@ -697,30 +857,13 @@
     var lines = h('ul', { class: 'kb-card-lines' });
     f.card.lines.forEach(function (t) { lines.appendChild(h('li', { text: t })); });
     var ok = h('button', { class: 'kb-card-ok', type: 'button', onclick: close }, first ? '알겠어요, 고치러 가요' : '닫기');
-    // '수업에서 배웠어요' — 짝 찾기가 배운 아이와 안 배운 아이를 먼저 묶는다(레벨 섞기). 도로버스가 레벨을 주면 필요 없다
-    var pl = (DL.state && DL.state.player) || {};
-    var learned = (pl.learned || []).indexOf(f.conceptId) >= 0;
-    var learn = h('button', { class: 'kb-card-learn' + (learned ? ' is-on' : ''), type: 'button', 'aria-pressed': learned ? 'true' : 'false', onclick: function () {
-      var p = DL.state && DL.state.player;
-      if (!p) return;
-      p.learned = p.learned || [];
-      var i = p.learned.indexOf(f.conceptId);
-      if (i >= 0) p.learned.splice(i, 1); else p.learned.push(f.conceptId);
-      var on = i < 0;
-      learn.classList.toggle('is-on', on);
-      learn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      learn.textContent = on ? '수업에서 배웠어요 · 표시함' : '수업에서 배웠어요';
-      var tagEl = el.lvBtn && el.lvBtn.querySelector('.kb-lv-tag');
-      if (tagEl) { tagEl.textContent = on || (pl.dlsLevel >= f.level) ? '복습' : '미리 보기'; tagEl.classList.toggle('is-review', on || pl.dlsLevel >= f.level); }
-      if (DL.Net && DL.Net.online) DL.Net.profile();
-    } }, learned ? '수업에서 배웠어요 · 표시함' : '수업에서 배웠어요');
     el.card = h('div', { class: 'kb-card', role: 'dialog', 'aria-modal': 'false', 'aria-label': '개념 카드 · ' + f.card.title },
       h('div', { class: 'kb-card-head' },
         h('small', { text: '개념 카드 · ' + f.card.kitName }),
         h('b', { text: f.card.title })),
       lines,
-      h('p', { class: 'kb-card-foot', text: first ? '수업에서 아직 안 배웠어도 괜찮아요. 막히면 짝과 네이티가 도와줘요.' : '' }),
-      h('div', { class: 'kb-card-acts' }, ok, learn));
+      h('p', { class: 'kb-card-foot', text: first ? '처음 봐도 괜찮아요. 막히면 짝과 네이티가 도와줘요.' : '' }),
+      h('div', { class: 'kb-card-acts' }, ok));
     el.stage.appendChild(el.card);
     c.later(30, function () { if (el.card) ok.focus(); });
   }
@@ -757,7 +900,7 @@
   bot.intro = function (c) {
     var S = c.S, f = S.fault, B = S.bot;
     c.botRun(function () {
-      var mine = S.botRole === 'circuit' ? '회로' : '블록 코드', yours = S.role === 'circuit' ? '회로' : '블록 코드';
+      var mine = seatName(f, S.botRole), yours = seatName(f, S.role);
       var first = f.practice
         ? (S.botRole === 'code' ? '왔다! 이건 연습 판이래. 센서 쪽만 고치면 돼, 응원할게!' : '왔다! 이건 연습 판이래. 센서는 내가 볼게')
         : '왔다! 난 ' + mine + ' 볼게. ' + yours + ' 쪽 부탁해';
@@ -864,6 +1007,8 @@
         return;
       case 'point': {
         var k = data && data.k;
+        // 도트: 모듈의 줄('row:6')이나 코드의 줄('line:6')을 가리키면 그 줄 칸('blk:r6')을 가리킨 것
+        if (k && /^(row|line):\d+$/.test(k)) k = 'blk:r' + k.split(':')[1];
         var it = f.issues(S.st).filter(function (i) { return (i.side === S.botRole || i.side === 'either') && (i.target === k || (k === 'pin:' + S.st[keyOfTarget(i.target)])); })[0];
         if (it) {
           c.botRun(function () { return c.botSay('아 거기? 볼게', 300); });

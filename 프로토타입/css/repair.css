@@ -710,7 +710,7 @@
   .rp, .rp *, .rp *::before, .rp *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* ═════════ 커리큘럼 키트 판 (kitboard.js, 기획/20 1단계) ═════════
+/* ═════════ 키트 판 (kitboard.js, 기획/20 1단계 · 기획/24) ═════════
    블록은 엔트리처럼 갈래마다 색이 다르다: 시작 · 흐름 · 하드웨어. 색은 갈래를 알려 주는 정보라 강조색 규칙의 예외.
    대담함은 여전히 '불이 켜지는 순간' 하나 — 시험 상황 카드는 조용하게. */
 .rp-title .kb-lv {
@@ -727,8 +727,11 @@
 }
 .rp-title .kb-lv b { font-weight: 700; }
 .rp-title .kb-lv:hover { background: #DCE9FF; }
-.kb-lv-tag { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: var(--r-pill, 999px); background: #FFF1C9; color: #8A5A00; }
-.kb-lv-tag.is-review { background: #E3F4E8; color: #2E7F45; }
+.kb-lv-field { font-size: 11px; padding: 1px 7px; border-radius: var(--r-pill, 999px); background: #fff; color: var(--ink-2, #4A5372); }
+.kb-lv-field[data-field="M"] { color: #B4601C; }
+.kb-lv-field[data-field="C"] { color: #1F7FA6; }
+.kb-lv-field[data-field="I"] { color: #8A3FAE; }
+.kb-lv-field[data-field="D"] { color: #2E8A57; }
 
 /* 블록 */
 .kb-codecard { flex: 1 1 auto; }
@@ -890,12 +893,30 @@
   .rp.kb-flicker .rp-led-lens { animation: none; fill: var(--light); }
 }
 .kb-card-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.kb-card-learn {
-  height: 40px; padding: 0 14px;
-  border-radius: 10px; border: 1px solid var(--line, #DCE3F0);
-  background: var(--paper, #fff); color: var(--ink-2, #4A5372);
-  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
-}
-.kb-card-learn:hover { background: var(--mist, #F2F5FB); }
-.kb-card-learn.is-on { border-color: var(--leaf, #4FB46B); background: #EDF8F0; color: #2E7F45; font-weight: 700; }
-.kb-card-learn:focus-visible { outline: 2px solid var(--dorobus-deep, #3F6FD8); outline-offset: 2px; }
+
+/* 도트 전광판: 모듈은 어둡게, 켜진 칸만 빛 색. 대담함은 통과 때 한 번 (켜진 칸이 빛난다) */
+.kb-dotmod-pcb { fill: #1A1F2B; }
+.kb-dot { fill: #2E3546; transition: fill .15s; }
+.kb-dot.is-on { fill: color-mix(in srgb, var(--light) 72%, #2E3546); }
+.rp.kb-dots-show .kb-dot.is-on, .rp.is-passed[data-kit="dots"] .kb-dot.is-on { fill: var(--light); filter: url(#rpGlow); }
+.kb-dot-n { font-family: var(--font-code, monospace); font-size: 9px; fill: #8A93AB; }
+.kb-dot-in { font-family: var(--font-code, monospace); font-size: 9px; font-weight: 700; fill: #F2C230; }
+.kb-dotrow-hit { fill: transparent; }
+.rp-circuit.is-mine .kb-dotrow { cursor: pointer; }
+.rp-circuit.is-mine .kb-dotrow:hover .kb-dotrow-hit { fill: rgba(255, 255, 255, .07); }
+.kb-dot-turn rect { fill: rgba(255, 255, 255, .1); stroke: rgba(255, 255, 255, .28); }
+.kb-dot-turn text { font-family: var(--font-ui, sans-serif); font-size: 9.5px; font-weight: 700; fill: #DCE3F0; }
+.rp-circuit.is-theirs .kb-dot-turn { display: none; }
+.rp-circuit.is-mine .kb-dotmod:hover .kb-dot-turn rect { fill: rgba(91, 141, 239, .45); }
+.kb-target-bg { fill: rgba(255, 255, 255, .96); stroke: var(--line, #DCE3F0); }
+.kb-target-t { font-family: var(--font-ui, sans-serif); font-size: 13px; font-weight: 700; fill: var(--ink, #1C2440); }
+.kb-target-s { font-family: var(--font-ui, sans-serif); font-size: 11px; fill: var(--ink-2, #4A5372); }
+.kb-tdot { fill: #E3E8F1; }
+.kb-tdot.is-on { fill: var(--light-deep, #E0662A); }
+.kb-target-cover { fill: #EEF1F6; stroke: #D3DBE8; stroke-dasharray: 3 3; }
+.kb-target-q { font-family: var(--font-display, "Do Hyeon", sans-serif); font-size: 34px; fill: #A9B2C6; }
+.kb-dotlines { display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; gap: 3px 12px; justify-content: start; padding: 3px 0; }
+.kb-dotline { display: inline-flex; align-items: center; gap: 5px; }
+.kb-dotline-n { font-style: normal; font-size: 11px; color: var(--ink-3, #8A93AB); min-width: 22px; }
+.kb-dotline .kb-val, .kb-dotline .rp-chip { height: 21px; font-family: var(--font-code, monospace); font-size: 12px; letter-spacing: 1px; color: var(--ink, #1C2440); }
+.kb-dotline .kb-val { background: #fff; border: 1px solid #E3E8F1; font-weight: 500; }

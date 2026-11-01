@@ -1,6 +1,11 @@
-/* kits.js — 커리큘럼 키트 고장 엔진 (주인: B). 기획/20 1단계.
-   회사 커리큘럼 맵의 키트를 그대로 쓴다: 스마트 무드등(L3 조도센서) · 초음파 피아노(L1) · IR 자동차(L5 적외선·조건문).
+/* kits.js — 키트 고장 엔진 (주인: B). 기획/20 1단계 · 기획/24(수업과 분리).
+   도로 키트 모양을 쓴다: 스마트 무드등(조도센서) · 초음파 피아노 · 적외선 신호 · 도트 전광판(도트 매트릭스).
+   수업 레벨·회차는 읽지 않는다 — 자리마다 분야(fields)만 고장 JSON 이 정한다.
    코드 손은 글자 코드가 아니라 블록(엔트리 모양) — 블록 안의 값만 고른다.
+
+   힌트 두 갈래 (이름이 다르다):
+     f.hintSteps  고장 JSON 의 3단계 힌트 배열 (기획/24 §4, 💡 단추 · 등급 S·A·B) — 엔진은 그대로 옮기기만 한다
+     f.hints      문제(issue) id 마다 짝이 주는 말 두 단계 (짝 봇 · 아래 KITS 의 hints)
 
    faults.js(아두이노 공작소 고장)와 같은 모양의 고장 객체를 만든다:
      fresh() · checks(s) · explain(s) · issues(s) · run(s) · measure(s, point) · logLine(s, round, result) · solo(role) · solve(i)
@@ -39,13 +44,14 @@
      fix        고장 하나를 한 손이 고치는 값
      measure    측정기 읽기 {v, lcd, unit, text, label}
      tails      기록 한 줄 뒤에 붙는 '눈에 보인 것' (답이 아니라 관찰)
-     hints      막힌 아이에게 짝이 주는 힌트 두 단계 (어디를 볼까 → 무엇을 할까)
-     asks       짝 쪽에서 막혔을 때 짝이 하는 말 · 아이가 알려 줄 수 있는 짧은 말                       */
+     hints      막힌 아이에게 짝이 주는 말 두 단계 (어디를 볼까 → 무엇을 할까). 객체 또는 function(f) → 객체
+     asks       짝 쪽에서 막혔을 때 짝이 하는 말 · 아이가 알려 줄 수 있는 짧은 말. 객체 또는 function(f) → 객체
+     baseFor    (있으면) 고장 JSON 에서 정상 상태 일부를 만든다 — 도트 전광판의 그림 줄                   */
   var KITS = {};
 
-  /* 스마트 무드등 (L3 · 조도센서) — 관람차 곤돌라 조명: 어두워지면 켜진다 */
+  /* 스마트 무드등 (조도센서) — 관람차 곤돌라 조명: 어두워지면 켜진다 */
   KITS.mood = {
-    name: '스마트 무드등', level: 3, part: 'led',
+    name: '스마트 무드등', part: 'led',
     owners: { sensePin: 'circuit', ledPin: 'circuit', ledFlip: 'circuit', sensorFace: 'circuit',
       readPin: 'code', op: 'code', limit: 'code', outPin: 'code' },
     base: { sensePin: 'A0', ledPin: 'D5', ledFlip: false, sensorFace: 'sky', readPin: 'A0', op: '<', limit: 50, outPin: 'D5' },
@@ -122,9 +128,9 @@
     say: { pass: '됐다!! 해 지니까 곤돌라에 불 켜졌어!' }
   };
 
-  /* 초음파 피아노 (L1 · 초음파 센서) — 하모니아 첫 소절: 손이 가까우면 도, 가운데면 미, 멀면 솔 */
+  /* 초음파 피아노 (초음파 센서) — 하모니아 첫 소절: 손이 가까우면 도, 가운데면 미, 멀면 솔 */
   KITS.sonar = {
-    name: '초음파 피아노', level: 1, part: 'buzzer',
+    name: '초음파 피아노', part: 'buzzer',
     owners: { sonarSwap: 'circuit', buzzPin: 'circuit', buzzFlip: 'circuit', cutA: 'code', cutB: 'code', outPin: 'code' },
     base: { sonarSwap: false, buzzPin: 'D5', buzzFlip: false, cutA: 10, cutB: 20, outPin: 'D5' },
     scenarios: [
@@ -191,9 +197,9 @@
     say: { pass: '됐다!! 도·미·솔 났어!' }
   };
 
-  /* IR 신호 (L5 · 적외선 센서 · 조건문) — 롤러코스터 신호등: 열차가 지나가면 빨강, 비면 초록 */
+  /* IR 신호 (적외선 센서 · 조건문) — 롤러코스터 신호등: 열차가 지나가면 빨강, 비면 초록 */
   KITS.ir = {
-    name: '적외선 신호', level: 5, part: 'signal',
+    name: '적외선 신호', part: 'signal',
     owners: { irAim: 'circuit', irPin: 'circuit', readPin: 'code', thenColor: 'code' },
     base: { irAim: 'rail', irPin: 'D2', readPin: 'D2', thenColor: 'red' },
     scenarios: [
@@ -250,6 +256,117 @@
     say: { pass: '됐다!! 열차 오니까 빨강, 지나가니까 초록!' }
   };
 
+  /* 도트 전광판 (도트 매트릭스) — 섬 전광판: "도트 매트릭스라는 작은 LED 조명들"(웹툰 원문)이 DOROLAND 의 D 를 그린다.
+     도트 자리(circuit · 디지털): 모듈을 끼우는 방향 · 신호 선. 목표 그림은 이 자리에서만 보인다(kitboard).
+     코드 자리(code · 컴퓨팅): 그림 줄(●○) · 몇 줄까지 반복하나 · 내보내는 핀.
+     한 줄 = 글자 8개 '0'/'1' (왼쪽 칸부터). 모듈을 거꾸로 끼우면 모든 줄이 좌우로 뒤집혀 보인다. */
+  var DOT_DEFAULT = ['01111000', '01000100', '01000010', '01000010', '01000010', '01000010', '01000100', '01111000'];
+  function dotsOf(bits) { return String(bits).replace(/1/g, '●').replace(/0/g, '○'); }
+  function mirror(bits) { return String(bits).split('').reverse().join(''); }
+  function blankRow(f) { return f.picture[0].replace(/./g, '0'); }
+  // 고장 JSON 이 고칠 수 있게 연 줄(r0~r7 중 options 에 있는 것)
+  function openRows(f) {
+    return Object.keys(f.options || {}).filter(function (k) { return /^r\d+$/.test(k); }).map(function (k) { return +k.slice(1); }).sort(function (a, b) { return a - b; });
+  }
+  // 고친 뒤에도 남는 '틀린 줄'을 짝이 말할 때 쓰는 줄 (처음 상태에서 틀린 첫 줄, 없으면 연 줄 첫째)
+  function sayRow(f) {
+    var open = openRows(f);
+    var bad = open.filter(function (i) { return f.initial['r' + i] !== f.picture[i]; });
+    return bad.length ? bad[0] : (open.length ? open[0] : 0);
+  }
+  KITS.dots = {
+    name: '도트 전광판', part: 'dots', picture: DOT_DEFAULT,
+    owners: { panelFlip: 'circuit', dataPin: 'circuit', outPin: 'code', rows: 'code',
+      r0: 'code', r1: 'code', r2: 'code', r3: 'code', r4: 'code', r5: 'code', r6: 'code', r7: 'code' },
+    base: { panelFlip: false, dataPin: 'D6', outPin: 'D6', rows: 8 },
+    baseFor: function (f) {
+      var b = {};
+      f.picture.forEach(function (row, i) { b['r' + i] = row; });
+      b.rows = f.picture.length;
+      return b;
+    },
+    scenarios: [
+      { id: 'show', name: '전광판에 띄우기', want: 'match' }
+    ],
+    now: 'show',
+    issues: function (f, s, add) {
+      var H = f.picture.length;
+      if (s.rows < H) add('loop-short', 'code', 'code', 'blk:rows');
+      if (s.dataPin !== s.outPin) add('data-pin', 'link', 'either', 'wire-data');
+      if (s.panelFlip) add('panel-flipped', 'parts', 'circuit', 'part');
+      for (var i = 0; i < H; i++) {
+        if (s['r' + i] !== f.picture[i]) { add('row-wrong', 'output', 'code', 'blk:r' + i); break; }
+      }
+    },
+    sim: function (f, s, sc) {
+      var H = f.picture.length, blank = blankRow(f), grid = [];
+      var wired = s.dataPin === s.outPin;
+      for (var i = 0; i < H; i++) {
+        var row = wired && i < s.rows ? s['r' + i] : blank;
+        grid.push(s.panelFlip ? mirror(row) : row);
+      }
+      var got = !wired ? 'blank' : (grid.join('') === f.picture.join('') ? 'match' : 'broken');
+      var lit = grid.join('').split('').filter(function (x) { return x === '1'; }).length;
+      return { grid: grid, lit: lit, got: got };
+    },
+    fix: function (id, role, s, f) {
+      switch (id) {
+        case 'loop-short': return { rows: f.picture.length };
+        case 'data-pin': return role === 'circuit' ? { dataPin: s.outPin } : { outPin: s.dataPin };
+        case 'panel-flipped': return { panelFlip: false };
+        case 'row-wrong': {
+          var out = {};
+          f.picture.forEach(function (row, i) { out['r' + i] = row; });
+          return out;
+        }
+      }
+      return null;
+    },
+    measure: function (f, s, point, sc) {
+      var r = this.sim(f, s, sc);
+      var shown = Math.min(s.rows, f.picture.length);
+      if (point === 'part') {
+        return { v: r.lit, lcd: String(r.lit), unit: '칸', label: '도트 모듈', text: '켜진 칸 ' + r.lit + '개' + (s.panelFlip ? ' · IN 표시가 오른쪽' : ' · IN 표시가 왼쪽') };
+      }
+      if (point === 'wire-data') point = 'pin:' + s.dataPin;
+      if (/^pin:D\d+$/.test(point)) {
+        var d = point.slice(4);
+        var on = s.outPin === d;
+        return { v: on ? 2.5 : 0, wave: on, lcd: on ? '~2.5' : '0.0', unit: 'V', label: d + ' 핀',
+          text: on ? '떨림 · 그림 신호 ' + shown + '줄' : '0V · 신호 없음' };
+      }
+      return { v: null, lcd: '-.-', unit: '', label: point, text: '' };
+    },
+    tails: function (f, s, why, sims) {
+      if (why === 'loop-short') {
+        var n = f.picture.length - s.rows;
+        return n === 1 ? '맨 아래 줄이 안 켜져요' : '아래 ' + n + '줄이 안 켜져요';
+      }
+      if (why === 'data-pin') return '전광판이 깜깜해요';
+      if (why === 'panel-flipped') return '글자가 좌우로 뒤집혀 보여요';
+      if (why === 'row-wrong') return '한 줄이 목표 그림과 달라요';
+      return '';
+    },
+    hints: function (f) {
+      var i = sayRow(f), n = i + 1, H = f.picture.length;
+      return {
+        'loop-short': ['그림은 ' + H + '줄인데, 반복이 몇 줄까지 도는지 봐', '반복을 ' + H + '줄까지로 바꿔 줘'],
+        'data-pin': ['전광판 선이 꽂힌 핀이랑, 코드가 그림을 보내는 핀이 같은지 봐', '한쪽을 다른 쪽에 맞추면 돼'],
+        'panel-flipped': ['모듈 가장자리의 IN 표시가 어느 쪽에 있지? 목표 그림이랑 좌우가 같아?', '모듈을 뒤집어서 IN이 왼쪽에 오게 바로 끼워 줘'],
+        'row-wrong': ['목표 그림이랑 한 줄씩 비교해 보니 ' + n + '번째 줄이 달라', n + '번째 줄은 ' + dotsOf(f.picture[i]) + ' 이어야 해']
+      };
+    },
+    asks: function (f) {
+      var i = sayRow(f), n = i + 1, H = f.picture.length;
+      return {
+        'loop-short': { say: '코드에서 멈췄어. 반복 횟수를 볼게', chip: '반복을 ' + H + '줄까지 해 줘' },
+        'panel-flipped': { say: '부품에서 멈췄네. 모듈 방향을 볼게', chip: '모듈을 바로 끼워 줘' },
+        'row-wrong': { say: '한 줄이 다르대. 목표 그림은 네 쪽에만 보여. 어느 줄이야?', chip: n + '번째 줄은 ' + dotsOf(f.picture[i]) + ' 모양이야' }
+      };
+    },
+    say: { pass: '됐다!! 전광판에 D가 또렷하게 떴어!' }
+  };
+
   /* ───────────────────────── 고장 객체 만들기 ───────────────────────── */
   function issues(kit, f, s) {
     var list = [];
@@ -286,7 +403,7 @@
       stopCell: stop < 0 ? null : CELLS[stop],
       why: stop < 0 ? null : ex[stop].why,
       target: stop < 0 ? null : ex[stop].target,
-      level: sc.every(function (x) { return x.ok; }) ? 1 : 0,
+      level: sc.every(function (x) { return x.ok; }) ? 1 : 0,           // 출력 세기(밝기) — 수업 레벨 아님. repair.js partReact 가 읽는다
       freq: firstSound ? firstSound.hz : null,
       notes: [],
       scenarios: sc
@@ -322,12 +439,14 @@
     var f = clone(def);
     f.part = f.part || kit.part;
     f.kitName = kit.name;
-    f.initial = merge(kit.base, def.initial);
+    if (kit.picture) f.picture = (def.picture || kit.picture).slice();
+    f.initial = merge(merge(kit.base, kit.baseFor ? kit.baseFor(f) : null), def.initial);
     f.owners = {};
     Object.keys(f.options).forEach(function (k) { f.owners[k] = kit.owners[k]; });
     f.scenarios = kit.scenarios;
-    f.hints = merge(kit.hints, def.hints);
-    f.asks = merge(kit.asks, def.asks);
+    // 짝 봇 말(문제 id 마다). 고장 JSON 의 3단계 힌트는 f.hintSteps 로 clone 이 이미 옮겼다
+    f.hints = merge(typeof kit.hints === 'function' ? kit.hints(f) : kit.hints, def.hints);
+    f.asks = merge(typeof kit.asks === 'function' ? kit.asks(f) : kit.asks, def.asks);
     f.passLine = (def.say && def.say.pass) || kit.say.pass;
     var nowSc = kit.scenarios.filter(function (x) { return x.id === kit.now; })[0] || kit.scenarios[0];
     f.fresh = function () { return merge(f.initial, {}); };
@@ -342,7 +461,7 @@
     f.solo = function (role) { return solo(f, role); };
     f.solve = function (i) { return merge(f.initial, (f.solutions[i || 0] || {}).set); };
     f.fix = function (id, role, s) {
-      var p = kit.fix(id, role, s || f.initial);
+      var p = kit.fix(id, role, s || f.initial, f);
       if (!p) return null;
       var out = {};
       Object.keys(p).forEach(function (k) { if (f.owners[k] === role) out[k] = p[k]; });
@@ -359,5 +478,5 @@
   });
 
   DL.KITS = KITS;
-  DL.Kits = { build: build, CELLS: CELLS, CELL_NAMES: CELL_NAMES, NOTE_HZ: NOTE_HZ, COLOR_NAMES: COLOR_NAMES };
+  DL.Kits = { build: build, CELLS: CELLS, CELL_NAMES: CELL_NAMES, NOTE_HZ: NOTE_HZ, COLOR_NAMES: COLOR_NAMES, dotsOf: dotsOf, mirror: mirror };
 })();
