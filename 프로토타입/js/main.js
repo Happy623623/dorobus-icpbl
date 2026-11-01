@@ -253,7 +253,8 @@
       return;
     }
     if (id === 'room-shelf') { UI().openPanel('I'); return; }
-    if (id === 'sign') { UI().openPanel('faults'); return; }
+    if (id === 'sign') { UI().openPanel('map'); return; }
+    if (id === 'info-desk') { UI().openPanel('info'); return; }
     if (id === 'wheel-ride') { startRide(); return; }
     if (id === 'safari-gate') {
       if (st.machines.wheel.stage >= 4) {
@@ -291,6 +292,12 @@
     var machine = parts[0], role = parts[2];
     var fault = S().faultsToday.filter(function (f) { return f.machine === machine; })[0];
     if (!fault) { UI().toast('이 점검대엔 오늘 고장이 없어요'); return; }
+    // 레벨 제한: 상위 고장은 그 자리 분야 능력치가 있어야 앉는다(기획/24). ★1은 늘 누구나
+    var lock = DL.Flow && DL.Flow.lockFor(fault, role);
+    if (lock) {
+      UI().toast(lock.name + ' Lv.' + lock.need + '부터 앉을 수 있어요', { sub: '지금 ' + lock.name + ' Lv.' + lock.have + ' · 옆자리는 어때요? 쉬운 고장의 ' + lock.name + ' 자리에서 고치면 올라요' });
+      return;
+    }
     if (DL.Sim && DL.Sim.occupant(seatId)) {
       var who = data().friendById(DL.Sim.occupant(seatId));
       var nm = who ? who.name : '친구';
@@ -380,6 +387,7 @@
     } else {
       standInRepair(fault, role, partner);
     }
+    if (DL.Flow) DL.Flow.hints.start(fault.id, role);   // 힌트 0/3 — 연 만큼 등급이 내려간다
   }
 
   // repair.js가 아직 없을 때: 흐름이 막히지 않게 대신 판
@@ -441,19 +449,7 @@
     return i;
   }
 
-  function titleSnapshot() {
-    var recs = S().player.records.filter(function (r) { return !r.practice; });
-    var partners = {};
-    recs.forEach(function (r) { if (r.partner) partners[r.partner.name] = 1; });
-    return {
-      'first-light': Math.min(1, recs.length),
-      'five-partners': Math.min(5, Object.keys(partners).length),
-      'keep-testing': recs.some(function (r) { return r.attempts > 5; }) ? 1 : 0,
-      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0,
-      'helper': recs.some(function (r) { return r.helper; }) ? 1 : 0,
-      'relay': recs.some(function (r) { return r.relay; }) ? 1 : 0
-    };
-  }
+  function titleSnapshot() { return titleSnapshotOf(S()); }
 
   function onSolved(p) {
     p = p || {};
@@ -466,8 +462,12 @@
     var partner = p.partner || ctx.partner || { id: 'minseo', name: '민서' };
     var machine = p.machine || fault.machine;
     var star = p.star || fault.star;
-    var practice = fault.status === 'done';
+    var practice = fault.status === 'done';   // 이미 고쳐진 고장 = 다시 고치기(더 높은 등급으로 빛을 올린다)
     var me = st.player;
+    var role0 = p.role || ctx.role || 'code';
+    var hintsN = DL.Flow ? DL.Flow.hints.count() : 0;
+    var grade = p.grade || (DL.Flow ? DL.Flow.hints.grade() : 'B');
+    if (DL.Flow) DL.Flow.hints.stop();
 
     var my = ++Main.flow;
     var ok = guard(my);
@@ -485,7 +485,7 @@
         target = nextBulb({ line: p.line || fault.line, bulb: p.bulb || fault.bulb });
         if (target && !skip) {
           setTimeout(function () { UI().caption(data().sign.lightCaption, 4200); }, short(1500));
-          cinema = within(wcall('lightBulb', { machine: 'wheel', line: target.line, bulb: target.bulb, names: [me.name, partner.name] }), 9000);
+          cinema = within(wcall('lightBulb', { machine: 'wheel', line: target.line, bulb: target.bulb, names: [me.name, partner.name], grade: grade }), 9000);
         }
       } else if (machine === 'coaster') {
         // B의 signal은 1부터 센다(2번 신호등 = index 1)
@@ -495,13 +495,26 @@
         if (!skip) cinema = within(wcall('harmoniaNote'), 7000);
       }
     }
+    // 다시 고치기: 내가 예전에 켠 전구를 이번 등급으로 올린다(내려가지 않는다)
+    var raised = null;
+    if (practice && DL.Flow) {
+      var prev = st.player.records.filter(function (r) { return r.faultId === fault.id && r.line && r.bulb; })[0];
+      if (prev) {
+        var key = 'wheel:' + prev.line + ':' + prev.bulb;
+        var up = DL.Flow.setBulbGrade(key, grade);
+        if (up.raised) {
+          raised = up;
+          if (!skip) cinema = within(wcall('upgradeBulb', { line: prev.line, bulb: prev.bulb, grade: grade }), 4000);
+        }
+      }
+    }
 
     return cinema.then(ok).then(function () {
       var before = titleSnapshot();
       var capOk = !practice && st.player.playsToday < st.player.playsCap;
       var record = {
         id: U.uid(), faultId: fault.id, machine: machine, title: fault.title, star: star,
-        partner: { id: partner.id, name: partner.name }, role: p.role || ctx.role || 'code',
+        partner: { id: partner.id, name: partner.name }, role: role0, grade: grade, hints: hintsN,
         seconds: p.seconds != null ? p.seconds : Math.round((Date.now() - (ctx.startedAt || Date.now())) / 1000),
         attempts: p.attempts || 1,
         concepts: p.concepts && p.concepts.length ? p.concepts : (data().concepts[fault.id] || []),
@@ -514,12 +527,22 @@
       var fdef = DL.FAULTS && DL.FAULTS[fault.id];
       var cid = fdef && fdef.conceptId;
       var firstConcept = !practice && cid && fdef.kit !== 'arduino' && !st.player.records.some(function (r) { var f2 = DL.FAULTS[r.faultId]; return !r.practice && f2 && f2.conceptId === cid; });
+      // 등급 → 내 자리 분야 경험치 · 빛 조각 · 이달 순위 점수(고장별 최고 등급). 다시 고쳐도 받는다(셀만 하루 3판)
+      var flow = DL.Flow ? DL.Flow.award({ faultId: fault.id, role: role0, star: star, grade: grade }) : null;
+      if (flow) {
+        flow.hints = hintsN;
+        if (flow.helper) record.helper = true;   // 내 자리 분야 Lv.5 = 도우미
+        if (raised) { flow.raised = true; flow.raisedText = DL.RULES.grades[raised.old || 'B'].light + '에서 ' + DL.RULES.grades[raised.now].light + '으로'; }
+        if (flow.vehicle) Main.pendingVehicle = flow.vehicle;
+      }
       DL.update(function (s) {
         var m = s.machines[machine];
         if (!practice) {
           if (machine === 'wheel' && m.stage === 1 && target) {
             m.lines[target.line - 1] = Math.min(10, m.lines[target.line - 1] + 1);
             s.bulbNames['wheel:' + target.line + ':' + target.bulb] = [s.player.name, partner.name];
+            s.bulbGrades = s.bulbGrades || {};
+            s.bulbGrades['wheel:' + target.line + ':' + target.bulb] = grade;
             m.progress = m.lines.reduce(function (a, b) { return a + b; }, 0);
           } else {
             m.progress = Math.min(m.goal, m.progress + 1);
@@ -529,7 +552,6 @@
           if (f) f.status = 'done';
           if (capOk) {
             s.player.cells += data().rewards.cellsPerPlay;
-            s.player.contribution += data().rewards.contributionPerStar * star;
             s.player.playsToday += 1;
           }
         }
@@ -568,8 +590,9 @@
       var info = {
         record: record,
         practice: practice,
+        flow: flow,
         gains: {
-          contribution: capOk ? data().rewards.contributionPerStar * star : 0,
+          contribution: flow ? flow.points : 0,
           cells: capOk ? data().rewards.cellsPerPlay : 0,
           playsToday: S().player.playsToday, playsCap: S().player.playsCap,
           machineName: m2.name,
@@ -604,6 +627,11 @@
       } else if (act === 'day') {
         return runDemo('day');
       }
+      // 새 탈것을 받았으면 바로 태워 준다 (능력치 K 에서 내리거나 바꿀 수 있다)
+      if (Main.pendingVehicle && DL.Flow) {
+        var v = Main.pendingVehicle; Main.pendingVehicle = null;
+        setTimeout(function () { DL.Flow.ride(v.id); }, short(600));
+      }
       // 처음 한 번: 시연 도구의 '일주일 뒤'를 살짝 가리킨다
       if (!practice && !Main.nudged) { Main.nudged = true; UI().demo.nudge('stage'); }
     }).catch(onAbort).catch(function (e) {
@@ -622,8 +650,15 @@
       'keep-testing': recs.some(function (r) { return r.attempts > 5; }) ? 1 : 0,
       'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0,
       'helper': recs.some(function (r) { return r.helper; }) ? 1 : 0,
-      'relay': recs.some(function (r) { return r.relay; }) ? 1 : 0
+      'relay': recs.some(function (r) { return r.relay; }) ? 1 : 0,
+      'gold-light': s.player.records.some(function (r) { return r.grade === 'S'; }) ? 1 : 0,
+      'two-fields': DL.Flow ? Math.min(2, fiveCount(s)) : 0,
+      'all-fields': DL.Flow ? fiveCount(s) : 0
     };
+  }
+  function fiveCount(s) {
+    var st = s.player.stats || {};
+    return DL.Flow.ORDER.filter(function (k) { return DL.Flow.levelOf(st[k] || 0) >= 5; }).length;
   }
 
   /* ───────── 단계 완성 ───────── */
@@ -889,8 +924,10 @@
         DL.update(function (s) {
           s.player.inventory = s.player.inventory.filter(function (i) { return i.id !== 'memento-wheel'; });
           s.player.inventory.push({ id: 'memento-wheel', kind: 'memento', name: '관람차 미니어처', desc: s.season.name.replace(' 시즌', '') + ' · ' + s.player.name + particle(s.player.name) + ' 켠 ' + line + '번 줄', placed: true });
+          // 매달 1일: 순위(점수 · 고장별 최고 등급)만 처음부터. 섬 · 전구 · 능력치 · 탈것 · 칭호는 그대로(회사 3차 답 5번)
           s.player.contribution = 0;
-          s.season = { name: '2026 겨울 시즌', week: 1, weeks: 12 };
+          s.player.best = {};
+          s.season = { name: '2026년 12월 시즌', week: 1, weeks: 4 };
           s.day += 1;
           s.dateLabel = data().dateLabel(s.day);
           s.player.playsToday = 0;
@@ -903,7 +940,7 @@
       }).then(function () {
         wcall('sync');
         wcall('focus', 'shelf', 1600);
-        UI().toast('선반에 관람차 미니어처를 놓았어요', { sub: '밤이면 불이 켜져요 · 기여도·순위는 새 시즌에 처음부터예요', ms: 5000 });
+        UI().toast('선반에 관람차 미니어처를 놓았어요', { sub: '12월 시즌 시작 · 순위만 처음부터, 능력치·전구·탈것은 그대로예요', ms: 5000 });
       }).catch(onAbort).catch(function (e) {
         console.error('[Main] 시즌 처리 중 오류', e);
         Main.busy = false; UI().demo.busy(false);
@@ -1016,7 +1053,8 @@
     DL.on('world:bulb', onBulb);
     DL.on('world:ride', onRide);
     DL.on('repair:solved', onSolved);
-    DL.on('repair:closed', onRepairClosed);
+    DL.on('repair:closed', function (p) { if (DL.Flow) DL.Flow.hints.stop(); onRepairClosed(p); });
+    DL.on('flow:sit', function (p) { if (p && p.seatId) sitFlow(p.seatId); });
     DL.on('demo', function (p) { if (p && p.kind) runDemo(p.kind); });
     initWorld();
     route();

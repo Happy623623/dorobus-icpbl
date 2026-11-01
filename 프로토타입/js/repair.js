@@ -1740,7 +1740,7 @@
         return;
       case 'tell-short-plus':
         B.asked = 'flipped';
-        if (circuitBot && s.partFlip) reply(f.part === 'led' ? '짧은 다리가 +? 그럼 지금이 맞는 건데… 수업 때 긴 다리가 +였던 것 같은데' : '+ 표시가 상관없으면 지금 그대로인데… 부저도 방향이 있지 않았나?');
+        if (circuitBot && s.partFlip) reply(f.part === 'led' ? '짧은 다리가 +? 그럼 지금이 맞는 건데… 전에 보니까 긴 다리가 +였던 것 같은데' : '+ 표시가 상관없으면 지금 그대로인데… 부저도 방향이 있지 않았나?');
         else reply('음… 긴 다리가 + 아니었어?');
         renderContext();
         return;

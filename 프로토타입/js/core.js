@@ -40,17 +40,19 @@
   function fallbackState() {
     return {
       screen: 'title',
-      day: 1, dateLabel: '10월 19일 (월)',
+      day: 1, dateLabel: '11월 2일 (월)',
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
-        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null,
-        dlsLevel: 2, seenCards: [] }   /* dlsLevel = DLS 커리큘럼에서 지금 듣는 레벨(SPARK 2). 고장 레벨과 견줘 '복습'·'미리 보기'를 단다 */,
+        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null, seenCards: [],
+        stats: { M: 0, C: 0, I: 0, D: 0 }, shards: 0, best: {}, vehicle: null, vehicles: [] },
       machines: {
         wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: [10, 10, 9, 8, 7, 9, 6, 8, 7, 6, 4, 3] },
         coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
-        harmonia: { name: '하모니아', stage: 1, progress: 41, goal: 120 }
+        harmonia: { name: '하모니아', stage: 1, progress: 41, goal: 120 },
+        sign: { name: '전광판', stage: 1, progress: 63, goal: 120 }
       },
       online: 23, channel: '가상의 섬 3채널',
-      season: { name: '2026 가을 시즌', week: 3, weeks: 12 },
+      season: { name: '2026년 11월 시즌', week: 1, weeks: 4 },
+      bigFaults: [], bulbGrades: {},
       faultsToday: [
         { id: 'wheel-3-10', machine: 'wheel', title: '관람차 3번 줄 마지막 전구', star: 2, status: 'open', seat: 'wheel' },
         { id: 'coaster-2', machine: 'coaster', title: '롤러코스터 2번 신호등', star: 1, status: 'open', seat: 'coaster' },

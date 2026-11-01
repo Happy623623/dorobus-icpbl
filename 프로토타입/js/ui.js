@@ -370,8 +370,9 @@
     root.appendChild(guideEl());
     var people = peopleEl(space === 'island' ? S().online : 1);
     var right = el('div', { 'class': 'hud-right' }, people);
-    var meter = null;
+    var meter = null, chips = null;
     if (space === 'island') {
+      if (DL.Flow) { chips = DL.Flow.hudChips(); right.appendChild(chips); }
       meter = meterEl();
       right.appendChild(meter);
       var cv = el('canvas', { 'aria-label': '전광판' });
@@ -387,6 +388,7 @@
     root.appendChild(hud.hint);
     hud.refresh = onRefresh(function () {
       if (meter) meter._draw();
+      if (chips) chips._draw();
       people.lastChild.textContent = String(space === 'island' ? S().online : 1);
       if (hud.ticker) hud.ticker.setMessages(signMessages());
     });
@@ -590,6 +592,8 @@
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('T'); } }, icon('book'), '칭호북', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'T')),
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('B'); } }, icon('cards'), '개념 도감', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'B')),
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('R'); } }, icon('trophy'), '랭킹', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'R')),
+            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('K'); } }, icon('star'), '능력치', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'K')),
+            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('map'); } }, icon('pad'), '섬 지도', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'M')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: hud.space !== 'island', onclick: function () { closeTop(); UI.openEmote(); } }, icon('smile'), '감정표현', el('span', { 'class': 'sp' }), hud.space !== 'island' ? el('small', null, '섬에서') : null, el('span', { 'class': 'k' }, 'V')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: true }, icon('paw'), '펫', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'P')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: true }, icon('image'), '창작물', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'C'))
@@ -601,7 +605,7 @@
       var st = S();
       var rd = rankingData();
       return panel('랭킹', { count: st.season.name + ' · ' + st.season.week + '/' + st.season.weeks + '주' },
-        [el('p', { 'class': 'panel-note' }, '기여도 순이에요. 고장 하나를 고치면 ★ 하나에 10씩 올라요. 시즌이 끝나면 기여도·순위는 처음부터, 살린 기계는 그대로예요.'),
+        [el('p', { 'class': 'panel-note' }, '고장마다 받은 가장 높은 등급 × ★ 로 매겨요(S 30 · A 20 · B 10 × ★). 같은 고장을 더 높은 등급으로 다시 고치면 올라가요. 매달 1일에 순위만 처음부터, 섬·전구·능력치·칭호는 그대로예요.'),
           el('div', { 'class': 'rank-tiers' },
             el('span', { 'class': 'tier tier-gold' }, el('i'), '상위 10% 금빛 이름표'),
             el('span', { 'class': 'tier tier-silver' }, el('i'), '상위 30% 은빛 이름표'),
@@ -623,10 +627,9 @@
         })));
     },
 
-    /* 개념 도감 — 고친 고장의 개념이 커리큘럼 레벨별로 모인다 (기획/20 5단계 · DB 의 concept_book 뷰와 같은 계산) */
+    /* 개념 도감 — 고친 고장의 개념이 분야(메이킹·컴퓨팅·AI·디지털)별로 모인다. 수업 레벨과 상관없다(기획/24) */
     B: function () {
       var st = S(), p = st.player;
-      var C = DL.CONCEPTS || { levels: [] };
       var F = DL.FAULTS || {};
       var got = {};       // conceptId → { n, first, partners }
       p.records.forEach(function (r) {
@@ -640,14 +643,14 @@
       var onIsland = {};  // conceptId → 기계 이름
       Object.keys(F).forEach(function (id) { var f = F[id]; if (f.conceptId && f.kit !== 'arduino') onIsland[f.conceptId] = f.machineName; });
       var total = Object.keys(onIsland).length, have = Object.keys(got).filter(function (c) { return onIsland[c]; }).length;
-      var rows = C.levels.map(function (lv) {
-        var now = p.dlsLevel === lv.level;
-        var head = el('div', { 'class': 'book-lv' },
-          el('b', null, 'L' + lv.level),
-          el('span', { 'class': 'book-proj' }, lv.project),
-          lv.kit ? el('span', { 'class': 'book-kit' }, lv.kit) : null,
-          now ? el('i', { 'class': 'book-now' }, '지금 수업') : (typeof p.dlsLevel === 'number' && lv.level > p.dlsLevel ? el('i', { 'class': 'book-pre' }, '미리 보기') : null));
-        var cards = el('div', { 'class': 'book-cards' }, lv.concepts.map(function (c) {
+      var groups = DL.Flow ? DL.Flow.conceptGroups() : [];
+      var rows = groups.map(function (gp) {
+        var lvNow = DL.Flow.level(gp.field.id);
+        var head = el('div', { 'class': 'book-lv', style: { '--fc': gp.field.color } },
+          el('b', null, gp.field.name),
+          el('span', { 'class': 'book-proj' }, '능력치 Lv.' + lvNow));
+        var now = false;
+        var cards = el('div', { 'class': 'book-cards' }, gp.concepts.map(function (c) {
           var g = got[c.id];
           if (g) {
             var names = Object.keys(g.partners);
@@ -661,7 +664,7 @@
         return el('section', { 'class': 'book-row' + (now ? ' now' : '') }, head, cards);
       });
       return panel('개념 도감', { count: have + '/' + total + ' 모음', width: 760 }, [
-        el('p', { 'class': 'panel-note' }, '고친 고장의 개념 카드가 모여요. 수업에서 배운 개념은 복습, 아직 안 배운 개념은 미리 보기예요. 카드는 셀로 살 수 없어요 — 고쳐야만 모여요.'),
+        el('p', { 'class': 'panel-note' }, '고친 고장의 개념 카드가 분야별로 모여요. 판 안에서 처음 보는 개념도 카드와 힌트로 배우며 고칠 수 있어요. 카드는 셀로 살 수 없어요 — 고쳐야만 모여요.'),
         el('div', { 'class': 'book' }, rows)
       ]);
     },
@@ -732,6 +735,7 @@
           el('span', { 'class': 'kbd' }, 'E'), el('span', null, '가까운 곳 쓰기 · 점검대에 앉기'),
           el('span', { 'class': 'kbd' }, 'Enter'), el('span', null, '채팅 쓰기'),
           el('span', null, el('span', { 'class': 'kbd' }, 'I'), ' ', el('span', { 'class': 'kbd' }, 'T'), ' ', el('span', { 'class': 'kbd' }, 'R')), el('span', null, '인벤토리 · 칭호북 · 랭킹'),
+          el('span', null, el('span', { 'class': 'kbd' }, 'M'), ' ', el('span', { 'class': 'kbd' }, 'K')), el('span', null, '섬 지도 · 능력치'),
           el('span', { 'class': 'kbd' }, 'V'), el('span', null, '감정표현 (가상의 섬에서)'),
           el('span', { 'class': 'kbd' }, 'Esc'), el('span', null, '창 닫기')),
         el('p', { 'class': 'panel-note', style: { margin: '16px 0 0' } }, '가상 친구 6명(민서·하준·서윤·도윤·예린·지호)은 컴퓨터가 움직여요. 실제 서비스에선 같은 채널의 진짜 친구들이에요.')
@@ -783,14 +787,17 @@
     }
     (rec.notes || []).forEach(function (t) { tries.appendChild(el('li', { 'class': 'note' }, String(t).trim())); });
     var partner = rec.partner || { name: '짝' };
-    var roleMe = rec.role === 'circuit' ? '회로' : '코드';
-    var roleThem = rec.role === 'circuit' ? '코드' : '회로';
+    var flds = DL.Flow ? DL.Flow.fieldsOf({ id: rec.faultId, star: rec.star }) : { circuit: '회로', code: '코드' };
+    function fname(r) { return DL.Flow ? DL.Flow.field(flds[r]).name : flds[r]; }
+    var roleMe = fname(rec.role === 'circuit' ? 'circuit' : 'code');
+    var roleThem = fname(rec.role === 'circuit' ? 'code' : 'circuit');
     var g = info.gains || {};
     var stamp = el('div', { 'class': 'stamp' + (info.practice ? ' practice' : ''), 'aria-label': info.practice ? '연습 통과' : '통과' },
-      el('div', null, el('b', null, '통과'), el('small', null, info.practice ? '연습 시험' : '가상 시험 ' + n + '회차')));
+      el('div', null, el('b', null, '통과'), el('small', null, info.practice ? '다시 고침' : '가상 시험 ' + n + '회차')));
 
+    var flowGain = DL.Flow && info.flow ? DL.Flow.resultBlock(info.flow) : null;
     var gains = info.practice ? null : el('div', { 'class': 'gains' },
-      el('div', { 'class': 'gain' + (g.contribution ? ' got' : '') }, el('span', null, '기여도'), el('b', { 'class': 'num' }, '+' + (g.contribution || 0)), el('small', null, '★' + rec.star + ' × 10')),
+      el('div', { 'class': 'gain' + (g.contribution ? ' got' : '') }, el('span', null, '순위 점수'), el('b', { 'class': 'num' }, '+' + (g.contribution || 0)), el('small', null, g.contribution ? '최고 등급이 올랐어요' : '이미 더 높은 등급')),
       el('div', { 'class': 'gain' + (g.cells ? ' got' : '') }, el('span', null, '셀'), el('b', { 'class': 'num' }, '+' + (g.cells || 0)), el('small', null, '오늘 ' + g.playsToday + '/' + g.playsCap)),
       el('div', { 'class': 'gain' }, el('span', null, g.machineName || '관람차'), el('b', { 'class': 'num' }, g.progressText || ''), el('small', null, g.progressSub || '모두의 진행')),
       el('div', { 'class': 'gain' + (g.title && g.title.got ? ' got' : '') }, el('span', null, '칭호 진행'),
@@ -816,9 +823,10 @@
           el('dt', null, '다시 쓴 개념'), el('dd', null, el('div', { 'class': 'tags' }, (rec.concepts || []).map(function (c) { return el('span', { 'class': 'tag' }, c); }))),
           el('dt', null, '회차 기록'), el('dd', null, tries)),
         stamp,
+        flowGain,
         gains,
         info.practice
-          ? el('p', { 'class': 'record-cap' }, '이 고장은 오늘 이미 고쳐졌어요. 연습 시험은 보상 없이 기록만 남아요.')
+          ? el('p', { 'class': 'record-cap' }, info.flow && info.flow.raised ? '전구 빛이 ' + info.flow.raisedText + ' 올라갔어요. 셀은 처음 고칠 때만, 경험치·빛 조각은 다시 고쳐도 받아요.' : '이미 고쳐진 고장이에요. 셀은 처음 고칠 때만, 경험치·빛 조각은 다시 고쳐도 받아요.')
           : el('p', { 'class': 'record-mutual' }, el('b', null, partner.name), '의 시험 기록에도 ', el('b', null, me.name), particle(me.name, '이', '가') + ' 짝으로 남아요.'),
         info.capReached ? el('p', { 'class': 'record-cap' }, '오늘 보상은 다 받았어요. 연습 시험은 계속할 수 있어요.') : null,
         el('div', { 'class': 'record-actions' },
@@ -899,7 +907,7 @@
           el('h2', null, st.season.name + '이 끝났어요'),
           el('p', null, st.season.weeks + '주 동안 모두가 켠 불: ' + saved)),
         el('div', { 'class': 'season-card' },
-          el('h3', null, '랭킹 · 기여도 순'),
+          el('h3', null, '랭킹 · 등급 점수 순'),
           el('p', { 'class': 'panel-note' }, st.player.name + ' ' + me.rank + '위 / ' + rd.n + '명 · 받는 것: ' + tierText + (me.tier ? ' + 기념물' : '')),
           el('div', { 'class': 'rank-tiers' },
             el('span', { 'class': 'tier tier-gold' }, el('i'), '상위 10% 금빛 이름표'),
@@ -911,7 +919,7 @@
           el('div', { 'class': 'memento-plate' }, el('b', null, '관람차 미니어처'), st.season.name.replace(' 시즌', '') + ' · ' + st.player.name + particle(st.player.name, '이', '가') + ' 켠 ' + lineNo + '번 줄'),
           el('p', null, '이름 새긴 기념물이 인벤토리에 들어왔어요. 내 방 선반에 놓으면 밤마다 불이 켜져요.'),
           el('button', { type: 'button', 'class': 'btn btn-primary', 'data-act': 'place' }, '내 방에 놓기'),
-          el('p', { 'class': 'season-reset' }, '기여도·순위는 다음 시즌에 처음부터 시작해요. 살린 관람차는 그대로예요.'))
+          el('p', { 'class': 'season-reset' }, '다음 달 1일에 순위만 처음부터 시작해요. 섬 · 전구 · 능력치 · 탈것 · 칭호는 그대로예요.'))
       ));
     R.screen.appendChild(node);
     setTimeout(function () { var b = node.querySelector('.btn-primary'); if (b) b.focus({ preventScroll: true }); }, 60);
@@ -1013,6 +1021,8 @@
     else if (k === 't') { UI.openPanel('T'); e.preventDefault(); }
     else if (k === 'r') { UI.openPanel('R'); e.preventDefault(); }
     else if (k === 'b') { UI.openPanel('B'); e.preventDefault(); }
+    else if (k === 'm') { UI.openPanel('map'); e.preventDefault(); }
+    else if (k === 'k') { UI.openPanel('K'); e.preventDefault(); }
     else if (k === 'v' && hud.space === 'island') { UI.openEmote(); e.preventDefault(); }
     else if (e.key === 'Enter' && chat.input) { chat.input.focus(); e.preventDefault(); }
   }
@@ -1126,7 +1136,9 @@
       if (hud.hint) hud.hint.hidden = true;
     },
 
+    panel: panel,
     openPanel: function (name) {
+      if (!PANELS[name] && DL.Flow && DL.Flow.panels[name]) PANELS[name] = DL.Flow.panels[name];   // 지도·능력치·인포메이션 (flow.js)
       if (!PANELS[name]) return null;
       // 같은 패널이 위에 있으면 닫기(단축키 토글)
       var top = modalStack[modalStack.length - 1];

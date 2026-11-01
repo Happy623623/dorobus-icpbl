@@ -48,22 +48,42 @@
     return out;
   }
 
-  /* 날짜: 1일차 = 2026-10-19(월) */
+  /* 날짜: 1일차 = 2026-11-02(월). 시즌은 달력의 한 달(회사 3차 답 5번) — 수업 시작일과 상관없다 */
   var WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
   function dateLabel(day) {
-    var d = new Date(2026, 9, 19 + (day - 1));
+    var d = new Date(2026, 10, 2 + (day - 1));
     return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + WEEKDAY[d.getDay()] + ')';
   }
   function shortDate(day) {
-    var d = new Date(2026, 9, 19 + (day - 1));
+    var d = new Date(2026, 10, 2 + (day - 1));
     return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
   }
 
   var FAULTS_TODAY = [
     { id: 'wheel-3-10', machine: 'wheel', title: '관람차 3번 줄 마지막 전구', star: 2, status: 'open', seat: 'wheel' },
     { id: 'coaster-2', machine: 'coaster', title: '롤러코스터 2번 신호등', star: 1, status: 'open', seat: 'coaster' },
-    { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 소절', star: 3, status: 'open', seat: 'harmonia' }
+    { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 소절', star: 3, status: 'open', seat: 'harmonia' },
+    { id: 'sign-dots', machine: 'sign', title: '전광판 도트 한 줄', star: 2, status: 'open', seat: 'sign' }
   ];
+
+  /* 큰 고장 — 지도·인포메이션에 잠긴 채 보여 "레벨 올려서 저거 깨야지"를 만든다. 아직 판은 없다(기획/24 7절) */
+  var BIG_FAULTS = [
+    { id: 'wheel-motor', machine: 'wheel', title: '관람차 메인 모터', star: 4, fields: { circuit: 'M', code: 'C' }, reward: '탈것 부품 · 칭호 · 섬에 이름 기념물' },
+    { id: 'harmonia-core', machine: 'harmonia', title: '하모니아 심장 톱니', star: 4, fields: { circuit: 'M', code: 'I' }, reward: '탈것 부품 · 칭호 · 섬에 이름 기념물' }
+  ];
+
+  /* 전구 등급 — 이미 켜진 전구에 흰·파·금을 섞어 둔다 (남이 켠 전구도 더 높게 다시 고칠 수 있다) */
+  function makeBulbGrades(lines) {
+    var rnd = seeded(20261102);
+    var out = {};
+    lines.forEach(function (count, i) {
+      for (var b = 1; b <= count; b++) {
+        var r = rnd();
+        out['wheel:' + (i + 1) + ':' + b] = r < 0.14 ? 'S' : r < 0.42 ? 'A' : 'B';
+      }
+    });
+    return out;
+  }
 
   /* 처음 상태 (SPEC 4-1)
      ※ 롤러코스터 signals는 SPEC 예시 [1,1,0,1,1,0,1,0]과 합(5)은 같게 두고 순서만 바꿨다:
@@ -73,17 +93,27 @@
       screen: 'title',
       day: 1, dateLabel: dateLabel(1),
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
-        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null,
-        dlsLevel: 2, seenCards: [] }   /* dlsLevel = DLS 커리큘럼에서 지금 듣는 레벨(SPARK 2). 고장 레벨과 견줘 '복습'·'미리 보기'를 단다 */,
+        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null, seenCards: [],
+        /* 능력치 = 분야별 경험치(기획/24 3절). 수업과 상관없이 맡은 자리에서 고쳐야만 오른다.
+           시연 아이: 메이킹 Lv.4(한 번 더 고치면 Lv.5 → 로봇 카트) · 컴퓨팅 Lv.2 · AI Lv.1 · 디지털 Lv.1 */
+        stats: { M: 370, C: 150, I: 0, D: 40 },
+        shards: 4,            // 빛 조각 — 광장 쇼에 쓰면 없어진다
+        best: {},             // 고장별 최고 등급 { faultId: 'S'|'A'|'B' }
+        vehicle: null,        // 타고 있는 탈것
+        vehicles: []          // 받은 탈것
+      },
       machines: {
         wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: WHEEL_LINES.slice() },
         coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
-        harmonia: { name: '하모니아', stage: 1, progress: 41, goal: 120 }
+        harmonia: { name: '하모니아', stage: 1, progress: 41, goal: 120 },
+        sign: { name: '전광판', stage: 1, progress: 63, goal: 120 }
       },
       online: 23, channel: '가상의 섬 3채널',
-      season: { name: '2026 가을 시즌', week: 3, weeks: 12 },
+      season: { name: '2026년 11월 시즌', week: 1, weeks: 4 },
       faultsToday: FAULTS_TODAY.map(function (f) { return Object.assign({}, f); }),
-      bulbNames: makeBulbNames(WHEEL_LINES)
+      bigFaults: BIG_FAULTS.map(function (f) { return Object.assign({}, f); }),
+      bulbNames: makeBulbNames(WHEEL_LINES),
+      bulbGrades: makeBulbGrades(WHEEL_LINES)
     };
   }
 
@@ -91,14 +121,23 @@
   var machines = {
     wheel: { name: '관람차', short: '관람차', focus: 'wheel' },
     coaster: { name: '롤러코스터', short: '롤러코스터', focus: 'coaster' },
-    harmonia: { name: '하모니아', short: '하모니아', focus: 'harmonia' }
+    harmonia: { name: '하모니아', short: '하모니아', focus: 'harmonia' },
+    sign: { name: '전광판', short: '전광판', focus: 'sign' }
+  };
+
+  /* 능력치로 받는 것 (기획/24 2절) — 분야 Lv.5에 그 분야 탈것. 탈것은 빨라진다 */
+  var vehicles = {
+    M: { id: 'cart', name: '로봇 카트', how: '메이킹 Lv.5' },
+    C: { id: 'drone', name: '미니 드론', how: '컴퓨팅 Lv.5' },
+    I: { id: 'bot', name: '도우미 로봇', how: 'AI Lv.5' },
+    D: { id: 'board', name: '픽셀 호버보드', how: '디지털 Lv.5' }
   };
 
   /* 단계 — 다 차면 모두에게 생기는 것 · 아이가 새로 할 수 있는 것 (기획 17 · 6절) */
   var stages = {
     wheel: [
       { n: 1, name: '불', title: '관람차 1단계', headline: '밤에 빛나요',
-        unlock: ['섬 어디서나 관람차 불빛이 보여요', '마이룸 창밖에서도 보여요', '2단계 고장(L4 링크 기구학 · 곤돌라 돌리기)이 열려요'],
+        unlock: ['섬 어디서나 관람차 불빛이 보여요', '마이룸 창밖에서도 보여요', '2단계 고장(곤돌라 돌리기)이 열려요'],
         quote: '관람차와 빌딩에 하나둘 불이 들어왔다.', quoteRef: 'L432' },
       { n: 2, name: '돌기', title: '관람차 2단계', headline: '이제 돌아요',
         unlock: ['직접 타기', '꼭대기에서 오늘의 고장 위치 보기', '꼭대기 사진 (50셀) · 마이룸 액자'],
@@ -125,8 +164,11 @@
     { id: 'five-partners', name: '함께 고친 사람 5명', how: '서로 다른 친구 5명과 고쳐요', goal: 5 },
     { id: 'keep-testing', name: '끝까지 시험한 사람', how: '가상 시험 5회차를 넘겨 통과해요', goal: 1 },
     { id: 'star-three', name: '★3을 푼 사람', how: '★3 고장을 풀어요', goal: 1 },
-    { id: 'helper', name: '도우미', how: '수업에서 배운 개념으로, 아직 안 배운 짝을 도와 고쳐요', goal: 1 },
-    { id: 'relay', name: '이어 달리기', how: '누군가 남겨 둔 판을 이어 받아 고쳐요', goal: 1 }
+    { id: 'helper', name: '도우미', how: '내 자리 분야 Lv.5가 되어, 그 분야가 아직 낮은 짝을 도와 고쳐요', goal: 1 },
+    { id: 'relay', name: '이어 달리기', how: '누군가 남겨 둔 판을 이어 받아 고쳐요', goal: 1 },
+    { id: 'gold-light', name: '금빛을 켠 사람', how: '힌트 없이 고쳐 S 등급 금빛 전구를 켜요', goal: 1 },
+    { id: 'two-fields', name: '수석 정비사', how: '두 분야 능력치를 Lv.5로 올려요', goal: 2 },
+    { id: 'all-fields', name: '만능 정비사', how: '네 분야 능력치를 모두 Lv.5로 올려요', goal: 4 }
   ];
 
   /* 보상 숫자 */
@@ -139,10 +181,10 @@
     windowCost: 200,
     // 보상표 (언제 × 어디에 남나)
     table: [
-      { when: '한 판', me: '시험 기록 1장 · 기여도 +10/20/30(★) · 셀 +30', together: '짝의 이름이 내 기록에, 내 이름이 짝 기록에', island: '전구 하나 + 내 이름' },
-      { when: '하루', me: '그날의 고장 3개 (아침 전광판)', together: '[도와줘]에 응해 준 횟수', island: '줄이 다 켜지면 곤돌라에 불' },
-      { when: '한 주', me: '칭호북 칭호', together: '단계가 열린 날 모두에게 알림', island: '관람차 단계' },
-      { when: '시즌', me: '이름 새긴 기념물', together: '랭킹 순위별 이름표', island: '다음 시즌에도 그대로인 모습' }
+      { when: '한 판', me: '시험 기록 1장 · 등급(S·A·B) · 내 자리 분야 경험치 · 빛 조각 · 셀 +30(하루 3판)', together: '짝의 이름이 내 기록에, 내 이름이 짝 기록에', island: '전구 하나 + 내 이름 · 등급만큼 빛(흰·파·금)' },
+      { when: '하루', me: '섬 곳곳에 새 고장 (아침 전광판 · 섬 지도)', together: '[도와줘]에 응해 준 횟수 · 광장 쇼', island: '줄이 다 켜지면 곤돌라에 불' },
+      { when: '레벨', me: '능력치 Lv.5 탈것 · 칭호 · 상위 고장 열림', together: '도우미 표시 · [도와줘]가 먼저 옴', island: '내가 켠 금빛 전구' },
+      { when: '시즌 (매달 1일)', me: '이름 새긴 기념물', together: '랭킹 순위별 이름표 (순위만 처음부터)', island: '장소 · 전구 · 능력치 · 칭호는 그대로' }
     ]
   };
 
@@ -236,7 +278,8 @@
   var concepts = {
     'wheel-3-10': ['조도센서', '만약 ~라면', 'LED 방향'],
     'coaster-2': ['적외선 센서'],
-    'harmonia-1': ['초음파 센서', '만약 · 아니면 만약', '부저 방향']
+    'harmonia-1': ['초음파 센서', '만약 · 아니면 만약', '부저 방향'],
+    'sign-dots': ['픽셀 · 도트', '반복', '좌우 뒤집기']
   };
 
   DL.data = {
@@ -251,6 +294,7 @@
     titles: titles,
     rewards: rewards,
     rankingPool: rankingPool,
+    vehicles: vehicles,
     chat: chat,
     sign: sign,
     emotes: emotes,
