@@ -1,6 +1,6 @@
 /* main.js — 부팅과 흐름 연결 (주인: C). 이벤트를 받아 World·Repair·Pages·UI·Sim을 부른다.
    다른 사람 파일이 아직 없으면 건너뛰고(대신 화면), 있으면 계약(SPEC 5·7·9절)대로 부른다.
-   검사·시연용 쿼리: ?screen=title|dashboard|room|island|repair|result|banner|ride|season|answers|journey|operator (&section=)  &stage=1~4  &done=1~3  &panel=R|T|I|faults|stages|menu|help  &demo=day|stage|season */
+   검사·시연용 쿼리: ?screen=title|dashboard|room|island|repair|result|banner|ride|season|answers|operator (&section=)  &stage=1~4  &done=1~3  &panel=R|T|I|faults|stages|menu|help  &demo=day|stage|season */
 (function () {
   'use strict';
   var DL = window.DL;
@@ -101,7 +101,7 @@
 
   function go(to, opts) {
     opts = opts || {};
-    if (to === 'answers' || to === 'journey' || to === 'operator') return openPage(to, opts);
+    if (to === 'answers' || to === 'operator') return openPage(to, opts);
     if (pagesOpen() && DL.Pages && DL.Pages.close) {
       navClosing = true;
       try { DL.Pages.close(); } catch (e) { console.warn(e); }
@@ -1027,7 +1027,7 @@
     });
     else if (screen === 'ride') after = go('island').then(function () { if (S().machines.wheel.stage < 3) applyStage(3); return startRide(); });
     else if (screen === 'season') after = go('island').then(function () { return runDemo('season'); });
-    else if (screen === 'answers' || screen === 'journey' || screen === 'operator') { go('title'); after = go(screen, { section: q('section') }); }
+    else if (screen === 'answers' || screen === 'operator') { go('title'); after = go(screen, { section: q('section') }); }
     else after = go('title');
 
     after.then(function () {

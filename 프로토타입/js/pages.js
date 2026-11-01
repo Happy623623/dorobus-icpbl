@@ -8,7 +8,7 @@
  *   answers : flow · money · fields · grades · changes · split (최종 흐름, 기획/24 — 맨 위)
  *             problem · c1 · c2 · c3 · c4 · c5 · confirm (10/19 답) · q1 · q2 · q3 · q3b · q3c · q4 · q4b (10/12 답) · metrics
  *   operator: ai · faults · templates · stats · rewards
- *   'journey'(옛 2년 여정)는 없앴다. 옛 단추가 부르면 answers 의 flow 로 연다.
+ *   옛 '2년 여정' 페이지는 없앴다(수업과 분리, 기획/24).
  * 수업과 분리: 이 파일은 수업 레벨·회차를 읽지 않는다. 규칙 숫자는 DL.RULES(faults/rules.json)에서만 읽는다.
  * 이동: 버튼은 nav 이벤트만 보낸다({to:'island', focus:'wheel'} 등). 화면 전환은 main 이 한다.
  * 글: 합니다체(아이에게 보이는 고장 문장만 해요체). 이야기 선(SPEC 11절)을 지킨다 —
@@ -1614,8 +1614,7 @@
 
   var current = null;      // 'answers' | 'operator' | null
   var PAGE_LABEL = { answers: '최종 흐름과 멘토님 질문별 답', operator: '운영자 화면' };
-  // 'journey' 는 옛 이름(2년 여정). 아직 부르는 단추가 있으면 answers 의 최종 흐름으로 받는다.
-  function isPage(n) { return n === 'answers' || n === 'journey' || n === 'operator'; }
+  function isPage(n) { return n === 'answers' || n === 'operator'; }
   var prevScreen = null;   // 페이지를 열기 전 화면 (닫기 때 돌아갈 곳)
   var bound = false;
 
@@ -1910,7 +1909,6 @@
   function open(name, opts) {
     opts = opts || {};
     var section = opts.section ? String(opts.section) : '';
-    if (name === 'journey') { name = 'answers'; section = section && section !== 'map' ? section : 'flow'; }
     name = isPage(name) ? name : 'answers';
     ensureRoot();
     if (current === name && !root.hidden) {

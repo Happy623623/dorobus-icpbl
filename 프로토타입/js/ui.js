@@ -414,7 +414,7 @@
       el('div', { 'class': 'title-actions' },
         el('button', { type: 'button', 'class': 'btn btn-primary', onclick: function () { DL.emit('nav', { to: 'dashboard' }); } }, '직접 해 보기'),
         el('button', { type: 'button', 'class': 'btn btn-glass', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'answers' }); } }, '멘토님 질문별 답'),
-        el('button', { type: 'button', 'class': 'btn btn-glass', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'journey' }); } }, '2년 여정'),
+        el('button', { type: 'button', 'class': 'btn btn-glass', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'answers', section: 'flow' }); } }, '최종 흐름'),
         el('button', { type: 'button', 'class': 'btn btn-glass', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'operator' }); } }, '운영자 화면')
       ),
       el('p', { 'class': 'title-note' }, '가상 친구 6명은 컴퓨터가 움직여요 · 숫자는 예시예요 · 오른쪽 아래 시연 도구로 시간을 넘길 수 있어요')
@@ -995,7 +995,7 @@
         btn('reset', '처음부터', '모든 숫자를 처음으로 · 시작 화면')),
       el('div', { 'class': 'demo-links' },
         el('button', { type: 'button', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'answers' }); } }, '멘토님 질문별 답'),
-        el('button', { type: 'button', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'journey' }); } }, '2년 여정'),
+        el('button', { type: 'button', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'answers', section: 'flow' }); } }, '최종 흐름'),
         el('button', { type: 'button', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'operator' }); } }, '운영자 화면'),
         el('button', { type: 'button', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'title' }); } }, '시작 화면'))
     ));
