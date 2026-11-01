@@ -274,6 +274,8 @@
       var m = lp.seat || lp.machine;
       var hit = out.filter(function (p) { return (m && p.machine === m) || p.id === lp.id; })[0];
       if (hit && typeof lp.x === 'number') { hit.x = lp.x; hit.z = lp.z; }
+      // 인포메이션 데스크는 'i' 표시로만 그린다(작은 점 목록에서 빼려고 kind 를 따로 둔다)
+      if (!hit && lp.id === 'info-desk' && typeof lp.x === 'number') out.push({ id: 'info-desk', name: lp.name || '광장 인포메이션', x: lp.x, z: lp.z, machine: null, kind: 'desk' });
     });
     return out;
   }
@@ -347,7 +349,7 @@
       });
     }
     // 모든 장소: 작은 점 — 누르면 그쪽으로 걸어간다
-    places.filter(function (p) { return !p.machine; }).forEach(function (p) {
+    places.filter(function (p) { return !p.machine && p.kind !== 'desk'; }).forEach(function (p) {
       var g = sv('g', { 'class': 'map-pt', transform: 'translate(' + p.x + ',' + (-p.z) + ')', tabindex: 0, role: 'button', 'aria-label': p.name + '(으)로 걸어가기' }, svg);
       sv('circle', { r: 2.6, fill: '#FFFFFF', 'fill-opacity': 0.85 }, g);
       var t = sv('text', { y: -5, 'text-anchor': 'middle', 'class': 'map-label' }, g);
@@ -362,13 +364,39 @@
       g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); walk(); } });
     });
     // 인포메이션 (광장)
-    var info = sv('g', { 'class': 'map-info', transform: 'translate(0,' + (10.5 + 6) + ')' }, svg);
+    var desk = places.filter(function (p) { return p.id === 'info-desk'; })[0] || { x: 0, z: -16.5 };
+    var info = sv('g', { 'class': 'map-info', transform: 'translate(' + desk.x + ',' + (-desk.z) + ')' }, svg);
     sv('circle', { r: 6.5, fill: '#5B8DEF', stroke: '#fff', 'stroke-width': 1.6 }, info);
     var it = sv('text', { y: 3.2, 'text-anchor': 'middle', 'class': 'map-i' }, info); it.textContent = 'i';
     // 기계: 핀 + 오늘 고장
     var side = el('div', { 'class': 'map-side' });
     var pins = [];
-    places.filter(function (p) { return p.machine && S().machines[p.machine]; }).forEach(function (p) {
+    var mpins = places.filter(function (p) { return p.machine && S().machines[p.machine]; });
+    // 나: 핀 밑에 그려 이름표를 가리지 않게
+    var w = W();
+    var me = w && w.playerPos ? safe(function () { return w.playerPos(); }) : null;
+    if (me && typeof me.x === 'number' && S().screen === 'island') {
+      var mg = sv('g', { 'class': 'map-me', transform: 'translate(' + me.x + ',' + (-me.z) + ')' }, svg);
+      sv('circle', { r: 9, 'class': 'map-me-ring' }, mg);
+      sv('circle', { r: 4.2, fill: S().player.color, stroke: '#fff', 'stroke-width': 1.6 }, mg);
+    }
+    // 이름표 자리: 아래 → 오른쪽 → 왼쪽 → 위 중에서 다른 핀 · 이름표와 안 겹치는 첫 자리 (가운데에 기계가 몰려 있다)
+    var boxes = mpins.map(function (q) { return { x0: q.x - 10, x1: q.x + 10, y0: -q.z - 10, y1: -q.z + 10 }; });
+    boxes.push({ x0: desk.x - 7, x1: desk.x + 7, y0: -desk.z - 7, y1: -desk.z + 7 });
+    function hits(b) { return boxes.some(function (o) { return b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0; }); }
+    function labelSpot(p) {
+      var w2 = p.name.length * 7.4, x = p.x, y = -p.z;
+      var c = [
+        { a: { y: 19, 'text-anchor': 'middle' }, b: { x0: x - w2 / 2, x1: x + w2 / 2, y0: y + 12, y1: y + 21 } },
+        { a: { x: 12, y: 2.5, 'text-anchor': 'start' }, b: { x0: x + 11, x1: x + 11 + w2, y0: y - 4, y1: y + 5 } },
+        { a: { x: -12, y: 2.5, 'text-anchor': 'end' }, b: { x0: x - 11 - w2, x1: x - 11, y0: y - 4, y1: y + 5 } },
+        { a: { y: -15, 'text-anchor': 'middle' }, b: { x0: x - w2 / 2, x1: x + w2 / 2, y0: y - 22, y1: y - 13 } }
+      ];
+      var pick = c.filter(function (k) { return !hits(k.b); })[0] || c[0];
+      boxes.push(pick.b);
+      return pick.a;
+    }
+    mpins.forEach(function (p) {
       var fs = machineFaults(p.machine);
       var open = fs.filter(function (f) { return f.status !== 'done' && (S().bigFaults || []).indexOf(f) < 0; }).length;
       var mix = lightMix(p.machine);
@@ -378,7 +406,9 @@
       var lit = sv('circle', { r: 5, fill: mix && mix.S > 0.15 ? RU().grades.S.color : mix && (mix.S + mix.A + mix.B) > 0.6 ? RU().grades.A.color : '#C9D3E6' }, g);
       lit.setAttribute('class', 'map-core');
       if (open) { var bang = sv('text', { y: -12, 'text-anchor': 'middle', 'class': 'map-bang' }, g); bang.textContent = '!'; }
-      var lab = sv('text', { y: 19, 'text-anchor': 'middle', 'class': 'map-name' }, g); lab.textContent = p.name;
+      var spot = labelSpot(p); spot['class'] = 'map-name';
+      if (open && spot.y === -15) spot.y = -20;   // '!' 위로
+      var lab = sv('text', spot, g); lab.textContent = p.name;
       var card = el('section', { 'class': 'map-card', 'data-m': p.machine },
         el('header', null, el('b', null, p.name), el('span', { 'class': 'sp' }),
           el('button', { type: 'button', 'class': 'btn btn-text map-go', onclick: function () { goTo(p.machine); } }, '여기로 가기 →')),
@@ -395,14 +425,6 @@
       card.addEventListener('mouseenter', function () { pins.forEach(function (x) { x.g.classList.toggle('on', x.g === g); }); });
       pins.push({ g: g, card: card });
     });
-    // 나
-    var w = W();
-    var me = w && w.playerPos ? safe(function () { return w.playerPos(); }) : null;
-    if (me && typeof me.x === 'number' && S().screen === 'island') {
-      var mg = sv('g', { 'class': 'map-me', transform: 'translate(' + me.x + ',' + (-me.z) + ')' }, svg);
-      sv('circle', { r: 9, 'class': 'map-me-ring' }, mg);
-      sv('circle', { r: 4.2, fill: S().player.color, stroke: '#fff', 'stroke-width': 1.6 }, mg);
-    }
     var legend = el('div', { 'class': 'map-legend' },
       el('span', null, el('i', { 'class': 'lg-bang' }, '!'), '오늘 고장'),
       el('span', null, el('i', { 'class': 'lg-i' }, 'i'), '광장 인포메이션'),
