@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SQL = readFileSync(join(HERE, 'schema.sql'), 'utf8');
+const SQL = readFileSync(join(HERE, 'schema.sql'), 'utf8').replace(/\r\n/g, '\n');  // 윈도 autocrlf 사본
 const MD = join(HERE, 'ER.md');
 const START = '<!-- ER:START (db/er.mjs 가 만든다. 손으로 고치지 않는다) -->';
 const END = '<!-- ER:END -->';
@@ -109,7 +109,8 @@ if (isMain) {
   if (a < 0 || b < 0) { console.error('ER.md 에 표시가 없습니다'); process.exit(1); }
   const next = md.slice(0, a) + block + md.slice(b + END.length);
   if (process.argv.includes('--check')) {
-    if (next !== md) { console.error('ER.md 그림이 schema.sql 과 다릅니다. node db/er.mjs 를 돌리세요.'); process.exit(1); }
+    if (next.replace(/\r\n/g, '\n') !== md.replace(/\r\n/g, '\n')) {  // 윈도 autocrlf 사본도 같게
+      console.error('ER.md 그림이 schema.sql 과 다릅니다. node db/er.mjs 를 돌리세요.'); process.exit(1); }
     console.log('ER.md 최신 · 표 ' + parsed.tables.length + '개');
   } else {
     writeFileSync(MD, next);

@@ -30,7 +30,7 @@ if (process.argv.includes('--e2e')) {
 let failed = 0;
 for (const [name, cmd, args] of steps) {
   const t0 = Date.now();
-  const r = spawnSync(cmd, args, { encoding: 'utf8', env: { ...process.env, SHOTS: process.env.SHOTS || join(P, 'tests/e2e/shots') } });
+  const r = spawnSync(cmd, args, { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1', SHOTS: process.env.SHOTS || join(P, 'tests/e2e/shots') } });
   const out = (r.stdout || '') + (r.stderr || '');
   const tally = (out.match(/결과: \d+개 통과, \d+개 실패/) || out.match(/ℹ pass \d+/) || out.match(/# pass \d+[\s\S]*?# fail \d+/) || out.match(/Ran \d+ tests?/) || out.match(/최신[^\n]*|어긋남 \d+개/) || [''])[0].replace(/\n#/g, ' ·');
   const ok = r.status === 0;

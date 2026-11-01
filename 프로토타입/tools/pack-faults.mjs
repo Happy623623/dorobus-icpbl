@@ -100,7 +100,8 @@ if (isMain) {
   if (process.argv.includes('--check')) {
     let cur = '';
     try { cur = readFileSync(OUT, 'utf8'); } catch (e) { /* 없음 */ }
-    if (cur !== text) { console.error('js/faults-data.js 가 faults/*.json 과 다릅니다. node 프로토타입/tools/pack-faults.mjs 를 돌리세요.'); process.exit(1); }
+    if (cur.replace(/\r\n/g, '\n') !== text) {  // 윈도 autocrlf 로 받은 사본도 같게 본다
+    console.error('js/faults-data.js 가 faults/*.json 과 다릅니다. node 프로토타입/tools/pack-faults.mjs 를 돌리세요.'); process.exit(1); }
     console.log('faults-data.js 최신 · 고장 ' + list.length + '개');
   } else {
     writeFileSync(OUT, text);
