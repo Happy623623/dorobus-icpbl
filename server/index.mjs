@@ -38,7 +38,7 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
       else io.emit(ev, payload);
     }
   });
-  if (restored) { game.machines = restored.machines; game.bulbNames = restored.bulbNames || {}; game.handoffs = restored.handoffs || []; }
+  if (restored) { game.machines = restored.machines; game.bulbNames = restored.bulbNames || {}; game.bulbGrades = restored.bulbGrades || {}; game.handoffs = restored.handoffs || []; }
 
   // 1초에 한 사람이 보낼 수 있는 이벤트 수 (장난 막기)
   const LIMIT = 20;
@@ -87,12 +87,12 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
     on('say:quick', (m) => game.quick(pid, m.sessionId, m.text));
     on('chat:send', (m) => game.chat(pid, m.text));
     on('help:ask', (m) => game.helpAsk(pid, m.faultId));
-    on('profile:update', (m) => game.updateProfile(pid, m));
+    on('board:hint', (m) => game.hint(pid, m.sessionId, m.n));
     on('report', (m) => game.report(pid, m.targetId, m.messageId, m.reason));
     sock.on('disconnect', () => {
       if (!pid) return;
       const pl = game.players.get(pid);
-      if (pl && sock.data.since) store.visit({ id: pid, name: pl.name, dlsLevel: pl.dlsLevel }, sock.data.since, Date.now());
+      if (pl && sock.data.since) store.visit({ id: pid, name: pl.name }, sock.data.since, Date.now());
       // 다른 탭이 같은 아이로 이미 들어왔으면 그대로 둔다
       for (const s of io.sockets.sockets.values()) if (s.data.pid === pid) return;
       game.leave(pid);
@@ -101,9 +101,9 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
 
   // 섬 상태는 바뀔 때마다 저장 (store 가 몰아서 쓴다)
   const origSolve = game.solve.bind(game);
-  game.solve = (s) => { const r = origSolve(s); store.saveIsland({ machines: game.machines, bulbNames: game.bulbNames, handoffs: game.handoffs }); return r; };
+  game.solve = (s) => { const r = origSolve(s); store.saveIsland({ machines: game.machines, bulbNames: game.bulbNames, bulbGrades: game.bulbGrades, handoffs: game.handoffs }); return r; };
   const origLeave = game.leaveSession.bind(game);
-  game.leaveSession = (...a) => { const r = origLeave(...a); if (r && r.kept === 'handoff') store.saveIsland({ machines: game.machines, bulbNames: game.bulbNames, handoffs: game.handoffs }); return r; };
+  game.leaveSession = (...a) => { const r = origLeave(...a); if (r && r.kept === 'handoff') store.saveIsland({ machines: game.machines, bulbNames: game.bulbNames, bulbGrades: game.bulbGrades, handoffs: game.handoffs }); return r; };
 
   await new Promise((r) => http.listen(port, r));
   const actual = http.address().port;

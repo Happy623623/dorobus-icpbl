@@ -1,35 +1,27 @@
 -- 도로랜드 가상의 섬 — 개념 설계(ER)를 그대로 옮긴 PostgreSQL 스키마
--- 그림·설명: db/ER.md · 근거: 기획/17 10절 + 기획/20 5절 · 서버(server/store.mjs)가 실제로 이 표에 쓴다.
+-- 그림·설명: db/ER.md · 근거: 기획/17 10절 + 기획/20 5절 + 기획/24(능력치 · 등급) · 서버(server/store.mjs)가 실제로 이 표에 쓴다.
 -- 이름 규칙: 표는 단수 영어, 사람이 읽는 값은 한국어. 시간은 timestamptz. 지울 때 따라 지워지는 것만 ON DELETE CASCADE.
 
--- ① 커리큘럼 (회사 커리큘럼 맵: 레벨 8개 × 핵심 배움)
-CREATE TABLE IF NOT EXISTS level (
-  level      smallint PRIMARY KEY CHECK (level BETWEEN 1 AND 8),
-  track      text NOT NULL CHECK (track IN ('SPARK', 'AWAKE')),
-  project    text NOT NULL,
-  kit        text
-);
+-- ① 개념 (분야 4칸 묶음: M 메이킹 · C 컴퓨팅 · I AI · D 디지털 — 프로토타입/faults/concepts.json)
 CREATE TABLE IF NOT EXISTS concept (
   id         text PRIMARY KEY,
-  level      smallint REFERENCES level(level),          -- NULL = 공작소 도전 같은 레벨 밖 개념
+  field      char(1) NOT NULL CHECK (field IN ('M', 'C', 'I', 'D')),
   name       text NOT NULL
 );
 
--- ② 사람
+-- ② 사람 · 능력치
 CREATE TABLE IF NOT EXISTS student (
   id           text PRIMARY KEY,                         -- 도로버스 학생 계정 id (시안은 기기 토큰)
   display_name text NOT NULL,
-  dls_level    smallint REFERENCES level(level),         -- 지금 듣는 레벨. 모르면 NULL → '배웠어요' 표시로 대신
-  class_weekday smallint CHECK (class_weekday BETWEEN 0 AND 6), -- DLS 수업 요일(0=일). 도로버스 연동 전엔 NULL
+  shards       int NOT NULL DEFAULT 0 CHECK (shards >= 0), -- 빛 조각 (등급마다 받고, 광장 쇼에 쓰면 없어진다)
   created_at   timestamptz NOT NULL DEFAULT now(),
   last_seen_at timestamptz
 );
-CREATE TABLE IF NOT EXISTS student_concept (              -- '이 개념 배웠어요' (레벨 섞기 짝 찾기에 쓴다)
-  student_id text REFERENCES student(id) ON DELETE CASCADE,
-  concept_id text REFERENCES concept(id),
-  source     text NOT NULL CHECK (source IN ('self', 'dorobus', 'repair')),
-  marked_at  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (student_id, concept_id)
+CREATE TABLE IF NOT EXISTS player_stat (                  -- 분야별 경험치. 레벨 = 1 + xp / 100 (rules.json)
+  player_id  text REFERENCES student(id) ON DELETE CASCADE,
+  field      char(1) CHECK (field IN ('M', 'C', 'I', 'D')),
+  xp         int NOT NULL DEFAULT 0 CHECK (xp >= 0),
+  PRIMARY KEY (player_id, field)
 );
 CREATE TABLE IF NOT EXISTS channel (
   name     text PRIMARY KEY,
@@ -68,7 +60,7 @@ CREATE TABLE IF NOT EXISTS stage (
 -- ④ 고장 (운영자가 만들고 · 생성형 AI 가 초안을 쓰고 · 검사를 통과한 것만 approved)
 CREATE TABLE IF NOT EXISTS fault_template (
   id          text PRIMARY KEY,
-  kit         text NOT NULL CHECK (kit IN ('arduino', 'mood', 'sonar', 'ir')),
+  kit         text NOT NULL CHECK (kit IN ('arduino', 'mood', 'sonar', 'ir', 'dots')),
   machine_id  text NOT NULL REFERENCES machine(id),
   concept_id  text REFERENCES concept(id),
   star        smallint NOT NULL CHECK (star BETWEEN 1 AND 3),
@@ -85,17 +77,18 @@ CREATE TABLE IF NOT EXISTS repair_session (               -- 판 하나 = 둘이
   channel_name text REFERENCES channel(name),
   opened_at    timestamptz NOT NULL,
   closed_at    timestamptz,
-  outcome      text CHECK (outcome IN ('solved', 'left', 'handoff')),
-  mixed_levels boolean NOT NULL DEFAULT false            -- 배운 아이 + 안 배운 아이로 묶였나
+  outcome      text CHECK (outcome IN ('solved', 'left', 'handoff'))
 );
 CREATE TABLE IF NOT EXISTS session_seat (                 -- 판의 손 둘. 이어 하기면 앞사람도 같은 손으로 남는다
   session_id text REFERENCES repair_session(id) ON DELETE CASCADE,
   student_id text REFERENCES student(id),
   role       text NOT NULL CHECK (role IN ('circuit', 'code')),
   joined_at  timestamptz NOT NULL DEFAULT now(),
+  hints      smallint NOT NULL DEFAULT 0 CHECK (hints BETWEEN 0 AND 3),  -- 이 사람이 연 힌트 수
+  grade      char(1) CHECK (grade IN ('S', 'A', 'B')),    -- 통과했을 때 이 사람의 등급 (사람마다 따로)
   PRIMARY KEY (session_id, student_id)
 );
-CREATE TABLE IF NOT EXISTS attempt (                      -- 가상 시험 한 회차 (틀린 회차도 남긴다)
+CREATE TABLE IF NOT EXISTS attempt (                      -- 가상 시험 한 번 (틀린 시험도 남긴다)
   session_id text REFERENCES repair_session(id) ON DELETE CASCADE,
   round      smallint CHECK (round > 0),
   pass       boolean NOT NULL,
@@ -118,6 +111,7 @@ CREATE TABLE IF NOT EXISTS light_point (                  -- 관람차 전구 �
   line       smallint CHECK (line BETWEEN 1 AND 12),
   bulb       smallint CHECK (bulb BETWEEN 1 AND 10),
   record_id  text NOT NULL UNIQUE REFERENCES repair_record(id),
+  grade      char(1) NOT NULL DEFAULT 'B' CHECK (grade IN ('S', 'A', 'B')),  -- 전구 빛: B 흰 · A 파랑 · S 금 (다시 고쳐 올릴 수만 있다)
   PRIMARY KEY (machine_id, season_id, stage_no, line, bulb),
   FOREIGN KEY (machine_id, season_id, stage_no) REFERENCES stage(machine_id, season_id, stage_no)
 );
@@ -155,14 +149,13 @@ CREATE TABLE IF NOT EXISTS match_ticket (                 -- 짝 찾기 한 번 
   student_id    text NOT NULL REFERENCES student(id) ON DELETE CASCADE,
   template_id   text NOT NULL REFERENCES fault_template(id),
   role_wanted   text CHECK (role_wanted IN ('circuit', 'code')),
-  knows_concept boolean NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
   session_id    text REFERENCES repair_session(id),     -- 묶였으면 그 판
   waited_ms     int CHECK (waited_ms >= 0),
   expired_at    timestamptz,                            -- 30초 안에 못 묶이면
   cancelled     boolean NOT NULL DEFAULT false
 );
-CREATE TABLE IF NOT EXISTS visit (                        -- 하루 접속 (지표: 수업 없는 날 접속 · 체류 시간)
+CREATE TABLE IF NOT EXISTS visit (                        -- 하루 접속 (지표: 주 2일 이상 접속 · 체류 시간)
   student_id text REFERENCES student(id) ON DELETE CASCADE,
   day        date NOT NULL,
   first_at   timestamptz NOT NULL,
@@ -202,20 +195,30 @@ CREATE TABLE IF NOT EXISTS island_snapshot (
   id         smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   machines   jsonb NOT NULL,
   bulb_names jsonb NOT NULL,
+  bulb_grades jsonb NOT NULL DEFAULT '{}',
   handoffs   jsonb NOT NULL,
   saved_at   timestamptz NOT NULL DEFAULT now()
 );
 
 -- 개념 도감: 따로 저장하지 않는다 — 고친 기록에서 바로 나온다 (같은 사실을 두 번 저장하지 않음 = 정규화)
 CREATE OR REPLACE VIEW concept_book AS
-  SELECT ss.student_id, ft.concept_id, c.name AS concept_name, c.level,
+  SELECT ss.student_id, ft.concept_id, c.name AS concept_name, c.field,
          count(*) AS times, min(rr.solved_at) AS first_at
   FROM repair_record rr
   JOIN repair_session rs ON rs.id = rr.session_id
   JOIN session_seat ss ON ss.session_id = rs.id
   JOIN fault_template ft ON ft.id = rs.template_id
   JOIN concept c ON c.id = ft.concept_id
-  GROUP BY ss.student_id, ft.concept_id, c.name, c.level;
+  GROUP BY ss.student_id, ft.concept_id, c.name, c.field;
+
+-- 고장별 최고 등급도 기록에서 (이달 순위 = Σ rank × 별)
+CREATE OR REPLACE VIEW player_best AS
+  SELECT ss.student_id, rs.template_id,
+         (array_agg(ss.grade ORDER BY CASE ss.grade WHEN 'S' THEN 3 WHEN 'A' THEN 2 ELSE 1 END DESC))[1] AS grade
+  FROM session_seat ss
+  JOIN repair_session rs ON rs.id = ss.session_id
+  WHERE ss.grade IS NOT NULL
+  GROUP BY ss.student_id, rs.template_id;
 
 -- 셀 잔액도 장부의 합으로
 CREATE OR REPLACE VIEW cell_balance AS

@@ -24,7 +24,6 @@ const F = globalThis.DL.FAULTS;
 function allConcepts(c) {
   const out = [];
   if (c.fields) Object.keys(c.fields).forEach((k) => (c.fields[k] || []).forEach((x) => out.push(x.id)));
-  if (c.levels) c.levels.forEach((l) => (l.concepts || []).forEach((x) => out.push(x.id)));
   (c.extra || []).forEach((x) => out.push(x.id));
   return out;
 }

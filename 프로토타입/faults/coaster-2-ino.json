@@ -7,9 +7,18 @@
   "machineName": "롤러코스터",
   "title": "롤러코스터 2번 신호등 (공작소)",
   "star": 1,
+  "fields": {
+    "circuit": "M",
+    "code": "C"
+  },
   "signal": 2,
   "conceptId": "arduino-gnd",
   "cause": "레일 옆 신호등 선 하나가 바닷바람에 흔들려 헐거워졌어요.",
+  "hintSteps": [
+    "전기가 돌아오는 길을 따라가 봐요. 검정 선 끝이 어디에 있나요?",
+    "검정 선이 GND에 꽂혀 있지 않아서 회로가 닫히지 않아요.",
+    "빠진 검정 선을 보드의 GND에 꽂아 봐요."
+  ],
   "concepts": [
     "회로 닫기(GND)"
   ],

@@ -23,7 +23,6 @@ try {
   await clickText(A, 'button', '내 쪽만 고쳐 두기');
   ok('판이 열림 · 짝 자리 = 빈자리', await A.waitFor('!!document.querySelector(".rp.is-in")', 8000) && (await A.eval('document.querySelector(".rp-person.is-mate .rp-person-name").textContent')) === '빈자리');
   await A.waitFor('!!document.querySelector(".kb-card")', 3000);
-  ok('개념 카드에 "수업에서 배웠어요"', await pageHas(A, '수업에서 배웠어요'));
   await clickText(A, '.kb-card-ok', '알겠어요');
   ok('혼자는 시험 못 함 안내', await pageHas(A, '빈자리에 친구가 오면 같이 시험해요'));
   await click(A, '[data-key="op"]'); await A.waitFor('!!document.querySelector(".rp-pop")', 2000); await clickText(A, '.rp-pop-opt', '< 작으면');

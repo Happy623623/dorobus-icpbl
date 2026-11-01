@@ -302,7 +302,7 @@ def build(machine: str, stage: int, concept: str, star: int, recipe: tuple, rng:
             native.append({"when": "stuck", "color": "초록", "toward": f"{side}.{next(iter(touched[side]))}"})
     native += [{"when": "test_wrong", "color": "노랑"}, {"when": "solved", "color": "흰색"}]
 
-    return {
+    fault = {
         "schema": schema.SCHEMA_ID,
         "id": fault_id,
         "machine": machine,
@@ -318,8 +318,11 @@ def build(machine: str, stage: int, concept: str, star: int, recipe: tuple, rng:
         "editable": editable,
         "answer": answer,
         "native": native,
+        "fields": dict(schema.DEFAULT_FIELDS),
         "source": "template:" + "+".join(p.name for p in recipe),
     }
+    fault["hintSteps"] = schema.hint_steps(fault)
+    return fault
 
 
 def _signature(f: dict) -> str:

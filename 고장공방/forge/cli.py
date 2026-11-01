@@ -209,7 +209,7 @@ def _check_files(paths: list) -> int:
 
 
 def _kits(a) -> int:
-    """커리큘럼 키트 고장: 초안 → judge.mjs(화면·서버와 같은 엔진) → 이야기 선 → 통과만 저장(--install 이면 시안에 올림)."""
+    """키트 고장(무드등 · 초음파 피아노 · 적외선 신호): 초안 → judge.mjs(화면·서버와 같은 엔진) → 이야기 선 → 통과만 저장(--install 이면 시안에 올림)."""
     from . import kitgen
     if a.star is None:
         print("--star 1~3 이 필요해요")
@@ -253,7 +253,7 @@ def main(argv=None) -> int:
     ap.add_argument("--effort", default=llm.EFFORT, choices=("low", "medium", "high", "xhigh", "max"))
     ap.add_argument("--check", nargs="+", metavar="JSON", help="이미 있는 고장 JSON을 검사만")
     ap.add_argument("--list", action="store_true", help="만들 수 있는 조합 보기")
-    ap.add_argument("--kit", choices=("mood", "sonar", "ir"), help="커리큘럼 키트 고장 (L3 조도센서 · L1 초음파 · L5 적외선) — 판정은 judge.mjs")
+    ap.add_argument("--kit", choices=("mood", "sonar", "ir"), help="키트 고장 (mood 조도센서 · sonar 초음파 · ir 적외선) — 판정은 judge.mjs")
     ap.add_argument("--install", action="store_true", help="--kit: 통과한 고장을 프로토타입/faults/ 에 올리고 화면 묶음을 다시 만든다")
     a = ap.parse_args(argv)
 

@@ -1,0 +1,19 @@
+{
+  "fields": [
+    { "id": "M", "name": "메이킹", "color": "#F2994A" },
+    { "id": "C", "name": "컴퓨팅", "color": "#56CCF2" },
+    { "id": "I", "name": "AI",     "color": "#BB6BD9" },
+    { "id": "D", "name": "디지털", "color": "#6FCF97" }
+  ],
+  "grades": {
+    "S": { "maxHint": 0, "xp": 40, "shards": 3, "rank": 3, "color": "#FFC24B", "light": "금빛" },
+    "A": { "maxHint": 1, "xp": 25, "shards": 2, "rank": 2, "color": "#7FC8FF", "light": "파란빛" },
+    "B": { "maxHint": 3, "xp": 15, "shards": 1, "rank": 1, "color": "#FFF1CF", "light": "흰빛" }
+  },
+  "xpPerLevel": 100,
+  "starLevel": { "1": 1, "2": 2, "3": 4, "4": 6 },
+  "helperLevel": 5,
+  "cellsPerPlay": 30,
+  "playsCap": 3,
+  "showCost": 5
+}
