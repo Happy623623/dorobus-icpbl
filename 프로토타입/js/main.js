@@ -166,8 +166,13 @@
             setTimeout(function () {
               if (S().screen !== 'island' || Main.sitting || Main.busy) return;
               if (online) UI().toast(S().channel + ' · 지금 ' + S().online + '명', { sub: '점검대에 앉으면 같은 고장을 고르는 친구와 짝이 돼요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
-              else UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 코드석에 앉으면 함께 고쳐요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
+              else UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 컴퓨팅 자리(코드석)에 앉으면 함께 고쳐요. 막히면 힌트를 봐도 끝까지 고칠 수 있어요.', ms: 6000 });
             }, short(4200));
+            // 처음 한 번: 섬 지도 · 광장 인포메이션 길잡이 (튜토리얼 — 중간발표 지적)
+            setTimeout(function () {
+              if (S().screen !== 'island' || Main.sitting || Main.busy) return;
+              UI().toast('M 섬 지도 · 광장 인포메이션', { sub: '오늘 고장이 어디 있는지, 내 능력치로 어느 자리에 앉을 수 있는지 보여요. 처음이면 ★1 롤러코스터부터!', ms: 6000 });
+            }, short(11500));
           });
         }
         if (!worldOK) {

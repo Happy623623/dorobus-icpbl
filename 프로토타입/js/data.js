@@ -95,8 +95,8 @@
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
         playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null, seenCards: [],
         /* 능력치 = 분야별 경험치(기획/24 3절). 수업과 상관없이 맡은 자리에서 고쳐야만 오른다.
-           시연 아이: 메이킹 Lv.4(한 번 더 고치면 Lv.5 → 로봇 카트) · 컴퓨팅 Lv.2 · AI Lv.1 · 디지털 Lv.1 */
-        stats: { M: 370, C: 150, I: 0, D: 40 },
+           시연 아이: 컴퓨팅 Lv.4(민서 옆 코드석에서 한 번 고치면 Lv.5 → 미니 드론) · 메이킹 Lv.2 · AI Lv.1 · 디지털 Lv.1 */
+        stats: { M: 150, C: 370, I: 0, D: 40 },
         shards: 4,            // 빛 조각 — 광장 쇼에 쓰면 없어진다
         best: {},             // 고장별 최고 등급 { faultId: 'S'|'A'|'B' }
         vehicle: null,        // 타고 있는 탈것
