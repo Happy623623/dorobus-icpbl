@@ -21,6 +21,7 @@
       init: () => Promise.reject(new Error('3D 엔진(Babylon.js)을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')),
       show: ok, setInput: none, sync: none, lightBulb: ok, lightSignal: ok, harmoniaNote: ok,
       stageCinematic: ok, ride: ok, endRide: ok, focus: ok, screenshot: () => Promise.resolve(''),
+      upgradeBulb: ok, fireworks: ok, setVehicle: none, places: () => [], playerPos: () => ({ x: 0, z: 0 }), teleportTo: ok, mapGeometry: () => null, walkToPlace: () => false,
       player: { sitAt: none, stand: none, teleport: none },
       bots: { spawn: none, remove: none, walkTo: ok, sit: none, stand: none, say: none, emote: none, setHelp: none }
     };
@@ -78,6 +79,18 @@
     gondola: ['#FFD98C', '#9FD2F2', '#F6B2C5', '#A7DDB2', '#FFBF8E', '#C9BAEE'],
     me: '#7CC79A'
   };
+
+  /* 전구 등급 빛 (기획/24 3절) — 색은 규칙(DL.RULES.grades[g].color)에서, 없으면 아래 기본값.
+     DL.state.bulbGrades 가 아예 없으면 예전처럼 모두 호박색, 있는데 그 전구 칸이 없으면 B(흰빛) */
+  const GRADES = ['S', 'A', 'B'];
+  const GRADE_RANK = { S: 3, A: 2, B: 1 };
+  const GRADE_FALLBACK = { S: '#FFC24B', A: '#7FC8FF', B: '#FFF1CF' };
+  function gradeHex(g) {
+    const R = DL.RULES && DL.RULES.grades;
+    const c = R && R[g] && R[g].color;
+    return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : (GRADE_FALLBACK[g] || PAL.bulb);
+  }
+  const validGrade = g => (g === 'S' || g === 'A' || g === 'B' ? g : null);
 
   /* 배치(미터). 앞(포털·카메라) = -z, 오른쪽 = +x. 원문 모형 배치 [L2102]: 사파리 왼쪽, 하모니아 광장 가운데, 회전목마·관람차 그 옆 */
   // 섬 자리 표 — 장소 카드(faults/places.json → DL.ISLAND)에서 만든다. 회사 섬과 합치면 이 숫자만 바뀐다 (js/island.js · 기획/21)
@@ -700,6 +713,18 @@ void main(void){
     W.bufOn = new Float32Array(120 * 16); W.bufOff = new Float32Array(120 * 16);
     W.bulbOn.thinInstanceSetBuffer('matrix', W.bufOn, 16, false);
     W.bulbOff.thinInstanceSetBuffer('matrix', W.bufOff, 16, false);
+    // 등급 빛 세 묶음(S 금 · A 파랑 · B 흰). 글로우는 재질 발광색을 읽으므로 묶음마다 재질 하나 (인스턴스 색은 글로우에 안 실린다)
+    W.gradeOf = new Array(120).fill(null);          // null = 등급 기록 없음(예전 호박색)
+    W.bulbG = {}; W.mG = {}; W.bufG = {};
+    for (const g of GRADES) {
+      W.mG[g] = glowMat(scene, 'bulb-' + g, gradeHex(g), 1.0);
+      const m = W.bulbG[g] = MB.CreateSphere('bulb-' + g, { diameter: 0.58, segments: 8 }, scene);
+      m.parent = spin; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.material = W.mG[g];
+      markGlow(m);
+      W.bufG[g] = new Float32Array(120 * 16);
+      m.thinInstanceSetBuffer('matrix', W.bufG[g], 16, false);
+      m.thinInstanceCount = 0; m.setEnabled(false);
+    }
     W.lit = new Array(120).fill(false);
     W.special = new Set();
     // 고장 전구(천천히 깜빡임)와 막 켜지는 전구
@@ -862,15 +887,27 @@ void main(void){
   }
   function wheelRefreshBulbs(W) {
     let on = 0, off = 0;
+    const n = { S: 0, A: 0, B: 0 };
     for (let k = 0; k < 120; k++) {
       if (W.special.has(k)) continue;
       const p = W.local[k];
-      if (W.lit[k]) composeTo(W.bufOn, on++, 1, 1, 1, 0, 0, 0, p.x, p.y, p.z);
-      else composeTo(W.bufOff, off++, 1, 1, 1, 0, 0, 0, p.x, p.y, p.z);
+      if (W.lit[k]) {
+        const g = W.gradeOf[k];
+        if (g) composeTo(W.bufG[g], n[g]++, 1, 1, 1, 0, 0, 0, p.x, p.y, p.z);
+        else composeTo(W.bufOn, on++, 1, 1, 1, 0, 0, 0, p.x, p.y, p.z);
+      } else composeTo(W.bufOff, off++, 1, 1, 1, 0, 0, 0, p.x, p.y, p.z);
     }
     W.bulbOn.thinInstanceCount = on; W.bulbOff.thinInstanceCount = off;
     W.bulbOn.thinInstanceBufferUpdated('matrix'); W.bulbOff.thinInstanceBufferUpdated('matrix');
     W.bulbOn.setEnabled(on > 0); W.bulbOff.setEnabled(off > 0);
+    for (const g of GRADES) {
+      const m = W.bulbG[g];
+      m.thinInstanceCount = n[g]; m.thinInstanceBufferUpdated('matrix'); m.setEnabled(n[g] > 0);
+    }
+  }
+  // 규칙(DL.RULES)이 늦게 와도 색이 맞게 — sync 때마다 재질 색을 다시 읽는다
+  function wheelGradeColors(W) {
+    for (const g of GRADES) { const c = hex(gradeHex(g)); W.mG[g].diffuseColor.copyFrom(c); W.mG[g].emissiveColor.copyFrom(c); }
   }
   function gondolaGlow(g, k) {
     g.lit = k;
@@ -1656,6 +1693,81 @@ void main(void){
       I.obstacles.push({ x, z, rx: 1.1, rz: 1.1 });
     }
     const benchM = merge(bp, 'benches', mat(scene, 'bench', PAL.wood, { spec: 0.05 })); stat(benchM); I.sg.addShadowCaster(benchM);
+  }
+
+  /* 전광판 점검대 — 전광판 도트 고장(디지털+컴퓨팅, 기획/24 7절)용. 다른 세 점검대와 같은 모양,
+     전광판 옆 큰길 반대쪽(동쪽)에 두어 포털→광장 길과 전광판 글씨를 가리지 않는다 */
+  function buildSignConsole(I) {
+    const S = I.S, f = S.front;
+    const side = rotY(1, 0, yawOf(f[0], f[1]));
+    const sx = side[0] >= 0 ? 1 : -1;                                   // 섬 동쪽(+x) 으로
+    const x = S.x + side[0] * sx * 5.9 - f[0] * 0.6, z = S.z + side[1] * sx * 5.9 - f[1] * 0.6;
+    S.console = buildConsole(I, 'sign', x, z, f[0], f[1]);
+    return S.console;
+  }
+
+  /* 광장 인포메이션 (기획/24 6절: 파티 찾기) — 하모니아 광장 서쪽, 롤러코스터 길과 하모니아 꽃밭 사이 빈 자리.
+     낮은 원판 + 계산대 + 차양 + "인포메이션" 간판 + 위에 떠서 천천히 도는 i 표시(멀리서도 보이게) */
+  const INFO = { x: -10, z: -0.5 };
+  function buildInfoDesk(I) {
+    const scene = I.scene, D = {};
+    const face = [2 - INFO.x, -14 - INFO.z];                           // 광장 입구(포털 쪽)를 본다
+    const yaw = yawOf(face[0], face[1]);
+    const root = new B.TransformNode('info-desk', scene); root.position.set(INFO.x, 0, INFO.z); root.rotation.y = yaw;
+    const K = shapeKit(I, 'info-desk'), Gk = shapeKit(I, 'info-desk-glow');
+    // 받침 · 계산대(local +z = 앞) · 상판 · 앞판 띠
+    K.cyl(4.4, 4.4, 0.14, 0, 0.07, 0, PAL.stone, { tess: 40 });
+    K.box(3.0, 1.0, 0.85, 0, 0.6, 0.35, PAL.cream);
+    K.box(3.2, 0.1, 1.05, 0, 1.15, 0.38, PAL.mint);
+    K.box(3.0, 0.22, 0.04, 0, 0.75, 0.79, '#5B8DEF');
+    // 뒤 기둥 둘 · 차양 · 간판 받침
+    for (const px of [-1.35, 1.35]) K.cyl(0.14, 0.14, 2.75, px, 1.47, -0.35, PAL.leg, { tess: 10 });
+    K.box(3.5, 0.14, 1.9, 0, 2.85, 0.25, PAL.coral);
+    K.box(3.3, 0.08, 0.2, 0, 2.75, 1.15, '#FFF6EA');
+    // 계산대 위 작은 화면(파티 목록) — 은은한 하늘빛
+    Gk.box(0.9, 0.55, 0.05, -0.6, 1.5, 0.2, '#7FD0FF');
+    Gk.box(3.0, 0.05, 0.05, 0, 1.21, 0.9, '#FFE2A8');
+    const body = freezeUnder(K.done(root, mat(scene, 'info-vc', '#FFFFFF', { spec: 0.05 })));
+    body.receiveShadows = true; I.sg.addShadowCaster(body);
+    const gm = Gk.done(root, glowMat(scene, 'info-glow', '#BFE6FF', 0.55)); if (gm) { freezeUnder(gm); markGlow(gm, 0.7); }
+    // 클릭 · 길 막기: 계산대를 감싸는 보이지 않는 상자
+    const hit = MB.CreateBox('info-hit', { width: 3.4, height: 3.4, depth: 2.2 }, scene);
+    hit.parent = root; hit.position.set(0, 1.7, 0.2); hit.isVisible = false; hit.isPickable = true; hit.metadata = { hs: 'info-desk' };   // 그리지 않고 고르기만 (scene.pick 의 조건 함수는 isVisible 을 안 본다)
+    freezeUnder(hit);
+    // 간판 (앞뒤 두 장, 글자는 DynamicTexture)
+    const tex = textTex(scene, 'info-sign', 512, 128, (c, w, h) => {
+      c.fillStyle = '#232B4A'; c.beginPath(); c.roundRect ? c.roundRect(4, 4, w - 8, h - 8, 26) : c.rect(4, 4, w - 8, h - 8); c.fill();
+      c.fillStyle = '#7FD0FF'; c.beginPath(); c.arc(70, h / 2, 40, 0, TAU); c.fill();
+      c.fillStyle = '#232B4A'; c.font = `bold 62px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('i', 70, h / 2 + 3);
+      c.fillStyle = '#FFF1CF'; c.font = `58px ${FONT_DISPLAY}`; c.textAlign = 'left'; c.fillText('인포메이션', 130, h / 2 + 3);
+    });
+    const sm = new B.StandardMaterial('info-sign', scene);
+    sm.diffuseColor = C3.Black(); sm.specularColor = C3.Black(); sm.emissiveTexture = tex; sm.disableLighting = true;
+    for (const [zz, ry] of [[0.07, Math.PI], [-0.07, 0]]) {
+      const p = MB.CreatePlane('info-sign', { width: 3.2, height: 0.8 }, scene);
+      p.parent = root; p.position.set(0, 3.42, 0.25 + zz); p.rotation.y = ry; p.material = sm; p.isPickable = true; p.metadata = { hs: 'info-desk' };
+      freezeUnder(p); markGlow(p, 0.35);
+    }
+    const board = MB.CreateBox('info-board', { width: 3.35, height: 0.95, depth: 0.12 }, scene);
+    board.parent = root; board.position.set(0, 3.42, 0.25); board.material = mat(scene, 'info-board', '#232B4A', { spec: 0.2 }); stat(board);
+    // 떠 있는 i 표시 — 멀리서도 보인다
+    const iconTex = canvasTex(scene, 'info-icon', 128, 128, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      c.fillStyle = '#7FD0FF'; c.beginPath(); c.arc(64, 64, 58, 0, TAU); c.fill();
+      c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(64, 64, 48, 0, TAU); c.fill();
+      c.fillStyle = '#2E64C8'; c.font = 'bold 84px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('i', 64, 70);
+    }, { alpha: true });
+    const im = new B.StandardMaterial('info-icon', scene);
+    im.diffuseColor = C3.Black(); im.specularColor = C3.Black(); im.emissiveTexture = iconTex; im.opacityTexture = iconTex; im.disableLighting = true; im.backFaceCulling = false;
+    const icon = MB.CreatePlane('info-icon', { size: 1.25 }, scene);
+    icon.position.set(INFO.x, 5.0, INFO.z); icon.billboardMode = B.Mesh.BILLBOARDMODE_Y; icon.material = im; icon.isPickable = false;
+    markGlow(icon, 0.45);
+    D.icon = icon; D.root = root; D.x = INFO.x; D.z = INFO.z;
+    D.front = rotY(0, 1, yaw);
+    I.obstacles.push({ x: INFO.x + D.front[0] * 0.3, z: INFO.z + D.front[1] * 0.3, rx: 1.9, rz: 1.9 });
+    I.holos.push({ mesh: icon, y: 5.0, ph: 0.7 });
+    I.INFO = D;
+    return D;
   }
 
   function buildFlora(I) {
@@ -2538,21 +2650,6 @@ void main(void){
 .dlw-fade{position:absolute;left:0;top:0;right:0;bottom:0;background:#141B33;opacity:1;pointer-events:none}
 .dlw-place{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;pointer-events:none;background:rgba(20,27,51,.6);color:#fff;font-family:var(--font-ui,"IBM Plex Sans KR",sans-serif);font-weight:700;font-size:12px;line-height:1;padding:5px 10px 6px;border-radius:999px;white-space:nowrap;letter-spacing:-.01em}
 .dlw-place i{flex:none;width:6px;height:6px;border-radius:50%;background:#FFC24B}
-.dlw-mapbtn{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:35;display:flex;flex-direction:column;align-items:center;gap:2px;width:56px;padding:9px 0 8px;border:0;border-radius:14px;background:#fff;color:#1C2440;font-family:var(--font-ui,"IBM Plex Sans KR",sans-serif);font-weight:700;font-size:12px;box-shadow:0 6px 18px rgba(20,27,51,.22);cursor:pointer}
-.dlw-mapbtn svg{width:22px;height:22px}
-.dlw-mapbtn kbd{font:inherit;font-size:11px;color:#8A93AB}
-.dlw-mapbtn:focus-visible,.dlw-map button:focus-visible{outline:2px solid #5B8DEF;outline-offset:2px}
-.dlw-map{position:absolute;inset:0;z-index:36;display:flex;align-items:center;justify-content:center;background:rgba(20,27,51,.38);font-family:var(--font-ui,"IBM Plex Sans KR",sans-serif)}
-.dlw-map-card{display:flex;flex-direction:column;gap:8px;width:min(640px,94vw);max-height:94vh;padding:16px 18px 14px;border-radius:18px;background:#fff;color:#1C2440;box-shadow:0 18px 50px rgba(20,27,51,.35)}
-.dlw-map-head{display:flex;align-items:flex-start;gap:12px}
-.dlw-map-head h2{margin:0;font:400 26px/1.1 "Do Hyeon","IBM Plex Sans KR",sans-serif}
-.dlw-map-head p{margin:4px 0 0;font-size:12px;color:#4A5372}
-.dlw-map-head button{margin-left:auto;height:34px;padding:0 14px;border:1px solid #DCE3F0;border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#1C2440;cursor:pointer}
-.dlw-map svg.dlw-map-svg{display:block;width:100%;height:auto;max-height:76vh}
-.dlw-map .pl{cursor:pointer}
-.dlw-map .pl:hover circle,.dlw-map .pl:focus circle{stroke:#1C2440;stroke-width:1.2}
-.dlw-map .pl:focus{outline:none}
-.dlw-map .pl text{font-size:5px;font-weight:700;fill:#1C2440;paint-order:stroke;stroke:#fff;stroke-width:1.6px;stroke-linejoin:round}
 @keyframes dlw-pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes dlw-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @keyframes dlw-float{0%{transform:translateY(8px) scale(.6);opacity:0}15%{transform:translateY(0) scale(1.12);opacity:1}70%{opacity:1}100%{transform:translateY(-28px) scale(1);opacity:0}}
@@ -2649,7 +2746,6 @@ void main(void){
       }
     }
     placeLabelsUpdate(ctl);
-    mapUpdate();
     // 꼭대기 고장 표시 글
     for (const m of OV.marks) {
       const pr = project(ctl, m.pos);
@@ -2683,73 +2779,33 @@ void main(void){
     for (const q of OV.places) { const s = shown.has(q); if (s !== q.on) { q.e.style.display = s ? '' : 'none'; q.on = s; } }
   }
 
-  /* 섬 지도 (M) — 장소 카드 그대로. 장소를 누르면 그쪽으로 걸어간다 */
-  const MAP = { btn: null, wrap: null, me: null, open: false };
-  function mapBuild(parent) {
-    const NS = 'http://www.w3.org/2000/svg', R0 = ISL_R0 + 12;
-    const btn = el('button', 'dlw-mapbtn'); btn.type = 'button'; btn.setAttribute('aria-label', '섬 지도 열기 (M)');
-    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg><span>지도</span><kbd>M</kbd>';
-    btn.style.display = 'none';
-    btn.addEventListener('click', ev => { ev.stopPropagation(); mapToggle(true); });
-    const wrap = el('div', 'dlw-map'); wrap.style.display = 'none'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', '섬 지도');
-    const card = el('div', 'dlw-map-card');
-    const head = el('div', 'dlw-map-head');
-    const ht = el('div'); ht.append(el('h2', null, '섬 지도'), el('p', null, '장소 이름은 회사 챕터5 섬 지도 그대로예요 · 장소를 누르면 그쪽으로 걸어가요'));
-    const close = el('button', null, '닫기'); close.type = 'button'; close.addEventListener('click', () => mapToggle(false));
-    head.append(ht, close);
-    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `${-R0} ${-R0} ${R0 * 2} ${R0 * 2}`); svg.setAttribute('class', 'dlw-map-svg'); svg.setAttribute('role', 'img');
-    const pts = []; for (let k = 0; k < 96; k++) { const th = k / 96 * TAU, r = islandR(th); pts.push((Math.cos(th) * r).toFixed(1) + ',' + (-Math.sin(th) * r).toFixed(1)); }
-    let html = `<rect x="${-R0}" y="${-R0}" width="${R0 * 2}" height="${R0 * 2}" rx="18" fill="#CFE8EE"/><polygon points="${pts.join(' ')}" fill="#B9D68F" stroke="#E6CB9A" stroke-width="3"/>`;
-    const lineOf = p => p.map(q => q.x.toFixed(1) + ',' + (-q.z).toFixed(1)).join(' ');
-    (I.pathLines || []).forEach(p => { html += `<polyline points="${lineOf(p)}" fill="none" stroke="#F3E6CF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; });
-    html += `<circle cx="${L.plaza[0]}" cy="${-L.plaza[1]}" r="${L.plazaR}" fill="#F3E6CF"/>`;
-    svg.innerHTML = html;
-    const KIND = { ride: '#F2A38C', landmark: '#9FD2F2', shop: '#FFD98C', nature: '#9FDCC6', show: '#C9BAEE', service: '#C9CFDD' };
-    const seen = new Set();
+  /* 섬 지도 재료 — 지도 화면은 화면 쪽(ui · flow.js, M 키)이 그린다. 여기서는 3D 섬과 같은 좌표의 모양·길·장소만 내준다
+     (x 오른쪽, z 앞→뒤. SVG 로 그릴 때는 y = -z) */
+  function mapGeometry() {
+    if (!I) return null;
+    const outline = [];
+    for (let k = 0; k < 96; k++) { const th = k / 96 * TAU, r = islandR(th); outline.push([Math.round(Math.cos(th) * r * 10) / 10, Math.round(Math.sin(th) * r * 10) / 10]); }
+    const paths = (I.pathLines || []).map(p => p.map(q => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10]));
+    const cards = (DL.ISLAND && DL.ISLAND.places) || [];
+    const seen = new Set(), places = [];
     for (const p of I.placeLabels || []) {
       if (seen.has(p.id)) continue; seen.add(p.id);
-      const card = ((DL.ISLAND && DL.ISLAND.places) || []).find(c => c.id === p.id) || {};
-      const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'pl'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', p.name + '(으)로 걸어가기');
-      const machine = !!card.machine;
-      g.innerHTML = `<circle cx="${p.x}" cy="${-p.z}" r="${machine ? 3.6 : 2.6}" fill="${machine ? '#FFC24B' : KIND[card.kind] || '#FFFFFF'}" stroke="#FFFFFF" stroke-width="0.8"/><text x="${p.x}" y="${-p.z - 4.4}" text-anchor="middle">${p.name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
-      const go = () => mapGo(p.id);
-      g.addEventListener('click', go);
-      g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
-      svg.appendChild(g);
+      const c = cards.find(cc => cc.id === p.id) || {};
+      places.push({ id: p.id, name: p.name, x: p.x, z: p.z, kind: c.kind || null, machine: c.machine || null });
     }
-    const me = document.createElementNS(NS, 'g'); me.innerHTML = '<circle r="4.2" fill="#7CC79A" stroke="#fff" stroke-width="1.4"/><text y="-6" text-anchor="middle" font-size="5.2" font-weight="700" fill="#1C2440" stroke="#fff" stroke-width="1.6" paint-order="stroke">나</text>';
-    svg.appendChild(me);
-    card.append(head, svg);
-    wrap.append(card);
-    wrap.addEventListener('click', ev => { if (ev.target === wrap) mapToggle(false); });
-    wrap.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Escape' || ev.code === 'KeyM') { ev.preventDefault(); mapToggle(false); } });
-    parent.append(btn, wrap);
-    Object.assign(MAP, { btn, wrap, me });
+    // ?island=small(넓히기 전 섬)엔 장소 이름표가 없으니 places() 로 채운다
+    if (!places.length) placesList().forEach(p => places.push({ id: p.id, name: p.name, x: p.x, z: p.z, kind: p.kind, machine: p.seat }));
+    return { radius: ISL_R0, outline, paths, plaza: { x: L.plaza[0], z: L.plaza[1], r: L.plazaR }, places, signAt: { x: I.S.x, z: I.S.z } };
   }
-  function mapToggle(open) {
-    if (!MAP.wrap) return;
-    MAP.open = open == null ? !MAP.open : !!open;
-    MAP.wrap.style.display = MAP.open ? '' : 'none';
-    if (MAP.open) { clearKeys(); mapUpdate(true); const f = MAP.wrap.querySelector('.pl'); if (f) f.focus({ preventScroll: true }); }
-    else if (MAP.btn && MAP.btn.style.display !== 'none') MAP.btn.focus({ preventScroll: true });
-  }
-  function mapGo(id) {
-    mapToggle(false);
-    const pt = I && I.points['place:' + id];
-    if (!pt || !inputActive()) return;
+  // 지도에서 장소를 고르면 그쪽으로 걸어간다 (앉아 있으면 일어나고, 카메라는 따라가기로)
+  function walkToPlace(id) {
+    const pt = I && (I.points['place:' + id] || teleportPoint(String(id || '')));
+    if (!pt || G.active !== 'island' || !inputActive()) return false;
     const P = I.me;
     if (I.camMode === 'focus') returnToFollow(I, 700);
     if (P.seat) playerStand(I);
     P.target = { x: pt[0], z: pt[1] }; P.path = null; P.pendingUse = null;
-  }
-  function mapUpdate(force) {
-    if (!MAP.btn) return;
-    const st = DL.state || {};
-    const can = G.active === 'island' && G.ready && !OV.hideAll && !G.riding && G.cineBusy === 0 && G.inputEnabled && (!st.screen || st.screen === 'island');
-    const want = can ? '' : 'none';
-    if (MAP.btn.style.display !== want) MAP.btn.style.display = want;
-    if (!can && MAP.open) mapToggle(false);
-    if (MAP.open && I) MAP.me.setAttribute('transform', `translate(${I.me.x.toFixed(1)},${(-I.me.z).toFixed(1)})`);
+    return true;
   }
 
   function showTip(k, line, bulb, names, lit) {
@@ -2776,7 +2832,6 @@ void main(void){
   }
   function onKeyDown(e) {
     if (!G.ready || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'KeyM' && !e.repeat && MAP.btn && (MAP.open || MAP.btn.style.display !== 'none')) { e.preventDefault(); mapToggle(); return; }
     const dir = KEYMAP[e.code];
     if (dir) {
       if (!inputActive()) return;
@@ -2992,7 +3047,7 @@ void main(void){
     return true;
   }
   function placeAvatar(ctl, P) {
-    P.y = ctl.name === 'island' ? Math.max(groundY(P.x, P.z), -0.2) : 0;
+    P.y = ctl.name === 'island' ? Math.max(groundY(P.x, P.z), -0.2) + (P.lift || 0) : 0;   // lift: 탈것 위에 올라선 높이
     P.av.root.position.set(P.x, P.y, P.z);
     P.av.root.rotation.y = P.yaw;
   }
@@ -3163,7 +3218,16 @@ void main(void){
     const one = x => (x.stage >= 4 ? 1 : clamp((x.stage - 1 + x.progress / (x.goal || 120)) / 3, 0, 1));
     return (one(m.wheel) + one(m.coaster) + one(m.harmonia)) / 3;
   }
-  const OVR = { stage: {}, bulbs: new Map(), signals: new Map() };
+  const OVR = { stage: {}, bulbs: new Map(), signals: new Map(), grades: new Map() };   // grades: k → {g, until} (상태가 따라올 때까지 연출한 등급을 지킨다)
+  // 전구 k 의 등급: 상태(bulbGrades)와 연출 덮어쓰기 중 높은 쪽. bulbGrades 자체가 없으면 null(예전 호박색)
+  function bulbGradeNow(k) {
+    const bg = DL.state && DL.state.bulbGrades;
+    const o = OVR.grades.get(k);
+    let g = null;
+    if (bg && typeof bg === 'object') g = validGrade(bg[`wheel:${Math.floor(k / 10) + 1}:${(k % 10) + 1}`]) || 'B';
+    if (o && (!g || GRADE_RANK[o.g] > GRADE_RANK[g])) g = o.g;
+    return g;
+  }
   const LOCK = { wheel: false, coaster: false, harmonia: false };
   function effStage(machine, s) {
     const o = OVR.stage[machine];
@@ -3216,12 +3280,17 @@ void main(void){
     o = o || {};
     const line = clamp(Math.round(o.line || 3), 1, 12), bulb = clamp(Math.round(o.bulb || 10), 1, 10);
     const k = (line - 1) * 10 + (bulb - 1), i = line - 1;
+    const grade = validGrade(o.grade);
+    // 연출이 못 도는 때(마이룸 등)에도 등급은 지켜 둔다 — 상태가 따라오면 sync 가 지운다
+    if (grade) OVR.grades.set(k, { g: grade, until: performance.now() + 15000 });
     return cine(async () => {
       if (!I || !I.W) return;
       const W = I.W, rm = reduced();
       const prevActive = G.active;
       if (G.active !== 'island') return;
       LOCK.wheel = true;
+      const bg = bulbGradeNow(k);                              // null = 예전 호박색
+      const gc = hex(bg ? gradeHex(bg) : PAL.bulb);
       // 그 순간까지는 꺼진 채로
       W.lit[k] = false; W.special.add(k); W.fault.setEnabled(false);
       W.pop.position.copyFrom(W.local[k]); W.pop.scaling.setAll(0.88); W.pop.setEnabled(true); W.popMat.emissiveColor.set(0.2, 0.15, 0.05);
@@ -3229,18 +3298,20 @@ void main(void){
       gondolaGlow(W.gond[i], lineFull(i) ? 1 : 0);      // 상태가 먼저 바뀌었어도 곤돌라는 이 순간에 켜지게
       const view = lineCloseView(line);
       if (!rm) await flyTo(I, view.pos, view.target, 1000, { fov: 0.78 });
-      // 1) 반짝 켜짐
-      burst(bulbWorld(k), 46, new C4(1, 0.8, 0.35, 1));
+      // 1) 반짝 켜짐 (등급 빛으로). S 는 금빛 반짝이가 더 흩날린다
+      burst(bulbWorld(k), 46, new C4(Math.min(1, gc.r + 0.1), Math.min(1, gc.g + 0.1), Math.min(1, gc.b + 0.1), 1));
+      if (bg === 'S') sparkleAt(bulbWorld(k), rm ? 24 : 70);
       audio('tone', 880 + bulb * 22, 140, 'sine', 0.08);
       W.popRing.position.copyFrom(W.local[k]); W.popRing.position.z -= 0.05; W.popRing.setEnabled(true);
       await tween(rm ? 200 : 520, kk => {
         const s = 1 + Math.sin(Math.min(1, kk * 1.6) * Math.PI) * 1.7;
         W.pop.scaling.setAll(s);
-        const e = lerp(3.2, 1.0, kk); W.popMat.emissiveColor.set(e, e * 0.84, e * 0.5);
+        const e = lerp(3.2, 1.0, kk);
+        if (bg) W.popMat.emissiveColor.set(gc.r * e, gc.g * e, gc.b * e); else W.popMat.emissiveColor.set(e, e * 0.84, e * 0.5);
         const r = lerp(0.4, 3.6, EASE.out(kk)); W.popRing.scaling.set(r, r, r); W.popRingMat.alpha = (1 - kk) * 0.95;
       }, EASE.linear);
       W.popRing.setEnabled(false);
-      W.pop.setEnabled(false); W.special.delete(k); W.lit[k] = true; wheelRefreshBulbs(W);
+      W.pop.setEnabled(false); W.special.delete(k); W.lit[k] = true; W.gradeOf[k] = bg; wheelRefreshBulbs(W);
       OVR.bulbs.set(k, performance.now() + 15000);
       // 2) 빛 한 점이 살을 타고 곤돌라까지
       const a = lineAngle(i);
@@ -3295,6 +3366,118 @@ void main(void){
     }, 1500).then(() => harmoniaPulse(0.6));
     G.needSync = true;
     return Promise.all([run, fly]).then(() => {});
+  }
+
+  /* 금빛(S) 반짝이 — 위로 살짝 떠오르며 흩어지는 별가루. 한 벌만 만들어 두고 다시 쓴다 */
+  function sparkleAt(pos, n) {
+    if (!I) return;
+    if (!I.sparkle) {
+      const ps = new B.ParticleSystem('sparkle', 200, I.scene);
+      ps.particleTexture = I.dotTex; ps.emitter = new V3(0, -50, 0); ps.createSphereEmitter(0.35);
+      ps.minEmitPower = 0.6; ps.maxEmitPower = 2.4; ps.gravity = new V3(0, 1.2, 0);
+      ps.minLifeTime = 0.6; ps.maxLifeTime = 1.4; ps.minSize = 0.08; ps.maxSize = 0.22; ps.emitRate = 0; ps.updateSpeed = 0.016;
+      ps.color1 = new C4(1, 0.86, 0.36, 1); ps.color2 = new C4(1, 0.97, 0.75, 1); ps.colorDead = new C4(1, 0.7, 0.2, 0);
+      ps.blendMode = B.ParticleSystem.BLENDMODE_ADD; ps.start();
+      I.sparkle = ps;
+    }
+    I.sparkle.emitter = pos.clone();
+    I.sparkle.manualEmitCount = n || 60;
+  }
+
+  /* 다시 고쳐 등급을 올린 전구 — 카메라는 그대로, 그 전구만 부풀었다가 새 색으로 (내려가지는 않는다) */
+  function upgradeBulbFx(o) {
+    o = o || {};
+    const grade = validGrade(o.grade);
+    if (!grade || !I || !I.W) return Promise.resolve();
+    const line = clamp(Math.round(o.line || 1), 1, 12), bulb = clamp(Math.round(o.bulb || 1), 1, 10);
+    const k = (line - 1) * 10 + (bulb - 1), W = I.W;
+    const before = W.gradeOf[k];
+    const prev = OVR.grades.get(k);
+    if (!prev || GRADE_RANK[grade] >= GRADE_RANK[prev.g]) OVR.grades.set(k, { g: grade, until: performance.now() + 15000 });
+    const g = bulbGradeNow(k);
+    if (G.active !== 'island' || LOCK.wheel || !W.lit[k] || W.special.has(k) || before === g) { G.needSync = true; return Promise.resolve(); }
+    const rm = reduced();
+    const from = hex(before ? gradeHex(before) : PAL.bulb), to = hex(gradeHex(g));
+    const m = MB.CreateSphere('bulb-up', { diameter: 0.58, segments: 10 }, I.scene);
+    const mm = glowMat(I.scene, 'bulb-up', from, 1.0);
+    m.parent = W.spin; m.position.copyFrom(W.local[k]); m.material = mm; m.isPickable = false; markGlow(m);
+    W.special.add(k); wheelRefreshBulbs(W);
+    const c = new C3();
+    burst(bulbWorld(k), 26, new C4(to.r, to.g, to.b, 1));
+    if (g === 'S') sparkleAt(bulbWorld(k), rm ? 20 : 54);
+    audio('tone', g === 'S' ? 1320 : 1046, 160, 'sine', 0.07);
+    return tween(rm ? 220 : 900, kk => {
+      const p = Math.sin(kk * Math.PI);
+      m.scaling.setAll(1 + p * (rm ? 0.3 : 1.1));
+      C3.LerpToRef(from, to, EASE.out(Math.min(1, kk * 1.6)), c);
+      mm.diffuseColor.copyFrom(c); mm.emissiveColor.copyFrom(c.scale(1 + p * 1.8));
+    }, EASE.linear).then(() => {
+      W.special.delete(k); W.gradeOf[k] = g; wheelRefreshBulbs(W);
+      m.dispose(); mm.dispose();
+      G.needSync = true;
+    });
+  }
+
+  /* 광장 쇼 — 빛 조각으로 쏘아 올리는 불꽃놀이 (기획/24 6절). 하모니아 위 높이 15~24m 에서 터져 섬 어디서나 보인다.
+     폭죽마다 입자 묶음을 만들고 끝나면 지운다(공용 점 텍스처는 남긴다). 움직임 줄이기면 한 번만 터진다 */
+  function fireworksFx(o) {
+    o = o || {};
+    if (!I) return Promise.resolve();
+    const rm = reduced(), scene = I.scene, r = rng((Date.now() & 0xffff) + 7);
+    const cols = ['#FFC24B', '#FF8CC6', '#7FC8FF', '#A7F0C2', '#C9BAEE', '#FFE3B8'];
+    if (typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color)) cols.unshift(o.color, o.color);
+    const cx = L.harm[0], cz = L.harm[1];
+    const plan = rm ? [{ t: 0, big: true }]
+      : [{ t: 0 }, { t: 400 }, { t: 850 }, { t: 1250 }, { t: 1700 }, { t: 2150 }, { t: 2550 }, { t: 3000, big: true }, { t: 3080, big: true }];   // 마지막 터짐까지 약 5.8초
+    plan.forEach((p, n) => {
+      p.x = cx + (r() - 0.5) * (p.big ? 14 : 30); p.z = cz + (r() - 0.5) * (p.big ? 14 : 30);
+      p.h = (p.big ? 19 : 15) + r() * 5;            // 따라가기 카메라는 거의 수평이고 화면 위쪽은 HUD 가 덮는다 → 하모니아 꼭대기(14m) 바로 위에서 터져야 포털 앞에서도 보인다
+      p.col = cols[n % cols.length];
+    });
+    const live = [];
+    const mk = (name, cap) => { const ps = new B.ParticleSystem(name, cap, scene); ps.particleTexture = I.dotTex; ps.blendMode = B.ParticleSystem.BLENDMODE_ADD; ps.updateSpeed = 0.016; live.push(ps); return ps; };
+    const drop = ps => { const i = live.indexOf(ps); if (i >= 0) live.splice(i, 1); try { ps.stop(); ps.dispose(false); } catch (e) { /* 이미 지움 */ } };
+    async function shell(p) {
+      await wait(p.t);
+      const top = new V3(p.x, p.h, p.z), c = hex(p.col);
+      // 오르는 꼬리
+      if (!rm) {
+        const em = new V3(p.x + (r() - 0.5) * 4, 3, p.z + (r() - 0.5) * 4), from = em.clone();
+        const tr = mk('fw-trail', 160);
+        tr.emitter = em; tr.minEmitBox = new V3(-0.05, 0, -0.05); tr.maxEmitBox = new V3(0.05, 0, 0.05);
+        tr.direction1 = new V3(-0.2, -1, -0.2); tr.direction2 = new V3(0.2, -0.4, 0.2); tr.minEmitPower = 0.4; tr.maxEmitPower = 1.2;
+        tr.minLifeTime = 0.3; tr.maxLifeTime = 0.6; tr.minSize = 0.35; tr.maxSize = 0.7; tr.emitRate = 220;
+        tr.color1 = new C4(1, 0.92, 0.75, 1); tr.color2 = new C4(c.r, c.g, c.b, 0.9); tr.colorDead = new C4(c.r, c.g, c.b, 0);
+        tr.start();
+        audio('tone', 260 + r() * 120, 420, 'triangle', 0.025);
+        await tween(820, kk => { V3.LerpToRef(from, top, kk, em); }, EASE.out);
+        tr.emitRate = 0;
+        wait(700).then(() => drop(tr));
+      }
+      // 터짐: 색 공 + 흰 반짝임
+      const big = !!p.big;
+      const bs = mk('fw-burst', big ? 520 : 340);
+      bs.emitter = top.clone(); bs.createSphereEmitter(0.6);
+      bs.minEmitPower = big ? 11 : 8; bs.maxEmitPower = big ? 15 : 11.5; bs.gravity = new V3(0, -5.5, 0);
+      bs.minLifeTime = 1.0; bs.maxLifeTime = 1.7; bs.minSize = big ? 0.9 : 0.7; bs.maxSize = big ? 1.7 : 1.3; bs.emitRate = 0;
+      // 노을 하늘이 밝아서 더하기 섞임이면 빛이 하늘에 묻힌다 → 색 공은 보통 섞임 + 1 넘는 밝기(블룸이 받는다)
+      bs.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+      bs.color1 = new C4(c.r * 1.7, c.g * 1.7, c.b * 1.7, 1); bs.color2 = new C4(c.r * 1.25, c.g * 1.25, c.b * 1.25, 1);
+      bs.colorDead = new C4(c.r * 0.6, c.g * 0.6, c.b * 0.6, 0);
+      bs.addDragGradient(0, 0.0); bs.addDragGradient(1, 0.85);
+      bs.manualEmitCount = big ? 480 : 300; bs.start();
+      const gl = mk('fw-glitter', 160);
+      gl.emitter = top.clone(); gl.createSphereEmitter(1.2);
+      gl.minEmitPower = 2; gl.maxEmitPower = 5; gl.gravity = new V3(0, -2.5, 0);
+      gl.minLifeTime = 0.8; gl.maxLifeTime = 1.9; gl.minSize = 0.3; gl.maxSize = 0.6; gl.emitRate = 0;
+      gl.color1 = new C4(1.6, 1.5, 1.2, 1); gl.color2 = new C4(1.4, 1.2, 0.8, 1); gl.colorDead = new C4(1, 0.9, 0.7, 0);
+      gl.manualEmitCount = 120; gl.start();
+      audio('tone', 140 + r() * 60, 380, 'sine', 0.09);
+      if (big || p.t === 0) harmoniaPulse(0.7);
+      await wait(1900);
+      drop(bs); drop(gl);
+    }
+    return Promise.all(plan.map(shell)).then(() => { live.slice().forEach(drop); });
   }
 
   function harmoniaNoteCine() {
@@ -3556,6 +3739,7 @@ void main(void){
       case 'portal': case 'island-portal': return { pos: new V3(L.portal[0] + L.portalFace[0] * 9, 3.5, L.portal[1] + L.portalFace[1] * 9), target: new V3(L.portal[0], 1.9, L.portal[1]), fov: 0.8 };
       case 'carousel': return { pos: new V3(14, 6, 18), target: new V3(L.carousel[0], 3, L.carousel[1]), fov: 0.85 };
       case 'plaza': return { pos: new V3(0, 22, -40), target: new V3(0, 3, 0), fov: 0.9 };
+      case 'info': case 'info-desk': { const D = I.INFO; return { pos: new V3(D.x + D.front[0] * 9 + 2, 4.2, D.z + D.front[1] * 9), target: new V3(D.x, 2.2, D.z), fov: 0.8 }; }
       default: {
         // 넓힌 섬의 장소: place:<장소 카드 id>
         const pc = t.indexOf('place:') === 0 && ((DL.ISLAND && DL.ISLAND.places) || []).find(c => c.id === t.slice(6) && c.at);
@@ -3564,7 +3748,8 @@ void main(void){
           return { pos: new V3(x - (x - L.plaza[0]) / d * back, Math.max(6, Math.min(h * 0.6, 24)), z - (z - L.plaza[1]) / d * back), target: new V3(x, Math.min(h * 0.4, 18), z), fov: 0.9 };
         }
         const s = SEATS[t] || (t.indexOf('-') > 0 && SEATS[t.split('-')[0] + '-seat-circuit']);
-        const cons = s ? I[{ wheel: 'W', coaster: 'C', harmonia: 'H' }[s.machine]].console : null;
+        const owner = s && I[{ wheel: 'W', coaster: 'C', harmonia: 'H', sign: 'S' }[s.machine]];
+        const cons = owner ? owner.console : null;
         if (cons) return { pos: new V3(cons.x + cons.fx * 6, 3.4, cons.z + cons.fz * 6), target: new V3(cons.x, 1.4, cons.z), fov: 0.85 };
         return null;
       }
@@ -3819,6 +4004,7 @@ void main(void){
     buildSky(ctl); buildSea(ctl); buildGround(ctl); buildPlazaAndPaths(ctl);
     buildWheel(ctl); buildCoaster(ctl); buildHarmonia(ctl); buildSign(ctl); buildSafari(ctl);
     buildBigTree(ctl); buildCarousel(ctl); buildTent(ctl); buildLampsBenches(ctl); buildBalloons(ctl);
+    buildSignConsole(ctl); buildInfoDesk(ctl);
     buildBirds(ctl); buildIslets(ctl); buildPathLights(ctl);
     ctl.portal = buildPortal(ctl, L.portal[0], L.portal[1], yawOf(L.portalFace[0], L.portalFace[1]), 1.05);
     Object.assign(ctl.portal.disc.metadata = ctl.portal.disc.metadata || {}, { hs: 'island-portal' });
@@ -3863,7 +4049,7 @@ void main(void){
     ctl.markers = {};
     const mkMat = glowMat(scene, 'marker', PAL.bulb, 1.0);
     const beamMat = glowMat(scene, 'marker-beam', PAL.bulb, 0.8); beamMat.alpha = 0.32; beamMat.alphaMode = B.Constants.ALPHA_ADD;
-    for (const [mname, cons] of [['wheel', ctl.W.console], ['coaster', ctl.C.console], ['harmonia', ctl.H.console]]) {
+    for (const [mname, cons] of [['wheel', ctl.W.console], ['coaster', ctl.C.console], ['harmonia', ctl.H.console], ['sign', ctl.S.console]]) {
       const node = new B.TransformNode('marker-' + mname, scene); node.position.set(cons.x, 0, cons.z);
       const gem = MB.CreatePolyhedron('gem', { type: 1, size: 0.9 }, scene); gem.position.y = 6.5; gem.parent = node; gem.material = mkMat; gem.isPickable = false;
       const bm = MB.CreateCylinder('mbeam', { diameterTop: 0.15, diameterBottom: 0.9, height: 6, tessellation: 12 }, scene); bm.position.y = 3; bm.parent = node; bm.material = beamMat; bm.isPickable = false;
@@ -3893,6 +4079,8 @@ void main(void){
     ctl.points['safari-gate'] = [ctl.SF.gateX + 2.3, ctl.SF.gateZ];
     ctl.points['island-portal'] = [L.portal[0] + L.portalFace[0] * 2.2, L.portal[1] + L.portalFace[1] * 2.2];
     ctl.points.sign = [ctl.S.x + ctl.S.front[0] * 4.6, ctl.S.z + ctl.S.front[1] * 4.6];
+    ctl.points['info-desk'] = [ctl.INFO.x + ctl.INFO.front[0] * 2.7, ctl.INFO.z + ctl.INFO.front[1] * 2.7];
+    ctl.points['wp-info'] = ctl.points['info-desk'].slice();
     // 장애물: 사파리 문이 열리면 울타리만
     ctl.obsClosed = ctl.obstacles.slice();
     ctl.obsOpen = ctl.obstacles.filter(o => o !== ctl.SF.closedObstacle).concat(ctl.SF.fenceObstacles,
@@ -3909,6 +4097,7 @@ void main(void){
     ctl.hot = [
       { id: 'island-portal', x: ctl.points['island-portal'][0], z: ctl.points['island-portal'][1], r: 3.0, y: 4.4, label: () => '마이룸으로', enabled: () => true },
       { id: 'sign', x: ctl.points.sign[0], z: ctl.points.sign[1], r: 4.2, y: 3.0, label: () => '오늘의 고장 보기', enabled: () => true },
+      { id: 'info-desk', x: ctl.points['info-desk'][0], z: ctl.points['info-desk'][1], r: 2.9, y: 3.0, label: () => '광장 인포메이션 · 파티 찾기', enabled: () => true },
       { id: 'wheel-ride', x: ride[0], z: ride[1], r: 2.9, y: 2.6, label: () => (vis() >= 3 ? '관람차 타기' : '2단계가 끝나면 탈 수 있어요'), enabled: () => vis() >= 3 },
       { id: 'safari-gate', x: ctl.points['safari-gate'][0], z: ctl.points['safari-gate'][1], r: 3.4, y: 3.2, label: () => (vis() >= 4 ? '사파리 들어가기' : '관람차 3단계가 끝나면 열려요'), enabled: () => vis() >= 4 }
     ];
@@ -3916,7 +4105,7 @@ void main(void){
       const s = SEATS[id];
       ctl.hot.push({
         id, x: s.ax, z: s.az, r: 1.35, y: 2.2,
-        label: () => { if (s.occ && s.occ !== 'me') { const b = G.bots.get(s.occ); return `${josa(b ? b.name : '친구', '이', '가')} 앉아 있어요`; } return s.role === 'circuit' ? '회로석 앉기' : '코드석 앉기'; },
+        label: () => { if (s.occ && s.occ !== 'me') { const b = G.bots.get(s.occ); return `${josa(b ? b.name : '친구', '이', '가')} 앉아 있어요`; } return s.role === 'circuit' ? (s.machine === 'sign' ? '도트석 앉기' : '회로석 앉기') : '코드석 앉기'; },
         enabled: () => !s.occ
       });
     }
@@ -3935,6 +4124,7 @@ void main(void){
   function updatePlayer(ctl, dt, nowMs) {
     const P = ctl.me;
     let moving = false;
+    const SPD = 6.2 * (ctl === I && VEH.kind ? 2 : 1);      // 탈것이 있으면 두 배 (섬에서만)
     if (!P.seat && inputActive()) {
       const f = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       if (f || s) {
@@ -3943,7 +4133,7 @@ void main(void){
         let fx, fz;
         if (cam === ctl.follow) { fx = -Math.cos(ctl.follow.alpha); fz = -Math.sin(ctl.follow.alpha); }
         else { fx = ctl.cineTarget.x - cam.position.x; fz = ctl.cineTarget.z - cam.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; }
-        moving = stepWalker(ctl, P, dt, 6.2, fx * f + fz * s, fz * f - fx * s);
+        moving = stepWalker(ctl, P, dt, SPD, fx * f + fz * s, fz * f - fx * s);
       } else if (P.target) {
         if (!P.path) P.path = ctl.nav ? findPath(ctl, P.x, P.z, P.target.x, P.target.z) : [[P.target.x, P.target.z]];
         const pt = P.path[0];
@@ -3956,13 +4146,14 @@ void main(void){
           }
         } else {
           const bx = P.x, bz = P.z;
-          moving = stepWalker(ctl, P, dt, 6.2, dx, dz);
+          moving = stepWalker(ctl, P, dt, SPD, dx, dz);
           const prog = Math.hypot(P.x - bx, P.z - bz);
-          P.stuck = prog < 6.2 * dt / 1000 * 0.25 ? (P.stuck || 0) + dt : 0;
+          P.stuck = prog < SPD * dt / 1000 * 0.25 ? (P.stuck || 0) + dt : 0;
           if (P.stuck > 700) { P.target = null; P.path = null; P.pendingUse = null; P.stuck = 0; }
         }
       }
     }
+    if (ctl === I) vehicleUpdate(P, dt, moving, nowMs);
     placeAvatar(ctl, P);
     animAvatar(P.av, dt, moving, nowMs);
     // 카메라가 플레이어를 따라감
@@ -4181,16 +4372,23 @@ void main(void){
     // 확인된(또는 오래된) 덮어쓰기 지우기
     for (const [k, until] of OVR.bulbs) { const i = Math.floor(k / 10), b = k % 10; if ((m.wheel.lines[i] | 0) > b || nowMs > until) OVR.bulbs.delete(k); }
     for (const [k, until] of OVR.signals) { if (m.coaster.signals[k] || nowMs > until) OVR.signals.delete(k); }
-    for (const key in OVR.stage) { const o = OVR.stage[key]; if (m[key === 'harmonia' ? 'harmonia' : key].stage >= o.stage || nowMs > o.until) delete OVR.stage[key]; }
+    for (const key in OVR.stage) { const o = OVR.stage[key]; if (!m[key] || m[key].stage >= o.stage || nowMs > o.until) delete OVR.stage[key]; }
+    const bg = s.bulbGrades && typeof s.bulbGrades === 'object' ? s.bulbGrades : null;
+    for (const [k, o] of OVR.grades) {
+      const sg = bg && validGrade(bg[`wheel:${Math.floor(k / 10) + 1}:${(k % 10) + 1}`]);
+      if ((sg && GRADE_RANK[sg] >= GRADE_RANK[o.g]) || nowMs > o.until) OVR.grades.delete(k);
+    }
     const sig = JSON.stringify([m, faults.map(f => [f.id, f.status, f.machine]), inv.map(it => [it.id || it.type || it.kind, !!it.placed, (it.src || it.dataURL || it.url || it.image || '').length]),
-      [...OVR.bulbs.keys()], [...OVR.signals.keys()], OVR.stage, LOCK, s.player && s.player.name, s.player && s.player.color]);
+      [...OVR.bulbs.keys()], [...OVR.signals.keys()], OVR.stage, LOCK, s.player && s.player.name, s.player && s.player.color,
+      bg, [...OVR.grades].map(([k, o]) => k + o.g), DL.RULES && DL.RULES.grades]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
     const W = I.W, C = I.C;
     // 관람차
     if (!LOCK.wheel) {
       const st = effStage('wheel', m.wheel.stage);
-      for (let i = 0; i < 12; i++) for (let b = 0; b < 10; b++) { const k = i * 10 + b; W.lit[k] = st >= 2 || b < (m.wheel.lines[i] | 0) || OVR.bulbs.has(k); }
+      for (let i = 0; i < 12; i++) for (let b = 0; b < 10; b++) { const k = i * 10 + b; W.lit[k] = st >= 2 || b < (m.wheel.lines[i] | 0) || OVR.bulbs.has(k); W.gradeOf[k] = W.lit[k] ? bulbGradeNow(k) : null; }
+      wheelGradeColors(W);
       W.special.clear();
       let fk = -1;
       if (st < 2) for (const f of faults) {
@@ -4309,6 +4507,7 @@ void main(void){
     I.follow.detachControl();
     if (name === 'title') {
       I.me.av.root.setEnabled(false); setBotsVisible(false);
+      if (VEH.follow) VEH.follow.setEnabled(false);
       I.camMode = 'orbit'; I.scene.activeCamera = I.cine;
       I.orbit = { a: -1.95 };
     } else if (name === 'island') {
@@ -4379,6 +4578,193 @@ void main(void){
     if (id === 'me' || id === (DL.state && DL.state.player && DL.state.player.id)) { const c = ctlActive() || I; return c && c.me && c.me.ov; }
     const b = G.bots.get(id); return b && b.ov;
   }
+  /* 탈것 (기획/24 2절: 능력치 레벨 보상, 그림으로만) — 섬의 내 아바타에만 붙는다. 저장하지 않는다.
+     cart·board = 아바타가 올라탄다(lift) · drone = 옆에 떠서 따라온다 · bot = 뒤에서 졸졸 따라오는 작은 로봇.
+     어느 것이든 걷는 속도 ×2. 섬 장면은 다시 만들지 않으므로 show('island') 뒤에도 그대로 남는다 */
+  const VEH = { kind: null, node: null, follow: null, bob: null, rotor: null, lift: 0, mats: [], meshes: [], t: 0 };
+  const VEH_LIFT = { cart: 0.34, board: 0.46, drone: 0, bot: 0 };
+  function vehicleDispose() {
+    for (const m of VEH.meshes) { try { I.sg.removeShadowCaster(m); } catch (e) { /* 없으면 그만 */ } }
+    if (VEH.node) VEH.node.dispose(false, false);
+    if (VEH.follow) VEH.follow.dispose(false, false);
+    VEH.mats.forEach(m => m.dispose());
+    Object.assign(VEH, { node: null, follow: null, bob: null, rotor: null, mats: [], meshes: [] });
+  }
+  function vehicleBuild(kind) {
+    const scene = I.scene, P = I.me;
+    const vc = mat(scene, 'veh-vc', '#FFFFFF', { spec: 0.18, power: 48 });
+    const gl = glowMat(scene, 'veh-glow', '#FFFFFF', 0.9);
+    VEH.mats.push(vc, gl);
+    const K = shapeKit(I, 'veh-' + kind), Gk = shapeKit(I, 'veh-glow-' + kind);
+    const node = new B.TransformNode('veh-' + kind, scene);
+    const bob = new B.TransformNode('veh-bob', scene); bob.parent = node;
+    const lift = VEH_LIFT[kind] || 0;
+    if (kind === 'cart') {
+      // 작은 바퀴 로봇 수레: 아바타가 짐칸에 서 있다
+      node.parent = P.av.root; node.position.y = -lift;
+      K.box(1.2, 0.34, 1.35, 0, 0.36, 0, '#9FDCC6');
+      K.box(1.3, 0.08, 1.45, 0, 0.56, 0, PAL.cream);
+      K.box(0.95, 0.22, 0.06, 0, 0.36, 0.7, PAL.navy);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.cyl(0.38, 0.38, 0.14, sx * 0.64, 0.19, sz * 0.44, '#3A4160', { tess: 12, rz: HALF });
+      K.cyl(0.03, 0.03, 0.9, -0.5, 1.0, -0.6, PAL.leg, { tess: 6 });
+      K.box(0.3, 0.18, 0.02, -0.35, 1.32, -0.6, PAL.coral);
+      for (const sx of [-0.28, 0.28]) Gk.sph(0.13, sx, 0.38, 0.74, '#FFF1CF');
+    } else if (kind === 'board') {
+      // 빛나는 도트 호버보드: 판 가장자리에 색 칸이 줄지어 빛난다
+      node.parent = P.av.root; node.position.y = -lift;
+      K.box(0.82, 0.1, 1.6, 0, 0.4, 0, '#2B3150');
+      K.box(0.7, 0.03, 1.45, 0, 0.465, 0, '#454E78');
+      const px = ['#FF8CC6', '#7FD0FF', '#FFC24B', '#A7F0C2'];
+      for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) Gk.box(0.1, 0.1, 0.18, sx * 0.43, 0.4, -0.65 + i * 0.26, px[(i + (sx > 0 ? 2 : 0)) % 4]);
+      Gk.cyl(0.9, 0.9, 0.02, 0, 0.3, 0, '#7FD0FF', { tess: 20 });
+    } else if (kind === 'drone') {
+      // 옆에 떠 있는 작은 쿼드 드론
+      node.parent = P.av.root; node.position.set(0.95, 2.05, -0.25);
+      K.box(0.36, 0.12, 0.36, 0, 0, 0, PAL.cream);
+      K.sph(0.2, 0, -0.08, 0, '#5B8DEF', 1, 0.7, 1);
+      for (const a of [0.785, 2.356, 3.927, 5.498]) K.bar([0, 0, 0], [Math.cos(a) * 0.36, 0.04, Math.sin(a) * 0.36], 0.05, PAL.leg);
+      const rotor = new B.TransformNode('veh-rotor', scene); rotor.parent = bob;
+      const R = shapeKit(I, 'veh-rotor');
+      for (const a of [0.785, 2.356, 3.927, 5.498]) R.box(0.34, 0.012, 0.05, Math.cos(a) * 0.36, 0.09, Math.sin(a) * 0.36, '#E8F4FF');
+      const rm = R.done(rotor, vc); if (rm) VEH.meshes.push(rm);
+      VEH.rotor = rotor;
+      Gk.sph(0.07, 0, -0.02, 0.19, '#7FD0FF');
+    } else if (kind === 'bot') {
+      // 뒤를 따라오는 작은 도우미 로봇 (아바타와 같은 캡슐 결)
+      K.box(0.5, 0.42, 0.38, 0, 0.42, 0, PAL.cream);
+      K.sph(0.46, 0, 0.86, 0, '#C9BAEE');
+      K.box(0.36, 0.14, 0.05, 0, 0.88, 0.2, PAL.navy);
+      K.cyl(0.03, 0.03, 0.26, 0, 1.18, 0, PAL.leg, { tess: 6 });
+      for (const sx of [-1, 1]) K.cyl(0.24, 0.24, 0.1, sx * 0.27, 0.14, 0, '#3A4160', { tess: 12, rz: HALF });
+      Gk.sph(0.1, 0, 1.33, 0, '#FFC24B');
+      for (const sx of [-0.08, 0.08]) Gk.sph(0.06, sx, 0.89, 0.23, '#7FD0FF');
+      const b = rotY(-0.9, -1.1, P.yaw);
+      node.position.set(P.x + b[0], Math.max(groundY(P.x + b[0], P.z + b[1]), -0.2), P.z + b[1]); node.rotation.y = P.yaw;
+      VEH.follow = node;
+    }
+    const body = K.done(bob, vc); if (body) { body.isPickable = false; I.sg.addShadowCaster(body); VEH.meshes.push(body); }
+    const glow = Gk.done(bob, gl); if (glow) { glow.isPickable = false; markGlow(glow, 0.8); VEH.meshes.push(glow); }
+    if (VEH.follow) { VEH.node = null; } else VEH.node = node;
+    VEH.bob = bob; VEH.lift = lift; VEH.t = 0;
+  }
+  function setVehicle(kind) {
+    kind = ['cart', 'drone', 'bot', 'board'].includes(kind) ? kind : null;
+    if (kind === VEH.kind && (VEH.node || VEH.follow || !kind)) return;
+    VEH.kind = kind;
+    if (!I || !I.me) return;                       // 섬이 아직 없으면 기억만 해 두고 init 에서 붙인다
+    vehicleDispose();
+    if (kind) vehicleBuild(kind); else { VEH.lift = 0; }
+  }
+  function vehicleUpdate(P, dt, moving, nowMs) {
+    const on = !!VEH.kind && (!!VEH.node || !!VEH.follow);
+    // 앉으면 수레·보드에서 내려온다
+    const want = on && !P.seat ? VEH.lift : 0;
+    P.lift = (P.lift || 0) + (want - (P.lift || 0)) * (1 - Math.exp(-dt * 0.012));
+    if (Math.abs(P.lift - want) < 0.002) P.lift = want;
+    if (!on) return;
+    VEH.t += dt / 1000;
+    const t = VEH.t;
+    if (VEH.kind === 'board') { const h = Math.sin(t * 2.4) * 0.05; VEH.bob.position.y = h; if (!P.seat && Math.abs(P.lift - VEH.lift) < 0.08) P.lift = VEH.lift + h; }
+    if (VEH.node) {
+      const riding = VEH.kind === 'cart' || VEH.kind === 'board';
+      VEH.node.setEnabled(!(riding && P.seat));
+      if (riding) VEH.node.position.y = -P.lift;               // 아바타가 lift 만큼 떠도 탈것은 땅에
+    }
+    if (VEH.kind === 'cart') { VEH.bob.position.y = moving ? Math.abs(Math.sin(t * 14)) * 0.025 : 0; }
+    else if (VEH.kind === 'drone') {
+      VEH.bob.position.y = Math.sin(t * 2.1) * 0.12;
+      VEH.bob.rotation.x = moving ? 0.22 : VEH.bob.rotation.x * 0.9;
+      if (VEH.rotor) VEH.rotor.rotation.y += dt * 0.04;
+    } else if (VEH.kind === 'bot' && VEH.follow) {
+      const F = VEH.follow;
+      F.setEnabled(G.active === 'island' && P.av.root.isEnabled());
+      const b = rotY(-0.9, -1.1, P.yaw), tx = P.x + b[0], tz = P.z + b[1];
+      const dx = tx - F.position.x, dz = tz - F.position.z, d = Math.hypot(dx, dz);
+      if (d > 12) { F.position.x = tx; F.position.z = tz; }                // 순간이동 뒤엔 바로 옆으로
+      else if (d > 0.05) {
+        const k = 1 - Math.exp(-dt * 0.006);
+        F.position.x += dx * k; F.position.z += dz * k;
+        if (d > 0.3) F.rotation.y += angDiff(F.rotation.y, yawOf(dx, dz)) * (1 - Math.exp(-dt * 0.01));
+      }
+      F.position.y = Math.max(groundY(F.position.x, F.position.z), -0.2);
+      VEH.bob.position.y = d > 0.3 ? Math.abs(Math.sin(t * 12)) * 0.05 : Math.sin(t * 2) * 0.015;
+    }
+  }
+
+  /* 섬 지도용 장소 목록 · 내 위치 · 순간 이동 (기획/24 6절 섬 지도). 좌표는 3D 섬과 같은 미터(x 오른쪽, z 앞→뒤) */
+  function placesList() {
+    if (!I) return [];
+    const out = [], seen = new Set();
+    const cards = (DL.ISLAND && DL.ISLAND.places) || [];
+    const card = id => cards.find(c => c.id === id) || {};
+    const add = (id, name, x, z, seat, kind) => {
+      if (seen.has(id) || !isFinite(x) || !isFinite(z)) return;
+      seen.add(id); out.push({ id, name, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, seat: seat || null, kind: kind || null });
+    };
+    add('wheel', card('ferris-hill').name || '관람차', L.wheel[0], L.wheel[1], 'wheel', 'ride');
+    add('coaster', card('coaster').name || '롤러코스터', L.coaster[0], L.coaster[1], 'coaster', 'ride');
+    add('harmonia', card('harmonia').name || '하모니아', L.harm[0], L.harm[1], 'harmonia', 'landmark');
+    add('sign', '전광판', I.S.x, I.S.z, 'sign', 'landmark');
+    add('info-desk', '광장 인포메이션', I.INFO.x, I.INFO.z, null, 'service');
+    add('plaza', '하모니아 광장', L.plaza[0], L.plaza[1], null, 'landmark');
+    add('safari', card('safari').name || '사파리', L.safari[0], L.safari[1], null, 'nature');
+    add('portal', '마이룸 포털', L.portal[0], L.portal[1], null, 'service');
+    const same = { 'ferris-hill': 1, coaster: 1, harmonia: 1, safari: 1 };
+    for (const c of cards) if (c && c.at && !same[c.id]) add(c.id, c.name || c.id, c.at[0], c.at[1], null, c.kind);
+    if (!seen.has('tent')) add('tent', '서커스 천막', L.tent[0], L.tent[1], null, 'show');
+    return out;
+  }
+  // 지도의 장소 → 걸어 들어갈 지점 (점검대가 있으면 그 앞)
+  const TELE = { wheel: 'wp-wheel', 'ferris-hill': 'wp-wheel', coaster: 'wp-coaster', harmonia: 'wp-harmonia', sign: 'wp-sign', safari: 'wp-safari',
+    plaza: 'wp-plaza', fountain: 'wp-plaza', 'info-desk': 'info-desk', info: 'info-desk', portal: 'island-spawn', tree: 'wp-tree' };
+  function teleportPoint(id) {
+    if (!I) return null;
+    const key = TELE[id] || id;
+    if (key === 'wp-sign' && I.S.console) { const s = SEATS['sign-seat-code']; if (s) return [s.ax + 1.2, s.az]; }
+    if (I.points[key]) return I.points[key];
+    if (I.points['place:' + id]) return I.points['place:' + id];
+    if (SEATS[key]) return [SEATS[key].ax, SEATS[key].az];
+    const p = placesList().find(q => q.id === id);
+    return p ? [p.x, p.z - 4] : null;
+  }
+  // 순간 이동 뒤 카메라 각도: 등 뒤가 나무·큰 건물에 가리면 조금씩 옆으로 돌려 트인 쪽을 고른다
+  function clearAlpha(P, a0) {
+    const sb = Math.sin(FOLLOW.beta), cb = Math.cos(FOLLOW.beta), ty = P.y + FOLLOW.lift;
+    const trees = I.obstacles.filter(o => o.tree);
+    const hit = (x, y, z) => camBlocked(x, y, z) || (y < 7.5 && trees.some(o => (x - o.x) * (x - o.x) + (z - o.z) * (z - o.z) < 2.9 * 2.9));
+    for (const d of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0, Math.PI]) {
+      const a = a0 + d;
+      let ok = true;
+      for (let s = 0.25; s <= 1.001 && ok; s += 0.125) { const r = FOLLOW.radius * s; if (hit(P.x + r * Math.cos(a) * sb, ty + r * cb, P.z + r * Math.sin(a) * sb)) ok = false; }
+      if (ok) return a;
+    }
+    return a0;
+  }
+  function teleportTo(id) {
+    const pt = teleportPoint(String(id || ''));
+    if (!pt) return Promise.resolve(false);
+    return cine(async () => {
+      if (G.active !== 'island' || G.riding) return false;
+      const rm = reduced();
+      if (!rm) await fade(1, 180);
+      const P = I.me;
+      if (P.seat) { SEATS[P.seat].occ = null; P.seat = null; P.av.sitK = 0; }
+      collide(I, pt[0], pt[1], 0.45, _cxz);
+      P.x = _cxz[0]; P.z = _cxz[1]; P.target = null; P.path = null; P.pendingUse = null; P.stuck = 0;
+      // 장소 쪽을 보고, 카메라는 등 뒤
+      // 포털로 오면 포털에서 막 나온 것처럼 광장 쪽을 본다
+      const pl = id === 'portal' ? { x: L.plaza[0], z: L.plaza[1] } : (placesList().find(q => q.id === id) || placesList().find(q => TELE[q.id] && TELE[q.id] === TELE[id]));
+      if (pl && Math.hypot(pl.x - P.x, pl.z - P.z) > 0.5) P.yaw = yawOf(pl.x - P.x, pl.z - P.z);
+      placeAvatar(I, P);
+      if (I.camMode === 'focus' || I.scene.activeCamera !== I.follow) I.returning = null;
+      snapFollow(I, clearAlpha(P, Math.atan2(-Math.cos(P.yaw), -Math.sin(P.yaw))), FOLLOW.beta, FOLLOW.radius);
+      if (VEH.follow) { const b = rotY(-0.9, -1.1, P.yaw); VEH.follow.position.set(P.x + b[0], P.y, P.z + b[1]); VEH.follow.rotation.y = P.yaw; }
+      HOT.curSig = '';
+      if (!rm) { await wait(60); await fade(0, 260); }
+      return true;
+    }).then(r => { if (G.active === 'island') setInput(true); return r; });
+  }
+
   const BOT_SPOTS = [[-9, -14], [8, -14], [-13, 1], [12, -2], [3, 15], [-9, 13], [14, 12], [-4, -27]];
   function botSpawn(list) {
     if (!I) return;
@@ -4460,7 +4846,7 @@ void main(void){
       ovInit(overlay);
       buildIslandScene();
       buildRoomScene();
-      if (I.placeLabels) mapBuild(overlay.parentNode || overlay);
+      if (VEH.kind) vehicleBuild(VEH.kind);            // init 전에 setVehicle 을 불렀으면 여기서 붙인다
       window.addEventListener('keydown', onKeyDown);
       window.addEventListener('keyup', onKeyUp);
       window.addEventListener('blur', clearKeys);
@@ -4473,7 +4859,7 @@ void main(void){
         DL.on('state', () => { G.needSync = true; });
         DL.on('chat:post', p => { if (p && I && (p.kind === 'system' || p.from === 'sign')) signPush(I.S, p.text, true); });
         // 시연 도구 '처음부터': 연출용 덮어쓰기를 지우고 상태 그대로 다시 그린다
-        DL.on('demo', p => { if (p && p.kind === 'reset') { OVR.stage = {}; OVR.bulbs.clear(); OVR.signals.clear(); I.S.first = false; I.S.queue = []; G.needSync = true; } });
+        DL.on('demo', p => { if (p && p.kind === 'reset') { OVR.stage = {}; OVR.bulbs.clear(); OVR.signals.clear(); OVR.grades.clear(); I.S.first = false; I.S.queue = []; G.needSync = true; } });
       }
       sync(true);
       engine.runRenderLoop(frame);
@@ -4494,7 +4880,15 @@ void main(void){
     show,
     setInput,
     sync: () => { G.needSync = false; sync(true); },
-    lightBulb: o => lightBulbCine(o),
+    lightBulb: o => lightBulbCine(o),                 // {machine, line, bulb, names, grade?:'S'|'A'|'B'}
+    upgradeBulb: o => upgradeBulbFx(o),               // {line, bulb, grade} 이미 켜진 전구를 더 높은 등급 빛으로
+    fireworks: o => fireworksFx(o),                   // {by?, color?} 광장 쇼 (약 6초, 움직임 줄이기면 한 번)
+    setVehicle: kind => setVehicle(kind),             // null | 'cart' | 'drone' | 'bot' | 'board'
+    places: () => placesList(),                       // [{id, name, x, z, seat, kind}] 섬 지도용
+    playerPos: () => (I && I.me ? { x: I.me.x, z: I.me.z } : { x: L.spawn[0], z: L.spawn[1] }),
+    teleportTo: id => teleportTo(id),                 // 장소 id → 그 앞으로 순간 이동, Promise<boolean>
+    mapGeometry: () => mapGeometry(),                 // {radius, outline, paths, plaza, places, signAt} 섬 지도 그리기용
+    walkToPlace: id => walkToPlace(id),               // 지도에서 고른 장소로 걸어가기 (예전 지도의 mapGo)
     lightSignal: o => lightSignalFx(o),
     harmoniaNote: () => harmoniaNoteCine(),
     stageCinematic: (machine, newStage) => {
