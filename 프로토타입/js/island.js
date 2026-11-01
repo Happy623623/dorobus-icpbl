@@ -25,6 +25,7 @@
   var HOST = [
     'init', 'quality', 'show', 'setInput', 'sync', 'focus', 'screenshot',
     'lightBulb', 'lightSignal', 'harmoniaNote', 'stageCinematic', 'ride', 'endRide',
+    'upgradeBulb', 'fireworks', 'setVehicle', 'teleportTo', 'walkToPlace', 'mapGeometry', 'places', 'playerPos',   // 최종 흐름(기획/24): 등급 색 · 광장 쇼 · 탈것 · 섬 지도
     'player.sitAt', 'player.stand', 'player.goUse',
     'bots.spawn', 'bots.remove', 'bots.walkTo', 'bots.sit', 'bots.stand', 'bots.say', 'bots.emote', 'bots.setHelp'
   ];

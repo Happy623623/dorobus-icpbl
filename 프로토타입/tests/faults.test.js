@@ -18,8 +18,8 @@ const all4 = (c) => c.every(Boolean);
 const set = (f, patch) => Object.assign(f.fresh(), patch);
 
 console.log('고장 목록:', Object.keys(F).join(', '));
-t('고장 id 6개만 열거된다 (도움 값은 숨김)', () => assert.deepStrictEqual(Object.keys(F).sort(), ['coaster-2', 'coaster-2-ino', 'harmonia-1', 'harmonia-1-ino', 'wheel-3-10', 'wheel-3-10-ino']));
-t('오늘의 고장 세 자리(wheel-3-10 · coaster-2 · harmonia-1)는 커리큘럼 키트다', () => ['wheel-3-10', 'coaster-2', 'harmonia-1'].forEach(id => assert.notStrictEqual(F[id].kit, 'arduino', id)));
+t('고장 id 7개만 열거된다 (도움 값은 숨김)', () => assert.deepStrictEqual(Object.keys(F).sort(), ['coaster-2', 'coaster-2-ino', 'harmonia-1', 'harmonia-1-ino', 'sign-dots', 'wheel-3-10', 'wheel-3-10-ino']));
+t('오늘의 고장 네 자리(wheel-3-10 · coaster-2 · harmonia-1 · sign-dots)는 키트 고장이다', () => ['wheel-3-10', 'coaster-2', 'harmonia-1', 'sign-dots'].forEach(id => assert.notStrictEqual(F[id].kit, 'arduino', id)));
 
 for (const id of Object.keys(F)) {
   const f = F[id];
