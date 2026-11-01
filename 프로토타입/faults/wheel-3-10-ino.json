@@ -7,10 +7,19 @@
   "machineName": "관람차",
   "title": "관람차 3번 줄 마지막 전구 (공작소)",
   "star": 2,
+  "fields": {
+    "circuit": "M",
+    "code": "C"
+  },
   "line": 3,
   "bulb": 10,
   "conceptId": "arduino-digital",
   "cause": "바닷바람에 선 하나가 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+  "hintSteps": [
+    "코드의 핀 번호 두 개와 주황 선이 꽂힌 핀을 같이 살펴봐요. LED 다리 방향도요.",
+    "pinMode는 3번인데 digitalWrite는 5번이에요. 그리고 LED가 거꾸로 꽂혔어요.",
+    "digitalWrite를 3으로 바꾸고(또는 둘 다 5, 선은 D5), LED 긴 다리를 신호선 쪽으로 뒤집어 봐요."
+  ],
   "concepts": [
     "디지털 출력",
     "핀 번호 맞추기",

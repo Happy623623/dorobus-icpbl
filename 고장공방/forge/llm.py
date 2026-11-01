@@ -167,7 +167,7 @@ def from_draft(d: dict, machine: str, stage: int, concept: str, star: int, fault
         if n.get("toward"):
             item["toward"] = n["toward"]
         native.append(item)
-    return {
+    fault = {
         "schema": schema.SCHEMA_ID,
         "id": fault_id,
         "machine": machine,
@@ -183,9 +183,16 @@ def from_draft(d: dict, machine: str, stage: int, concept: str, star: int, fault
         "editable": editable,
         "answer": answer,
         "native": native,
+        "fields": dict(schema.DEFAULT_FIELDS),
         "source": f"llm:{model}",
         "notes": d.get("why_two_people", ""),
     }
+    # 힌트 3단계는 정답에서 틀로 만든다 (초안이 칸에 안 맞으면 검사에서 떨어지므로 여기선 만들 수 있을 때만)
+    try:
+        fault["hintSteps"] = schema.hint_steps(fault)
+    except (KeyError, TypeError):
+        fault["hintSteps"] = []
+    return fault
 
 
 # ---------------------------------------------------------------- 프롬프트
@@ -231,7 +238,7 @@ def system_prompt() -> str:
 
 ## 무엇을 만드나
 초등 고학년~중학생 아이 둘이 한 판을 함께 본다. 한 명은 회로 담당(회로 칸만 만짐), 한 명은 코드 담당(코드 칸만 만짐).
-판은 '반쯤 돌아가는 것'이고 아이들이 고장 난 곳을 찾아 고친다. 수업에서 배운 개념을 다시 쓰게 하는 것이 목적이다.
+판은 '반쯤 돌아가는 것'이고 아이들이 고장 난 곳을 찾아 고친다. 개념 하나를 직접 다시 써 보게 하는 것이 목적이다.
 고장은 놀이공원 섬의 기계(관람차·롤러코스터·하모니아)에 있다.
 
 ## 판정 — 시뮬레이터가 확인 신호 4칸 '코드 → 연결 → 부품 → 출력'을 본다
@@ -273,7 +280,7 @@ def user_prompt(machine: str, stage: int, concept: str, star: int, n: int, feedb
     kit = schema.kit_for(machine, stage)
     txt = (f"초안 {n}개를 만들어 줘.\n"
            f"- 기계: {schema.MACHINES[machine]}({machine}) · {stage}단계 · 키트 `{kit}`\n"
-           f"- 다시 쓰는 수업 개념: {schema.CONCEPTS[concept]} ({concept}) — 고장 하나는 꼭 이 개념이어야 해\n"
+           f"- 다시 쓰는 개념: {schema.CONCEPTS[concept]} ({concept}) — 고장 하나는 꼭 이 개념이어야 해\n"
            f"- 난이도: ★{star}")
     if feedback:
         txt += f"\n\n지난 답은 쓸 수 없었어. 이유: {feedback}\n같은 실수를 하지 말고 처음부터 다시 만들어 줘."

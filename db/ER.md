@@ -1,6 +1,6 @@
 # 도로랜드 가상의 섬 — ER 다이어그램 (DB 수업 중간발표용 개념 설계)
 
-> 근거: 기획/17 10절(처음 초안) + 기획/20 5절(회사 2차 답 반영: 커리큘럼 개념 · 짝 찾기 · 이어 하기 · 안전).
+> 근거: 기획/17 10절(처음 초안) + 기획/20 5절(회사 2차 답 반영: 짝 찾기 · 이어 하기 · 안전) + 기획/24(능력치 · 등급 S·A·B · 전구 빛 — 게임은 바깥 학습 정보를 읽지 않는다).
 > 그림은 `db/schema.sql`(실제 PostgreSQL 표)에서 `node db/er.mjs` 가 만든다 — 발표 그림 = 서버가 실제로 쓰는 표. 손으로 고치지 않는다.
 > 서버(`server/store.mjs`)가 이 표에 쓰고, 시험(`server/test/`)이 실제로 넣고 읽어 확인한다.
 
@@ -8,57 +8,50 @@
 
 | 묶음 | 표 | 한 줄 |
 |---|---|---|
-| ① 커리큘럼 | level · concept | 회사 커리큘럼 맵 L1~8 과 핵심 배움 |
-| ② 사람 | student · student_concept · channel | 아이, '배웠어요' 표시, 채널(정원 30) |
+| ① 개념 | concept | 개념을 분야 4칸(M 메이킹 · C 컴퓨팅 · I AI · D 디지털)으로 묶음 |
+| ② 사람 · 능력치 | student · player_stat · channel | 아이(빛 조각), 분야별 경험치, 채널(정원 30) |
 | ③ 섬 | place · machine · season · stage | 회사 섬 지도의 장소, 기계, 시즌별 3단계 |
 | ④ 고장 | fault_template | 고장 정의(JSON) · 생성형 AI 초안 · 승인 |
-| ⑤ 함께 고치기 | repair_session · session_seat · attempt · repair_record · light_point | 판, 손 둘, 회차, 통과 기록, 전구 |
+| ⑤ 함께 고치기 | repair_session · session_seat · attempt · repair_record · light_point | 판, 손 둘(힌트 수 · 등급), 시험, 통과 기록, 전구(빛 등급) |
 | ⑥ 보상 | contribution · title · student_title · cell_ledger | 기여도, 칭호, 셀 장부 |
 | ⑦ 짝 찾기 · 안전 | match_ticket · handoff · chat_message · report · visit | 30초 짝 찾기, 이어 하기, 가린 채팅, 신고, 접속 |
 
 ## 설계에서 내린 판단 (발표 때 설명할 것)
 
 1. **판(repair_session)과 자리(session_seat)를 나눴다.** 판 하나에 손이 둘(회로 · 코드)이지만, '이어 하기'면 앞사람이 같은 손으로 남는다. 자리를 따로 두면 사람 수가 바뀌어도 판 표가 그대로다 (M:N 을 연결 표로).
-2. **개념 도감과 셀 잔액은 저장하지 않는다 — 뷰로 계산한다.** 도감 = 통과 기록 → 판 → 고장 → 개념 조인(`concept_book`), 잔액 = 셀 장부의 합(`cell_balance`). 같은 사실을 두 곳에 두면 어긋난다 (정규화).
+2. **개념 도감 · 셀 잔액 · 고장별 최고 등급은 저장하지 않는다 — 뷰로 계산한다.** 도감 = 통과 기록 → 판 → 고장 → 개념 조인(`concept_book`), 잔액 = 셀 장부의 합(`cell_balance`), 최고 등급 = 자리 등급 중 가장 높은 것(`player_best`). 같은 사실을 두 곳에 두면 어긋난다 (정규화).
 3. **셀은 장부(cell_ledger)로만 움직인다.** 잔액 칸을 고치지 않고 +30 · −50 같은 줄을 쌓는다 — 언제 어디서 얻고 썼는지가 남고(재화 흐름 발표 항목), 셀로 진행을 사는 길이 표에 없다.
 4. **전구(light_point)는 통과 기록 하나에 하나(UNIQUE).** 12줄 × 10 자리가 기본키라 같은 전구를 두 번 켤 수 없다 — 14쌍 동시 시험에서 겹침 0.
 5. **고장 정의는 JSON 한 칸(definition jsonb).** 판의 처음 값 · 고를 수 있는 값 · 정답은 키트마다 모양이 달라 표로 쪼개면 키트가 늘 때마다 표가 는다. 검색에 쓰는 칸(키트 · 기계 · 개념 · 별)만 밖으로 꺼냈다.
 6. **섬 상태 캐시(island_snapshot)는 일부러 반정규화.** 서버를 다시 켤 때 빨리 되살리려고 둔다. 언제든 기록 표에서 다시 계산할 수 있다.
 7. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(text_masked)만 남기고, 신고는 메시지를 가리킨다. 음성 표는 없다(처음 만난 아이끼리 음성 없음).
-8. **지표 5개를 표로 잴 수 있게.** 짝 만남(match_ticket) · 한 판 완료율(repair_session.outcome) · 셀 순환(cell_ledger) · 체류(visit) · 수업 없는 날 접속(visit + student.class_weekday). 계산은 `GET /api/metrics`.
+8. **지표 5개를 표로 잴 수 있게.** 짝 만남(match_ticket) · 한 판 완료율(repair_session.outcome) · 셀 순환(cell_ledger) · 체류(visit) · 주 2일 이상 접속(visit). 계산은 `GET /api/metrics`.
+9. **능력치는 분야마다 한 줄(player_stat).** 아이 × 분야(M·C·I·D)가 기본키라 분야가 늘어도 표 모양이 그대로다. 등급은 판의 자리(session_seat.grade)에, 전구 빛은 전구(light_point.grade)에 둔다 — 다시 고쳐 올릴 수만 있고 내려가지 않는다.
 
 <!-- ER:START (db/er.mjs 가 만든다. 손으로 고치지 않는다) -->
 
 ## 발표용 나눠 보기
 
-### ① 커리큘럼 · ② 사람 · ③ 섬 · ④ 고장
+### ① 개념 · ② 사람 · 능력치 · ③ 섬 · ④ 고장
 
 ```mermaid
 erDiagram
-  level {
-    smallint level PK
-    text track
-    text project
-    text kit
-  }
   concept {
     text id PK
-    smallint level FK
+    char field
     text name
   }
   student {
     text id PK
     text display_name
-    smallint dls_level FK
-    smallint class_weekday
+    int shards
     timestamptz created_at
     timestamptz last_seen_at
   }
-  student_concept {
-    text student_id PK, FK
-    text concept_id PK, FK
-    text source
-    timestamptz marked_at
+  player_stat {
+    text player_id PK, FK
+    char field PK
+    int xp
   }
   channel {
     text name PK
@@ -99,10 +92,7 @@ erDiagram
     text source
     boolean approved
   }
-  level |o--o{ concept : "level"
-  level |o--o{ student : "dls_level"
-  student ||--o{ student_concept : "student_id"
-  concept ||--o{ student_concept : "concept_id"
+  student ||--o{ player_stat : "player_id"
   place |o--o{ machine : "place_id"
   machine |o--o| machine : "next_machine_id"
   machine ||--o{ stage : "machine_id"
@@ -138,13 +128,14 @@ erDiagram
     timestamptz opened_at
     timestamptz closed_at
     text outcome
-    boolean mixed_levels
   }
   session_seat {
     text session_id PK, FK
     text student_id PK, FK
     text role
     timestamptz joined_at
+    smallint hints
+    char grade
   }
   attempt {
     text session_id PK, FK
@@ -168,6 +159,7 @@ erDiagram
     smallint line PK
     smallint bulb PK
     text record_id FK
+    char grade
   }
   contribution {
     text student_id PK, FK
@@ -218,7 +210,6 @@ erDiagram
     text student_id FK
     text template_id FK
     text role_wanted
-    boolean knows_concept
     timestamptz created_at
     text session_id FK
     int waited_ms
@@ -262,6 +253,7 @@ erDiagram
     smallint id PK
     jsonb machines
     jsonb bulb_names
+    jsonb bulb_grades
     jsonb handoffs
     timestamptz saved_at
   }
@@ -282,30 +274,22 @@ erDiagram
 
 ```mermaid
 erDiagram
-  level {
-    smallint level PK
-    text track
-    text project
-    text kit
-  }
   concept {
     text id PK
-    smallint level FK
+    char field
     text name
   }
   student {
     text id PK
     text display_name
-    smallint dls_level FK
-    smallint class_weekday
+    int shards
     timestamptz created_at
     timestamptz last_seen_at
   }
-  student_concept {
-    text student_id PK, FK
-    text concept_id PK, FK
-    text source
-    timestamptz marked_at
+  player_stat {
+    text player_id PK, FK
+    char field PK
+    int xp
   }
   channel {
     text name PK
@@ -353,13 +337,14 @@ erDiagram
     timestamptz opened_at
     timestamptz closed_at
     text outcome
-    boolean mixed_levels
   }
   session_seat {
     text session_id PK, FK
     text student_id PK, FK
     text role
     timestamptz joined_at
+    smallint hints
+    char grade
   }
   attempt {
     text session_id PK, FK
@@ -383,6 +368,7 @@ erDiagram
     smallint line PK
     smallint bulb PK
     text record_id FK
+    char grade
   }
   contribution {
     text student_id PK, FK
@@ -412,7 +398,6 @@ erDiagram
     text student_id FK
     text template_id FK
     text role_wanted
-    boolean knows_concept
     timestamptz created_at
     text session_id FK
     int waited_ms
@@ -456,13 +441,11 @@ erDiagram
     smallint id PK
     jsonb machines
     jsonb bulb_names
+    jsonb bulb_grades
     jsonb handoffs
     timestamptz saved_at
   }
-  level |o--o{ concept : "level"
-  level |o--o{ student : "dls_level"
-  student ||--o{ student_concept : "student_id"
-  concept ||--o{ student_concept : "concept_id"
+  student ||--o{ player_stat : "player_id"
   place |o--o{ machine : "place_id"
   machine |o--o| machine : "next_machine_id"
   machine ||--o{ stage : "machine_id"
@@ -495,7 +478,7 @@ erDiagram
   chat_message |o--o{ report : "message_id"
 ```
 
-표 25개 · 뷰 2개(concept_book, cell_balance) · 관계 34개
+표 24개 · 뷰 3개(concept_book, player_best, cell_balance) · 관계 31개
 
 <!-- ER:END -->
 

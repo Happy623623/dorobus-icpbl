@@ -101,6 +101,15 @@
       "color": "흰색"
     }
   ],
+  "fields": {
+    "circuit": "M",
+    "code": "C"
+  },
+  "hintSteps": [
+    "회로 쪽과 코드 쪽을 차례로 살펴봐요. 'LED 방향' 칸부터 보면 좋아요.",
+    "'LED 방향' 칸 값(거꾸로)이 맞지 않아요. 'digitalWrite 핀' 칸 값(5)이 맞지 않아요.",
+    "'LED 방향' 칸을 '바로'에 맞춰 봐요. 'digitalWrite 핀' 칸을 '3'에 맞춰 봐요."
+  ],
   "source": "prototype",
   "notes": "프로토타입/SPEC.md 7-3을 2026-10-19 나안으로 고침: 처음 코드 pinMode(3, OUTPUT) + digitalWrite(5, HIGH), 선 D3, LED 거꾸로, 저항 220Ω. 정답 = (코드 둘 다 3 + 선 D3) 또는 (코드 둘 다 5 + 선 D5) + LED 바로. 여기 answer는 앞쪽. 처음엔 D3·D5 모두 0V, 핀이 맞춰지면 그 핀 5V. 고치기 전(pinMode·digitalWrite 둘 다 5)은 회로 담당 혼자 '선 D5 + LED 바로'로 끝나 검사 ②·④에서 걸렸다."
 }

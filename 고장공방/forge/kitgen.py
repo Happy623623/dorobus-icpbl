@@ -1,6 +1,7 @@
-"""커리큘럼 키트 고장 생성기 (기획/20 1단계 — 회사 커리큘럼 맵에 맞춘 고장).
+"""키트 고장 생성기 (기획/20 1단계 · 기획/24 — 고장은 바깥 학습 레벨과 떨어져 있다).
 
-키트: mood(L3 조도센서 · 관람차) · sonar(L1 초음파 · 하모니아) · ir(L5 적외선 · 롤러코스터).
+키트: mood(조도센서 · 관람차) · sonar(초음파 · 하모니아) · ir(적외선 · 롤러코스터).
+자리 분야(fields)는 기본 고장을 따르고, 힌트 3단계(hintSteps)는 판정이 찾은 정답에서 틀로 만든다.
 
 판정은 한 벌뿐이다. 이 모듈은 초안만 만들고, 정답 찾기·두 사람 검사·4칸 판정과 실제 동작의 일치는
 화면·서버와 같은 JS 엔진(프로토타입/tools/judge.mjs)에 맡긴다. 이야기 선은 story.py 가 본다.
@@ -68,6 +69,46 @@ TITLES = {
 }
 
 
+# 힌트 문장에 쓰는 칸 이름 · 값 이름 (아이가 판에서 보는 말)
+LABELS = {
+    "sensePin": "센서 선 핀", "ledPin": "LED 선 핀", "ledFlip": "LED 방향", "sensorFace": "센서 방향",
+    "readPin": "읽는 핀", "op": "조건 부호", "limit": "기준 숫자", "outPin": "켜는 핀",
+    "sonarSwap": "Trig·Echo 선", "buzzPin": "부저 선 핀", "buzzFlip": "부저 방향", "cutA": "위 칸 구간 숫자",
+    "cutB": "아래 칸 구간 숫자", "irAim": "센서 방향", "irPin": "센서 선 핀", "thenColor": "감지했을 때 색",
+}
+VALUE_WORDS = {
+    "ledFlip": {True: "거꾸로", False: "바로"}, "buzzFlip": {True: "거꾸로", False: "바로"},
+    "sonarSwap": {True: "서로 바뀜", False: "바로"}, "sensorFace": {"sky": "하늘", "led": "LED 쪽"},
+    "irAim": {"rail": "레일", "sky": "하늘"}, "thenColor": {"red": "빨강", "green": "초록"},
+}
+SIDE = {"circuit": "회로 쪽", "code": "코드 쪽"}
+OWNER = {  # 칸 → 자리 (프로토타입/js/kits.js 의 owners 와 같게)
+    "sensePin": "circuit", "ledPin": "circuit", "ledFlip": "circuit", "sensorFace": "circuit",
+    "readPin": "code", "op": "code", "limit": "code", "outPin": "code",
+    "sonarSwap": "circuit", "buzzPin": "circuit", "buzzFlip": "circuit", "cutA": "code", "cutB": "code",
+    "irAim": "circuit", "irPin": "circuit", "thenColor": "code",
+}
+
+
+def _word(k: str, v) -> str:
+    return VALUE_WORDS.get(k, {}).get(v, str(v))
+
+
+def hint_steps(initial: dict, fix: dict) -> list:
+    """정답(바꾸는 칸)에서 힌트 3단계: ① 어디를 볼지 ② 무엇이 틀렸는지 ③ 답에 가까운 말."""
+    changed = [(k, v) for k, v in fix.items() if initial.get(k) != v]
+    sides = []
+    for k, _ in changed:
+        s = SIDE[OWNER.get(k, "code")]
+        if s not in sides:
+            sides.append(s)
+    h1 = f"{'과 '.join(sides) or '판'}을 차례로 살펴봐요. '{LABELS.get(changed[0][0], changed[0][0])}' 칸부터 보면 좋아요." if changed else "시험 기록에서 처음 멈춘 칸을 살펴봐요."
+    h2 = " ".join(f"'{LABELS.get(k, k)}' 칸 값({_word(k, initial.get(k))})이 맞지 않아요." for k, _ in changed)
+    h3 = " ".join(f"'{LABELS.get(k, k)}' 칸을 '{_word(k, v)}'에 맞춰 봐요." for k, v in changed)
+    cut = lambda t: t if len(t) <= 120 else t[:119] + "…"  # noqa: E731
+    return [cut(h1), cut(h2 or "멈춘 칸의 값이 맞지 않아요."), cut(h3 or "멈춘 칸의 값을 바꿔 봐요.")]
+
+
 class JudgeUnavailable(RuntimeError):
     pass
 
@@ -116,7 +157,9 @@ def _draft(kit: str, star: int, rng: random.Random, idx: int, tag: str) -> dict:
     for p in picks:
         init.update(p)
     n = rng.randint(1, 12 if machine == "wheel" else 8)
-    d = {k: v for k, v in base.items() if k not in ("solutions", "line", "bulb", "signal", "order")}
+    # 기본 고장의 정답 · 자리 · 힌트는 이 초안과 맞지 않으므로 뺀다 (힌트는 판정 뒤 정답에서 다시 만든다)
+    d = {k: v for k, v in base.items() if k not in ("solutions", "line", "bulb", "signal", "order", "level", "hintSteps", "hints")}
+    d["fields"] = dict(base.get("fields") or {"circuit": "M", "code": "C"})
     d.update({
         "id": f"{machine}-k{star}-{tag}-{idx}",
         "title": TITLES[machine].format(n=n),
@@ -163,6 +206,7 @@ def generate(kit: str, star: int, n: int, seed: int, tries: int = 40) -> dict:
             rejected.append({"fault": d, "why": why})
         elif len(passed) < n:
             d["solutions"] = v["solutions"]
+            d["hintSteps"] = hint_steps(d["initial"], (v["solutions"][0] or {}).get("set", {}) if v["solutions"] else {})
             passed.append({"fault": d, "verdict": v})
     return {"passed": passed, "rejected": rejected, "drafts": len(drafts)}
 

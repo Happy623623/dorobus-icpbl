@@ -22,9 +22,11 @@ function client(port, name, extra = {}) {
   return { s, seen, call, wait, hello: () => call('hello', { name, ...extra }) };
 }
 
-test('둘이 같은 판 → 통과 → 셋째 화면에 1초 안에 전구, DB 에 기록·개념 도감', async () => {
+test('둘이 같은 판 → 통과 → 셋째 화면에 1초 안에 전구, DB 에 기록·개념 도감·등급·능력치', async () => {
   const srv = await startServer({ port: 0, quiet: true, matchWaitMs: 500 });
-  const [a, b, w] = ['지안', '민서', '구경'].map((n, i) => client(srv.port, n, { dlsLevel: i === 1 ? 4 : 2 }));
+  // 민서는 메이킹 Lv.6 (회로 자리 도우미), 지안은 메이킹 Lv.2 · 컴퓨팅 Lv.4
+  const XP = [{ M: 100, C: 300 }, { M: 500, C: 100 }, {}];
+  const [a, b, w] = ['지안', '민서', '구경'].map((n, i) => client(srv.port, n, { xp: XP[i] }));
   try {
     for (const c of [a, b, w]) assert.equal((await c.hello()).ok, true);
     await a.call('match:find', { faultId: 'wheel-3-10', role: 'code' });
@@ -32,7 +34,7 @@ test('둘이 같은 판 → 통과 → 셋째 화면에 1초 안에 전구, DB �
     const fa = (await a.wait('match:found')).p, fb = (await b.wait('match:found')).p;
     assert.equal(fa.sessionId, fb.sessionId);
     assert.equal(fb.role, 'circuit');
-    assert.equal(fa.mixed, true);
+    assert.equal(fa.helperPair, true);
     const sid = fa.sessionId;
     assert.equal((await a.call('board:intent', { sessionId: sid, key: 'ledFlip', value: false })).why, 'not-your-hand');
     await a.call('board:intent', { sessionId: sid, key: 'op', value: '<' });
@@ -40,6 +42,8 @@ test('둘이 같은 판 → 통과 → 셋째 화면에 1초 안에 전구, DB �
     assert.equal(patch.p.by, 'code');
     await a.call('board:intent', { sessionId: sid, key: 'limit', value: 50 });
     await b.call('board:intent', { sessionId: sid, key: 'ledFlip', value: false });
+    const h = await a.call('board:hint', { sessionId: sid, n: 1 });
+    assert.deepEqual(h, { ok: true, n: 1, grade: 'A' });
     await a.call('board:ready', { sessionId: sid, ready: true });
     await b.call('board:ready', { sessionId: sid, ready: true });
     const t0 = Date.now();
@@ -48,6 +52,11 @@ test('둘이 같은 판 → 통과 → 셋째 화면에 1초 안에 전구, DB �
     assert.ok(bulb.t - t0 < 1000, '셋째 화면까지 ' + (bulb.t - t0) + 'ms');
     assert.deepEqual(bulb.p.target, { line: 3, bulb: 10 });
     assert.deepEqual(bulb.p.names.sort(), ['민서', '지안']);
+    assert.equal(bulb.p.grade, 'S', '전구 빛 = 둘 중 높은 등급');
+    const ra = (await a.wait('player:reward')).p, rb = (await b.wait('player:reward')).p;
+    assert.equal(ra.grade, 'A'); assert.equal(ra.field, 'C'); assert.equal(ra.xpGain, 50);
+    assert.equal(rb.grade, 'S'); assert.equal(rb.field, 'M'); assert.equal(rb.helper, true);
+    assert.deepEqual(rb.stats.xp, { M: 580, C: 100, I: 0, D: 0 });
     assert.equal(a.seen.filter((x) => x.ev === 'island:bulb').length, 0);
     const res = (await b.wait('board:result')).p;
     assert.equal(res.solved.target.line, 3);
@@ -60,12 +69,18 @@ test('둘이 같은 판 → 통과 → 셋째 화면에 1초 안에 전구, DB �
     const rec = await srv.store.recentRecords(5);
     assert.equal(rec.length, 1);
     assert.equal(rec[0].fault, 'wheel-3-10');
-    assert.equal(rec[0].mixed_levels, true);
+    assert.equal(rec[0].grades, 'SA', '회로 S · 코드 A');
     const book = await srv.store.db.query('SELECT student_id, concept_id, times FROM concept_book ORDER BY student_id');
     assert.equal(book.rows.length, 2);
     assert.ok(book.rows.every((r) => r.concept_id === 'light-sensor'));
-    const lp = await srv.store.db.query('SELECT line, bulb FROM light_point');
-    assert.deepEqual(lp.rows[0], { line: 3, bulb: 10 });
+    const lp = await srv.store.db.query('SELECT line, bulb, grade FROM light_point');
+    assert.deepEqual(lp.rows[0], { line: 3, bulb: 10, grade: 'S' });
+    const ps = await srv.store.db.query('SELECT st.display_name AS name, p.field, p.xp FROM player_stat p JOIN student st ON st.id = p.player_id ORDER BY name');
+    assert.deepEqual(ps.rows, [{ name: '민서', field: 'M', xp: 580 }, { name: '지안', field: 'C', xp: 350 }]);
+    const best = await srv.store.db.query('SELECT grade FROM player_best ORDER BY grade');
+    assert.deepEqual(best.rows.map((r) => r.grade), ['A', 'S']);
+    const sh = await srv.store.db.query('SELECT sum(shards)::int AS n FROM student');
+    assert.equal(sh.rows[0].n, 3 + 2);
     const helper = await srv.store.db.query("SELECT st.display_name FROM student_title t JOIN student st ON st.id = t.student_id WHERE title_id = 'helper'");
     assert.deepEqual(helper.rows.map((r) => r.display_name), ['민서']);
     const cells = await srv.store.db.query('SELECT sum(cells)::int AS c FROM cell_balance');
@@ -80,12 +95,13 @@ test('둘이 같은 판 → 통과 → 셋째 화면에 1초 안에 전구, DB �
 
 test('짝이 없으면 시간 끝 → 혼자 시작(이어 하기) → 일어나면 다음 아이가 이어 받는다', async () => {
   const srv = await startServer({ port: 0, quiet: true, matchWaitMs: 150 });
-  const a = client(srv.port, '지안'), b = client(srv.port, '서윤');
+  const a = client(srv.port, '지안', { xp: { C: 100 } }), b = client(srv.port, '서윤', { xp: { M: 100 } });
   try {
     await a.hello(); await b.hello();
     await a.call('match:find', { faultId: 'wheel-3-10' });
     await a.wait('match:timeout', 1000);
     const al = await a.call('alone:start', { faultId: 'wheel-3-10', role: 'code' });
+    assert.ok(al.sessionId, '자리 조건 통과 (컴퓨팅 Lv.2)');
     await a.call('board:intent', { sessionId: al.sessionId, key: 'op', value: '<' });
     await a.call('board:intent', { sessionId: al.sessionId, key: 'limit', value: 50 });
     assert.equal((await a.call('session:leave', { sessionId: al.sessionId })).kept, 'handoff');
@@ -119,7 +135,7 @@ test('서버를 껐다 켜도 전구 · 이어 하기가 남는다 (PGlite 파�
   const dir = mkdtempSync(join(tmpdir(), 'dl-db-'));
   try {
     let srv = await startServer({ port: 0, quiet: true, dbDir: dir });
-    const a = client(srv.port, '연습');
+    const a = client(srv.port, '연습', { xp: { M: 300 } });
     await a.hello();
     const s1 = await a.call('alone:start', { faultId: 'coaster-2', role: 'circuit' });
     await a.call('board:intent', { sessionId: s1.sessionId, key: 'irAim', value: 'rail' });

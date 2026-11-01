@@ -1,5 +1,5 @@
 /* 자동 생성 — tools/pack-faults.mjs 가 faults/*.json 에서 만든다. 손으로 고치지 않는다.
-   고장 6개 · 개념 표 레벨 8개 */
+   고장 6개 · 개념 분야 4칸 · 규칙 rules.json */
 (function () {
   var root = typeof window !== 'undefined' ? window : globalThis;
   var DL = root.DL = root.DL || {};
@@ -12,9 +12,12 @@
     "machineName": "관람차",
     "title": "관람차 3번 줄 곤돌라 조명",
     "star": 2,
+    "fields": {
+     "circuit": "M",
+     "code": "C"
+    },
     "line": 3,
     "bulb": 10,
-    "level": 3,
     "conceptId": "light-sensor",
     "concept": "조도센서 회로",
     "concepts": [
@@ -24,13 +27,18 @@
     ],
     "card": {
      "title": "조도센서",
-     "kitName": "스마트 무드등 (L3)",
+     "kitName": "스마트 무드등",
      "lines": [
       "빛이 많으면 값이 커지고, 어두우면 작아져요 (0~100).",
       "그래서 '빛 값이 기준보다 작으면 켜기'가 어두워지면 켜지는 무드등이에요."
      ]
     },
     "cause": "바닷바람에 곤돌라 조명 선이 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+    "hintSteps": [
+     "조건 블록과 LED 다리를 차례로 살펴봐요. 어두워지면 켜져야 하는 무드등이에요.",
+     "조건이 \"빛 값이 기준보다 크면 켜기\"로 거꾸로예요. 기준 숫자도 너무 크고, LED도 거꾸로 꽂혔어요.",
+     "조건을 < 로, 기준을 50으로 바꾸고, LED 긴 다리가 신호선 쪽으로 가게 뒤집어 봐요."
+    ],
     "light": "#FFC24B",
     "lightDeep": "#E39B12",
     "initial": {
@@ -100,9 +108,12 @@
     "machineName": "롤러코스터",
     "title": "롤러코스터 2번 신호등",
     "star": 1,
+    "fields": {
+     "circuit": "M",
+     "code": "C"
+    },
     "signal": 2,
     "practice": true,
-    "level": 5,
     "conceptId": "ir-sensor",
     "concept": "적외선 센서 · 조건문",
     "concepts": [
@@ -110,13 +121,18 @@
     ],
     "card": {
      "title": "적외선 센서",
-     "kitName": "IR 자동차 (L5)",
+     "kitName": "IR 자동차",
      "lines": [
       "보이지 않는 빛을 쏘고, 앞에 물건이 있으면 튕겨 온 빛을 받아요.",
       "그래서 레일을 보고 있어야 열차가 지나가는 걸 알아요."
      ]
     },
     "cause": "레일 옆 신호등 센서가 바닷바람에 흔들려 돌아갔어요.",
+    "hintSteps": [
+     "적외선 센서가 어느 쪽을 보고 있는지 살펴봐요.",
+     "센서가 하늘을 보고 있어서 지나가는 열차를 못 봐요.",
+     "센서를 레일 쪽으로 돌려 봐요."
+    ],
     "light": "#5FD38A",
     "lightDeep": "#2E9E5B",
     "initial": {
@@ -161,7 +177,10 @@
     "machineName": "하모니아",
     "title": "하모니아 첫 소절",
     "star": 3,
-    "level": 1,
+    "fields": {
+     "circuit": "M",
+     "code": "C"
+    },
     "conceptId": "ultrasonic",
     "concept": "초음파 센서",
     "concepts": [
@@ -171,13 +190,18 @@
     ],
     "card": {
      "title": "초음파 센서",
-     "kitName": "초음파 피아노 (L1)",
+     "kitName": "초음파 피아노",
      "lines": [
       "Trig가 소리를 쏘고 Echo가 돌아온 소리를 받아, 걸린 시간으로 거리를 재요.",
       "손이 가까우면 낮은 음, 멀면 높은 음 — 구간을 숫자로 나눠요."
      ]
     },
     "cause": "하모니아 건반 센서를 닦다가 선을 다시 꽂으면서 잘못 연결된 곳이 생겼어요.",
+    "hintSteps": [
+     "초음파 센서 선 두 개, 부저 방향, 만약 블록의 숫자를 차례로 살펴봐요.",
+     "Trig·Echo 선이 서로 바뀌었고 부저가 거꾸로 꽂혔어요. 구간 숫자도 위아래가 뒤바뀌었어요.",
+     "Trig·Echo 선을 바꿔 꽂고, 부저 + 다리를 신호선 쪽으로 뒤집고, 구간을 10과 20으로 맞춰 봐요."
+    ],
     "light": "#5FD0FF",
     "score": {
      "notes": [
@@ -247,10 +271,19 @@
     "machineName": "관람차",
     "title": "관람차 3번 줄 마지막 전구 (공작소)",
     "star": 2,
+    "fields": {
+     "circuit": "M",
+     "code": "C"
+    },
     "line": 3,
     "bulb": 10,
     "conceptId": "arduino-digital",
     "cause": "바닷바람에 선 하나가 헐거워져, 다시 꽂다가 잘못 연결된 곳이 생겼어요.",
+    "hintSteps": [
+     "코드의 핀 번호 두 개와 주황 선이 꽂힌 핀을 같이 살펴봐요. LED 다리 방향도요.",
+     "pinMode는 3번인데 digitalWrite는 5번이에요. 그리고 LED가 거꾸로 꽂혔어요.",
+     "digitalWrite를 3으로 바꾸고(또는 둘 다 5, 선은 D5), LED 긴 다리를 신호선 쪽으로 뒤집어 봐요."
+    ],
     "concepts": [
      "디지털 출력",
      "핀 번호 맞추기",
@@ -342,9 +375,18 @@
     "machineName": "롤러코스터",
     "title": "롤러코스터 2번 신호등 (공작소)",
     "star": 1,
+    "fields": {
+     "circuit": "M",
+     "code": "C"
+    },
     "signal": 2,
     "conceptId": "arduino-gnd",
     "cause": "레일 옆 신호등 선 하나가 바닷바람에 흔들려 헐거워졌어요.",
+    "hintSteps": [
+     "전기가 돌아오는 길을 따라가 봐요. 검정 선 끝이 어디에 있나요?",
+     "검정 선이 GND에 꽂혀 있지 않아서 회로가 닫히지 않아요.",
+     "빠진 검정 선을 보드의 GND에 꽂아 봐요."
+    ],
     "concepts": [
      "회로 닫기(GND)"
     ],
@@ -429,8 +471,17 @@
     "machineName": "하모니아",
     "title": "하모니아 첫 음 (공작소)",
     "star": 3,
+    "fields": {
+     "circuit": "M",
+     "code": "C"
+    },
     "conceptId": "arduino-tone",
     "cause": "부저를 다시 끼우다가 잘못 연결된 곳이 생겼어요.",
+    "hintSteps": [
+     "부저 방향과 소리를 내는 코드 한 줄을 살펴봐요. 악보 첫 음은 \"도\"예요.",
+     "부저가 거꾸로 꽂혔고, digitalWrite로는 \"딸깍\" 소리만 나요. 음을 내려면 다른 명령이 필요해요.",
+     "부저 + 다리를 신호선 쪽으로 뒤집고, 코드를 tone(6, 262)로 바꿔 봐요."
+    ],
     "concepts": [
      "tone()",
      "주파수",
@@ -519,182 +570,89 @@
    }
   ];
   DL.CONCEPTS = {
-   "source": "자료/DLS-커리큘럼-맵-2026-10-19.md (회사 커리큘럼 맵, 레벨마다 12주)",
-   "levels": [
-    {
-     "level": 1,
-     "track": "SPARK",
-     "project": "AI K-POP 프로듀싱 작전",
-     "kit": "초음파 피아노",
-     "concepts": [
-      {
-       "id": "ultrasonic",
-       "name": "초음파 센서"
-      },
-      {
-       "id": "ai-music",
-       "name": "생성형 AI 작곡"
-      },
-      {
-       "id": "video-edit",
-       "name": "영상 편집"
-      }
-     ]
-    },
-    {
-     "level": 2,
-     "track": "SPARK",
-     "project": "메타버스 월드 아키텍처",
-     "kit": null,
-     "concepts": [
-      {
-       "id": "space-design",
-       "name": "3D 공간 설계"
-      },
-      {
-       "id": "physics-interaction",
-       "name": "물리 인터랙션"
-      },
-      {
-       "id": "world-deploy",
-       "name": "월드 배포"
-      }
-     ]
-    },
-    {
-     "level": 3,
-     "track": "SPARK",
-     "project": "지구 지킴이 비밀경찰",
-     "kit": "스마트 무드등",
-     "concepts": [
-      {
-       "id": "light-sensor",
-       "name": "조도센서 회로"
-      },
-      {
-       "id": "visual-design",
-       "name": "시각 디자인"
-      },
-      {
-       "id": "storytelling",
-       "name": "스토리텔링"
-      }
-     ]
-    },
-    {
-     "level": 4,
-     "track": "SPARK",
-     "project": "도로랜드 AI 로봇 연구소",
-     "kit": "워킹로봇",
-     "concepts": [
-      {
-       "id": "linkage",
-       "name": "링크 기구학"
-      },
-      {
-       "id": "ai-research",
-       "name": "AI 리서치"
-      },
-      {
-       "id": "proposal",
-       "name": "제안서 설계"
-      }
-     ]
-    },
-    {
-     "level": 5,
-     "track": "AWAKE",
-     "project": "도로랜드 스피드 팩토리",
-     "kit": "IR 자동차",
-     "concepts": [
-      {
-       "id": "supervised-ml",
-       "name": "머신러닝 지도학습"
-      },
-      {
-       "id": "ir-sensor",
-       "name": "적외선 센서 · 조건문"
-      }
-     ]
-    },
-    {
-     "level": 6,
-     "track": "AWAKE",
-     "project": "도로랜드 테크 스타트업",
-     "kit": null,
-     "concepts": [
-      {
-       "id": "prompt-eng",
-       "name": "프롬프트 엔지니어링"
-      },
-      {
-       "id": "version-control",
-       "name": "버전 관리"
-      },
-      {
-       "id": "ci-cd",
-       "name": "CI/CD 배포"
-      }
-     ]
-    },
-    {
-     "level": 7,
-     "track": "AWAKE",
-     "project": "공공데이터로 만드는 도로랜드",
-     "kit": "LCD 교구",
-     "concepts": [
-      {
-       "id": "api-json",
-       "name": "API · JSON 구조"
-      },
-      {
-       "id": "web-basics",
-       "name": "HTML/CSS/JS"
-      },
-      {
-       "id": "web-deploy",
-       "name": "웹 배포"
-      }
-     ]
-    },
-    {
-     "level": 8,
-     "track": "AWAKE",
-     "project": "3D 그래픽스 스튜디오 디렉터",
-     "kit": null,
-     "concepts": [
-      {
-       "id": "3d-modeling",
-       "name": "3D 모델링"
-      },
-      {
-       "id": "lighting",
-       "name": "조명 공학"
-      },
-      {
-       "id": "keyframe",
-       "name": "키프레임 애니메이션"
-      }
-     ]
-    }
-   ],
-   "extra": [
-    {
-     "id": "arduino-digital",
-     "name": "디지털 출력 (공작소)",
-     "level": null
-    },
-    {
-     "id": "arduino-gnd",
-     "name": "회로 닫기 (공작소)",
-     "level": null
-    },
-    {
-     "id": "arduino-tone",
-     "name": "tone() · 주파수 (공작소)",
-     "level": null
-    }
-   ]
+   "source": "개념 표 — 분야 묶음 (기획/24 4절). 분야 4칸 = 능력치 M 메이킹 · C 컴퓨팅 · I AI · D 디지털. 고장의 conceptId 는 여기 있어야 한다.",
+   "fields": {
+    "M": [
+     {
+      "id": "light-sensor",
+      "name": "조도센서 회로"
+     },
+     {
+      "id": "ultrasonic",
+      "name": "초음파 센서"
+     },
+     {
+      "id": "ir-sensor",
+      "name": "적외선 센서 · 조건문"
+     },
+     {
+      "id": "arduino-gnd",
+      "name": "회로 닫기(GND)"
+     },
+     {
+      "id": "linkage",
+      "name": "링크 기구"
+     }
+    ],
+    "C": [
+     {
+      "id": "arduino-digital",
+      "name": "디지털 출력"
+     },
+     {
+      "id": "arduino-tone",
+      "name": "tone() · 주파수"
+     },
+     {
+      "id": "api-json",
+      "name": "API · JSON 구조"
+     },
+     {
+      "id": "web-basics",
+      "name": "HTML/CSS/JS"
+     }
+    ],
+    "I": [
+     {
+      "id": "ai-music",
+      "name": "생성형 AI 작곡"
+     },
+     {
+      "id": "supervised-ml",
+      "name": "머신러닝 지도학습"
+     },
+     {
+      "id": "prompt-eng",
+      "name": "프롬프트 엔지니어링"
+     }
+    ],
+    "D": [
+     {
+      "id": "pixel-dots",
+      "name": "도트 매트릭스"
+     },
+     {
+      "id": "space-design",
+      "name": "3D 공간 설계"
+     },
+     {
+      "id": "3d-modeling",
+      "name": "3D 모델링"
+     },
+     {
+      "id": "lighting",
+      "name": "조명"
+     },
+     {
+      "id": "keyframe",
+      "name": "키프레임 애니메이션"
+     },
+     {
+      "id": "visual-design",
+      "name": "시각 디자인"
+     }
+    ]
+   }
   };
   DL.ISLAND = {
    "source": "자료/도로랜드-섬-지도-2026-10-19.md (회사 챕터5 섬 지도, 제작 중). 이름은 지도 그대로. at = 지금 임시 섬(world.js)의 자리 [x, z] — 회사 섬과 합치면 이 숫자만 바뀐다 (기획/21)",
@@ -1255,5 +1213,66 @@
     "_": "섬 반지름(m). 회사 챕터5 섬 지도 크기에 맞춰 넓힘(10/19 준우). 장소 자리는 지도 설명을 보고 우리가 잡은 대략 자리 — 회사 좌표는 허락 뒤(기획/21)",
     "radius": 128
    }
+  };
+  DL.RULES = {
+   "fields": [
+    {
+     "id": "M",
+     "name": "메이킹",
+     "color": "#F2994A"
+    },
+    {
+     "id": "C",
+     "name": "컴퓨팅",
+     "color": "#56CCF2"
+    },
+    {
+     "id": "I",
+     "name": "AI",
+     "color": "#BB6BD9"
+    },
+    {
+     "id": "D",
+     "name": "디지털",
+     "color": "#6FCF97"
+    }
+   ],
+   "grades": {
+    "S": {
+     "maxHint": 0,
+     "xp": 40,
+     "shards": 3,
+     "rank": 3,
+     "color": "#FFC24B",
+     "light": "금빛"
+    },
+    "A": {
+     "maxHint": 1,
+     "xp": 25,
+     "shards": 2,
+     "rank": 2,
+     "color": "#7FC8FF",
+     "light": "파란빛"
+    },
+    "B": {
+     "maxHint": 3,
+     "xp": 15,
+     "shards": 1,
+     "rank": 1,
+     "color": "#FFF1CF",
+     "light": "흰빛"
+    }
+   },
+   "xpPerLevel": 100,
+   "starLevel": {
+    "1": 1,
+    "2": 2,
+    "3": 4,
+    "4": 6
+   },
+   "helperLevel": 5,
+   "cellsPerPlay": 30,
+   "playsCap": 3,
+   "showCost": 5
   };
 })();

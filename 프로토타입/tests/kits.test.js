@@ -1,8 +1,8 @@
-// node 프로토타입/tests/kits.test.js — 커리큘럼 키트 고장(조도센서 · 초음파 · 적외선) 판정 시험
+// node 프로토타입/tests/kits.test.js — 키트 고장(조도센서 · 초음파 · 적외선) 판정 시험
 // ① 4칸 판정과 시험 상황 흉내(sim)가 모든 상태에서 같은 답을 내는가 (값만 보는 판정이 실제 동작과 어긋나지 않게)
 // ② 회로 손 · 코드 손 한쪽만으론 못 푸는가 (★1 연습은 회로 손 혼자 풀림)
 // ③ fix() 가 그 손의 칸만 고치고, 고치면 그 문제가 사라지는가
-// ④ 측정기 · 기록 문장 · 커리큘럼 레벨 연결
+// ④ 측정기 · 기록 문장 · 개념 분야 연결
 'use strict';
 const path = require('path');
 const assert = require('assert');
@@ -37,7 +37,7 @@ t('키트 고장 3개 (조도 · 적외선 · 초음파)', () => assert.deepStri
 for (const id of KIT_IDS) {
   const f = F[id];
   const states = allStates(f);
-  console.log('\n[' + id + '] ' + f.kitName + ' · L' + f.level + ' ' + f.concept + ' · ★' + f.star + ' · 상태 ' + states.length + '개');
+  console.log('\n[' + id + '] ' + f.kitName + ' · ' + f.concept + ' · ★' + f.star + ' · 상태 ' + states.length + '개');
 
   t('① 모든 상태: 4칸 모두 초록 ⇔ 모든 시험 상황이 기대대로', () => {
     let bad = 0, first = null;
@@ -94,11 +94,9 @@ for (const id of KIT_IDS) {
     states.forEach((s) => f.issues(s).forEach((i) => ids.add(i.id)));
     ids.forEach((i) => assert.ok(f.hints[i] && f.hints[i].length >= 2, i));
   });
-  t('④ 처음 아이용 개념 카드 · 커리큘럼 레벨 · 개념 표 연결', () => {
+  t('④ 처음 아이용 개념 카드 · 개념 표(분야 묶음) 연결', () => {
     assert.ok(f.card && f.card.title && f.card.lines.length >= 2);
-    const lv = CONCEPTS.levels.find((l) => l.level === f.level);
-    assert.ok(lv, 'L' + f.level + ' 없음');
-    assert.ok(lv.concepts.some((c) => c.id === f.conceptId), f.conceptId + ' 가 L' + f.level + ' 핵심 배움에 없음');
+    assert.ok(Object.values(CONCEPTS.fields).some((cs) => cs.some((c) => c.id === f.conceptId)), f.conceptId + ' 가 개념 표에 없음');
   });
   t('④ 기록 문장: 멈춘 칸 이름으로 시작, 통과는 "통과"', () => {
     const r = f.run(f.fresh());

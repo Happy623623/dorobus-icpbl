@@ -11,8 +11,9 @@ const R = dirname(fileURLToPath(import.meta.url));
 const P = join(R, '프로토타입');
 const steps = [
   ['고장 판정 (공작소 · 공통)', 'node', [join(P, 'tests/faults.test.js')]],
-  ['커리큘럼 키트 엔진', 'node', [join(P, 'tests/kits.test.js')]],
+  ['키트 엔진 (조도 · 초음파 · 적외선)', 'node', [join(P, 'tests/kits.test.js')]],
   ['고장 묶음 = JSON', 'node', [join(P, 'tools/pack-faults.mjs'), '--check']],
+  ['수업 정보 0 (커리큘럼 분리)', 'node', [join(P, 'tools/check-no-curriculum.mjs')]],
   ['장소 이름 = 회사 지도', 'node', [join(P, 'tools/check-places.mjs')]],
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
   ['섬 접속점 24가지 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
@@ -32,7 +33,7 @@ for (const [name, cmd, args] of steps) {
   const t0 = Date.now();
   const r = spawnSync(cmd, args, { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1', SHOTS: process.env.SHOTS || join(P, 'tests/e2e/shots') } });
   const out = (r.stdout || '') + (r.stderr || '');
-  const tally = (out.match(/결과: \d+개 통과, \d+개 실패/) || out.match(/ℹ pass \d+/) || out.match(/# pass \d+[\s\S]*?# fail \d+/) || out.match(/Ran \d+ tests?/) || out.match(/최신[^\n]*|어긋남 \d+개/) || [''])[0].replace(/\n#/g, ' ·');
+  const tally = (out.match(/결과: \d+개 통과, \d+개 실패/) || out.match(/ℹ pass \d+/) || out.match(/# pass \d+[\s\S]*?# fail \d+/) || out.match(/Ran \d+ tests?/) || out.match(/최신[^\n]*|어긋남 \d+개|수업 정보 0[^\n]*|수업 정보가 남아 있습니다[^\n]*/) || [''])[0].replace(/\n#/g, ' ·');
   const ok = r.status === 0;
   if (!ok) failed += 1;
   console.log((ok ? '  ok   ' : '  FAIL ') + name + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + '초) ' + tally);

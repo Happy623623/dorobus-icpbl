@@ -23,6 +23,16 @@ class SchemaTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(schema.validate(load(name)), [])
 
+    def test_level_rejected_fields_and_hint_steps_required(self):
+        f = copy.deepcopy(load("coaster-2"))
+        f["level"] = 3
+        del f["fields"]
+        f["hintSteps"] = ["하나"]
+        errs = "\n".join(schema.validate(f))
+        self.assertIn("level", errs)
+        self.assertIn("fields", errs)
+        self.assertIn("hintSteps", errs)
+
 
 class WheelTest(unittest.TestCase):
     """wheel-3-10 ★2 (나안, 10/19): 선 D3, pinMode(3, OUTPUT) + digitalWrite(5, HIGH), LED 거꾸로, 220Ω.

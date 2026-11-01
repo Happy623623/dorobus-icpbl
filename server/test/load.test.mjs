@@ -24,7 +24,7 @@ test('30명 한 채널 · 14쌍 동시에: 소식 1초 안, 전구 겹침 0, 섬
   const srv = await startServer({ port: 0, quiet: true, matchWaitMs: 5000 });
   const kids = Array.from({ length: 30 }, (_, i) => client(srv.port, '아이' + (i + 1)));
   try {
-    const hellos = await Promise.all(kids.map((k) => k.call('hello', { name: k.name, dlsLevel: 1 + (Object.keys(kids).length % 8) })));
+    const hellos = await Promise.all(kids.map((k) => k.call('hello', { name: k.name, xp: { M: 300, C: 300 } })));
     assert.ok(hellos.every((h) => h.ok));
     assert.ok(hellos.every((h) => h.channel === '가상의 섬 1채널'), '30명이 한 채널');
     const faults = ['wheel-3-10', 'wheel-3-10', 'wheel-3-10', 'wheel-3-10', 'wheel-3-10', 'wheel-3-10', 'coaster-2', 'coaster-2', 'coaster-2', 'harmonia-1', 'harmonia-1', 'harmonia-1', 'harmonia-1', 'harmonia-1'];

@@ -1,4 +1,4 @@
-"""커리큘럼 키트 고장 생성기 — 판정은 judge.mjs(화면·서버와 같은 JS 엔진). node 가 없으면 건너뛴다."""
+"""키트 고장 생성기 — 판정은 judge.mjs(화면·서버와 같은 JS 엔진). node 가 없으면 건너뛴다."""
 
 import json
 import shutil
@@ -25,6 +25,19 @@ class KitGen(unittest.TestCase):
                 self.assertTrue(v["checks"]["consistency"]["ok"])
                 self.assertTrue(story.check_fault({k: p["fault"][k] for k in ("title", "cause")})["ok"])
                 self.assertTrue(p["fault"]["solutions"], "정답이 붙어야 함")
+                # 바깥 학습 레벨 없음 · 자리 분야 · 힌트 3단계 (기획/24)
+                self.assertNotIn("level", p["fault"])
+                self.assertNotIn("hints", p["fault"])
+                self.assertEqual(p["fault"]["fields"], {"circuit": "M", "code": "C"})
+                steps = p["fault"]["hintSteps"]
+                self.assertEqual(len(steps), 3)
+                self.assertTrue(all(isinstance(h, str) and 0 < len(h) <= 120 for h in steps))
+
+    def test_hint_steps_name_the_fix(self):
+        steps = kitgen.hint_steps({"ledFlip": True, "op": ">"}, {"ledFlip": False, "op": "<"})
+        self.assertIn("회로 쪽과 코드 쪽", steps[0])
+        self.assertIn("거꾸로", steps[1])
+        self.assertIn("'<'", steps[2])
 
     def test_star1_is_solo_practice_for_circuit(self):
         res = kitgen.generate("mood", 1, 1, seed=3)

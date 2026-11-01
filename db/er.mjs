@@ -51,7 +51,7 @@ export function parse(sql) {
 
 // 발표용 나눠 보기 — 한 장에 표 25개는 읽을 수 없다. 묶음마다 그 표(칸까지) + 이웃 표(이름만)
 export const GROUPS = [
-  { title: '① 커리큘럼 · ② 사람 · ③ 섬 · ④ 고장', tables: ['level', 'concept', 'student', 'student_concept', 'channel', 'place', 'machine', 'season', 'stage', 'fault_template'] },
+  { title: '① 개념 · ② 사람 · 능력치 · ③ 섬 · ④ 고장', tables: ['concept', 'student', 'player_stat', 'channel', 'place', 'machine', 'season', 'stage', 'fault_template'] },
   { title: '⑤ 함께 고치기 · ⑥ 보상', tables: ['repair_session', 'session_seat', 'attempt', 'repair_record', 'light_point', 'contribution', 'title', 'student_title', 'cell_ledger'] },
   { title: '⑦ 짝 찾기 · 이어 하기 · 안전 · 접속', tables: ['match_ticket', 'handoff', 'chat_message', 'report', 'visit', 'island_snapshot'] }
 ];
