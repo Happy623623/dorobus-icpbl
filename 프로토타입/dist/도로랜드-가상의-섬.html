@@ -1181,6 +1181,9 @@ body.is-repair .demo-pill{width:40px;padding:0;justify-content:center;font-size:
 
 .rp-go { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .rp-go-row { display: flex; align-items: center; gap: 10px; }
+.rp-demo-solve { margin-top: 2px; padding: 2px 6px; border: 1px dashed var(--ink-3, #8A93AB); border-radius: 6px; background: none; color: var(--ink-3, #8A93AB); font: inherit; font-size: 12px; cursor: pointer; }
+.rp-demo-solve:hover { color: var(--ink, #1B2236); border-color: var(--ink, #1B2236); }
+.rp-demo-solve[hidden] { display: none; }
 .rp-ready {
   display: inline-flex; align-items: center; gap: 8px;
   height: 42px; padding: 0 14px 0 12px;
@@ -10759,13 +10762,14 @@ void main(void){
     el.pready = h('span', { class: 'rp-pready' }, h('i', { class: 'rp-dot', 'aria-hidden': 'true' }), h('span', { class: 'rp-pready-t' }));
     el.testBtn = h('button', { class: 'rp-test', type: 'button', disabled: true, onclick: runTest }, h('span', { text: '가상 시험' }));
     el.goHint = h('p', { class: 'rp-go-hint', 'aria-live': 'polite' });
+    el.demoBtn = h('button', { class: 'rp-demo-solve', type: 'button', onclick: demoSolve, text: '시연: 바로 고치기' });
     var bar = h('div', { class: 'rp-bar' },
       h('div', { class: 'rp-signal', role: 'group', 'aria-label': '확인 신호' },
         h('div', { class: 'rp-signal-head' }, h('span', { class: 'rp-signal-title', text: '확인 신호' }), el.signalLabel),
         lamps),
       h('div', { class: 'rp-go' },
         h('div', { class: 'rp-go-row' }, el.readyBtn, el.pready, el.testBtn),
-        el.goHint));
+        el.goHint, el.demoBtn));
 
     // 말하기
     var QUICK = [['here', '여기!'], ['mine', '내가 할게'], ['check', '이거 맞아?'], ['wait', '잠깐'], ['good', '좋아!']];
@@ -11236,6 +11240,7 @@ void main(void){
     el.testBtn.disabled = !can;
     el.testBtn.classList.toggle('is-armed', can);
     el.readyBtn.disabled = S.testing || S.solved;
+    el.demoBtn.hidden = !!S.net || S.testing || S.solved;
     var hint;
     if (S.solved) hint = '';
     else if (S.testing) hint = '확인 신호를 보내는 중이에요';
@@ -11667,6 +11672,20 @@ void main(void){
     }
     if (!(S.ready.me && S.ready.them)) return;
     closePop(); disarmPoint();
+    S.attempts += 1;
+    kidActive('test');
+    playTest(S.fault.run(S.st), S.attempts, null, null);
+  }
+
+  // 시연: 둘의 판을 정답으로 맞추고 바로 가상 시험 (짝 봇 판만. 서버 판은 서버가 판정한다)
+  function demoSolve() {
+    if (!S || S.net || S.testing || S.solved) return;
+    closePop(); disarmPoint();
+    var goal = S.fault.solve();
+    Object.keys(goal).forEach(function (k) {
+      if (S.fault.owners[k]) applyChange(k, goal[k], S.fault.owners[k] === S.role ? 'me' : 'them');
+    });
+    S.ready.me = true; S.ready.them = true; S.readyReset = false;
     S.attempts += 1;
     kidActive('test');
     playTest(S.fault.run(S.st), S.attempts, null, null);
@@ -18413,7 +18432,11 @@ void main(void){
     var mname = data().machines[fault.machine].name;
     DL.emit('chat:post', { from: 'me', text: mname + ' 점검대에서 같이 고칠 사람!', kind: 'help' });
     DL.Net.call('help:ask', { faultId: fault.id });
-    UI().tip('짝을 찾고 있어요 · 같은 고장을 고르는 친구와 30초 안에 묶여요', [{ label: '그만 찾기', onClick: function () { DL.Net.cancel(); cancelSit(); } }]);
+    UI().tip('짝을 찾고 있어요 · 같은 고장을 고르는 친구와 30초 안에 묶여요', [
+      // 새 표로 바꿔야 취소된 찾기 결과가 가상 친구 판을 닫지 않는다
+      { label: '가상 친구와 하기', onClick: function () { var t = Main.sitToken = U.uid(); DL.Net.cancel(); UI().tip(null); botSit(seatId, fault, role, t); } },
+      { label: '그만 찾기', onClick: function () { DL.Net.cancel(); cancelSit(); } }
+    ]);
     DL.Net.find(fault.id, role).then(function (r) {
       if (Main.sitToken !== token) { if (r.kind === 'found') DL.Net.call('session:leave', { sessionId: r.m.sessionId }); return; }
       UI().tip(null);

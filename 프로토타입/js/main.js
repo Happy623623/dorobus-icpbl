@@ -343,7 +343,11 @@
     var mname = data().machines[fault.machine].name;
     DL.emit('chat:post', { from: 'me', text: mname + ' 점검대에서 같이 고칠 사람!', kind: 'help' });
     DL.Net.call('help:ask', { faultId: fault.id });
-    UI().tip('짝을 찾고 있어요 · 같은 고장을 고르는 친구와 30초 안에 묶여요', [{ label: '그만 찾기', onClick: function () { DL.Net.cancel(); cancelSit(); } }]);
+    UI().tip('짝을 찾고 있어요 · 같은 고장을 고르는 친구와 30초 안에 묶여요', [
+      // 새 표로 바꿔야 취소된 찾기 결과가 가상 친구 판을 닫지 않는다
+      { label: '가상 친구와 하기', onClick: function () { var t = Main.sitToken = U.uid(); DL.Net.cancel(); UI().tip(null); botSit(seatId, fault, role, t); } },
+      { label: '그만 찾기', onClick: function () { DL.Net.cancel(); cancelSit(); } }
+    ]);
     DL.Net.find(fault.id, role).then(function (r) {
       if (Main.sitToken !== token) { if (r.kind === 'found') DL.Net.call('session:leave', { sessionId: r.m.sessionId }); return; }
       UI().tip(null);

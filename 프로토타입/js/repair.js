@@ -293,13 +293,14 @@
     el.pready = h('span', { class: 'rp-pready' }, h('i', { class: 'rp-dot', 'aria-hidden': 'true' }), h('span', { class: 'rp-pready-t' }));
     el.testBtn = h('button', { class: 'rp-test', type: 'button', disabled: true, onclick: runTest }, h('span', { text: '가상 시험' }));
     el.goHint = h('p', { class: 'rp-go-hint', 'aria-live': 'polite' });
+    el.demoBtn = h('button', { class: 'rp-demo-solve', type: 'button', onclick: demoSolve, text: '시연: 바로 고치기' });
     var bar = h('div', { class: 'rp-bar' },
       h('div', { class: 'rp-signal', role: 'group', 'aria-label': '확인 신호' },
         h('div', { class: 'rp-signal-head' }, h('span', { class: 'rp-signal-title', text: '확인 신호' }), el.signalLabel),
         lamps),
       h('div', { class: 'rp-go' },
         h('div', { class: 'rp-go-row' }, el.readyBtn, el.pready, el.testBtn),
-        el.goHint));
+        el.goHint, el.demoBtn));
 
     // 말하기
     var QUICK = [['here', '여기!'], ['mine', '내가 할게'], ['check', '이거 맞아?'], ['wait', '잠깐'], ['good', '좋아!']];
@@ -770,6 +771,7 @@
     el.testBtn.disabled = !can;
     el.testBtn.classList.toggle('is-armed', can);
     el.readyBtn.disabled = S.testing || S.solved;
+    el.demoBtn.hidden = !!S.net || S.testing || S.solved;
     var hint;
     if (S.solved) hint = '';
     else if (S.testing) hint = '확인 신호를 보내는 중이에요';
@@ -1201,6 +1203,20 @@
     }
     if (!(S.ready.me && S.ready.them)) return;
     closePop(); disarmPoint();
+    S.attempts += 1;
+    kidActive('test');
+    playTest(S.fault.run(S.st), S.attempts, null, null);
+  }
+
+  // 시연: 둘의 판을 정답으로 맞추고 바로 가상 시험 (짝 봇 판만. 서버 판은 서버가 판정한다)
+  function demoSolve() {
+    if (!S || S.net || S.testing || S.solved) return;
+    closePop(); disarmPoint();
+    var goal = S.fault.solve();
+    Object.keys(goal).forEach(function (k) {
+      if (S.fault.owners[k]) applyChange(k, goal[k], S.fault.owners[k] === S.role ? 'me' : 'them');
+    });
+    S.ready.me = true; S.ready.them = true; S.readyReset = false;
     S.attempts += 1;
     kidActive('test');
     playTest(S.fault.run(S.st), S.attempts, null, null);
