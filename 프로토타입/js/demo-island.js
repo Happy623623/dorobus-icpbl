@@ -1,0 +1,455 @@
+/* demo-island.js — 토벌 시연(demo.html)의 섬 층. 섬 자체는 진짜 섬 DL.World(world.js · index.html 과 같은 회사 지도 섬)를 그대로 쓰고,
+   그 위에 시연에 필요한 것만 얹는다: 같은 조작(moba-controls.js) · 물 스킬 그림(DL.SkillFX) · 작은 이상 현상 · 다른 아이들(봇) 움직임 ·
+   글자 튀기 · 롤러코스터 나무 터널의 이상 현상 구역과 보스 포털.
+   자리는 모두 섬의 진짜 자리: 마이룸 포털 받침(island-spawn) · 분수 광장 · 전광판 · 롤러코스터 점검대 의자(coaster-seat-*) · 나무 터널.
+
+   DL.DemoIsland.mount(box, opts) → api
+     opts = { me: { name, color, level }, bots: [{ name, color, level }], chat: [문장], fx: DL.SkillFX, skillColor?(id),
+              enabled() → bool, canCast(id) → 'ok'|'locked'|'cd', onSkill(id, { x, z }), onDeny(id, why), onBasic() → bool(쿨타임 지남),
+              onKey(code) → bool, onNear(id | null), onUse(id), onMobPop({ x, z, by }) }
+     id(가까운 곳) = 'sign' | 'coaster' | 'gate'(보스 포털) | 'portal'(마이룸)
+     api  = { ready() → bool, whenReady: Promise, places, near(), me(), mobs(), cast(id, tier, o?), attack(target?), aim(id), setInput(on), pause(on),
+              setLevel(lv), setBoard(d), teleport(x, z, yaw?), faceTo(x, z), faceScreen(sx), clearAim(), cinematic(on), say(i | 'me', text, ms),
+              pop(text, cls), fireworks(), screen(x, z) → { x, y }(화면 자리, 시험용), controls } */
+(function () {
+  'use strict';
+  var DL = (globalThis.DL = globalThis.DL || {});
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function rnd(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+  // 롤러코스터 나무 터널 — 회사 섬 지도: "동쪽 끝을 크게 돌아 토끼뜀 언덕과 나무 터널을 지나 역사로 돌아옵니다"
+  // (자료/도로랜드-섬-지도-2026-10-19.md 32행). 우리 섬에서 롤러코스터(-27, 22) 의 동북쪽 끝, 츄러스 하우스 길("롤러코스터 가는 길", 55행) 아래 빈 풀밭.
+  // 터널 입구는 롤러코스터 쪽(남서)을 본다 — 코스터 레일이 터널로 들어가는 자리. 롤롤이 = 멈추지 않고 달려 나간 롤러코스터 차(기획/27).
+  var ZONE = { x: -17, z: 39, r: 10, face: [-0.53, -0.85] };
+  var W = function () { return DL.World; };
+
+  function mount(box, opts) {
+    var B = window.BABYLON, V3 = B.Vector3, MB = B.MeshBuilder, C3 = B.Color3;
+    var o = Object.assign({ me: { name: '나', color: '#ff9f43', level: 7 }, bots: [], chat: [] }, opts || {});
+    box.innerHTML = '<canvas class="di-canvas" aria-label="도로랜드 섬"></canvas><div class="di-ov"></div><div class="di-pops"></div>';
+    var canvas = box.querySelector('canvas'), wov = box.querySelector('.di-ov'), popLayer = box.querySelector('.di-pops');
+    var isReady = false, inputOn = true, paused = false, scene = null, ctl = null, aim = null, lastNear = null, level = o.me.level || 7;
+    var api = { places: {} };
+
+    // 섬의 이름표 = DL.state.player (world.js 가 sync 때 읽는다)
+    DL.state = DL.state || {};
+    DL.state.player = Object.assign({}, DL.state.player || {}, { name: o.me.name + ' Lv' + level, color: o.me.color });
+    DL.state.faultsToday = [];
+
+    api.whenReady = W().init(canvas, wov, { camera: 'quarter', controls: 'moba' })
+      .then(function () { return W().show('island', { noIntro: true }); })
+      .then(function () { return W().camera('quarter', 0); })
+      .then(build)
+      .catch(function (e) { console.warn('[DemoIsland] 섬을 못 열었어요', e); });
+
+    /* ───────── 진짜 자리 ───────── */
+    var HOT_MAP = { sign: 'sign', 'coaster-seat-circuit': 'coaster', 'coaster-seat-code': 'coaster', 'boss-portal': 'gate', 'island-portal': 'portal' };
+    function hotList() { return W().hotspots(); }
+    function hot(id) { return hotList().filter(function (h) { return h.id === id; })[0]; }
+
+    /* ───────── 재질 ───────── */
+    var mats = {};
+    function mat(hex, glowK, alpha, opt) {
+      var k = hex + '|' + glowK + '|' + alpha + '|' + (opt || '');
+      if (mats[k]) return mats[k];
+      var m = new B.StandardMaterial('di' + k, scene);
+      m.diffuseColor = C3.FromHexString(hex); m.specularColor = new C3(0.05, 0.05, 0.05);
+      m.emissiveColor = C3.FromHexString(hex).scale(glowK || 0.06);
+      if (alpha != null && alpha < 1) m.alpha = alpha;
+      if (opt === 'flat') { m.disableLighting = true; m.emissiveColor = C3.FromHexString(hex); m.backFaceCulling = false; }
+      return (mats[k] = m);
+    }
+    function glow(m, k) { m.metadata = Object.assign({}, m.metadata || {}, { glow: true, glowK: k == null ? 1 : k }); return m; }
+    function gy(x, z) { return Math.max(W().groundY(x, z), -0.2); }
+
+    /* ───────── 이상 현상 구역 + 보스 포털 ───────── */
+    var zone = null;
+    function buildZone() {
+      var Z = ZONE, root = new B.TransformNode('boss-zone', scene), y0 = gy(Z.x, Z.z), R = rnd(77), fyaw = Math.atan2(Z.face[0], Z.face[1]);
+      // 갈라진 땅: 보랏빛 회색 원판 + 금 간 줄 (가장자리는 풀밭으로 흐려짐)
+      var dt = new B.DynamicTexture('zone-ground', { width: 512, height: 512 }, scene, true), c = dt.getContext();
+      var g = c.createRadialGradient(256, 256, 30, 256, 256, 256);
+      g.addColorStop(0, 'rgba(58,48,78,0.96)'); g.addColorStop(0.62, 'rgba(78,66,96,0.88)'); g.addColorStop(0.86, 'rgba(96,86,110,0.45)'); g.addColorStop(1, 'rgba(96,86,110,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+      c.lineCap = 'round';
+      for (var i = 0; i < 26; i++) {
+        var a = R() * Math.PI * 2, r0 = 20 + R() * 60, x = 256 + Math.cos(a) * r0, yy = 256 + Math.sin(a) * r0;
+        c.strokeStyle = i % 3 ? 'rgba(20,14,32,0.85)' : 'rgba(190,140,255,0.75)'; c.lineWidth = i % 3 ? 3 + R() * 3 : 2;
+        c.beginPath(); c.moveTo(x, yy);
+        for (var s = 0; s < 6; s++) { a += (R() - 0.5) * 0.9; var st = 14 + R() * 22; x += Math.cos(a) * st; yy += Math.sin(a) * st; c.lineTo(x, yy); }
+        c.stroke();
+      }
+      dt.hasAlpha = true; dt.update();
+      var gm = new B.StandardMaterial('zone-ground-m', scene); gm.diffuseTexture = dt; gm.useAlphaFromDiffuseTexture = true; gm.specularColor = C3.Black(); gm.emissiveColor = new C3(0.12, 0.08, 0.2); gm.zOffset = -3;
+      var ground = MB.CreateGround('zone-ground', { width: Z.r * 2.6, height: Z.r * 2.6, subdivisions: 24 }, scene);
+      var pos = ground.getVerticesData(B.VertexBuffer.PositionKind);
+      for (var k = 0; k < pos.length; k += 3) pos[k + 1] = gy(Z.x + pos[k], Z.z + pos[k + 2]) - y0 + 0.05;
+      ground.updateVerticesData(B.VertexBuffer.PositionKind, pos);
+      ground.position.set(Z.x, y0, Z.z); ground.material = gm; ground.isPickable = false; ground.parent = root;
+      // 안개 벽: 아래는 짙고 위로 갈수록 옅은 보랏빛 회색 원통 — 밝은 섬에서 봐도 '여기부터 우중충'이 읽힌다
+      var ht = new B.DynamicTexture('zone-haze', { width: 8, height: 128 }, scene, false), hc = ht.getContext(), hg = hc.createLinearGradient(0, 0, 0, 128);
+      hg.addColorStop(0, 'rgba(120,104,150,0)'); hg.addColorStop(0.55, 'rgba(112,96,140,0.22)'); hg.addColorStop(1, 'rgba(84,70,112,0.55)');
+      hc.fillStyle = hg; hc.fillRect(0, 0, 8, 128); ht.hasAlpha = true; ht.update();
+      var hm = new B.StandardMaterial('zone-haze-m', scene); hm.diffuseTexture = ht; hm.useAlphaFromDiffuseTexture = true; hm.emissiveColor = new C3(0.42, 0.36, 0.55); hm.disableLighting = true; hm.backFaceCulling = false;
+      var hazes = [0, 1, 2].map(function (n) {
+        var h = MB.CreateCylinder('zone-haze', { diameter: Z.r * 2 * (1.02 - n * 0.18), height: 7 + n, tessellation: 48, cap: B.Mesh.NO_CAP }, scene);
+        h.position.set(Z.x, y0 + (7 + n) / 2 - 0.2, Z.z); h.material = hm; h.isPickable = false; h.parent = root; return h;
+      });
+      // 먹구름: 납작한 회보라 덩어리들이 머리 위에서 천천히 돈다
+      var cloudN = new B.TransformNode('zone-clouds', scene); cloudN.position.set(Z.x, y0 + 15, Z.z); cloudN.parent = root;
+      for (var ci = 0; ci < 14; ci++) {
+        var ca = ci / 14 * Math.PI * 2 + R(), cr = 2 + R() * (Z.r - 2), cs = 4 + R() * 4;
+        var cl = MB.CreateSphere('zone-cloud', { diameter: 1, segments: 8 }, scene);
+        cl.scaling.set(cs * 1.5, cs * 0.45, cs); cl.position.set(Math.cos(ca) * cr, R() * 2.2, Math.sin(ca) * cr);
+        cl.material = mat(ci % 3 ? '#5a5070' : '#6d6286', 0.18, 0.9); cl.isPickable = false; cl.parent = cloudN;
+      }
+      // 시든 나무: 기울어진 잿빛 줄기 + 축 처진 회보라 잎
+      var trees = [];
+      for (var ti = 0; ti < 7; ti++) {
+        var ta = ti / 7 * Math.PI * 2 + 0.4, tr = Z.r * (0.62 + R() * 0.3), tx = Z.x + Math.cos(ta) * tr, tz = Z.z + Math.sin(ta) * tr;
+        if (Math.abs(Math.atan2(Math.cos(ta), Math.sin(ta)) - fyaw) < 0.7) continue;        // 터널 앞길은 비운다
+        var tn = new B.TransformNode('zone-tree', scene); tn.position.set(tx, gy(tx, tz), tz); tn.rotation.set((R() - 0.5) * 0.35, R() * 6, (R() - 0.5) * 0.35); tn.parent = root;
+        var trunk = MB.CreateCylinder('zt', { diameterTop: 0.25, diameterBottom: 0.55, height: 3.2, tessellation: 7 }, scene); trunk.position.y = 1.6; trunk.material = mat('#5e5560', 0.05); trunk.parent = tn;
+        var br = MB.CreateCylinder('ztb', { diameterTop: 0.08, diameterBottom: 0.2, height: 1.6, tessellation: 5 }, scene); br.position.set(0.5, 2.6, 0); br.rotation.z = -0.9; br.material = trunk.material; br.parent = tn;
+        for (var lf = 0; lf < 3; lf++) { var leaf = MB.CreateSphere('ztl', { diameter: 1.3 + R() * 0.6, segments: 6 }, scene); leaf.scaling.y = 0.55; leaf.position.set((R() - 0.5) * 1.4, 3.1 - lf * 0.25, (R() - 0.5) * 1.4); leaf.material = mat(lf % 2 ? '#7a6f8a' : '#8b8296', 0.05); leaf.parent = tn; }
+        tn.getChildMeshes().forEach(function (m) { m.isPickable = false; });
+        W().addObstacle({ x: tx, z: tz, r: 0.6 });
+        trees.push(tn);
+      }
+      // 끊긴 레일: 롤러코스터 쪽에서 터널로 들어오던 나무 레일이 부서져 흩어졌다(빨간 레일 두 줄 + 나무 침목)
+      var railN = new B.TransformNode('zone-rails', scene); railN.parent = root;
+      for (var ri = 0; ri < 6; ri++) {
+        var dd = 4 + ri * 2.2, side = (ri % 2 ? 1 : -1) * (0.4 + R() * 1.6);
+        var rx = Z.x + Z.face[0] * dd + -Z.face[1] * side * 0.4, rz = Z.z + Z.face[1] * dd + Z.face[0] * side * 0.4;
+        var seg = new B.TransformNode('zone-rail', scene); seg.position.set(rx, gy(rx, rz) + 0.15, rz); seg.rotation.set((R() - 0.5) * 0.5, fyaw + (R() - 0.5) * 0.9, (R() - 0.5) * 0.6); seg.parent = railN;
+        [-0.55, 0.55].forEach(function (lx, li) { if (ri > 3 && li && R() < 0.6) return; var rl = MB.CreateBox('zrl', { width: 0.16, height: 0.18, depth: 2.2 }, scene); rl.position.x = lx; rl.material = mat('#c45a66', 0.08); rl.parent = seg; });
+        for (var tie = -1; tie <= 1; tie++) { var t = MB.CreateBox('zrt', { width: 1.6, height: 0.12, depth: 0.28 }, scene); t.position.set((R() - 0.5) * 0.2, -0.12, tie * 0.7); t.rotation.y = (R() - 0.5) * 0.4; t.material = mat('#7a5a44', 0.04); t.parent = seg; }
+        seg.getChildMeshes().forEach(function (m) { m.isPickable = false; });
+      }
+      // 나무 터널 입구 = 보스 포털. 나무 트러스 아치(우든 코스터와 같은 결) 안에서 소용돌이가 돈다
+      var tun = new B.TransformNode('wood-tunnel', scene); tun.position.set(Z.x, y0, Z.z); tun.rotation.y = fyaw; tun.parent = root;
+      var wood = mat('#8a6a52', 0.05), woodD = mat('#5e4636', 0.04);
+      for (var ai = 0; ai < 4; ai++) {
+        // 세운 고리의 아래쪽은 땅에 묻혀 아치가 된다
+        var arch = MB.CreateTorus('zarch', { diameter: 6.6, thickness: 0.55, tessellation: 32 }, scene);
+        arch.rotation.x = Math.PI / 2; arch.position.set(0, 1.2, -ai * 1.5); arch.material = ai ? woodD : wood; arch.parent = tun;
+      }
+      [-1, 1].forEach(function (sd) {
+        var wall = MB.CreateBox('zwall', { width: 0.3, height: 2.6, depth: 4.8 }, scene); wall.position.set(sd * 3.15, 1.3, -2.3); wall.material = woodD; wall.parent = tun;
+        for (var sl = 0; sl < 3; sl++) { var brace = MB.CreateBox('zbr', { width: 0.18, height: 3.4, depth: 0.18 }, scene); brace.position.set(sd * 3.25, 1.5, -sl * 1.5); brace.rotation.x = 0.55 * (sl % 2 ? 1 : -1); brace.material = wood; brace.parent = tun; }
+      });
+      for (var pa = 0.35; pa < Math.PI - 0.3; pa += 0.32) {   // 지붕 널: 아치 위를 길게 덮는 나무판
+        var plank = MB.CreateBox('zplank', { width: 0.7, height: 0.16, depth: 5.0 }, scene); plank.position.set(Math.cos(pa) * 3.35, 1.2 + Math.sin(pa) * 3.35, -2.3); plank.rotation.z = pa - Math.PI / 2; plank.material = pa > 1.2 && pa < 1.9 ? woodD : wood; plank.parent = tun;
+      }
+      var dark = MB.CreateDisc('zdark', { radius: 3.1, tessellation: 40 }, scene); dark.position.set(0, 1.2, -4.4); dark.material = mat('#1a1226', 0, 1, 'flat'); dark.parent = tun;
+      // 소용돌이 (파스텔인데 으스스하게: 분홍 · 보라 · 하늘 팔이 검은 가운데로 빨려 든다)
+      var sw = new B.DynamicTexture('zone-swirl', { width: 512, height: 512 }, scene, true), sc = sw.getContext();
+      sc.fillStyle = '#140d22'; sc.fillRect(0, 0, 512, 512);
+      var cols = ['#ff8fc8', '#a98bff', '#7fd8ff', '#c9a7ff'];
+      for (var arm = 0; arm < 8; arm++) {
+        sc.strokeStyle = cols[arm % 4]; sc.globalAlpha = 0.85; sc.lineWidth = 16;
+        sc.beginPath();
+        for (var u = 0; u <= 1.0001; u += 0.02) { var ang = arm / 8 * Math.PI * 2 + u * 5.2, rr = 18 + u * 236; var px = 256 + Math.cos(ang) * rr, py = 256 + Math.sin(ang) * rr; if (u === 0) sc.moveTo(px, py); else sc.lineTo(px, py); }
+        sc.stroke();
+      }
+      sc.globalAlpha = 1; var core = sc.createRadialGradient(256, 256, 0, 256, 256, 120); core.addColorStop(0, 'rgba(10,4,18,1)'); core.addColorStop(1, 'rgba(10,4,18,0)'); sc.fillStyle = core; sc.fillRect(0, 0, 512, 512);
+      sw.update();
+      var swm = new B.StandardMaterial('zone-swirl-m', scene); swm.emissiveTexture = sw; swm.diffuseColor = C3.Black(); swm.specularColor = C3.Black(); swm.disableLighting = true; swm.backFaceCulling = false;
+      glow(swm, 0.55);
+      var swirl = MB.CreateDisc('zone-swirl', { radius: 2.9, tessellation: 48 }, scene); swirl.position.set(0, 1.2, -0.6); swirl.material = swm; swirl.parent = tun;
+      // 소용돌이 속에 흐릿하게 보이는 롤롤이 실루엣 (둥근 코스터 차 몸 · 바퀴 · 빛나는 두 눈)
+      var st2 = new B.DynamicTexture('zone-sil', { width: 256, height: 256 }, scene, true), s2 = st2.getContext();
+      s2.clearRect(0, 0, 256, 256); s2.fillStyle = 'rgba(8,2,14,0.85)';
+      s2.beginPath(); s2.ellipse(128, 132, 92, 62, 0, 0, Math.PI * 2); s2.fill();
+      s2.fillRect(52, 150, 152, 36); [70, 128, 186].forEach(function (wx) { s2.beginPath(); s2.arc(wx, 192, 20, 0, Math.PI * 2); s2.fill(); });
+      s2.beginPath(); s2.moveTo(96, 74); s2.quadraticCurveTo(128, 18, 168, 70); s2.lineWidth = 9; s2.strokeStyle = 'rgba(8,2,14,0.85)'; s2.stroke();
+      s2.fillStyle = '#ff6fa8'; [[100, 122], [156, 122]].forEach(function (e) { s2.beginPath(); s2.ellipse(e[0], e[1], 13, 17, 0, 0, Math.PI * 2); s2.fill(); });
+      st2.hasAlpha = true; st2.update();
+      var silm = new B.StandardMaterial('zone-sil-m', scene); silm.diffuseTexture = st2; silm.useAlphaFromDiffuseTexture = true; silm.emissiveTexture = st2; silm.disableLighting = true; silm.backFaceCulling = false; silm.alpha = 0.55;
+      var sil = MB.CreatePlane('zone-sil', { size: 3.0 }, scene); sil.position.set(0, 1.75, -0.55); sil.rotation.y = Math.PI; sil.material = silm; sil.parent = tun;
+      var swirlFront = swirl.clone('zone-swirl-front'); swirlFront.parent = tun; swirlFront.position.z = -0.5; swirlFront.material = swm.clone('zone-swirl-front-m'); swirlFront.material.alpha = 0.35; glow(swirlFront.material, 0.3);
+      tun.getChildMeshes().forEach(function (m) { m.isPickable = false; });
+      // 떠도는 깨진 조각(작은 이상 현상과 같은 결) · 반짝이는 고장 입자
+      var shards = [];
+      for (var si = 0; si < 10; si++) { var sh = MB.CreateBox('zshard', { size: 0.35 + R() * 0.3 }, scene); sh.material = glow(mat(cols[si % 4], 0.8, 1, 'flat'), 0.6); sh.isPickable = false; sh.parent = root; shards.push({ m: sh, a: R() * 6.28, r: 2 + R() * 6, h: 1 + R() * 4, sp: 0.2 + R() * 0.4 }); }
+      var ptex = new B.DynamicTexture('zone-pt', { width: 16, height: 16 }, scene, false), pc = ptex.getContext(); pc.fillStyle = '#fff'; pc.fillRect(3, 3, 10, 10); ptex.hasAlpha = true; ptex.update();
+      var ps = new B.ParticleSystem('zone-glitch', 400, scene);
+      ps.particleTexture = ptex; ps.emitter = new V3(Z.x, y0 + 0.5, Z.z); ps.minEmitBox = new V3(-Z.r, 0, -Z.r); ps.maxEmitBox = new V3(Z.r, 2, Z.r);
+      ps.direction1 = new V3(-0.3, 0.6, -0.3); ps.direction2 = new V3(0.3, 1.4, 0.3); ps.minEmitPower = 0.4; ps.maxEmitPower = 1.2;
+      ps.minLifeTime = 1.2; ps.maxLifeTime = 3; ps.minSize = 0.08; ps.maxSize = 0.24; ps.emitRate = 70;
+      ps.color1 = new B.Color4(0.75, 0.55, 1, 0.9); ps.color2 = new B.Color4(0.5, 0.85, 1, 0.8); ps.colorDead = new B.Color4(0.3, 0.2, 0.5, 0);
+      ps.blendMode = B.ParticleSystem.BLENDMODE_ADD; ps.start();
+      // 보랏빛 등 (구역 안만 물들게 닿는 거리를 짧게)
+      var lamp = new B.PointLight('zone-light', new V3(Z.x + Z.face[0] * 2, y0 + 5, Z.z + Z.face[1] * 2), scene); lamp.diffuse = C3.FromHexString('#b48cff'); lamp.specular = C3.Black(); lamp.intensity = 0.9; lamp.range = Z.r * 1.6;
+      // 핫스폿(터널 입구 앞) · 장애물(터널 몸)
+      var hx = Z.x + Z.face[0] * 4.2, hz = Z.z + Z.face[1] * 4.2;
+      W().addHotspot({ id: 'boss-portal', x: hx, z: hz, r: 3.6, y: 4.6, label: '보스 포털 · 토벌 입장' });
+      W().addObstacle({ x: Z.x - Z.face[0] * 1.6, z: Z.z - Z.face[1] * 1.6, r: 3.3 });
+      zone = { root: root, swirl: swirl, swirlFront: swirlFront, sil: sil, cloudN: cloudN, shards: shards, lamp: lamp, hazes: hazes, y0: y0, t: 0, flash: 0, hx: hx, hz: hz };
+    }
+    // 구역에 들어가면 섬 전체 안개 · 하늘빛도 보랏빛 회색으로 (나오면 원래대로)
+    var base = null;
+    function zoneMood(dt) {
+      if (!zone) return;
+      var hemi = scene.getLightByName('hemi'), sun = scene.getLightByName('sun');
+      if (!base) base = { fog: scene.fogColor.clone(), dens: scene.fogDensity, hemi: hemi ? hemi.intensity : 1, sun: sun ? sun.intensity : 1 };
+      var c = scene.activeCamera && scene.activeCamera.target ? scene.activeCamera.target : W().playerPos();
+      var d = Math.hypot(c.x - ZONE.x, c.z - ZONE.z), k = clamp((ZONE.r + 14 - d) / 16, 0, 1);
+      k = k * k * (3 - 2 * k);
+      C3.LerpToRef(base.fog, C3.FromHexString('#6a5d80'), k * 0.85, scene.fogColor);
+      scene.fogDensity = base.dens + k * 0.011;
+      if (hemi) hemi.intensity = base.hemi * (1 - 0.32 * k);
+      if (sun) sun.intensity = base.sun * (1 - 0.45 * k);
+      zone.t += dt;
+      zone.swirl.rotation.z -= dt * 1.6; zone.swirlFront.rotation.z -= dt * 2.4;
+      zone.sil.material.alpha = 0.5 + 0.3 * (0.5 + 0.5 * Math.sin(zone.t * 1.3));
+      zone.cloudN.rotation.y += dt * 0.05;
+      zone.shards.forEach(function (s) { s.a += dt * s.sp; s.m.position.set(ZONE.x + Math.cos(s.a) * s.r, zone.y0 + s.h + Math.sin(zone.t * 2 + s.r) * 0.4, ZONE.z + Math.sin(s.a) * s.r); s.m.rotation.x += dt; s.m.rotation.y += dt * 1.3; s.m.isVisible = Math.sin(zone.t * 7 + s.r * 3) > -0.7; });
+      zone.flash = Math.max(0, zone.flash - dt * 2.5); if (Math.random() < dt * 0.25) zone.flash = 1;   // 가끔 먹구름 속 보랏빛 번쩍
+      zone.lamp.intensity = 0.9 + zone.flash * 1.4;
+    }
+
+    /* ───────── 작은 이상 현상 (깨진 빛 덩어리) — 분수 광장 둘레 ───────── */
+    var MOBC = ['#b48cff', '#7fe0ff', '#ff9fd0'], mobs = [], mobR = rnd(9);
+    function mobSpot() {
+      for (var i = 0; i < 60; i++) {
+        var a = mobR() * Math.PI * 2, d = 7 + mobR() * 11, x = Math.cos(a) * d, z = -6 + Math.sin(a) * d;
+        var w = W().walkable(x, z); if (Math.hypot(w.x - x, w.z - z) > 0.05) continue;
+        return { x: x, z: z };
+      }
+      return { x: 8, z: -8 };
+    }
+    function makeMob(i) {
+      var c = MOBC[i % MOBC.length], root = new B.TransformNode('mob', scene);
+      var body = MB.CreateSphere('mb', { diameter: 0.95, segments: 14 }, scene); body.parent = root; body.material = mat(c, 0.55, 0.92);
+      var core = MB.CreateSphere('mcore', { diameter: 0.5, segments: 10 }, scene); core.parent = root; core.material = mat('#ffffff', 0.9, 0.8, 'flat');
+      [-0.16, 0.16].forEach(function (sx) { var e = MB.CreateSphere('me', { diameter: 0.15, segments: 6 }, scene); e.parent = root; e.position.set(sx, 0.08, 0.42); e.scaling.y = 1.4; e.material = mat('#2f2340', 0, 1, 'flat'); });
+      var bits = [0, 1, 2].map(function (k) { var bb = MB.CreateBox('mbit', { size: 0.18 }, scene); bb.parent = root; bb.material = mat(MOBC[(i + k + 1) % MOBC.length], 0.8, 1, 'flat'); return bb; });
+      root.getChildMeshes().forEach(function (m) { m.isPickable = false; });
+      root.scaling.setAll(1.35);
+      var sp = mobSpot();
+      return { root: root, body: body, bits: bits, x: sp.x, z: sp.z, hp: 2, maxHp: 2, dead: 0, t: mobR() * 10, vx: 0, vz: 0, flash: 0, glitch: 0, color: c, uid: i };
+    }
+
+    /* ───────── 파편 · 글자 튀기 ───────── */
+    var parts = [], pops = [];
+    function burst(x, y, z, hex, n, power) {
+      var m = mat(hex, 0.6, 1, 'flat');
+      for (var i = 0; i < n; i++) {
+        var b = MB.CreateSphere('pt', { diameter: 0.12 + Math.random() * 0.16, segments: 4 }, scene); b.material = m; b.position.set(x, y, z); b.isPickable = false;
+        var a = Math.random() * Math.PI * 2, sp = (0.6 + Math.random()) * (power || 1);
+        parts.push({ m: b, v: new V3(Math.cos(a) * sp * 3, (1.5 + Math.random() * 3) * (power || 1), Math.sin(a) * sp * 3), life: 0.6 + Math.random() * 0.5, y0: y - 0.8 });
+      }
+    }
+    function project(v) {
+      var eng = scene.getEngine(), cam = scene.activeCamera, w = eng.getRenderWidth(), h = eng.getRenderHeight();
+      var p = V3.Project(v, B.Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)), k = canvas.clientWidth / w;
+      return { x: p.x * k, y: p.y * k, ok: p.z > 0 && p.z < 1 };
+    }
+    function popAt(v, text, cls) { var d = document.createElement('div'); d.className = 'hub-pop ' + (cls || ''); d.textContent = text; popLayer.appendChild(d); pops.push({ el: d, p: v.clone(), t: 0 }); }
+
+    /* ───────── 맞히기 ───────── */
+    function hitMobs(test, dmg, by, kx, kz) {
+      var n = 0;
+      mobs.forEach(function (mb) {
+        if (mb.dead || !test(mb.x, mb.z)) return;
+        mb.hp -= dmg; mb.flash = 0.12; n++;
+        var dx = mb.x - kx, dz = mb.z - kz, dl = Math.hypot(dx, dz) || 1; mb.vx += dx / dl * 5; mb.vz += dz / dl * 5;
+        var yy = gy(mb.x, mb.z);
+        popAt(new V3(mb.x, yy + 1.8, mb.z), mb.hp <= 0 ? '퐁!' : '탁!', mb.hp <= 0 ? 'gold' : '');
+        if (mb.hp <= 0) {
+          mb.dead = 4; mb.root.setEnabled(false);
+          burst(mb.x, yy + 0.9, mb.z, mb.color, 16, 1.1); burst(mb.x, yy + 0.9, mb.z, '#ffffff', 8, 0.8);
+          if (o.fx && o.fx.ring) try { o.fx.ring(scene, new V3(mb.x, yy + 0.2, mb.z), { size: 3, color: mb.color, dur: 0.4 }); } catch (e) { /* */ }
+          if (o.onMobPop) o.onMobPop({ x: mb.x, z: mb.z, by: by });
+        }
+      });
+      return n;
+    }
+    function segDist(px, pz, ax, az, bx, bz) { var vx = bx - ax, vz = bz - az, L = vx * vx + vz * vz || 1, t = clamp(((px - ax) * vx + (pz - az) * vz) / L, 0, 1); return Math.hypot(px - (ax + vx * t), pz - (az + vz * t)); }
+    var RANGE = { dash: 8, bubble: 11, whirl: 10, tide: 15, basic: 7 };
+    function skillInfo(id) { return (DL.Skills && DL.Skills.get && DL.Skills.get(id)) || null; }
+    function aimFor(ent, id, to) {
+      var face = ent.yaw, dx = Math.sin(face), dz = Math.cos(face), r = RANGE[id] || 6, S = skillInfo(id);
+      if (S && S.range) r = S.range;
+      var tgt = to || (ent.me ? aim : null);
+      if (tgt) { var ax = tgt.x - ent.x, az = tgt.z - ent.z, d = Math.hypot(ax, az); if (d > 0.5) { dx = ax / d; dz = az / d; if (id !== 'dash' && id !== 'tide') r = Math.min(d, r); } }
+      return { x: ent.x + dx * r, z: ent.z + dz * r, dx: dx, dz: dz };
+    }
+    function cast(id, tier, co) {
+      co = co || {};
+      var ent = co.by || meEnt(), t = aimFor(ent, id, co.to), hitDone = false, y = gy(ent.x, ent.z);
+      var from = new V3(ent.x, y + 0.9, ent.z), to = new V3(t.x, gy(t.x, t.z) + 0.9, t.z);
+      if (ent.me) W().player.face(Math.atan2(t.dx, t.dz));
+      var tierK = 1 + (tier - 1) * 0.3, S = skillInfo(id);
+      function doHit() {
+        if (hitDone || co.noHit) return; hitDone = true;
+        var dmg = id === 'tide' || id === 'bubble' || id === 'whirl' ? 2 : 1, test;
+        if (id === 'dash') test = function (x, z) { return segDist(x, z, from.x, from.z, to.x, to.z) < ((S && S.width) || 2.4) * 0.7 * tierK; };
+        else if (id === 'bubble' || id === 'whirl') test = function (x, z) { return Math.hypot(x - to.x, z - to.z) < ((S && S.radius) || 2.8) * tierK; };
+        else test = function (x, z) { return segDist(x, z, from.x, from.z, to.x, to.z) < ((S && S.width) || 7) * 0.5; };
+        hitMobs(test, dmg, ent.me ? 'me' : 'bot', id === 'whirl' ? to.x : ent.x, id === 'whirl' ? to.z : ent.z);
+      }
+      var res = { duration: 0.5 };
+      try { res = (o.fx && o.fx.cast(scene, { id: id, tier: tier, from: from, to: to, color: o.skillColor ? o.skillColor(id) : undefined, scale: ent.me ? 1 : 0.8, noLens: !ent.me, onHit: function () { doHit(); } })) || res; }
+      catch (e) { console.warn('[DemoIsland] 스킬 이펙트', e); }
+      var dur = Math.max(0.2, +res.duration || 0.5);
+      setTimeout(doHit, Math.min(dur, 1.2) * 1000 + 60);               // 이펙트가 onHit 을 안 불러도 맞는다
+      if (id === 'dash' && ent.me && !co.noMove) W().player.dash(t.dx, t.dz, Math.hypot(t.x - ent.x, t.z - ent.z), 280);
+      return dur;
+    }
+    // 기본 공격(물총): 섬도 토벌과 같은 물총 — 대상(또는 겨눈 쪽)으로 쏜다
+    function attack(target) {
+      var me = meEnt(), to = target || aim, tp = to ? { x: to.x, z: to.z } : { x: me.x + Math.sin(me.yaw) * 6, z: me.z + Math.cos(me.yaw) * 6 };
+      var dx = tp.x - me.x, dz = tp.z - me.z, d = Math.hypot(dx, dz) || 1, y = gy(me.x, me.z);
+      W().player.face(Math.atan2(dx, dz));
+      var from = new V3(me.x, y + 0.9, me.z), end = new V3(me.x + dx / d * Math.min(d, RANGE.basic), gy(tp.x, tp.z) + 0.9, me.z + dz / d * Math.min(d, RANGE.basic));
+      try { if (o.fx) o.fx.cast(scene, { id: 'basic', tier: 1, from: from, to: end, color: o.skillColor ? o.skillColor('basic') : '#9fe3ff', scale: 1, noLens: true }); } catch (e) { /* */ }
+      var n = 0;
+      setTimeout(function () { n = hitMobs(function (x, z) { return segDist(x, z, from.x, from.z, end.x, end.z) < 1.1; }, 1, 'me', me.x, me.z); }, 120);
+      return true;
+    }
+
+    /* ───────── 나 · 봇 ───────── */
+    function meEnt() { var p = W().playerPos(); return { me: true, x: p.x, z: p.z, yaw: p.yaw || 0 }; }
+    var bots = [], botR = rnd(5);
+    function botSpot() { for (var i = 0; i < 40; i++) { var a = botR() * Math.PI * 2, d = 5 + botR() * 15, x = Math.cos(a) * d, z = -4 + Math.sin(a) * d, w = W().walkable(x, z); if (Math.hypot(w.x - x, w.z - z) < 0.05) return { x: x, z: z }; } return { x: 4, z: -12 }; }
+    function botCast() {
+      if (!bots.length) return;
+      var b = bots[Math.floor(Math.random() * bots.length)], p = W().bots.pos(b.id); if (!p) return;
+      var me = meEnt(); if (Math.hypot(p.x - me.x, p.z - me.z) > 30) return;
+      var ids = ['dash', 'bubble', 'whirl', 'tide'], id = ids[Math.floor(Math.random() * ids.length)];
+      var a = p.yaw || 0, to = { x: p.x + Math.sin(a) * 6, z: p.z + Math.cos(a) * 6 };
+      cast(id, 3, { by: { x: p.x, z: p.z, yaw: a }, to: to, noHit: true });
+      if (Math.random() < 0.6) W().bots.say(b.id, ['물살 돌진 최고 단계~', '물방울 폭탄 크기 봐!', '만렙 소용돌이 봐 봐!', '해일 Lv10 찍었다!'][ids.indexOf(id)], 2400);
+    }
+
+    /* ───────── 장면이 준비된 뒤 ───────── */
+    function build() {
+      scene = W().scene();
+      buildZone();
+      for (var i = 0; i < 7; i++) mobs.push(makeMob(i));
+      (o.bots || []).forEach(function (b, i) {
+        var sp = botSpot(), id = 'demo-bot-' + i;
+        W().bots.spawn({ id: id, name: b.name + ' Lv' + b.level, color: b.color, x: sp.x, z: sp.z });
+        bots.push({ id: id, wait: 1 + botR() * 3, b: b });
+      });
+      var sp = hot('sign'), cs = hot('coaster-seat-code') || hot('coaster-seat-circuit'), gt = hot('boss-portal'), pt = hot('island-portal');
+      api.places = {
+        spawn: { x: W().playerPos().x, z: W().playerPos().z },
+        sign: sp && { x: sp.x, z: sp.z, nx: sp.x, nz: sp.z, r: sp.r, label: '전광판' },
+        coaster: cs && { x: cs.x, z: cs.z, nx: cs.x, nz: cs.z, r: cs.r, label: '롤러코스터 점검대' },
+        gate: gt && { x: gt.x, z: gt.z, nx: gt.x, nz: gt.z, r: gt.r, label: '보스 포털' },
+        portal: pt && { x: pt.x, z: pt.z, nx: pt.x, nz: pt.z, r: pt.r, label: '마이룸 포털' },
+        zone: { x: ZONE.x, z: ZONE.z, r: ZONE.r }
+      };
+      if (o.board) api.setBoard(o.board);
+      DL.on('world:use', function (p) { var id = p && HOT_MAP[p.id]; if (id && o.onUse) o.onUse(id); });
+      ctl = DL.MobaControls.attach({
+        canvas: canvas, scene: scene,
+        player: function () { var p = W().playerPos(); return { x: p.x, z: p.z, y: p.y }; },
+        enabled: function () { return isReady && inputOn && !paused && (!o.enabled || o.enabled()); },
+        enemyAt: function (x, z) { var best = null, bd = 1.5; mobs.forEach(function (m) { if (m.dead) return; var d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; best = m; } }); return best; },
+        enemyPos: function (m) { return m.dead ? null : { x: m.x, z: m.z }; },
+        attackRange: RANGE.basic - 0.8,
+        onMove: function (x, z, info) {
+          aim = null;
+          // 장소(전광판 · 점검대 의자 · 보스 포털) 위를 우클릭하면 거기까지 걸어가 쓴다
+          if (info.click) { var h = hotList().filter(function (hh) { return HOT_MAP[hh.id] && Math.hypot(hh.x - x, hh.z - z) < Math.max(1.6, hh.r * 0.75); })[0]; if (h && W().player.goUse(h.id)) return; }
+          W().player.walkTo(x, z);
+        },
+        onStop: function () { W().player.stop(); },
+        onAttack: function (m) { if (o.onBasic && !o.onBasic()) return; aim = { x: m.x, z: m.z }; attack(m); },
+        skills: { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' },
+        shape: function (id) { var S = skillInfo(id) || {}; return { kind: S.shape === 'circle' ? 'circle' : (S.width || 0) >= 4 ? 'wave' : 'line', range: S.range || RANGE[id], width: S.width || 2, radius: S.radius || 2.8, color: S.color }; },
+        canCast: function (id) { return o.canCast ? o.canCast(id) : 'ok'; },
+        onCast: function (id, x, z) { aim = { x: x, z: z }; W().player.stop(); if (o.onSkill) o.onSkill(id, { x: x, z: z }); },
+        onDeny: function (id, why) { if (o.onDeny) o.onDeny(id, why); },
+        onDodge: function (x, z) {
+          var me = meEnt(), now = performance.now(); if (now < (api._dodgeT || 0)) return; api._dodgeT = now + 1200;
+          var dx = x - me.x, dz = z - me.z; if (Math.hypot(dx, dz) < 0.3) { dx = Math.sin(me.yaw); dz = Math.cos(me.yaw); }
+          W().player.dash(dx, dz, 4, 220); if (o.onDodge) o.onDodge();
+        },
+        onKey: function (code, e) { return !!(o.onKey && o.onKey(code, e)); }
+      });
+      api.controls = ctl;
+      scene.onBeforeRenderObservable.add(tick);
+      isReady = true;
+      W().pause(paused); W().setInput(inputOn);
+    }
+
+    var chatT = 2.5, castT = 4;
+    function tick() {
+      var dt = Math.min(0.05, scene.getEngine().getDeltaTime() / 1000);
+      zoneMood(dt);
+      // 봇: 광장 둘레를 걷다 서고, 말하고, 가끔 만렙 스킬을 뽐낸다
+      bots.forEach(function (bt) { bt.wait -= dt; if (bt.wait <= 0) { var p = W().bots.pos(bt.id); if (p && !p.moving) { W().bots.walkTo(bt.id, botSpot()); bt.wait = 3 + botR() * 4; } else bt.wait = 0.5; } });
+      chatT -= dt; if (chatT <= 0 && bots.length && o.chat.length) { chatT = 3 + Math.random() * 3; W().bots.say(bots[Math.floor(Math.random() * bots.length)].id, o.chat[Math.floor(Math.random() * o.chat.length)], 3200); }
+      castT -= dt; if (castT <= 0) { castT = 3.5 + Math.random() * 3.5; botCast(); }
+      // 작은 이상 현상
+      var cam = scene.activeCamera;
+      mobs.forEach(function (mb) {
+        if (mb.dead) { mb.dead -= dt; if (mb.dead <= 0) { mb.dead = 0; var sp = mobSpot(); mb.x = sp.x; mb.z = sp.z; mb.hp = mb.maxHp; mb.root.setEnabled(true); mb.spawn = 0; } return; }
+        mb.t += dt; mb.x += mb.vx * dt; mb.z += mb.vz * dt; mb.vx *= Math.pow(0.02, dt); mb.vz *= Math.pow(0.02, dt);
+        mb.x += Math.sin(mb.t * 0.7 + mb.uid) * dt * 0.8; mb.z += Math.cos(mb.t * 0.55 + mb.uid) * dt * 0.8;
+        var w = W().walkable(mb.x, mb.z); mb.x = w.x; mb.z = w.z;
+        mb.glitch -= dt; if (mb.glitch <= 0) mb.glitch = 0.8 + Math.random() * 1.8;
+        var jit = mb.glitch < 0.12 ? (Math.random() - 0.5) * 0.35 : 0;
+        if (mb.spawn != null) { mb.spawn += dt * 3; mb.root.scaling.setAll(clamp(mb.spawn, 0.01, 1) * 1.35); if (mb.spawn >= 1) mb.spawn = null; }
+        mb.root.position.set(mb.x + jit, gy(mb.x, mb.z) + 0.95 + Math.sin(mb.t * 3) * 0.18, mb.z);
+        if (cam) mb.root.rotation.y = Math.atan2(cam.position.x - mb.x, cam.position.z - mb.z);
+        mb.bits.forEach(function (bb, i) { var a = mb.t * 2.4 + i * 2.1; bb.position.set(Math.cos(a) * 0.72, Math.sin(mb.t * 4 + i) * 0.25, Math.sin(a) * 0.72); bb.rotation.set(mb.t * 3, mb.t * 2, 0); bb.isVisible = mb.glitch > 0.08 || i % 2 === 0; });
+        if (mb.flash > 0) { mb.flash -= dt; mb.body.scaling.setAll(1.25); mb.body.material = mat('#ffffff', 1, 1, 'flat'); }
+        else { mb.body.scaling.set(1 + Math.sin(mb.t * 6) * 0.05, 1 - Math.sin(mb.t * 6) * 0.05, 1); mb.body.material = mat(mb.color, 0.55, 0.92); }
+      });
+      parts = parts.filter(function (p) { p.life -= dt; p.v.y -= 9 * dt; p.m.position.addInPlace(p.v.scale(dt)); if (p.m.position.y < p.y0) { p.m.position.y = p.y0; p.v.y *= -0.4; p.v.x *= 0.7; p.v.z *= 0.7; } p.m.scaling.setAll(clamp(p.life * 2, 0.01, 1)); if (p.life <= 0) { p.m.dispose(); return false; } return true; });
+      pops = pops.filter(function (pp) {
+        pp.t += dt; var s = project(pp.p.add(new V3(0, pp.t * 1.6, 0)));
+        pp.el.style.transform = 'translate(' + s.x.toFixed(1) + 'px,' + s.y.toFixed(1) + 'px) scale(' + (1 + Math.max(0, 0.3 - pp.t) * 1.8).toFixed(2) + ')'; pp.el.style.opacity = String(Math.max(0, 1 - pp.t / 0.8));
+        if (pp.t > 0.8) { pp.el.remove(); return false; } return true;
+      });
+      // 가까운 곳
+      var h = W().hotspot(), id = (h && HOT_MAP[h]) || null;
+      if (id !== lastNear) { lastNear = id; if (o.onNear) o.onNear(id); }
+    }
+
+    /* ───────── 밖으로 내주는 것 ───────── */
+    var boardSig = '';
+    Object.assign(api, {
+      ready: function () { return isReady; },
+      near: function () { return lastNear; },
+      me: function () { var p = W().playerPos(); return { x: p.x, z: p.z, y: p.y, face: p.yaw, moving: p.moving, level: level }; },
+      mobs: function () { return mobs.map(function (m) { return { x: m.x, z: m.z, dead: !!m.dead, hp: m.hp }; }); },
+      cast: function (id, tier, co) { if (!isReady) return 0; return cast(id, tier, Object.assign({}, co || {}, co && co.to ? {} : { to: aim })); },
+      attack: function (t) { return isReady ? attack(t) : false; },
+      aim: function (id) { var code = { dash: 'KeyQ', bubble: 'KeyW', whirl: 'KeyE', tide: 'KeyR' }[id]; return ctl && code ? ctl.press(code) : 'off'; },
+      setInput: function (v) { inputOn = !!v; if (isReady) W().setInput(!!v); if (!v && ctl) ctl.clear(); },
+      pause: function (v) { paused = !!v; if (isReady) W().pause(!!v); if (v && ctl) ctl.clear(); },   // 준비 전엔 기억만(섬이 첫 장면을 그려야 init · show 가 끝난다)
+      setLevel: function (lv) { level = lv; DL.state.player.name = o.me.name + ' Lv' + lv; if (isReady) W().sync(); },
+      setBoard: function (d) {
+        if (!d) return;
+        var pct = Math.round(d.hpLeft / d.hpMax * 100), lines = d.done
+          ? ['토벌 완료! ' + d.month + ' 월드 보스 ' + d.boss + ' 모두 함께 잡았어요']
+          : [d.month + ' 월드 보스 ' + d.boss + '  남은 HP ' + pct + '%  남은 날 ' + d.days + '일', '롤러코스터 나무 터널 보스 포털로', '딜 순위 1위 ' + d.top[0].name + '  나 ' + d.me.rank + '위'];
+        var sig = lines.join('|'); if (sig === boardSig) return; boardSig = sig;
+        if (isReady) W().setSign(lines); else o.board = d;
+      },
+      teleport: function (x, z, yaw) { if (isReady) W().player.place(x, z, yaw); },
+      faceTo: function (x, z) { var p = W().playerPos(); W().player.face(Math.atan2(x - p.x, z - p.z)); aim = { x: x, z: z }; },
+      clearAim: function () { aim = null; if (ctl) ctl.cancel(); },
+      faceScreen: function (sx) {
+        var c = scene && scene.activeCamera; if (!c || c.alpha == null) return;
+        var fx = -Math.cos(c.alpha), fz = -Math.sin(c.alpha), rx = fz * sx, rz = -fx * sx, p = W().playerPos();
+        W().player.face(Math.atan2(rx, rz)); aim = { x: p.x + rx * 6, z: p.z + rz * 6 };
+      },
+      cinematic: function (v) { if (isReady) W().camera(v ? 'close' : 'quarter', 700); },
+      say: function (i, text, ms) { if (!isReady) return; if (i === 'me') W().bots.say('me', text, ms); else if (bots[i]) W().bots.say(bots[i].id, text, ms); },
+      pop: function (text, cls) { if (!isReady) return; var p = W().playerPos(); popAt(new V3(p.x, (p.y || 0) + 2.6, p.z), text, cls); },
+      fireworks: function () { if (isReady) W().fireworks({}); },
+      screen: function (x, z, h) { var r = canvas.getBoundingClientRect(), s = project(new V3(x, gy(x, z) + (h || 0), z)); return { x: r.left + s.x, y: r.top + s.y, ok: s.ok }; }
+    });
+    return api;
+  }
+
+  DL.DemoIsland = { mount: mount, ZONE: ZONE };
+})();
