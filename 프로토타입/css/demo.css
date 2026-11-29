@@ -318,3 +318,8 @@ em { font-style: normal; color: var(--orange); }
   .d-slot { width: 64px; } .d-slot .d-sn { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .d-prompt, .d-month, .d-door, .d-door i, .d-fboss, .d-sil { animation: none; } }
+
+/* 합치기(11/30): 진짜 레이드를 화면 가득 · 시연 단계 막대는 레이드 동안 오른쪽 아래로 비켜 앉아 보스 체력 막대를 가리지 않는다 */
+.d-raid.rd, .d-raid .rd { aspect-ratio: auto; width: 100%; height: 100%; max-height: none; min-height: 0; border-radius: 0; }
+body:has(.d-ov.raid) .d-steps { top: auto; bottom: 12px; left: auto; right: 12px; transform: scale(.82); transform-origin: right bottom; min-width: 0; max-width: none; }
+body:has(.d-ov.raid) .d-steps ol span { display: none; }

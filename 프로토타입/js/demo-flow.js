@@ -86,8 +86,9 @@
   ];
   var CHAT = ['롤롤이 잡으러 갈 사람?', '파티 구해요~ 딜러 한 명!', '오늘 롤롤이 HP 많이 깎였네', '롤러코스터 과제 깼어?', '소용돌이 10레벨 됐다!!', '이번 달 10위 안에 들자', '광장 전광판 봤어? 나 5위!'];
   var PARTY = [{ name: '민서', color: '#F7A8B8', level: 9 }, { name: '하준', color: '#8EC5FF', level: 12 }, { name: '도윤', color: '#B9A6F2', level: 6 }];
-  var OTHERS = [['하린', 812400], ['채원', 790150], ['시우', 655900], ['유나', 601220], ['건우', 588030], ['서윤', 512700], ['지호', 468300], ['예린', 431900],
-    ['주원', 371200], ['하준', 340800], ['민서', 298600], ['아린', 266100], ['태오', 231400], ['도윤', 198700], ['소율', 176300], ['이준', 150200], ['다은', 133800], ['로운', 120500]];
+  var OTHERS = [   // 진짜 레이드 한 판(Q · W 만 연 시연 아이, 내 딜 약 11~15만)이면 14위 → 9위 안팎
+    ['하린', 812400], ['채원', 790150], ['시우', 655900], ['유나', 601220], ['건우', 588030], ['서윤', 512700], ['지호', 468300], ['예린', 431900],
+    ['주원', 318200], ['하준', 304800], ['민서', 289600], ['아린', 266100], ['태오', 231400], ['도윤', 198700], ['소율', 176300], ['이준', 150200], ['다은', 133800], ['로운', 120500]];
   var FAKE_RAID = { damage: 184320, partyDamage: 712500, seconds: 124, cleared: true, skillUse: { dash: 14, bubble: 9 } };
 
   function freshModel() {
@@ -445,10 +446,10 @@
     function fx(tr) { hub.cast(id, tr, { noMove: true, noHit: true }); sfx.cast(tr); }
     show(); sfx.fan();
     return seq.wait(500).then(function () { fx(1); return seq.wait(1300); })
-      .then(function () { fx(1); un.innerHTML = '과제 보너스 <b>스킬 경험치 +' + XP_MINIGAME * Math.max(1, passed.length) + '</b>'; return seq.wait(900); })
+      .then(function () { fx(1); un.innerHTML = '과제 보너스 <b>스킬 경험치 +' + XP_MINIGAME + '</b>'; return seq.wait(900); })
       .then(function () {
         // 과제마다 큰 경험치를 조금씩 부어 막대가 차오르는 것을 보여 준다
-        var total = XP_MINIGAME * Math.max(1, passed.length), chunks = 24, per = total / chunks, i = 0, t0 = tierOf(st.level);
+        var total = XP_MINIGAME, chunks = 24, per = total / chunks, i = 0, t0 = tierOf(st.level);
         function pour() {
           if (seq.stale) return Promise.resolve();
           var before = st.level;
