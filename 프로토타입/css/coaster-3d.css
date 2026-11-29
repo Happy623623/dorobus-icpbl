@@ -83,3 +83,6 @@
 .c3-pop.gold { color: var(--c3-glow); }
 .c3-pop.ok { color: #8ee8ff; font-size: 18px; }
 .c3-score b { color: var(--c3-glow); font-weight: normal; font-size: 44px; }
+.c3-stock b { color: var(--c3-glow); font-weight: normal; font-size: 16px; }
+.c3-stock.empty { border-color: var(--c3-bad); animation: c3-blink .3s infinite alternate; }
+.c3-name .c3-nm { display: inline; font-size: 12px; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); margin-left: -8px; }
