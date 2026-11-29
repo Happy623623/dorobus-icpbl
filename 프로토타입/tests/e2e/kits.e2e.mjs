@@ -23,7 +23,7 @@ const lastLog = () => b.eval('(function(){var l=document.querySelector(".rp-log-
 const chips = () => b.eval('[].slice.call(document.querySelectorAll(".rp-context .rp-say")).map(function(x){return x.textContent})');
 
 async function openFault(fault, role) {
-  await b.goto(INDEX + '?screen=repair&fault=' + fault + '&role=' + role);
+  await b.goto(INDEX + '?screen=repair&board=arduino&fault=' + fault + '&role=' + role);
   await b.eval('window.__solved=null; (function hook(){ if(window.DL&&DL.on){ DL.on("repair:solved", function(p){ window.__solved=p; }); } else setTimeout(hook,50); })(); true');
   return b.waitFor('!!document.querySelector(".rp.is-in")', 15000);
 }

@@ -17,7 +17,7 @@ const pageHas = (b, text) => b.eval('document.body.innerText.indexOf(' + JSON.st
 
 try {
   console.log('\n[지안 혼자]');
-  await A.goto(base + '?screen=sit&seat=wheel-seat-code&name=지안');
+  await A.goto(base + '?screen=sit&board=arduino&seat=wheel-seat-code&name=지안');
   ok('짝 찾는 중 안내', await A.waitFor('document.body.innerText.indexOf("짝을 찾고 있어요")>=0', 20000));
   ok('2초 뒤 "짝이 아직 없어요" + 세 갈래', await A.waitFor('document.body.innerText.indexOf("짝이 아직 없어요")>=0', 8000) && await pageHas(A, '내 쪽만 고쳐 두기') && await pageHas(A, '가상 친구와 하기'));
   await clickText(A, 'button', '내 쪽만 고쳐 두기');
@@ -34,7 +34,7 @@ try {
   ok('서버에 이어 하기 1개', srv.game.handoffs.length === 1);
 
   console.log('\n[서윤이 이어 받음]');
-  await B.goto(base + '?screen=sit&seat=wheel-seat-circuit&name=서윤');
+  await B.goto(base + '?screen=sit&board=arduino&seat=wheel-seat-circuit&name=서윤');
   ok('바로 판이 열림 (기다림 없음)', await B.waitFor('!!document.querySelector(".rp.is-in")', 20000));
   ok('채팅: "지안가 남겨 둔 판을 이어 받았어요"', await B.waitFor('document.body.innerText.indexOf("남겨 둔 판을 이어 받았어요")>=0', 3000));
   ok('지안이 고쳐 둔 값이 그대로 (비교 <, 기준 50)', (await B.eval('document.querySelector("[data-key=op]").textContent+"|"+document.querySelector("[data-key=limit]").textContent')) === '<|50');

@@ -316,8 +316,39 @@
     wcall('player.sitAt', seatId);
     wcall('setInput', false);
 
-    if (DL.Net && DL.Net.online) { onlineSit(seatId, fault, role, token); return; }
+    // 협동 판은 이번엔 가상 친구와만 (영균 11/29 — 서버로 둘이 같은 판은 다음)
+    if (DL.Net && DL.Net.online && !coopKind(fault)) { onlineSit(seatId, fault, role, token); return; }
     botSit(seatId, fault, role, token);
+  }
+
+  // 점검대 판 = 둘이 하는 협동 판 (기획/26, 영균 11/29 "아두이노 판 대신"). 관람차 빛길 · 롤러코스터 레일 · 하모니아 소리 · 전광판 도트.
+  // 임시: ?board=arduino 면 옛 아두이노 판 — 고장공방(AI+X 12/2)이 같은 고장 자료를 써서 12/2 뒤 영균 확인을 받고 지운다(docs/MILESTONE.md)
+  function coopKind(fault) {
+    if (q('board') === 'arduino' || !DL.CoopView) return null;
+    return DL.CoopView.kindFor(fault.machine);
+  }
+  function openCoop(fault, role, partner, kind) {
+    var root = U.$('#coop-root'), me = S().player, friend = data().friendById(partner.id);
+    root.innerHTML = '';
+    root.hidden = false;
+    var host = root.appendChild(document.createElement('div'));
+    Main.coop = DL.CoopView.mount(host, {
+      kind: kind, star: Math.min(3, fault.star || 1),
+      me: { name: me.name, color: me.color || '#7CC79A' },
+      partner: { name: partner.name, color: partner.color || (friend && friend.color) || '#F7A8B8' },
+      doneLabel: '불 켜러 가기',
+      onQuit: function () { closeCoop(); DL.emit('repair:closed', { faultId: fault.id, solved: false }); },
+      onDone: function (res) {
+        closeCoop();
+        DL.emit('repair:solved', { faultId: fault.id, machine: fault.machine, line: fault.line, bulb: fault.bulb, partner: partner, role: role,
+          seconds: res.seconds, attempts: 1, grade: res.grade, star: fault.star, coop: res });
+      }
+    });
+  }
+  function closeCoop() {
+    if (Main.coop) { Main.coop.destroy(); Main.coop = null; }
+    var root = U.$('#coop-root');
+    if (root) { root.hidden = true; root.innerHTML = ''; }
   }
 
   // 가상 친구(짝 봇)와 앉기 — file:// 시안, 또는 서버에서 짝이 없을 때 고른 경우
@@ -390,6 +421,8 @@
     UI().demo.open(false); // 펼친 시연 도구가 '가상 시험' 버튼을 가리지 않게
     UI().guide('repair');
     wcall('setInput', false);
+    var kind = coopKind(fault);
+    if (kind) { openCoop(fault, role, partner, kind); return; }   // 등급은 걸린 시간으로 — 힌트는 안 씀
     if (DL.Repair && DL.Repair.open) {
       try { DL.Repair.open({ faultId: fault.id, role: role, partner: { id: partner.id, name: partner.name, color: partner.color }, net: net || null }); }
       catch (e) { console.error('[Main] Repair.open', e); standInRepair(fault, role, partner); }
@@ -526,7 +559,8 @@
         partner: { id: partner.id, name: partner.name }, role: role0, grade: grade, hints: hintsN,
         seconds: p.seconds != null ? p.seconds : Math.round((Date.now() - (ctx.startedAt || Date.now())) / 1000),
         attempts: p.attempts || 1,
-        concepts: p.concepts && p.concepts.length ? p.concepts : (data().concepts[fault.id] || []),
+        coop: p.coop ? p.coop.kind : null,
+        concepts: p.coop ? [] : p.concepts && p.concepts.length ? p.concepts : (data().concepts[fault.id] || []),   // 협동 판은 수업 개념을 안 쓴다
         log: p.log || p.rounds || p.trials || null,
         notes: p.notes && p.notes.length ? p.notes.slice() : null,
         day: st.day, dateLabel: st.dateLabel, practice: practice, helper: !!p.helper, relay: !!p.relay,
@@ -535,7 +569,7 @@
       var gainedTitle = null;
       var fdef = DL.FAULTS && DL.FAULTS[fault.id];
       var cid = fdef && fdef.conceptId;
-      var firstConcept = !practice && cid && fdef.kit !== 'arduino' && !st.player.records.some(function (r) { var f2 = DL.FAULTS[r.faultId]; return !r.practice && f2 && f2.conceptId === cid; });
+      var firstConcept = !practice && !p.coop && cid && fdef.kit !== 'arduino' && !st.player.records.some(function (r) { var f2 = DL.FAULTS[r.faultId]; return !r.practice && f2 && f2.conceptId === cid; });
       // 등급 → 내 자리 분야 경험치 · 빛 조각 · 이달 순위 점수(고장별 최고 등급). 다시 고쳐도 받는다(셀만 하루 3판)
       var flow = DL.Flow ? DL.Flow.award({ faultId: fault.id, role: role0, star: star, grade: grade }) : null;
       if (flow) {

@@ -21,10 +21,10 @@ try {
   console.log('\n[접속]');
   await W.goto(base + '?screen=island&name=구경');
   ok('구경: 서버에 붙음', await W.waitFor('!!(window.DL&&DL.Net&&DL.Net.online)', 15000));
-  await A.goto(base + '?screen=sit&seat=wheel-seat-code&name=지안');
+  await A.goto(base + '?screen=sit&board=arduino&seat=wheel-seat-code&name=지안');
   await hook(A);
   ok('지안: 붙고 짝을 찾는 중', await A.waitFor("!!(window.DL&&DL.Net&&DL.Net.online)", 15000));
-  await B.goto(base + '?screen=sit&seat=wheel-seat-circuit&name=민서');
+  await B.goto(base + '?screen=sit&board=arduino&seat=wheel-seat-circuit&name=민서');
   await hook(B);
   ok('지안·민서 판이 열림', await A.waitFor('!!document.querySelector(".rp.is-in")', 20000) && await B.waitFor('!!document.querySelector(".rp.is-in")', 20000));
   ok('지안 화면의 짝 = 민서 (진짜 친구)', (await A.eval('document.querySelector(".rp-person.is-mate .rp-person-name").textContent')) === '민서');
