@@ -1,5 +1,6 @@
-/* coaster-3d.js — 롤러코스터 레일 질주 3D 화면. 아기자기한 파스텔 낮 섬(영균 11/30 "아기자기하게").
-   규칙은 coaster-run.js, 여기는 그리기 · 코스터 뒤에서 따라가는 카메라 · 부드러운 빛 · 그림자 · 박자에 맞춰 통통 · 속도감 · 타격감 · 음악 · HUD 만.
+/* coaster-3d.js — 롤러코스터 레일 질주 3D 화면. 아기자기한 파스텔 낮 섬(영균 11/30 "아기자기하게") · 옆에서 보는 시점, 코스터는 왼쪽 → 오른쪽(영균 11/30 "기차를 좌우로").
+   규칙은 coaster-run.js(앞 = 줄 z 가 커지는 쪽), 여기는 그리기 · 옆에서 따라가는 카메라 · 부드러운 빛 · 그림자 · 속도감 · 찰진 타격감(멈칫 · 흔들림 · 파편) · 음악 · HUD 만.
+   세계 좌표: 줄 z → 세계 z(화면 오른쪽), 칸 x → 세계 x(카메라는 +x 쪽에서 -x 를 본다 — 칸 번호가 작을수록 화면 위).
    DL.Coaster3D.mount(box, opts) → { destroy, state }
      opts = { me: { name, color }, partner: { name, color }, seed?, autostart?, onEnd?(score), onQuit?, quitLabel? }
    생김새는 도로랜드 것: 놀이공원 섬(동글동글한 나무 · 꽃 · 울타리 · 깃발 줄) · 옛 물길 · 나무 레일 코스터 · 역의 신호등 · 먼 관람차. 다른 게임의 생김새는 베끼지 않는다. */
@@ -24,7 +25,7 @@
   function readBest() { try { return +(localStorage.getItem(BEST_KEY) || 0) || 0; } catch (e) { return 0; } }
   function saveBest(m) { try { localStorage.setItem(BEST_KEY, String(m)); } catch (e) { /* 저장이 막혀도 판은 돈다 */ } }
 
-  /* ───────── 소리: 통통 튀는 박자 음악(부드러운 킥 · 마림바 · 베이스) + 효과음. Web Audio, 출발 단추를 누른 뒤 ───────── */
+  /* ───────── 소리: 빨라지는 배경 음악(부드러운 킥 · 마림바 · 베이스) + 찰진 효과음. Web Audio, 출발 단추를 누른 뒤 ───────── */
   function makeSound() {
     var ac = null, master = null;
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination); } catch (e) { ac = null; }
@@ -50,12 +51,9 @@
         marimba(MEL[(n * 2) % 16], 0.09);                                        // 마림바
         if (k > 0.2) marimba(MEL[(n * 2 + 1) % 16], 0.07, half);                 // 빨라지면 반 박마다
       }),
-      hit: safe(function (kind, beat) {
-        if (beat) { marimba(1046.5, 0.16); tone(1568, 0.06, 'triangle', 0.06, 0.03); }
-        if (kind === 1) { noise(0.08, 1500, 0.35); tone(220, 0.06, 'triangle', 0.12); } else { tone(160, 0.09, 'triangle', 0.3); noise(0.04, 900, 0.16); }
-      }),
-      brk: safe(function (kind) { noise(0.22, kind === 1 ? 2000 : 1200, 0.35); [784, 988, 1175].forEach(function (f, i) { marimba(f, 0.1, i * 0.05); }); }),
-      place: safe(function (beat, combo) { var f = 523.3 * Math.pow(1.06, Math.min(combo, 12)); tone(f, 0.05, 'square', beat ? 0.06 : 0.04); tone(180, 0.06, 'triangle', 0.2); if (beat) marimba(f * 2, 0.08, 0.02); }),
+      hit: safe(function (kind) { tone(kind === 1 ? 180 : 140, 0.09, 'square', 0.16, 0, 70); noise(0.07, kind === 1 ? 2200 : 1100, 0.45); tone(60, 0.1, 'sine', 0.5, 0, 35); }),
+      brk: safe(function (kind) { noise(0.26, kind === 1 ? 2600 : 1400, 0.55); tone(55, 0.18, 'sine', 0.6, 0, 30); [784, 1175].forEach(function (f, i) { marimba(f, 0.12, 0.03 + i * 0.05); }); }),
+      place: safe(function (n) { var f = 392 * Math.pow(1.0595, n % 8); tone(f, 0.05, 'square', 0.07); tone(90, 0.07, 'sine', 0.45, 0, 45); noise(0.04, 5000, 0.15, 0, 'highpass'); }),
       nope: safe(function () { tone(260, 0.12, 'triangle', 0.12, 0, 180); }),
       station: safe(function () { [523, 659, 784, 1046].forEach(function (f, i) { marimba(f, 0.14, i * 0.08); }); }),
       warn: safe(function () { tone(440, 0.07, 'triangle', 0.1); }),
@@ -75,11 +73,10 @@
       '<div class="c3-hud">' +
       '<div class="c3-tl"><div class="c3-dist"><b data-dist>0</b><span>m</span></div><div class="c3-best">최고 <b data-best>' + fmt(best) + '</b> m</div></div>' +
       '<div class="c3-tc"><div class="c3-signals" data-signals></div><div class="c3-gap"><div class="c3-bar"><i data-gap></i></div><span>레일 여유</span></div></div>' +
-      '<div class="c3-tr"><div class="c3-speed"><b data-speed>0</b><span>km/h</span></div><div class="c3-bpm"><b data-bpm>0</b> BPM</div></div>' +
-      '<div class="c3-beat" aria-hidden="true"><div class="c3-ticks" data-ticks></div><div class="c3-core" data-core></div><div class="c3-combo" data-combo></div></div>' +
-      '<div class="c3-keys"><span><kbd>←</kbd><kbd>→</kbd> 내 커서</span><span><kbd>Space</kbd> 레일 · 바위 · 나무 <b>탁!</b></span><span>박자에 맞추면 <b>딱!</b></span></div>' +
+      '<div class="c3-tr"><div class="c3-speed"><b data-speed>0</b><span>km/h</span></div></div>' +
+      '<div class="c3-keys"><span><kbd>↑</kbd><kbd>↓</kbd> 내 커서</span><span><kbd>Space</kbd> 레일 · 바위 · 나무 <b>탁!</b></span></div>' +
       (o.onQuit ? '<button type="button" class="c3-quit" data-quit>' + esc(o.quitLabel || '일어나기') + '</button>' : '') +
-      '<div class="c3-pad"><button type="button" data-pad="l" aria-label="왼쪽">←</button><button type="button" data-pad="r" aria-label="오른쪽">→</button><button type="button" class="act" data-pad="act">탁!</button></div>' +
+      '<div class="c3-pad"><button type="button" data-pad="u" aria-label="위">↑</button><button type="button" data-pad="d" aria-label="아래">↓</button><button type="button" class="act" data-pad="act">탁!</button></div>' +
       '<div class="c3-labels" data-labels></div><div class="c3-big" data-big></div><div class="c3-vignette" data-vig></div><div class="c3-tip" data-tip></div>' +
       '<div class="c3-over" data-over></div></div>';
     var q = function (s) { return box.querySelector(s); };
@@ -87,8 +84,6 @@
     var alive = true, offs = [];
     function on(t, ev, fn, cap) { t.addEventListener(ev, fn, cap); offs.push(function () { t.removeEventListener(ev, fn, cap); }); }
     if (o.onQuit) q('[data-quit]').onclick = function () { o.onQuit(); };
-    var ticks = [];
-    for (var tk = 0; tk < 8; tk++) { var ti = document.createElement('i'); q('[data-ticks]').appendChild(ti); ticks.push(ti); }
 
     /* ───────── 장면 · 햇빛 · 그림자 · 화면 효과 ───────── */
     var engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
@@ -142,9 +137,9 @@
     var far = new B.TransformNode('far', scene), wheel, clouds = [];
     (function () {
       [['#8fd47a', -60, 150, 70], ['#7cc96c', 50, 165, 80], ['#a3dd8a', -20, 185, 90], ['#93d27e', 95, 140, 60], ['#86cf73', -110, 130, 60]].forEach(function (h) {
-        var hill = MB.CreateSphere('hill', { diameter: h[3], segments: 16 }, scene); hill.parent = far; hill.scaling.set(0.8, 0.22, 0.8); hill.position.set(h[1] * 1.4, -3, h[2] + 60); hill.material = mat(h[0], 0.3);
+        var hill = MB.CreateSphere('hill', { diameter: h[3], segments: 16 }, scene); hill.parent = far; hill.scaling.set(0.8, 0.3, 0.8); hill.position.set(-h[2] - 20, -3, h[1] * 1.6); hill.material = mat(h[0], 0.3);
       });
-      wheel = new B.TransformNode('wheel', scene); wheel.parent = far; wheel.position.set(-55, 13, 190);
+      wheel = new B.TransformNode('wheel', scene); wheel.parent = far; wheel.position.set(-150, 13, 40); wheel.rotation.y = Math.PI / 2;
       var rim = MB.CreateTorus('rim', { diameter: 22, thickness: 0.8, tessellation: 48 }, scene); rim.parent = wheel; rim.rotation.x = Math.PI / 2; rim.material = mat('#ffb3c7', 0.35);
       var hub = MB.CreateSphere('hub', { diameter: 2, segments: 12 }, scene); hub.parent = wheel; hub.material = mat(PAL.carTrim, 0.3);
       for (var s = 0; s < 10; s++) {
@@ -152,9 +147,9 @@
         var sp = MB.CreateBox('sp', { width: 0.25, height: 11, depth: 0.25 }, scene); sp.parent = wheel; sp.rotation.z = -ang; sp.position.set(Math.sin(ang) * 5.5, Math.cos(ang) * 5.5, 0); sp.material = mat('#ffffff', 0.3);
         var cab = MB.CreateSphere('cab', { diameter: 2, segments: 10 }, scene); cab.parent = wheel; cab.position.set(Math.sin(ang) * 11, Math.cos(ang) * 11, 0); cab.material = mat(PAL.flags[s % 5], 0.3);
       }
-      [-1, 1].forEach(function (sd) { var l = MB.CreateCylinder('leg', { height: 17, diameter: 0.7 }, scene); l.parent = far; l.position.set(-55 + sd * 4, 5, 190); l.rotation.z = sd * 0.24; l.material = mat('#ffffff', 0.3); });
+      [-1, 1].forEach(function (sd) { var l = MB.CreateCylinder('leg', { height: 17, diameter: 0.7 }, scene); l.parent = far; l.position.set(-150, 5, 40 + sd * 4); l.rotation.x = -sd * 0.24; l.material = mat('#ffffff', 0.3); });
       for (var c = 0; c < 9; c++) {
-        var cl = new B.TransformNode('cloud', scene); cl.parent = far; cl.position.set(-120 + c * 30 + Math.random() * 14, 28 + Math.random() * 16, 120 + Math.random() * 60);
+        var cl = new B.TransformNode('cloud', scene); cl.parent = far; cl.position.set(-110 - Math.random() * 60, 26 + Math.random() * 18, -130 + c * 32 + Math.random() * 14); cl.rotation.y = Math.PI / 2;
         for (var p = 0; p < 4; p++) { var puff = MB.CreateSphere('puff', { diameter: 7 + Math.random() * 6, segments: 10 }, scene); puff.parent = cl; puff.position.set(p * 4 - 6, Math.random() * 2, Math.random() * 2); puff.scaling.y = 0.7; puff.material = mat('#ffffff', 0.85); }
         clouds.push(cl);
       }
@@ -211,7 +206,7 @@
     var sfx = makeSound(), ended = false;
 
     /* ───────── 줄(잔디 · 흙판 · 바위 · 나무 · 물 · 역 · 울타리 · 깃발 줄 · 꽃 · 바깥 숲) — 보이는 줄만 ───────── */
-    var rowsBuilt = {}, deco = {}, built = { lo: 0, hi: -1 }, arches = [];
+    var rowsBuilt = {}, deco = {}, built = { lo: 0, hi: -1 };
     function tree(px, pz, h, big) {
       var n = new B.TransformNode('tr', scene); n.position.set(px, 0, pz);
       inst('trunk', 0, 0.35, 0, n); inst('crownA', 0, 1.05, 0, n); inst('crownB', 0.12, 1.6, -0.05, n);
@@ -243,17 +238,20 @@
         var n = new B.TransformNode('fc', scene); n.position.set(sd * (C.COLS * S / 2 + 0.35), 0, pz);
         inst('post', 0, 0.3, 0, n); inst('postCap', 0, 0.68, 0, n); inst('bar', 0, 0.45, 0, n); inst('bar', 0, 0.2, 0, n); list.push(n);
       });
-      if (z % 9 === 4) {                                                   // 깃발 줄 문 — 박자에 맞춰 통통
-        var ar = new B.TransformNode('arch', scene); ar.position.set(0, 0, pz);
-        inst('pole', wx(-1) - 0.3, 1.7, 0, ar); inst('pole', wx(C.COLS) + 0.3, 1.7, 0, ar); inst('string', 0, 3.25, 0, ar);
-        var fl = new B.TransformNode('flags', scene); fl.parent = ar; fl.position.y = 3.2;
-        for (var f = 0; f < 11; f++) inst('flag' + (f % 5), -C.COLS * S / 2 + f * (C.COLS * S / 10), -0.28 - Math.sin(f / 10 * Math.PI) * 0.25, 0, fl);
-        arches.push(fl); list.push(ar);
+      if (z % 7 === 3) {                                                   // 뒤쪽 깃발 기둥 — 지나갈 때 속도가 느껴진다
+        var ar = new B.TransformNode('flagpole', scene); ar.position.set(wx(-1) - 0.6, 0, pz);
+        inst('pole', 0, 1.7, 0, ar);
+        for (var f = 0; f < 3; f++) inst('flag' + ((z + f) % 5), 0.05, 3.1 - f * 0.55, 0.3, ar);
+        list.push(ar);
       }
-      [-2.2, -3.6, -5, -7, C.COLS + 1.2, C.COLS + 2.6, C.COLS + 4, C.COLS + 6].forEach(function (xx) {   // 바깥 숲 · 꽃밭 (꾸밈)
+      [-2.2, -3.6, -5, -7].forEach(function (xx) {                         // 뒤쪽 숲 (판 뒤라 가리지 않는다)
         var hh = hash(xx + 50, z);
-        if (hh < 0.4) list.push(tree(wx(xx) + (hh - 0.2) * 1.2, pz + hh, hh, true));
+        if (hh < 0.45) list.push(tree(wx(xx) + (hh - 0.2) * 1.2, pz + hh, hh, true));
         else if (hh < 0.75) list.push(inst('flower' + Math.floor(hh * 40) % 4, wx(xx) + hh, -0.15, pz + hh * 0.8));
+      });
+      [C.COLS + 0.9, C.COLS + 1.8, C.COLS + 2.8].forEach(function (xx) {     // 앞쪽(카메라 쪽)은 낮은 꽃만
+        var hh = hash(xx + 70, z);
+        if (hh < 0.5) list.push(inst('flower' + Math.floor(hh * 40) % 4, wx(xx) + hh * 0.6, -0.15, pz + hh));
       });
       rowsBuilt[z] = list;
     }
@@ -276,7 +274,6 @@
       for (var z = built.lo; z < lo && z <= built.hi; z++) dropRow(z);
       for (var z2 = Math.max(lo, built.hi + 1); z2 <= hi; z2++) buildRow(z2);
       built.lo = lo; built.hi = Math.max(built.hi, hi);
-      arches = arches.filter(function (a) { return !a.isDisposed(); });
       trackNodes.forEach(function (n, i) { if (n && st.track[i][1] < lo) { n.dispose(); trackNodes[i] = null; } });
     }
 
@@ -332,7 +329,7 @@
     });
 
     /* ───────── 파편 · 고리 · 글자 · 흔들림 ───────── */
-    var bits = [], rings = [], pops = [], squashing = [], shake = 0, pulse = 0, flash = 0;
+    var bits = [], rings = [], pops = [], squashing = [], shake = 0, pulse = 0, flash = 0, stop = 0, punch = 0, music = 0, placed = 0;
     function burst(x, y, z, hex, n, power) {
       var m = mat(hex, 0.3);
       for (var i = 0; i < n; i++) {
@@ -357,8 +354,8 @@
 
     /* ───────── 입력: ←→ 한 번 = 한 칸 (누르고 있으면 반복) · Space 한 번 = 한 박자 (e.code — 한글 자판에서도) ───────── */
     var pend = { dx: 0, act: false }, rep = { k: null, t: 0 };
-    var CODE = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'act', KeyE: 'act' };
-    function press(k) { if (k === 'act') pend.act = true; else { pend.dx = k === 'l' ? -1 : 1; rep.k = k; rep.t = 0.2; } }
+    var CODE = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'act', KeyE: 'act' };
+    function press(k) { if (k === 'act') pend.act = true; else { pend.dx = k === 'u' ? -1 : 1; rep.k = k; rep.t = 0.18; } }   // 화면 위 = 칸 번호 작은 쪽
     on(window, 'keydown', function (e) {
       var k = CODE[e.code]; if (!k || st.phase === 'ready' || ended) return;
       e.preventDefault(); e.stopPropagation();
@@ -390,47 +387,37 @@
       var m = C.meters(st);
       set('[data-dist]', fmt(m));
       q('.c3-dist').className = 'c3-dist' + (best > 0 && m > best ? ' record' : '');
-      set('[data-speed]', String(Math.round(st.v * CFG.meters * 3.6 * 1.6)));
-      set('[data-bpm]', String(Math.round(C.bpm(st))));
-      set('[data-combo]', st.combo >= 2 ? '딱 ×' + st.combo : '');
-      // 박자 표시: 양쪽에서 가운데로 다가오는 눈금, 가운데에 닿는 순간이 박자
-      var f = st.beat - Math.floor(st.beat);
-      for (var i = 0; i < 4; i++) {
-        var d = (i + 1 - f) * 34;
-        ticks[i].style.transform = 'translateX(' + (-d) + 'px)'; ticks[i + 4].style.transform = 'translateX(' + d + 'px)';
-        ticks[i].style.opacity = ticks[i + 4].style.opacity = String(Math.max(0, 1 - (i + 1 - f) / 4));
-      }
-      q('[data-core]').style.transform = 'scale(' + (1 + pulse * 0.4) + ')';
+      set('[data-speed]', String(Math.round(st.v * CFG.meters * 3.6)));
+      q('.c3-speed').className = 'c3-speed' + (C.speedK(st) > 0.45 ? ' hot' : '');
     }
 
     function react(ev) {
       var me = ev.who === st.players[0];
-      if (ev.type === 'beat') { pulse = 1; sfx.beat(st.beats, C.bpm(st), Math.max(0, C.speedK(st))); return; }
       if (ev.type === 'hit' || ev.type === 'break') {
         var x = wx(ev.x), z = wz(ev.z), rock = ev.kind === C.ROCK, d = deco[C.key(ev.x, ev.z)];
         var cu = cursors[st.players.indexOf(ev.who)]; if (cu) cu.kick = 1;
         if (ev.type === 'hit') {
-          burst(x, 0.6, z, rock ? PAL.rock : (Math.random() < 0.5 ? PAL.leafA : PAL.leafB), ev.beat ? 9 : 6, ev.beat ? 1.1 : 0.8);
-          if (d) { d.metadata = d.metadata || {}; d.metadata.base = (d.metadata.base || d.scaling.x) * 0.88; d.metadata.squash = 1; squashing.push(d); }
-          shake = Math.max(shake, me ? (rock ? 0.14 : 0.1) : 0.04);
-          if (me || Math.random() < 0.5) sfx.hit(ev.kind, ev.beat && me);
-          if (me) pop(x, 1.7, z, ev.beat ? '딱!' : '탁', ev.beat ? 'beat' : '');
-          if (ev.beat && me) ring(x, z, PAL.gold, 2.4);
+          burst(x, 0.6, z, rock ? PAL.rock : PAL.leafA, 10, 1);
+          if (d) { d.metadata = d.metadata || {}; d.metadata.base = (d.metadata.base || d.scaling.x) * 0.82; d.metadata.squash = 1; squashing.push(d); }
+          shake = Math.max(shake, me ? 0.3 : 0.08); if (me) { stop = Math.max(stop, 0.05); punch = 1; }
+          if (me || Math.random() < 0.5) sfx.hit(ev.kind);
+          if (me) { pop(x, 1.7, z, '탁!', ''); ring(x, z, '#ffffff', 2); }
         } else {
           burst(x, 0.6, z, rock ? PAL.rock : PAL.leafA, 14, 1.3); burst(x, 0.8, z, PAL.flowers[Math.floor(Math.random() * 4)], 8, 1.1);
           ring(x, z, '#ffffff', 3);
           if (d) { d.dispose(); delete deco[C.key(ev.x, ev.z)]; }
-          shake = Math.max(shake, me ? 0.22 : 0.07); sfx.brk(ev.kind);
+          shake = Math.max(shake, me ? 0.5 : 0.12); flash = Math.max(flash, me ? 0.35 : 0.1); if (me) { stop = Math.max(stop, 0.09); punch = 1.6; } sfx.brk(ev.kind);
           pop(x, 1.9, z, rock ? '쾅!' : '뚝!', 'gold');
           dropRow(ev.z); if (ev.z >= built.lo && ev.z <= built.hi) buildRow(ev.z);
         }
       } else if (ev.type === 'place') {
         buildTrack(st.track.length - 1, true);
         var pc = cursors[st.players.indexOf(ev.who)]; if (pc) pc.kick = 1;
-        if (me) { sfx.place(ev.beat, st.combo); shake = Math.max(shake, 0.04); if (ev.beat) { pop(wx(ev.x), 1.5, wz(ev.z), '딱!', 'beat'); ring(wx(ev.x), wz(ev.z), PAL.gold, 2); } }
-        else if (Math.random() < 0.6) sfx.place(false, 0);
+        placed++;
+        if (me) { sfx.place(placed); shake = Math.max(shake, 0.12); punch = Math.max(punch, 0.5); burst(wx(ev.x), 0.3, wz(ev.z), PAL.dirt, 6, 0.7); }
+        else if (Math.random() < 0.6) sfx.place(placed);
       } else if (ev.type === 'far') { if (me) { sfx.nope(); tip('레일 끝 바로 앞이나 비스듬히 옆 칸에서 놓아요'); } }
-      else if (ev.type === 'ahead') { if (me) { sfx.nope(); tip('너무 앞섰어요 — 코스터가 따라올 때까지 앞길 바위를 부숴요'); } }
+      else if (ev.type === 'ahead') { if (me) { sfx.nope(); tip('너무 앞섰어요 — 앞길 바위를 부숴 둬요'); } }
       else if (ev.type === 'water') { if (me) { sfx.nope(); tip('물에는 못 놓아요 — 틈으로 건너요'); } }
       else if (ev.type === 'station') {
         var sta = C.stationAt(st, ev.x, ev.z);
@@ -443,27 +430,29 @@
     }
 
     /* ───────── 매 프레임 ───────── */
-    var last = performance.now(), warnT = 0, carTilt = 0, focus = 2, camX = 0;
+    var last = performance.now(), warnT = 0, carTilt = 0, focus = 2;
     function frame() {
       if (!alive) return;
       var now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (st.phase === 'countdown' || st.phase === 'run') {
-        if (rep.k) { rep.t -= dt; if (rep.t <= 0) { pend.dx = rep.k === 'l' ? -1 : 1; rep.t = CFG.moveRepeat; } }
+        if (rep.k) { rep.t -= dt; if (rep.t <= 0) { pend.dx = rep.k === 'u' ? -1 : 1; rep.t = CFG.moveRepeat; } }
         var inp = { dx: pend.dx, act: pend.act };
         pend = { dx: 0, act: false };
-        C.step(st, dt, inp);
-        st.events.slice().forEach(react);
+        if (stop > 0) { stop -= dt; pend.dx = inp.dx; pend.act = inp.act; }   // 멈칫(타격 순간 판이 잠깐 선다) — 그동안 누른 건 다음으로
+        else { C.step(st, dt, inp); st.events.slice().forEach(react); }
+        var bpm = 104 + 84 * C.speedK(st), b0 = Math.floor(music);
+        music += dt * bpm / 60;
+        if (Math.floor(music) > b0) { pulse = 1; sfx.beat(Math.floor(music), bpm, C.speedK(st)); }
         if (st.phase === 'countdown') big(String(Math.ceil(st.countdown)), 300);
         warnT -= dt;
         if (C.gap(st) < 2 && st.phase === 'run' && warnT <= 0) { sfx.warn(); warnT = 0.45; }
       }
       var k = Math.max(0, C.speedK(st));
       pulse = Math.max(0, pulse - dt * 4.5); flash = Math.max(0, flash - dt * 3);
-      // 박자에 맞춰 깃발 줄 · 앞줄 띠가 통통
-      arches.forEach(function (a, i) { a.position.y = 3.2 + pulse * 0.12; a.rotation.x = Math.sin(now / 300 + i) * 0.08; });
+      punch = Math.max(0, punch - dt * 7);
       front.material.alpha = 0.15 + pulse * 0.18;
       waterM.diffuseTexture.vOffset = (now / 1000 * 0.5) % 1;
-      clouds.forEach(function (c, i) { c.position.x += dt * (0.6 + i * 0.05); if (c.position.x > 140) c.position.x = -140; });
+      clouds.forEach(function (c, i) { c.position.z -= dt * (0.6 + i * 0.05); if (c.position.z < -150) c.position.z = 150; });
       if (pipe) { pipe.chromaticAberration.aberrationAmount = k * 8; pipe.imageProcessing.exposure = 0.95 + flash * 0.25; }
       // 코스터
       var cp = C.posAt(st, st.s), ah = C.posAt(st, st.s + 0.15), bh = C.posAt(st, st.s - 0.15);
@@ -473,17 +462,17 @@
       car.rotation.y += turn * Math.min(1, dt * 12);
       if (st.phase === 'over') { carTilt = Math.min(1.3, carTilt + dt * 3); car.rotation.z = carTilt; car.position.y = carTilt * 0.35; }
       else car.rotation.z += (-turn * 0.6 - car.rotation.z) * Math.min(1, dt * 8);
-      // 카메라: 코스터 바로 뒤 위에서 앞을 본다. 빠를수록 시야가 넓어진다
-      focus += (cp.z - focus) * Math.min(1, dt * 5);
-      camX += (wx(cp.x) * 0.5 - camX) * Math.min(1, dt * 4);
+      // 카메라: 옆(+x)에서 비스듬히 내려다본다. 코스터는 화면 왼쪽 1/4, 오른쪽으로 앞길이 넓게 보인다. 빠를수록 살짝 멀어지고 늘 덜덜 떨린다
+      focus += (cp.z - focus) * Math.min(1, dt * 8);
       updateRows(focus);
-      far.position.z = wz(focus); far.position.x = camX * 0.3; wheel.rotation.z += dt * 0.1;
-      sun.position.set(20 + camX, 40, wz(focus) - 20);
-      shake *= Math.pow(0.012, dt);
+      var lead = 6.5 + k * 3;
+      far.position.z = wz(focus); wheel.rotation.x += dt * 0.1;
+      sun.position.set(20, 40, wz(focus) - 20);
+      shake = Math.max(shake * Math.pow(0.008, dt), st.phase === 'run' ? k * 0.07 : 0);
       var sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
-      cam.fov += ((0.88 + k * 0.28) - cam.fov) * Math.min(1, dt * 3);
-      cam.position.set(camX + sx, 7.2 - k * 0.8 + sy, wz(focus) - 6.6 + k * 0.6);
-      cam.setTarget(new V3(camX * 0.6 + sx * 0.5, 0, wz(focus) + 7.4));
+      cam.fov += ((0.8 + k * 0.12 - punch * 0.03) - cam.fov) * Math.min(1, dt * 6);
+      cam.position.set(10.5 + k * 3 + sy, 10 + k * 2 + sy, wz(focus) + lead + sx);
+      cam.setTarget(new V3(-0.6, 0, wz(focus) + lead + sx * 0.5));
       // 맨 앞줄 · 놓을 수 있는 칸
       var R = C.frontRow(st), e = C.trackEnd(st), low = C.gap(st) < 2 && st.phase === 'run', mi = 0;
       front.position.set(0, 0.03, wz(R));
@@ -541,22 +530,27 @@
         pp.el.style.opacity = String(Math.max(0, 1 - pp.t / 0.7));
         if (pp.t > 0.7) { pp.el.remove(); return false; } return true;
       });
-      drawLines(k);
+      drawLines(k, dt);
       hud();
       scene.render();
     }
-    // 속도선: 화면 가장자리로 흩어지는 하얀 바람 줄
-    function drawLines(k) {
+    // 속도선: 오른쪽에서 왼쪽으로 스쳐 가는 하얀 바람 줄 — 빠를수록 많고 길다
+    var winds = [];
+    function drawLines(k, dt) {
       var w = lines.clientWidth, h = lines.clientHeight;
       if (lines.width !== w || lines.height !== h) { lines.width = w; lines.height = h; }
       lctx.clearRect(0, 0, w, h);
-      if (st.phase !== 'run' || k < 0.12) return;
-      var n = Math.floor(4 + k * 22), cx = w / 2, cy = h * 0.38;
-      lctx.lineWidth = 2 + k * 1.5; lctx.lineCap = 'round'; lctx.strokeStyle = 'rgba(255,255,255,' + (0.1 + k * 0.3) + ')';
-      for (var i = 0; i < n; i++) {
-        var a = Math.random() * Math.PI * 2, r0 = (0.5 + Math.random() * 0.3) * Math.max(w, h) * 0.5, len = 18 + k * 80 * Math.random();
-        lctx.beginPath(); lctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); lctx.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len)); lctx.stroke();
-      }
+      if (st.phase !== 'run') { winds.length = 0; return; }
+      var want = Math.floor(3 + k * 30);
+      while (winds.length < want) winds.push({ x: w + Math.random() * w * 0.5, y: Math.random() * h, len: 40 + Math.random() * 120, sp: 0.8 + Math.random() * 0.6 });
+      lctx.lineCap = 'round';
+      winds = winds.filter(function (l, i) {
+        l.x -= (900 + k * 2600) * l.sp * dt;
+        if (l.x + l.len * (1 + k * 2) < 0) { if (i >= want) return false; l.x = w + Math.random() * 80; l.y = Math.random() * h; }
+        lctx.lineWidth = 1.5 + k * 2; lctx.strokeStyle = 'rgba(255,255,255,' + (0.18 + k * 0.4) + ')';
+        lctx.beginPath(); lctx.moveTo(l.x, l.y); lctx.lineTo(l.x + l.len * (1 + k * 2), l.y); lctx.stroke();
+        return true;
+      });
     }
     hud();
     engine.runRenderLoop(frame);
@@ -576,7 +570,7 @@
         over('<div class="c3-card"><div class="c3-eyebrow">' + esc(wa(o.partner.name)) + ' 같이 · 탈선!</div>' +
           '<div class="c3-score"><b>' + fmt(sc.meters) + '</b><span>m</span></div>' +
           '<div class="c3-rec' + (record ? ' new' : '') + '">' + (record ? (best > 0 ? '새 기록! (전 ' + fmt(best) + ' m)' : '첫 기록!') : '최고 기록 ' + fmt(best) + ' m') + '</div>' +
-          '<div class="c3-stats"><span>신호등 <b>' + Math.min(sc.signals, SIGNALS) + '</b>/' + SIGNALS + '</span><span>최고 콤보 <b>' + sc.bestCombo + '</b></span><span>최고 <b>' + Math.round(sc.topSpeed * CFG.meters * 3.6 * 1.6) + '</b> km/h</span><span><b>' + sc.seconds.toFixed(0) + '</b>초</span></div>' +
+          '<div class="c3-stats"><span>신호등 <b>' + Math.min(sc.signals, SIGNALS) + '</b>/' + SIGNALS + '</span><span>최고 <b>' + Math.round(sc.topSpeed * CFG.meters * 3.6) + '</b> km/h</span><span><b>' + sc.seconds.toFixed(0) + '</b>초</span></div>' +
           '<div class="c3-row"><button type="button" class="c3-btn main" data-again>다시 달리기</button>' + (o.onQuit ? '<button type="button" class="c3-btn" data-q>' + esc(o.quitLabel || '일어나기') + '</button>' : '') + '</div></div>', function (el) {
           el.querySelector('[data-again]').onclick = function () { api.destroy(); var nx = mount(box, Object.assign({}, opts, { seed: null, autostart: true })); api.destroy = nx.destroy; api.state = nx.state; };
           var qq = el.querySelector('[data-q]'); if (qq) qq.onclick = function () { o.onQuit(); };
@@ -588,10 +582,10 @@
     if (o.autostart) start();
     else over('<div class="c3-card"><div class="c3-eyebrow">도로랜드 롤러코스터 · 둘이 · ' + esc(wa(o.partner.name)) + ' 같이</div>' +
       '<h2>코스터가 달려와요.<br>앞에 레일을 놓아 오래 달려요!</h2>' +
-      '<ul class="c3-rules"><li><kbd>←</kbd><kbd>→</kbd> 커서는 레일 맨 앞줄에서 좌우로만 움직여요</li>' +
-      '<li><kbd>Space</kbd> 빈 칸이면 <b class="rail">철컥, 레일</b> · 바위 · 나무면 <b>탁!</b> (바위 3번 · 나무 2번)</li>' +
-      '<li>비스듬히 옆 칸에 놓으면 길이 그쪽으로 꺾여요. 물은 틈으로만 건너요</li>' +
-      '<li>음악 박자에 맞춰 치면 <b class="gold">딱!</b> 두 배로 세게. 박자는 점점 빨라져요</li>' +
+      '<ul class="c3-rules"><li>코스터가 오른쪽으로 달려요. 레일 바로 앞 줄에서 <kbd>↑</kbd><kbd>↓</kbd> 로 칸을 골라요</li>' +
+      '<li><kbd>Space</kbd> 빈 칸이면 <b class="rail">철컥, 레일</b> · 바위 · 나무면 <b>탁!</b> (바위 2번 · 나무 1번)</li>' +
+      '<li>비스듬히 위 · 아래 칸에 놓으면 길이 꺾여요. 물은 틈으로만 건너요</li>' +
+      '<li><b class="gold">순식간에 빨라져요.</b> 20초면 1초 안에 판단해야 해요!</li>' +
       '<li>' + esc(o.partner.name) + '는 앞길의 바위 · 나무를 미리 부숴 줘요. 레일은 내가 놓아요!</li></ul>' +
       (best > 0 ? '<div class="c3-rec">우리 최고 기록 ' + fmt(best) + ' m</div>' : '') +
       '<div class="c3-row"><button type="button" class="c3-btn main" data-go>출발!</button></div></div>', function (el) {

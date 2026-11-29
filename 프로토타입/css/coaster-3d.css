@@ -38,16 +38,8 @@
 .c3-speed { display: flex; align-items: baseline; gap: 3px; justify-content: flex-end; }
 .c3-speed b { font: 28px/1 var(--c3-display); color: var(--c3-sky); font-variant-numeric: tabular-nums; }
 .c3-speed span { font-size: 13px; color: var(--c3-sky); }
-.c3-bpm { font-size: 12px; color: var(--c3-muted); }
-.c3-bpm b { font-weight: normal; color: var(--c3-ink); }
-
-/* 아래 가운데: 박자 — 양쪽 눈금이 가운데 원에 닿는 순간 Space */
-.c3-beat { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: 300px; height: 48px; display: grid; place-items: center; background: rgba(255, 252, 245, .7); border-radius: 24px; }
-.c3-ticks { position: absolute; inset: 0; display: grid; place-items: center; }
-.c3-ticks i { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--c3-orange); }
-.c3-ticks i:nth-child(n + 5) { background: var(--c3-pink); }
-.c3-core { width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 4px solid var(--c3-gold); box-shadow: 0 3px 0 rgba(74, 63, 92, .12); }
-.c3-combo { position: absolute; bottom: 54px; font-size: 20px; color: var(--c3-gold); -webkit-text-stroke: 4px #fff; paint-order: stroke fill; white-space: nowrap; }
+.c3-speed.hot b, .c3-speed.hot span { color: var(--c3-bad); animation: c3-shiver .08s infinite alternate; }
+@keyframes c3-shiver { to { transform: translateX(1px); } }
 
 .c3-keys { position: absolute; bottom: 14px; right: 12px; padding: 6px 12px; display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; max-width: 28%; color: var(--c3-muted); }
 .c3-keys b { color: var(--c3-orange); font-weight: normal; }
@@ -61,7 +53,6 @@
 .c3-say { position: absolute; left: 0; bottom: 30px; transform: translateX(-50%) scale(.6); opacity: 0; background: #fff; color: var(--c3-ink); border-radius: 14px; padding: 4px 10px; font-size: 13px; box-shadow: 0 3px 0 rgba(74, 63, 92, .12); transition: transform .15s, opacity .15s; }
 .c3-say.on { transform: translateX(-50%) scale(1); opacity: 1; }
 .c3-pop { position: absolute; left: 0; top: 0; margin: -14px 0 0 -16px; font-size: 24px; color: #fff; -webkit-text-stroke: 5px var(--c3-ink); paint-order: stroke fill; white-space: nowrap; will-change: transform; }
-.c3-pop.beat { color: var(--c3-gold); font-size: 30px; -webkit-text-stroke: 6px #fff; }
 .c3-pop.gold { color: var(--c3-orange); font-size: 26px; -webkit-text-stroke: 6px #fff; }
 .c3-big { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%) scale(.5); opacity: 0; font: clamp(34px, 7vw, 70px) var(--c3-display); color: var(--c3-orange); -webkit-text-stroke: 10px #fff; paint-order: stroke fill; text-shadow: 0 6px 0 rgba(74, 63, 92, .15); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), opacity .15s; white-space: nowrap; }
 .c3-big.on { transform: translate(-50%, -50%) scale(1); opacity: 1; }
@@ -77,7 +68,7 @@
 .c3-pad { display: none; pointer-events: auto; position: absolute; inset: auto 12px 78px 12px; justify-content: space-between; align-items: end; }
 .c3-pad button { width: 64px; height: 64px; background: var(--c3-card); color: var(--c3-ink); border: 0; border-radius: 20px; font: 24px var(--c3-display); box-shadow: 0 4px 0 rgba(74, 63, 92, .15); touch-action: none; }
 .c3-pad .act { width: 92px; height: 92px; border-radius: 50%; margin-left: auto; background: var(--c3-orange); color: #fff; }
-.c3-pad [data-pad="r"] { margin-left: 10px; }
+.c3-pad [data-pad="d"] { margin-left: 10px; }
 @media (pointer: coarse) { .c3-pad { display: flex; } .c3-keys { display: none; } }
 
 /* 덮개: 시작 · 끝 카드 */
@@ -101,5 +92,5 @@
 .c3-btn.main { background: var(--c3-orange); color: #fff; box-shadow: 0 5px 0 #e0703c; }
 .c3-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(74, 63, 92, .15); }
 .c3-btn:focus-visible, .c3-quit:focus-visible { outline: 3px solid var(--c3-sky); outline-offset: 3px; }
-@media (max-width: 640px) { .c3-tc { display: none; } .c3-dist b { font-size: 26px; } .c3-speed b { font-size: 20px; } .c3-beat { bottom: 160px; } }
+@media (max-width: 640px) { .c3-tc { display: none; } .c3-dist b { font-size: 26px; } .c3-speed b { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .c3-vignette.on, .c3-bar i.low { animation: none; } }
