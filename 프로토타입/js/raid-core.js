@@ -189,7 +189,7 @@
         e.tx = tx; e.tz = tz;
         schedule(st, p, id, { shape: 'line', x: p.x, z: p.z, ang: a.ang, len: best.d + 0.5, width: S.width, only: best.boss ? 'boss' : best.m.uid }, 0.04 + best.d / 45);
       } else { e.tx = p.x + Math.sin(a.ang) * S.range; e.tz = p.z + Math.cos(a.ang) * S.range; }
-      p.lock = Math.max(p.lock, 0.05);
+      p.lock = Math.max(p.lock, S.lock);
       return;
     }
     if (id === 'dash') {
@@ -206,12 +206,13 @@
       schedule(st, p, id, { shape: 'line', x: p.x, z: p.z, ang: a.ang, len: hyp(end.x - p.x, end.z - p.z) + 0.6, width: S.width }, S.impact);
       return;
     }
-    if (id === 'bubble') { schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius }, S.impact); p.lock = 0.18; return; }
-    if (id === 'whirl') { for (var k = 0; k < S.hits; k++) schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius, tick: k }, S.impact + k * S.interval); p.lock = 0.2; return; }
+    // 쓴 뒤 굳는 시간(lock)은 섬과 같은 곳(skills.js 각 스킬의 lock)에서
+    if (id === 'bubble') { schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius }, S.impact); p.lock = S.lock; return; }
+    if (id === 'whirl') { for (var k = 0; k < S.hits; k++) schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius, tick: k }, S.impact + k * S.interval); p.lock = S.lock; return; }
     if (id === 'tide') {
       e.tx = p.x + Math.sin(a.ang) * S.range; e.tz = p.z + Math.cos(a.ang) * S.range;
       schedule(st, p, id, { shape: 'line', x: p.x - Math.sin(a.ang) * 1, z: p.z - Math.cos(a.ang) * 1, ang: a.ang, len: S.range + 1, width: S.width }, S.impact);
-      p.lock = 0.45; p.moveTo = null;
+      p.lock = S.lock; p.moveTo = null;
     }
   }
 

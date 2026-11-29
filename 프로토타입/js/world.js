@@ -4135,7 +4135,7 @@ void main(void){
   function updatePlayer(ctl, dt, nowMs) {
     const P = ctl.me;
     let moving = false;
-    const SPD = 6.2 * (ctl === I && VEH.kind ? 2 : 1);      // 탈것이 있으면 두 배 (섬에서만)
+    const SPD = (G.moba && DL.Skills && DL.Skills.MOVE ? DL.Skills.MOVE.speed : 6.2) * (ctl === I && VEH.kind ? 2 : 1);      // 탈것이 있으면 두 배 (섬에서만) · 덧붙임: moba 조작이면 토벌과 같은 빠르기(skills.js MOVE.speed)
     const px0 = P.x, pz0 = P.z;
     if (!P.seat && inputActive()) {
       const f = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);

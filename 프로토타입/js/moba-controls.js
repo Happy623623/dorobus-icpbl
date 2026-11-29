@@ -9,7 +9,7 @@
 
    var c = DL.MobaControls.attach({
      canvas, scene, camera?() → 카메라(기본 scene.activeCamera),
-     player() → { x, z, y? },                 // 내 자리(땅 높이 y 가 있으면 그 높이 평면으로 커서를 읽는다)
+     player() → { x, z, y?, face? },          // 내 자리(땅 높이 y 가 있으면 그 높이 평면으로 커서를 읽는다) · face = 바라보는 쪽(겨누기가 발밑일 때)
      enabled?() → bool,                       // false 면 입력을 받지 않는다(덮개 · 멈춤 · 쓰러짐)
      enemyAt?(x, z) → target | null,          // 우클릭한 땅 자리에 적이 있나 (반지름은 쓰는 쪽이 정함)
      enemyPos?(target) → { x, z } | null,     // null = 사라짐(쓰러짐) → 공격 명령 끝
@@ -19,7 +19,7 @@
      canCast(id) → 'ok' | 'locked' | 'cd' | ..., onCast(id, x, z) → 'ok' | 'busy' | ..., onDeny?(id, why), onDodge?(x, z) → false 면 못 구름,
      onKey?(code, ev) → true 면 그 키는 쓰는 쪽이 썼다(예: 섬에서 가까운 곳 E)
    })
-   c = { press(code) → 'aim' | 'cast' | 'locked' | 'cd' | 'off', cancel(), clear(), aiming() → id | null, target(), pending() → id | null, mouse() → { x, z }, destroy() }
+   c = { press(code) → 'aim' | 'cast' | 'locked' | 'cd' | 'off', cancel(), clear(), aiming() → id | null, target(), pending() → id | null, aimPoint() → { x, z, ang, d } | null, mouse() → { x, z }, destroy() }
    화면에서 확인할 수 있게 canvas 에 data-aim="스킬 id"(겨누는 동안) · data-order="move | attack | cast | dodge"(마지막 명령)를 단다. */
 (function () {
   'use strict';
@@ -97,9 +97,11 @@
       aim.body.dispose(false, false); aim.node.dispose(false, false); aim = null;
       canvas.removeAttribute('data-aim'); canvas.style.cursor = '';
     }
+    // 겨눈 자리 = 실제로 쓰는 자리: skills.js aimAt(사거리 안이면 커서, 밖이면 끝, 발밑이면 바라보는 쪽 1칸)을 그대로 쓴다 — 표시와 움직임이 어긋나지 않게
     function aimPoint() {
-      var p = o.player(), dx = mouse.x - p.x, dz = mouse.z - p.z, d = Math.hypot(dx, dz) || 1e-4, R = aim.shape.range;
-      var k = Math.min(d, R) / d;
+      var p = o.player(), S = DL.Skills;
+      if (S && S.aimAt && S.get && S.get(aim.id)) return S.aimAt(aim.id, p.x, p.z, p.face || 0, mouse.x, mouse.z);
+      var dx = mouse.x - p.x, dz = mouse.z - p.z, d = Math.hypot(dx, dz) || 1e-4, R = aim.shape.range, k = Math.min(d, R) / d;
       return { x: p.x + dx * k, z: p.z + dz * k, ang: Math.atan2(dx, dz), d: Math.min(d, R) };
     }
     function placeAim() {
@@ -219,6 +221,7 @@
       clear: function () { closeAim(); dropOrders(); setOrder(null); },
       aiming: function () { return aim ? aim.id : null; },
       pending: function () { return pend ? pend.id : null; },
+      aimPoint: function () { return aim ? aimPoint() : null; },   // 시험용: 겨누기 표시가 가리키는 자리 { x, z, ang, d }
       target: function () { return order.target; },
       mouse: function () { return { x: mouse.x, z: mouse.z }; },
       destroy: function () {

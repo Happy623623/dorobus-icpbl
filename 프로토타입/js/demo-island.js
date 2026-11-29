@@ -346,30 +346,33 @@
       DL.on('world:use', function (p) { var id = p && HOT_MAP[p.id]; if (id && o.onUse) o.onUse(id); });
       ctl = DL.MobaControls.attach({
         canvas: canvas, scene: scene,
-        player: function () { var p = W().playerPos(); return { x: p.x, z: p.z, y: p.y }; },
+        player: function () { var p = W().playerPos(); return { x: p.x, z: p.z, y: p.y, face: p.yaw }; },
         enabled: function () { return isReady && inputOn && !paused && (!o.enabled || o.enabled()); },
         enemyAt: function (x, z) { var best = null, bd = 1.5; mobs.forEach(function (m) { if (m.dead) return; var d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; best = m; } }); return best; },
         enemyPos: function (m) { return m.dead ? null : { x: m.x, z: m.z }; },
         attackRange: SK.BASIC.range - 1.2,               // 토벌의 정령과 같은 사거리(raid-3d.js attackRange)
         onMove: function (x, z, info) {
           aim = null;
-          // 장소(전광판 · 점검대 의자 · 보스 포털) 위를 우클릭하면 거기까지 걸어가 쓴다
-          if (info.click) { var h = hotList().filter(function (hh) { return HOT_MAP[hh.id] && Math.hypot(hh.x - x, hh.z - z) < Math.max(1.6, hh.r * 0.75); })[0]; if (h && W().player.goUse(h.id)) return; }
-          W().player.walkTo(x, z);
+          if (castLocked()) { pendMove = { x: x, z: z, info: info }; return; }   // 스킬을 쓴 뒤 굳는 동안(토벌과 같다): 끝나면 걷는다
+          doMove(x, z, info);
         },
-        onStop: function () { W().player.stop(); },
-        onAttack: function (m) { if (o.onBasic && !o.onBasic()) return; aim = { x: m.x, z: m.z }; attack(m); },
+        onStop: function () { pendMove = null; W().player.stop(); },
+        onAttack: function (m) { if (o.onBasic && !o.onBasic()) return; aim = { x: m.x, z: m.z }; attack(m); lockFor(SK.BASIC.lock); },
         skills: { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' },
         shape: function (id) { var S = skillInfo(id) || {}; return { kind: S.shape === 'circle' ? 'circle' : (S.width || 0) >= 4 ? 'wave' : 'line', range: S.range, width: S.width || 2, radius: S.radius || 2.8, color: S.color, toCursor: !!S.toCursor }; },
         canCast: function (id) { return o.canCast ? o.canCast(id) : 'ok'; },
         // 걷기를 멈추는 건 조작(moba-controls)이 onStop 으로 한다 — 토벌과 같은 규칙. 구르는 · 돌진하는 중이면 'busy' (조작이 잠깐 기억했다가 쓴다)
-        onCast: function (id, x, z) { if (W().playerPos().dashing) return 'busy'; aim = { x: x, z: z }; if (o.onSkill && o.onSkill(id, { x: x, z: z }) === false) return 'no'; return 'ok'; },
+        onCast: function (id, x, z) {
+          if (W().playerPos().dashing || castLocked()) return 'busy';
+          aim = { x: x, z: z }; if (o.onSkill && o.onSkill(id, { x: x, z: z }) === false) return 'no';
+          lockFor((SK.get(id) || {}).lock); return 'ok';
+        },
         onDeny: function (id, why) { if (o.onDeny) o.onDeny(id, why); },
         onDodge: function (x, z) {
           var me = meEnt(), now = performance.now();
           if (now < (api._dodgeT || 0) || W().playerPos().dashing) return false;      // 쿨타임 · 구르는 중 = 못 구름(토벌과 같다)
           var a = SK.aimAt('dodge', me.x, me.z, me.yaw, x, z);
-          api._dodgeT = now + MV.dodge.cd * 1000;
+          api._dodgeT = now + MV.dodge.cd * 1000; lockUntil = 0; pendMove = null;   // 구르기는 굳음을 풀고 걷기 명령을 끊는다(토벌과 같다)
           W().player.dash(a.dx, a.dz, MV.dodge.dist, MV.dodge.time * 1000, function (k) { return SK.moveEase('dodge', k); }); if (o.onDodge) o.onDodge();
           return true;
         },
@@ -382,9 +385,19 @@
       if (o.board) api.setBoard(o.board);   // 준비되기 전에 받은 전광판 문구를 이제 그린다
     }
 
+    // 쓴 뒤 굳는 시간(skills.js 각 스킬의 lock) — 토벌(raid-core)과 같은 규칙: 그동안 다른 스킬은 'busy', 누른 걷기는 끝나면 이어 감
+    var lockUntil = 0, pendMove = null;
+    function castLocked() { return performance.now() < lockUntil; }
+    function lockFor(sec) { if (sec > 0) lockUntil = Math.max(lockUntil, performance.now() + sec * 1000); }
+    function doMove(x, z, info) {
+      // 장소(전광판 · 점검대 의자 · 보스 포털) 위를 우클릭하면 거기까지 걸어가 쓴다
+      if (info && info.click) { var h = hotList().filter(function (hh) { return HOT_MAP[hh.id] && Math.hypot(hh.x - x, hh.z - z) < Math.max(1.6, hh.r * 0.75); })[0]; if (h && W().player.goUse(h.id)) return; }
+      W().player.walkTo(x, z);
+    }
     var chatT = 2.5, castT = 4;
     function tick() {
       var dt = Math.min(0.05, scene.getEngine().getDeltaTime() / 1000);
+      if (pendMove && !castLocked()) { var pm = pendMove; pendMove = null; doMove(pm.x, pm.z, pm.info); }
       zoneMood(dt);
       // 봇: 광장 둘레를 걷다 서고, 말하고, 가끔 만렙 스킬을 뽐낸다
       bots.forEach(function (bt) { bt.wait -= dt; if (bt.wait <= 0) { var p = W().bots.pos(bt.id); if (p && !p.moving) { W().bots.walkTo(bt.id, botSpot()); bt.wait = 3 + botR() * 4; } else bt.wait = 0.5; } });

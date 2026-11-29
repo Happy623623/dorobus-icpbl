@@ -6,7 +6,7 @@
               intro?(기본 true — 시작할 때 보스 등장 오프닝 약 5초, 클릭 · Space · Esc 로 건너뜀. 시험은 false),
               resultCard?(기본 true — false 면 끝 연출 뒤 결과 카드 없이 onEnd 만: 시연 흐름이 자기 결과 화면을 쓸 때) }
      result = { damage, partyDamage(파티 전체 — 내 것 포함), seconds, cleared, skillUse: { id: 횟수 }, ranking, rank, skipped }
-     api = { destroy, state, start, skip, skipIntro, inIntro, result, ground, stats, fx, pause, press, scene, zoom }
+     api = { destroy, state, start, skip, skipIntro, inIntro, result, ground, stats, fx, pause, press, scene, zoom, controls, timers, inner }
    조작(노트북) = 섬과 같은 moba-controls.js: 우클릭 = 걷기(누르고 있으면 계속) · 우클릭 롤롤이 · 정령 = 물총을 계속 · Q W E R = 겨누기 표시 → 왼쪽 클릭(또는 같은 키)으로 쓰기 ·
    우클릭 · Esc = 겨누기 취소 · Space = 구르기(잠깐 무적). e.code 라 한글 자판도 된다.
    생김새는 도로랜드 것(파스텔 놀이공원 · 나무 레일 · 풍선 · 도로랜드 롤러코스터 차가 괴물이 된 「롤롤이」). 다른 게임의 생김새 · 이름은 쓰지 않는다. */
@@ -136,10 +136,11 @@
     }
     build(opts || {});
     var api = {
+      inner: function () { return outer.inner; },   // 시험용: 지금 판(다시 도전하면 바뀐다) — 옛 판이 다 치워졌는지 보려고
       destroy: function () { if (outer.inner) outer.inner.destroy(); },
       state: function () { return outer.inner.state(); }
     };
-    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
+    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom', 'controls', 'timers'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
     return api;
   }
 
@@ -153,6 +154,10 @@
     var me = st.players[0], boss = st.boss;
     var sfx = makeSound(), alive = true, offs = [], ended = false, paused = false;
     function on(t, ev, fn, cap) { t.addEventListener(ev, fn, cap); offs.push(function () { t.removeEventListener(ev, fn, cap); }); }
+    // 이 판이 거는 타이머는 모두 여기로 — 다시 도전 · 나가기(destroy) 때 남김없이 지운다
+    var timers = new Set();
+    function later(fn, ms) { var id = setTimeout(function () { timers.delete(id); if (alive) fn(); }, ms); timers.add(id); return id; }
+    function unlater(id) { if (id != null) { clearTimeout(id); timers.delete(id); } }
 
     box.classList.add('rd');
     var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.LIST.map(function (s) { return { id: s.id, key: s.key, S: s }; })).concat([{ id: 'dodge', key: 'Space', S: { name: '구르기', cd: R.CFG.dodgeCd, color: '#9fb4d8' } }]);
@@ -697,10 +702,10 @@
     function flushParty(dt) {
       Object.keys(partyAcc).forEach(function (k) { var a = partyAcc[k]; a.t += dt; if (a.t >= 0.4) { pop(a.x, 1.5 + Math.random() * 0.8, a.z, short(a.sum), 'party'); delete partyAcc[k]; } });
     }
-    function big(text, ms, cls) { var el = q('[data-big]'); el.innerHTML = text; el.className = 'rd-big on ' + (cls || ''); clearTimeout(big.t); big.t = setTimeout(function () { el.className = 'rd-big'; }, ms || 1100); }
-    function callout(text, cls) { var el = q('[data-callout]'); el.textContent = text; el.className = 'rd-callout on ' + (cls || ''); clearTimeout(callout.t); callout.t = setTimeout(function () { el.className = 'rd-callout'; }, 1300); }
-    function tip(text) { var el = q('[data-tip]'); el.textContent = text; el.className = 'rd-tip on'; clearTimeout(tip.t); tip.t = setTimeout(function () { el.className = 'rd-tip'; }, 1600); }
-    function hurtFlash(k) { var el = q('[data-hurt]'); el.style.opacity = String(Math.min(1, k)); el.className = 'rd-hurt on'; clearTimeout(hurtFlash.t); hurtFlash.t = setTimeout(function () { el.className = 'rd-hurt'; el.style.opacity = '0'; }, 60); }   // 번쩍 뒤 0 으로 (CSS 가 천천히 사라지게)
+    function big(text, ms, cls) { var el = q('[data-big]'); el.innerHTML = text; el.className = 'rd-big on ' + (cls || ''); unlater(big.t); big.t = later(function () { el.className = 'rd-big'; }, ms || 1100); }
+    function callout(text, cls) { var el = q('[data-callout]'); el.textContent = text; el.className = 'rd-callout on ' + (cls || ''); unlater(callout.t); callout.t = later(function () { el.className = 'rd-callout'; }, 1300); }
+    function tip(text) { var el = q('[data-tip]'); el.textContent = text; el.className = 'rd-tip on'; unlater(tip.t); tip.t = later(function () { el.className = 'rd-tip'; }, 1600); }
+    function hurtFlash(k) { var el = q('[data-hurt]'); el.style.opacity = String(Math.min(1, k)); el.className = 'rd-hurt on'; unlater(hurtFlash.t); hurtFlash.t = later(function () { el.className = 'rd-hurt'; el.style.opacity = '0'; }, 60); }   // 번쩍 뒤 0 으로 (CSS 가 천천히 사라지게)
 
     /* ───────── 입력: 섬과 같은 조작(moba-controls.js) — 우클릭 걷기 · 우클릭 적 = 물총 계속 · Q W E R 겨누고 클릭 · Space 구르기 ───────── */
     function updateMouseGround() { if (mouse.x < 0) return; var g = groundAt(mouse.x, mouse.y); if (g) { mouse.gx = g.x; mouse.gz = g.z; } }
@@ -711,7 +716,7 @@
     function shakeSlot(id) { var el = q('[data-slot="' + id + '"]'); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
     var ctl = DL.MobaControls.attach({
       canvas: canvas, scene: scene, camera: function () { return cam; },
-      player: function () { return { x: me.x, z: me.z, y: 0 }; },
+      player: function () { return { x: me.x, z: me.z, y: 0, face: me.face }; },
       enabled: function () { return st.phase === 'fight' && !paused && !ended && !me.down && !intro; },
       enemyAt: function (x, z) {
         var best = null, bd = 1e9;
@@ -753,7 +758,7 @@
           if (ch) ch.kick = ev.id === 'tide' ? 1.6 : 1;
           if (p.me) {
             if (ev.id === 'basic') sfx.pew(); else if (ev.id === 'dash') sfx.whoosh(); else if (ev.id === 'bubble') sfx.plop(); else if (ev.id === 'whirl') sfx.swirl();
-            else if (ev.id === 'tide') { sfx.whoosh(); setTimeout(function () { if (alive) sfx.whomp(); }, 650); kickCam = 1; big('해일!', 700, 'tide'); }
+            else if (ev.id === 'tide') { sfx.whoosh(); later(function () { sfx.whomp(); }, 650); kickCam = 1; big('해일!', 700, 'tide'); }
             if (ev.id !== 'basic') { var sl = q('[data-slot="' + ev.id + '"]'); if (sl) { sl.classList.remove('fire'); void sl.offsetWidth; sl.classList.add('fire'); } }
           } else if (ev.id !== 'basic' && Math.random() < 0.5) { if (ev.id === 'bubble') sfx.plop(); else if (ev.id === 'tide') sfx.whomp(); }
           break;
@@ -809,7 +814,7 @@
         case 'stagger': {
           big('기절!', 1300, 'stag'); sfx.boss('stagger'); hitstop(120); addShake(0.8); cheer = 1.5;
           FX.sparkle(scene, new V3(boss.x, 3.5, boss.z), { n: 26, speed: 5, up: 5 }); FX.ring(scene, new V3(boss.x, 0, boss.z), { size: 9, color: '#ffe066', dur: 0.6, thick: 2 });
-          setTimeout(function () { if (alive && boss.dizzyT > 0) tip('지금이 기회! 피해 ×1.5'); }, 600);
+          later(function () { if (boss.dizzyT > 0) tip('지금이 기회! 피해 ×1.5'); }, 600);
           break;
         }
         case 'recover': callout(world.bossName + ': 정신 차렸다!'); break;
@@ -817,7 +822,7 @@
           big(esc(world.bossName) + '가 화났다!', 1500, 'mad'); sfx.boss('mad'); addShake(0.6);
           BP.blush.forEach(function (b) { b.material.emissiveColor = C3.FromHexString(PAL.blushMad); b.scaling.setAll(1.35); });
           BP.shellM.diffuseColor = C3.FromHexString(PAL.boss2);
-          setTimeout(function () { if (alive) tip('등 뒤의 빛나는 톱니를 맞히면 기절해요!'); }, 1200);
+          later(function () { tip('등 뒤의 빛나는 톱니를 맞히면 기절해요!'); }, 1200);
           break;
         }
         case 'enrage': big('폭주!', 1200, 'mad'); sfx.boss('mad'); addShake(0.5); break;
@@ -1232,6 +1237,7 @@
       introPlayed = true;
       q('[data-over]').hidden = true; R.start(st); last = performance.now(); sfx.go(); big('시작!', 900, 'good');
       keysT = 10; box.classList.add('keys-on');   // 조작 안내는 처음 10초만
+      if (awayBeforeFight || document.hidden) { awayBeforeFight = false; setPaused(true, true); }
     }
     function doSkip() {   // 발표자 '시연: 넘기기' — 오프닝이면 오프닝째로
       if (ended) return false;
@@ -1248,10 +1254,10 @@
       box.classList.add('ended'); box.classList.remove('keys-on', 'me-down');
       cheer = 3; sfx.win();
       runAway = { t: -0.9, x: boss.x, z: boss.z, a: Math.atan2(boss.x || 0.01, boss.z || 0.01) };
-      if (cleared) { big(esc(ga(world.bossName)) + ' 비틀거리며<br>도망쳤다!', 2600, 'win'); FX.sparkle(scene, new V3(boss.x, 3, boss.z), { n: 40, speed: 6, up: 6 }); for (var i = 0; i < 6; i++) (function (i) { setTimeout(function () { if (alive) FX.sparkle(scene, new V3((Math.random() - 0.5) * 16, 6, (Math.random() - 0.5) * 16), { n: 20, speed: 5, color: PAL.balloons[i % 6], grav: 4 }); }, i * 220); })(i); }
+      if (cleared) { big(esc(ga(world.bossName)) + ' 비틀거리며<br>도망쳤다!', 2600, 'win'); FX.sparkle(scene, new V3(boss.x, 3, boss.z), { n: 40, speed: 6, up: 6 }); for (var i = 0; i < 6; i++) (function (i) { later(function () { FX.sparkle(scene, new V3((Math.random() - 0.5) * 16, 6, (Math.random() - 0.5) * 16), { n: 20, speed: 5, color: PAL.balloons[i % 6], grav: 4 }); }, i * 220); })(i); }
       else big('시간 끝!<br>' + esc(ga(world.bossName)) + ' 도망쳤어요', 2600, 'mad');
       var res = R.result(st);
-      setTimeout(function () { if (alive) showResult(res); }, 2400);
+      later(function () { showResult(res); }, 2400);
     }
     var endCalled = false;
     function showResult(res) {
@@ -1283,8 +1289,11 @@
       last = performance.now();
     }
     function canAutoPause() { return st.phase === 'fight' && !ended && !intro && !paused; }
-    on(window, 'blur', function () { if (canAutoPause()) setPaused(true, true); });
-    on(document, 'visibilitychange', function () { if (document.hidden && canAutoPause()) setPaused(true, true); });
+    // 오프닝 · 시작 카드 동안 창을 떠났으면 기억해 두었다가, 싸움이 시작될 때 멈춘 채로 시작한다(뒤에서 혼자 싸우지 않게). 돌아오면(focus) 잊는다
+    var awayBeforeFight = false;
+    on(window, 'blur', function () { if (canAutoPause()) setPaused(true, true); else if (st.phase === 'ready') awayBeforeFight = true; });
+    on(window, 'focus', function () { if (st.phase === 'ready') awayBeforeFight = false; });
+    on(document, 'visibilitychange', function () { if (!document.hidden) return; if (canAutoPause()) setPaused(true, true); else if (st.phase === 'ready') awayBeforeFight = true; });
     // 오프닝 건너뛰기 · 멈춤 풀기: 화면 클릭 · Space · Esc · Enter (건너뛰기 단추도)
     on(box, 'pointerdown', function (e) {
       if (intro) { e.preventDefault(); e.stopPropagation(); endIntro(true); }
@@ -1335,13 +1344,15 @@
       pause: function (v) { setPaused(v, false); return paused; },
       zoom: function (d, onBoss) { zoomTo = d || 0; focusBoss = !!onBoss; return zoomTo; },   // 시험 · 사진용: 카메라 거리를 고정(0 = 원래대로)
       press: function (code) { return press(code); },
+      controls: function () { return ctl; },   // 시험용: 겨누기 자리(aimPoint) · 기억해 둔 스킬
+      timers: function () { return timers.size; },   // 시험용: 이 판이 걸어 둔 타이머 수
       scene: function () { return scene; },
       destroy: function () {
         if (!alive) return;
         alive = false;
         offs.forEach(function (f) { f(); });
         if (ro) ro.disconnect();
-        [big, callout, tip, hurtFlash].forEach(function (f) { clearTimeout(f.t); });
+        timers.forEach(function (id) { clearTimeout(id); }); timers.clear();
         engine.stopRenderLoop(); scene.dispose();
         // 다시 도전 · 다시 들어오기를 여러 번 해도 WebGL 판이 쌓이지 않게 바로 놓아준다
         try { var gl = engine._gl, lose = gl && gl.getExtension('WEBGL_lose_context'); engine.dispose(); if (lose) lose.loseContext(); } catch (e) { /* */ }

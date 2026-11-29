@@ -41,7 +41,7 @@ const orderOf = (sel) => b.eval(`(document.querySelector(${JSON.stringify(sel)})
 const ISL = 'DL.World.playerPos()', RAIDP = 'DL.demoDebug.raid().state().players[0]';
 const recStart = (posExpr = ISL, n = 120) => b.eval(`(function(){ window.__tr = []; window.__in = []; var t0 = performance.now(); window.__t0 = t0;
   if (!window.__inHook) { window.__inHook = true; ['pointerdown', 'keydown'].forEach(function (k) { window.addEventListener(k, function (e) { if (window.__in) window.__in.push([performance.now() - window.__t0, k + ':' + (e.code || e.button)]); }, true); }); }
-  (function f(){ var p = ${posExpr}; window.__tr.push([performance.now() - t0, p.x, p.z]); if (window.__tr.length < ${n}) requestAnimationFrame(f); })(); return true; })()`);
+  (function f(){ var p; try { p = ${posExpr}; } catch (e) { return; } window.__tr.push([performance.now() - t0, p.x, p.z]); if (window.__tr.length < ${n}) requestAnimationFrame(f); })(); return true; })()`);   // 재는 동안 판이 닫히면(토벌 → 결과) 조용히 멈춘다
 const traceStart = (n = 140) => recStart(ISL, n);
 // 한 번 움직인 것: 처음 움직인 장면 바로 앞 ~ 마지막으로 움직인 장면 (거리 · 시간)
 const motion = (tr) => { let s0 = -1, e = -1; for (let i = 1; i < tr.length; i++) if (Math.hypot(tr[i][1] - tr[i - 1][1], tr[i][2] - tr[i - 1][2]) > 1e-4) { if (s0 < 0) s0 = i; e = i; } if (s0 < 0) return { dist: 0, dur: 0 }; return { dist: +Math.hypot(tr[e][1] - tr[s0 - 1][1], tr[e][2] - tr[s0 - 1][2]).toFixed(3), dur: Math.round(tr[e][0] - tr[s0 - 1][0]) }; };
@@ -53,8 +53,13 @@ const hudOverlap = `(function(){ var sel = ['.rd-boss', '.rd-timer', '.rd-meter'
   return out; })()`;
 const RD = (e) => D('(function(){ var G = D.raid(); return ' + e + '; })()');
 // 같은 입력을 섬 · 토벌에 똑같이: ① Q 겨누고 2m 앞 클릭 ② 3m 앞을 보고 Space, 0.3초 뒤 또 Space(쿨타임) ③ 7m 앞 우클릭으로 걷다가 W 겨누고 클릭
+// ④ 7m 앞 우클릭 걷기 빠르기 ⑤ W 를 쓰자마자 Q Q(같은 키 두 번 = 쓰기) → Q 는 W 의 굳는 시간(skills.js lock)만큼 뒤에 나간다
+const keyNow = async (code) => { const [vk, k] = KEYS[code]; await b.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k, windowsVirtualKeyCode: vk }); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: k, windowsVirtualKeyCode: vk }); };
+const speedOf = (tr) => { const mv = []; for (let i = 1; i < tr.length; i++) if (Math.hypot(tr[i][1] - tr[i - 1][1], tr[i][2] - tr[i - 1][2]) > 1e-4) mv.push(tr[i]); const vs = []; for (let i = 0, j = 0; i < mv.length; i++) { while (j < mv.length && mv[j][0] - mv[i][0] < 100) j++; if (j >= mv.length) break; vs.push(Math.hypot(mv[j][1] - mv[i][1], mv[j][2] - mv[i][2]) / ((mv[j][0] - mv[i][0]) / 1000)); } vs.sort((a, c) => a - c); return vs.length ? +vs[vs.length >> 1].toFixed(2) : 0; };
 async function sameInput(env, place, scrAt, pos, x0, z0) {
   const P = env === 'raid' ? RAIDP : ISL, out = {};
+  const resetCd = () => (env === 'raid' ? RD('(function(){ var m = G.state().players[0]; Object.keys(m.cds).forEach(function (k) { m.cds[k] = 0; }); m.lock = 0; return true; })()') : D('D.resetCooldowns()'));
+  await resetCd();
   await place(x0, z0); await b.sleep(1300);
   let me = await pos(), t = await scrAt(me.x + 2, me.z);
   await mouse('mouseMoved', t.x, t.y); await b.sleep(50); await tap('KeyQ');
@@ -76,6 +81,24 @@ async function sameInput(env, place, scrAt, pos, x0, z0) {
   const a = await pos(); await b.sleep(600); const c = await pos();
   const use1 = env === 'raid' ? await RD('G.state().players[0].skillUse.bubble || 0') : await D('D.model().skills.bubble.xp');
   out.walked = +Math.hypot(a.x - me.x, a.z - me.z).toFixed(2); out.castStop = +Math.hypot(c.x - a.x, c.z - a.z).toFixed(3); out.cast = use1 > use0;
+  // ④ 걷기 빠르기
+  await place(x0, z0); await b.sleep(1300);
+  me = await pos(); const far2 = await scrAt(me.x + 7, me.z);
+  await recStart(P, 90); await click(far2, 'right'); await b.sleep(1400);
+  out.speed = speedOf(await b.eval('window.__tr'));
+  // ⑤ W → 바로 Q Q: W 를 누른(클릭한) 순간부터 돌진이 움직이기 시작할 때까지
+  await resetCd(); await place(x0, z0); await b.sleep(1300);
+  me = await pos();
+  const wT = await scrAt(me.x + 3, me.z + 2.5), qT = await scrAt(me.x + 2, me.z);
+  await mouse('mouseMoved', wT.x, wT.y); await tap('KeyW');
+  await recStart(P, 70);
+  await mouse('mousePressed', wT.x, wT.y, 'left'); await mouse('mouseReleased', wT.x, wT.y, 'left');
+  await mouse('mouseMoved', qT.x, qT.y); await keyNow('KeyQ'); await keyNow('KeyQ');
+  await b.sleep(900);
+  const wq = await b.eval('({ tr: window.__tr, inp: window.__in })');
+  const tW = (wq.inp.filter((x) => x[1] === 'pointerdown:0')[0] || [0])[0], tQ = (wq.inp.filter((x) => x[1] === 'keydown:KeyQ').slice(-1)[0] || [0])[0];
+  let mv0 = -1; for (let i = 1; i < wq.tr.length; i++) if (Math.hypot(wq.tr[i][1] - wq.tr[i - 1][1], wq.tr[i][2] - wq.tr[i - 1][2]) > 1e-4) { mv0 = i; break; }
+  out.wq = mv0 > 0 ? Math.round(wq.tr[mv0 - 1][0] - tW) : -1; out.wqKeys = Math.round(tQ - tW);
   return out;
 }
 
@@ -337,7 +360,20 @@ try {
   const near = (a, c, tol) => Math.abs(a - c) <= tol;
   ok('같은 입력 = 같은 움직임 ①: Q 를 2m 앞에 = 섬 · 토벌 모두 2m 를 같은 시간에', near(islSame.q.dist, 2, 0.15) && near(raidSame2.q.dist, 2, 0.15) && near(islSame.q.dur, raidSame2.q.dur, 50), '섬 ' + JSON.stringify(islSame.q) + ' · 토벌 ' + JSON.stringify(raidSame2.q));
   ok('같은 입력 = 같은 움직임 ②: Space = 섬 · 토벌 모두 4.2m 를 같은 시간에, 쿨타임 안에 또 누르면 안 구름', near(islSame.roll.dist, 4.2, 0.15) && near(raidSame2.roll.dist, 4.2, 0.15) && near(islSame.roll.dur, raidSame2.roll.dur, 50) && islSame.roll2 < 0.01 && raidSame2.roll2 < 0.01, '섬 ' + JSON.stringify(islSame.roll) + ' · 토벌 ' + JSON.stringify(raidSame2.roll));
+  const LOCKW = 180;   // skills.js bubble.lock = 0.18초
+  ok('같은 입력 = 같은 움직임 ④: 걷기 빠르기 = 섬 · 토벌 모두 skills.js MOVE.speed(6.2m/s)', near(islSame.speed, 6.2, 0.35) && near(raidSame2.speed, 6.2, 0.35) && near(islSame.speed, raidSame2.speed, 0.3), '섬 ' + islSame.speed + ' · 토벌 ' + raidSame2.speed);
+  ok('같은 입력 = 같은 움직임 ⑤: W 쓰자마자 Q = 섬 · 토벌 모두 W 의 굳는 시간(0.18초) 뒤에 돌진이 나간다', islSame.wqKeys < 120 && raidSame2.wqKeys < 120 && islSame.wq >= LOCKW - 30 && raidSame2.wq >= LOCKW - 30 && near(islSame.wq, raidSame2.wq, 50), '섬 ' + islSame.wq + 'ms(키 ' + islSame.wqKeys + ') · 토벌 ' + raidSame2.wq + 'ms(키 ' + raidSame2.wqKeys + ')');
   ok('같은 입력 = 같은 움직임 ③: 걷다가 W 쓰기 = 섬 · 토벌 모두 그 자리에 선다', islSame.walked > 0.5 && raidSame2.walked > 0.5 && islSame.castStop < 0.01 && raidSame2.castStop < 0.01 && islSame.cast && raidSame2.cast, '섬 ' + JSON.stringify(islSame) + ' · 토벌 ' + JSON.stringify(raidSame2));
+
+  // 섬 겨누기 표시 = 실제 움직임: +x 를 보고 서서 발밑 뒤(0.1m)를 겨누면 표시도 돌진도 앞으로 1m (토벌 시험과 같은 것)
+  await D('D.resetCooldowns()'); await islPlace(open.x - 13, open.z); await b.sleep(1300);
+  const ib = await D('H.me()');
+  await tap('KeyQ');
+  const ibs = await scr(ib.x - 0.1, ib.z); await mouse('mouseMoved', ibs.x, ibs.y); await b.sleep(120);
+  const iap = await D('H.controls.aimPoint()');
+  await tap('KeyQ'); await b.sleep(600);
+  const ib1 = await D('H.me()');
+  ok('섬: 겨누기 표시 = 실제 움직임 — 발밑 뒤를 겨누면 표시 · 돌진 모두 바라보는 쪽으로 1m', iap && Math.abs(iap.x - (ib.x + 1)) < 0.03 && Math.abs(iap.z - ib.z) < 0.03 && Math.abs(iap.d - 1) < 1e-6 && Math.abs(ib1.x - (ib.x + 1)) < 0.05 && Math.abs(ib1.z - ib.z) < 0.05, JSON.stringify({ aim: iap && [+(iap.x - ib.x).toFixed(2), +(iap.z - ib.z).toFixed(2), iap.d], moved: [+(ib1.x - ib.x).toFixed(2), +(ib1.z - ib.z).toFixed(2)] }));
 
   // ⑭ 새 명령 규칙: 이상 현상을 우클릭(공격) → Space = 공격 대상 · 쫓기가 끊긴다 (다시 쫓아가지 않음)
   const mobT = await D(`(function(){ var m = H.mobs().filter(function (x) { return !x.dead; })[0]; H.teleport(m.x - 9, m.z - 2, 0); return m; })()`);
