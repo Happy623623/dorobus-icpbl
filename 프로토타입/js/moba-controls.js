@@ -1,0 +1,214 @@
+/* moba-controls.js — 섬(토벌 시연)과 토벌(레이드)이 같이 쓰는 조작 하나. 위에서 내려다보는 액션 게임 문법(장르 문법만, 다른 게임의 생김새 · 이름은 쓰지 않는다).
+   우클릭 땅 = 그 자리로 걷기(누르고 있으면 커서 쪽으로 계속, 1초에 10번) · 우클릭 적 = 사거리까지 걸어가 기본 공격을 계속(다른 명령 전까지)
+   Q W E R = 누르면 겨누기 표시(내 둘레 사거리 원 + 스킬 모양: 줄 · 원 · 넓은 물결)가 커서를 따라옴 → 왼쪽 클릭이나 같은 키를 한 번 더 = 쓰기
+             우클릭 · Esc = 취소(우클릭은 그대로 걷기도 함). 잠겼거나 쿨타임이면 겨누기를 열지 않고 onDeny 만 부른다.
+   Space = 구르기 · 왼쪽 클릭 혼자 = 아무것도 안 함(겨누기 확인 · 화면 단추만). 방향키 · WASD 이동은 없다.
+
+   var c = DL.MobaControls.attach({
+     canvas, scene, camera?() → 카메라(기본 scene.activeCamera),
+     player() → { x, z, y? },                 // 내 자리(땅 높이 y 가 있으면 그 높이 평면으로 커서를 읽는다)
+     enabled?() → bool,                       // false 면 입력을 받지 않는다(덮개 · 멈춤 · 쓰러짐)
+     enemyAt?(x, z) → target | null,          // 우클릭한 땅 자리에 적이 있나 (반지름은 쓰는 쪽이 정함)
+     enemyPos?(target) → { x, z } | null,     // null = 사라짐(쓰러짐) → 공격 명령 끝
+     attackRange: 숫자 | () → 숫자,
+     onMove(x, z, info{ click, hold, chase }), onStop?(), onAttack(target, x, z),   // onAttack 은 사거리 안에서 매 장면 불린다(쿨타임은 쓰는 쪽이 거름)
+     skills: { KeyQ: 'dash', ... }, shape(id) → { kind: 'line' | 'circle' | 'wave', range, width?, radius?, color? },
+     canCast(id) → 'ok' | 'locked' | 'cd' | ..., onCast(id, x, z), onDeny?(id, why), onDodge?(x, z),
+     onKey?(code, ev) → true 면 그 키는 쓰는 쪽이 썼다(예: 섬에서 가까운 곳 E)
+   })
+   c = { press(code) → 'aim' | 'cast' | 'locked' | 'cd' | 'off', cancel(), clear(), aiming() → id | null, target(), mouse() → { x, z }, destroy() }
+   화면에서 확인할 수 있게 canvas 에 data-aim="스킬 id"(겨누는 동안) · data-order="move | attack"(마지막 명령)를 단다. */
+(function () {
+  'use strict';
+  var DL = (globalThis.DL = globalThis.DL || {});
+
+  function attach(o) {
+    var B = window.BABYLON, V3 = B.Vector3, MB = B.MeshBuilder, C3 = B.Color3;
+    var canvas = o.canvas, scene = o.scene, offs = [], alive = true;
+    var cam = function () { return (o.camera && o.camera()) || scene.activeCamera; };
+    var en = function () { return alive && (!o.enabled || o.enabled()); };
+    var range = function () { return typeof o.attackRange === 'function' ? o.attackRange() : (o.attackRange || 6); };
+    function on(t, ev, fn, cap) { t.addEventListener(ev, fn, cap); offs.push(function () { t.removeEventListener(ev, fn, cap); }); }
+
+    /* ───────── 커서 → 땅 ───────── */
+    var mouse = { sx: -1, sy: -1, x: 0, z: 0, ok: false };
+    function groundAt(sx, sy) {
+      var c = cam(); if (!c) return null;
+      var p = o.player(), y0 = (p && p.y) || 0;
+      var r = scene.createPickingRay(sx, sy, B.Matrix.Identity(), c), dy = r.direction.y;
+      if (Math.abs(dy) < 1e-4) return null;
+      var t = (y0 - r.origin.y) / dy; if (t < 0) return null;
+      return { x: r.origin.x + r.direction.x * t, z: r.origin.z + r.direction.z * t };
+    }
+    function readMouse(e) {
+      var rc = canvas.getBoundingClientRect();
+      mouse.sx = e.clientX - rc.left; mouse.sy = e.clientY - rc.top;
+      var g = groundAt(mouse.sx, mouse.sy); if (g) { mouse.x = g.x; mouse.z = g.z; mouse.ok = true; }
+    }
+    function refreshMouse() { if (mouse.sx < 0) return; var g = groundAt(mouse.sx, mouse.sy); if (g) { mouse.x = g.x; mouse.z = g.z; mouse.ok = true; } }
+
+    /* ───────── 그림: 땅 클릭 표시 · 공격 대상 표시 · 겨누기 ───────── */
+    var mats = {};
+    function mat(hex, a) {
+      var k = hex + a; if (mats[k]) return mats[k];
+      var m = new B.StandardMaterial('moba-' + k, scene); m.disableLighting = true; m.emissiveColor = C3.FromHexString(hex); m.diffuseColor = C3.Black(); m.specularColor = C3.Black();
+      m.alpha = a; m.backFaceCulling = false; m.zOffset = -2;
+      return (mats[k] = m);
+    }
+    function flat(m) { m.isPickable = false; m.renderingGroupId = 1; m.alwaysSelectAsActiveMesh = true; return m; }
+    var marks = [];
+    function clickMark(x, z, hex) {
+      var p = o.player(), y = ((p && p.y) || 0) + 0.08;
+      var r = flat(MB.CreateTorus('moba-click', { diameter: 1.7, thickness: 0.18, tessellation: 32 }, scene)); r.material = mat(hex || '#5cff7a', 0.95).clone('moba-click-m'); r.position.set(x, y, z);
+      var d = flat(MB.CreateDisc('moba-dot', { radius: 0.22, tessellation: 16 }, scene)); d.rotation.x = Math.PI / 2; d.material = r.material; d.position.set(x, y, z);
+      marks.push({ r: r, d: d, t: 0 });
+    }
+    var tgtRing = flat(MB.CreateTorus('moba-target', { diameter: 1, thickness: 0.06, tessellation: 32 }, scene)); tgtRing.material = mat('#ff5a6e', 0.9); tgtRing.setEnabled(false);
+    var aim = null;   // { id, code, shape, node, ring, body }
+    function openAim(id, code) {
+      closeAim();
+      var sh = (o.shape && o.shape(id)) || { kind: 'circle', range: 6, radius: 2 };
+      var col = sh.color || '#7fd8ff';
+      var node = new B.TransformNode('moba-aim', scene);
+      var ring = flat(MB.CreateTorus('moba-range', { diameter: sh.range * 2, thickness: 0.07, tessellation: 64 }, scene)); ring.material = mat('#ffffff', 0.55); ring.parent = node;
+      var body;
+      if (sh.kind === 'circle') {
+        body = new B.TransformNode('moba-aim-c', scene);
+        var disc = flat(MB.CreateDisc('moba-aim-disc', { radius: sh.radius || 2, tessellation: 40 }, scene)); disc.rotation.x = Math.PI / 2; disc.material = mat(col, 0.3); disc.parent = body;
+        var edge = flat(MB.CreateTorus('moba-aim-edge', { diameter: (sh.radius || 2) * 2, thickness: 0.08, tessellation: 48 }, scene)); edge.material = mat(col, 0.9); edge.parent = body;
+      } else {
+        // 줄(물살 돌진) · 넓은 물결(해일): 내 자리에서 커서 쪽으로 사거리만큼. 물결은 끝이 둥근 부채꼴처럼 넓게
+        body = new B.TransformNode('moba-aim-l', scene); body.parent = node;
+        var w = sh.width || 1.4, L = sh.range;
+        var rect = flat(MB.CreateGround('moba-aim-rect', { width: w, height: L }, scene)); rect.position.z = L / 2; rect.material = mat(col, sh.kind === 'wave' ? 0.26 : 0.32); rect.parent = body;
+        [-1, 1].forEach(function (sd) { var e = flat(MB.CreateBox('moba-aim-side', { width: 0.07, height: 0.01, depth: L }, scene)); e.position.set(sd * w / 2, 0.01, L / 2); e.material = mat(col, 0.9); e.parent = body; });
+        var tip = flat(MB.CreateBox('moba-aim-tip', { width: w, height: 0.01, depth: 0.12 }, scene)); tip.position.set(0, 0.01, L); tip.material = mat(col, 0.95); tip.parent = body;
+        if (sh.kind === 'wave') for (var k = 1; k <= 3; k++) { var cv = flat(MB.CreateBox('moba-aim-wave', { width: w * 0.86, height: 0.01, depth: 0.06 }, scene)); cv.position.set(0, 0.01, L * k / 4); cv.material = mat('#ffffff', 0.5); cv.parent = body; }
+      }
+      aim = { id: id, code: code, shape: sh, node: node, ring: ring, body: body };
+      canvas.setAttribute('data-aim', id); canvas.style.cursor = 'crosshair';
+      placeAim();
+    }
+    function closeAim() {
+      if (!aim) return;
+      aim.body.dispose(false, false); aim.node.dispose(false, false); aim = null;
+      canvas.removeAttribute('data-aim'); canvas.style.cursor = '';
+    }
+    function aimPoint() {
+      var p = o.player(), dx = mouse.x - p.x, dz = mouse.z - p.z, d = Math.hypot(dx, dz) || 1e-4, R = aim.shape.range;
+      var k = Math.min(d, R) / d;
+      return { x: p.x + dx * k, z: p.z + dz * k, ang: Math.atan2(dx, dz), d: Math.min(d, R) };
+    }
+    function placeAim() {
+      if (!aim) return;
+      var p = o.player(), y = ((p && p.y) || 0) + 0.07, a = aimPoint();
+      aim.node.position.set(p.x, y, p.z);
+      if (aim.shape.kind === 'circle') { aim.body.position.set(a.x, y + 0.01, a.z); }
+      else aim.body.rotation.y = a.ang;
+    }
+
+    /* ───────── 명령 ───────── */
+    var order = { kind: null, target: null, holdMove: false, holdT: 0, chaseT: 0, inRange: false };
+    function setOrder(kind) { order.kind = kind; if (kind) canvas.setAttribute('data-order', kind); else canvas.removeAttribute('data-order'); }
+    function move(x, z, info) { order.target = null; order.inRange = false; tgtRing.setEnabled(false); setOrder('move'); o.onMove(x, z, info || {}); }
+    function rightDown() {
+      closeAim();
+      var t = o.enemyAt ? o.enemyAt(mouse.x, mouse.z) : null;
+      if (t) {
+        order.target = t; order.inRange = false; order.holdMove = false; order.chaseT = 0; setOrder('attack');
+        var tp = o.enemyPos(t); if (tp) clickMark(tp.x, tp.z, '#ff6b7d');
+        return;
+      }
+      order.holdMove = true; order.holdT = 0.1;
+      clickMark(mouse.x, mouse.z);
+      move(mouse.x, mouse.z, { click: true });
+    }
+    function cast() {
+      if (!aim) return 'off';
+      var id = aim.id, a = aimPoint(), why = o.canCast ? o.canCast(id) : 'ok';
+      closeAim();
+      if (why !== 'ok') { if (o.onDeny) o.onDeny(id, why); return why; }
+      // 스킬을 쓰면 걷기 · 공격 명령은 멈춘다 (쓰는 쪽 규칙이 이동을 끊는다)
+      order.holdMove = false;
+      o.onCast(id, a.x, a.z);
+      return 'cast';
+    }
+    function press(code) {
+      if (!en()) return 'off';
+      var id = o.skills && o.skills[code];
+      if (!id) return 'none';
+      if (aim && aim.id === id) return cast();               // 같은 키 한 번 더 = 쓰기
+      var why = o.canCast ? o.canCast(id) : 'ok';
+      if (why !== 'ok') { closeAim(); if (o.onDeny) o.onDeny(id, why); return why; }
+      refreshMouse(); openAim(id, code);
+      return 'aim';
+    }
+
+    on(canvas, 'pointermove', readMouse);
+    on(canvas, 'pointerdown', function (e) {
+      readMouse(e);
+      if (!en()) return;
+      if (e.button === 2) { e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* */ } rightDown(); }
+      else if (e.button === 0 && aim) { e.preventDefault(); cast(); }
+    });
+    on(window, 'pointerup', function (e) { if (e.button === 2) order.holdMove = false; });
+    on(canvas, 'contextmenu', function (e) { e.preventDefault(); });
+    on(window, 'blur', function () { order.holdMove = false; });
+    on(window, 'keydown', function (e) {
+      if (!en() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (o.onKey && o.onKey(e.code, e)) { e.preventDefault(); return; }
+      if (e.code === 'Escape') { if (aim) { closeAim(); e.preventDefault(); } return; }
+      if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && o.onDodge) { closeAim(); refreshMouse(); o.onDodge(mouse.x, mouse.z); } return; }
+      if (o.skills && o.skills[e.code]) { e.preventDefault(); if (!e.repeat) press(e.code); }
+    });
+
+    /* ───────── 매 장면: 누르고 있는 걷기 · 공격 쫓기 · 표시 ───────── */
+    var lastT = performance.now();
+    var obs = scene.onBeforeRenderObservable.add(function () {
+      var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      refreshMouse();
+      if (!en()) { order.holdMove = false; if (aim) closeAim(); }
+      if (en() && order.holdMove) { order.holdT -= dt; if (order.holdT <= 0) { order.holdT = 0.1; move(mouse.x, mouse.z, { hold: true }); } }
+      if (order.target) {
+        var tp = o.enemyPos(order.target), p = o.player();
+        if (!tp) { order.target = null; order.inRange = false; tgtRing.setEnabled(false); setOrder(null); if (o.onStop) o.onStop(); }
+        else {
+          tgtRing.setEnabled(true); tgtRing.position.set(tp.x, ((p && p.y) || 0) + 0.08, tp.z);
+          var s = 1.5 + Math.sin(now / 120) * 0.08; tgtRing.scaling.set(s, 1, s);
+          if (en()) {
+            var d = Math.hypot(tp.x - p.x, tp.z - p.z);
+            if (d > range()) { order.inRange = false; order.chaseT -= dt; if (order.chaseT <= 0) { order.chaseT = 0.15; o.onMove(tp.x, tp.z, { chase: true }); } }
+            else { if (!order.inRange && o.onStop) o.onStop(); order.inRange = true; o.onAttack(order.target, tp.x, tp.z); }
+          }
+        }
+      }
+      placeAim();
+      marks = marks.filter(function (m) {
+        m.t += dt / 0.45; var k = Math.min(1, m.t), s = 1 - 0.65 * k;
+        m.r.scaling.set(s, 1, s); m.r.material.alpha = 0.95 * (1 - k * k);
+        if (k >= 1) { m.r.material.dispose(); m.r.dispose(); m.d.dispose(); return false; }
+        return true;
+      });
+    });
+
+    return {
+      press: press,
+      cancel: function () { closeAim(); },
+      clear: function () { closeAim(); order.target = null; order.holdMove = false; order.inRange = false; tgtRing.setEnabled(false); setOrder(null); },
+      aiming: function () { return aim ? aim.id : null; },
+      target: function () { return order.target; },
+      mouse: function () { return { x: mouse.x, z: mouse.z }; },
+      destroy: function () {
+        if (!alive) return; alive = false;
+        offs.forEach(function (f) { f(); }); scene.onBeforeRenderObservable.remove(obs);
+        closeAim(); marks.forEach(function (m) { m.r.dispose(); m.d.dispose(); }); tgtRing.dispose();
+        Object.keys(mats).forEach(function (k) { mats[k].dispose(); });
+        canvas.removeAttribute('data-order');
+      }
+    };
+  }
+
+  // 섬과 토벌의 화면 안내 글은 이 한 줄로 같게 쓴다
+  DL.MobaControls = { attach: attach, HINT: '우클릭 이동 · 우클릭으로 공격 · Q W E R 스킬(누르고 클릭) · Space 구르기' };
+})();

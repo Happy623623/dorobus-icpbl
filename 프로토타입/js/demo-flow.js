@@ -1,5 +1,6 @@
 /* demo-flow.js — 토벌 시연 한 흐름(기획/27 2절 대본 1~8). 발표자가 처음부터 끝까지 한 번에 보여 줄 수 있게, 단계 표시 · "다음 ▶"(N) 건너뛰기.
-   섬 = DL.Hub3D(hub-3d.js), 미니게임 = DL.Coaster3D, 스킬 = DL.Skills · DL.SkillFX, 토벌 = DL.Raid (기획/27 3절 계약).
+   섬 = 진짜 섬 DL.World(world.js, index.html 과 같은 회사 지도 섬) 위에 시연 층 DL.DemoIsland(demo-island.js), 미니게임 = DL.Coaster3D,
+   스킬 = DL.Skills · DL.SkillFX, 토벌 = DL.Raid (기획/27 3절 계약). 조작은 섬 · 토벌 모두 moba-controls.js 하나(우클릭 이동 · 공격, Q W E R 겨누고 클릭, Space 구르기).
    스킬 · 레이드 모듈이 아직 없으면 이 파일 안의 '임시' 대역이 대신 돈다(화면 왼쪽 아래에 '임시' 표시). 합쳐지면 저절로 진짜를 쓴다.
    월드 보스 전체 HP · 순위 · 다른 아이들은 서버 없이 꾸민 숫자와 봇. */
 (function () {
@@ -158,12 +159,18 @@
   function hint(html) { var h = $('[data-hint]'); h.innerHTML = html || ''; h.hidden = !html; }
 
   /* ═════════ 섬 ═════════ */
-  var hub = DL.Hub3D.mount($('#d-hub'), {
+  var hub = DL.DemoIsland.mount($('#d-hub'), {
     me: { name: ME.name, color: ME.color, level: M.level }, bots: BOTS, chat: CHAT, fx: FX, board: boardData(),
-    skillColor: function (id) { return info(id).color; },
+    skillColor: function (id) { return id === 'basic' ? '#9fe3ff' : info(id).color; },
+    enabled: function () { return islandOn() && !S.panel; },
+    canCast: function (id) { var s = M.skills[id]; return !(s && s.level > 0) ? 'locked' : cds[id] > performance.now() ? 'cd' : 'ok'; },
+    onSkill: function (id) { useSkill(id); },
+    onDeny: function (id, why) { sfx.nope(); flashSlot(id); if (why === 'locked') toast('「' + info(id).name + '」은 아직 잠겨 있어요 · ' + lockText(id)); },
+    onBasic: function () { return basicReady(); },
+    onKey: function (code) { if (code === 'KeyE' && hub.near()) { interact(); return true; } return false; },
     onNear: function (id) { showPrompt(id); },
-    onMobPop: function (e) { if (e.by !== 'me') return; sfx.pop(); if (lastSkill && M.skills[lastSkill].level > 0) gainSkillXp(lastSkill, XP_USE * 2, true); else hub.pop('+경험치', 'gold'); },
-    onAttack: function () { basicAttack(); }
+    onUse: function (id) { if (islandOn() && !S.panel) interact(id); },
+    onMobPop: function (e) { if (e.by !== 'me') return; sfx.pop(); if (lastSkill && M.skills[lastSkill].level > 0) gainSkillXp(lastSkill, XP_USE * 2, true); else hub.pop('+경험치', 'gold'); }
   });
 
   /* ═════════ HUD ═════════ */
@@ -181,7 +188,7 @@
     return t ? '롤러코스터 과제' : '다른 기구 과제';
   }
   function renderSkills() {
-    var html = '<div class="d-slot basic" data-slot="basic"><div class="d-ic">' + svg('basic') + '</div><kbd>A</kbd><span class="d-sn">기본 공격</span><i class="d-cd"></i></div>';
+    var html = '<div class="d-slot basic" data-slot="basic"><div class="d-ic">' + svg('basic') + '</div><kbd>우클릭</kbd><span class="d-sn">물총</span><i class="d-cd"></i></div>';
     IDS.forEach(function (id) {
       var s = M.skills[id], inf = info(id), lock = !(s.level > 0), tr = lock ? 0 : tierOf(s.level);
       html += '<div class="d-slot ' + (lock ? 'lock' : 't' + tr) + '" data-slot="' + id + '" style="--sc:' + inf.color + '">' +
@@ -225,13 +232,14 @@
     cds[id] = now + (info(id).cd || 3) * 1000; lastSkill = id;
     sfx.cast(tr); flashSlot(id);
     gainSkillXp(id, XP_USE, false);
-    if (S.step === 4 && id === 'dash') hint('좋아요! 물살 돌진은 <b>이동 + 물보라</b>예요.<br>이제 광장 서쪽 <b>토벌 입구</b>로 가요');
+    if (S.step === 4 && id === 'dash') hint('좋아요! 물살 돌진은 <b>이동 + 물보라</b>예요.<br>이제 롤러코스터 <b>나무 터널</b>의 <b>보스 포털</b>로 가요 (우클릭)');
     return true;
   }
-  function basicAttack() {
-    var now = performance.now(); if (cds.basic > now) return;
-    cds.basic = now + 450; flashSlot('basic');
-    if (hub.attack()) sfx.hit();
+  // 물총(기본 공격): 이상 현상을 우클릭하면 조작이 사거리 안에서 계속 부른다 — 쿨타임이 지났을 때만 쏜다
+  function basicReady() {
+    var now = performance.now(); if (cds.basic > now) return false;
+    cds.basic = now + 450; flashSlot('basic'); sfx.hit();
+    return true;
   }
   function gainSkillXp(id, amt, show) {
     var s = M.skills[id], before = s.level, tb = tierOf(before), r = addXp(s, amt);
@@ -244,14 +252,15 @@
   }
 
   /* ═════════ 가까운 곳 · E ═════════ */
-  var PROMPTS = { sign: '전광판 크게 보기', coaster: '롤러코스터 과제', gate: '토벌 입장' };
+  var PROMPTS = { sign: '전광판 크게 보기', coaster: '롤러코스터 점검대 · 과제', gate: '보스 포털 · 토벌 입장', portal: '마이룸 포털' };
   function showPrompt(id) {
     var p = $('[data-prompt]');
     if (!id || !islandOn()) { p.hidden = true; return; }
     p.innerHTML = '<kbd>E</kbd> ' + PROMPTS[id]; p.hidden = false;
   }
-  function interact() {
-    var id = hub.near(); if (!id) return false;
+  function interact(at) {
+    var id = at || hub.near(); if (!id) return false;
+    if (id === 'portal') { toast('시연에서는 섬에 남아요 — 마이룸 포털은 여기로 들어온 곳'); return true; }
     if (id === 'sign') { openBoard(); return true; }
     if (id === 'coaster') { if (S.step <= 3) goStep(3); else toast('롤러코스터 과제는 이미 깼어요! 다른 과제는 다음 시즌에'); return true; }
     if (id === 'gate') { if (S.step < 4) { toast('먼저 롤러코스터 과제로 새 스킬을 받아 와요!'); return true; } if (S.step <= 5) goStep(5); else if (S.step >= 7) goStep(5); return true; }
@@ -342,8 +351,10 @@
           '<p>마이룸 벽의 포털을 열면, 모두가 함께 있는 도로랜드 섬으로 가요.<br>섬에서 놀고 → 미니게임으로 스킬을 얻고 → 친구들과 월드 보스를 토벌해요.</p>' +
           '<button type="button" class="d-btn main" data-portal>포털 열기 ▶</button><small>마이룸 화면은 회사 것 — 여기서는 포털만 보여 줘요</small></div></div>', true);
         return new Promise(function (resolve) {
-          var go = function () { if (seq.stale) return; sfx.unlock(); sfx.fan(); ov.classList.add('wipe'); setTimeout(resolve, 650); };
-          $('[data-portal]', ov).onclick = go; $('[data-portal]', ov).focus();
+          var btn = $('[data-portal]', ov);
+          var go = function () { if (seq.stale || !hub.ready()) return; sfx.unlock(); sfx.fan(); ov.classList.add('wipe'); setTimeout(resolve, 650); };
+          if (!hub.ready()) { btn.disabled = true; btn.textContent = '섬 불러오는 중…'; hub.whenReady.then(function () { if (seq.stale) return; btn.disabled = false; btn.textContent = '포털 열기 ▶'; btn.focus(); }); }
+          btn.onclick = go; btn.focus();
           S.phases[0].skip = go;
         });
       },
@@ -360,13 +371,13 @@
     };
   }
   function stepIsland() {
-    return [islandPhase('롤러코스터 점검대', '<b>클릭</b> 걷기 · <kbd>A</kbd> 기본 공격 · <kbd>W</kbd> 물방울 폭탄<br>반짝이는 <b>작은 이상 현상</b>을 잡아 봐요<br>광장 <b>전광판</b> 구경 → 동쪽 <b>롤러코스터 점검대</b>', function () {
-      var p = hub.me(); if (Math.hypot(p.x - hub.places.spawn.x, p.z - hub.places.spawn.z) > 30) hub.teleport(hub.places.spawn.x, hub.places.spawn.z);
+    return [islandPhase('롤러코스터 점검대', '<b>우클릭</b> 걷기 · 이상 현상 <b>우클릭</b> = 물총<br><kbd>W</kbd> 누르고 <b>클릭</b> = 물방울 폭탄 · <kbd>Space</kbd> 구르기<br>광장 <b>전광판</b> 구경 → 북서쪽 <b>롤러코스터 점검대</b>', function () {
+      var sp = hub.places.spawn; if (sp) { var p = hub.me(); if (Math.hypot(p.x - sp.x, p.z - sp.z) > 30) hub.teleport(sp.x, sp.z); }
     })];
   }
   function stepTry() {
-    return [islandPhase('토벌 입구', '새 스킬! <kbd>Q</kbd> 로 <b>물살 돌진</b>을 써 보세요<br>마우스 쪽으로 돌진해요<br>그다음 광장 서쪽 <b>토벌 입구</b>', function () {
-      var d = hub.places.coaster; hub.teleport(d.nx - 1.5, d.nz - 1.2, -Math.PI / 2);
+    return [islandPhase('보스 포털', '새 스킬! <kbd>Q</kbd> 누르고 <b>클릭</b> = <b>물살 돌진</b><br>커서 쪽으로 돌진해요<br>그다음 롤러코스터 <b>나무 터널</b>의 <b>보스 포털</b>', function () {
+      var d = hub.places.coaster; if (d) hub.teleport(d.x + 1.2, d.z - 1.6);
       setTimeout(function () { hub.say('me', 'Q 로 써 볼까?', 2200); }, 400);
     })];
   }
@@ -432,7 +443,7 @@
     if (!(st.level > 0)) { st.level = 1; st.xp = 0; }
     ov.innerHTML = ''; ov.className = 'd-ov';
     hud.hidden = false; hub.pause(false); hub.setInput(false); hub.cinematic(true);
-    hub.teleport(11.5, -1.3, -Math.PI / 2); hub.faceScreen(-1);
+    var cz = hub.places.coaster; if (cz) hub.teleport(cz.x + 1.2, cz.z - 1.6); hub.faceScreen(-1);
     renderSkills();
     overlay('unlock', '<div class="d-unlock panel" style="--sc:' + inf.color + '"><div class="d-eyebrow">롤러코스터 과제 달성!</div>' +
       '<div class="d-unlock-key"><kbd>' + inf.key + '</kbd><div class="d-unlock-ic">' + svg(id) + '</div></div>' +
@@ -472,7 +483,7 @@
     return [{
       label: '파티 채우기', nextLabel: '입장',
       run: function (seq) {
-        var g = hub.places.gate; hub.teleport(g.nx + 0.6, g.nz - 0.4, -Math.PI / 2);
+        var g = hub.places.gate; if (g) hub.teleport(g.x, g.z);
         overlay('party', '<div class="d-party panel"><div class="d-eyebrow">월드 보스 토벌 · 4명</div><h2>12월 월드 보스 <em>「롤롤이」</em> 파티 찾기</h2>' +
           '<div class="d-slots4">' + [0, 1, 2, 3].map(function (i) { return '<div class="d-ps' + (i ? ' wait' : ' me') + '" data-ps="' + i + '">' + (i ? '<i class="spin"></i><span>찾는 중…</span>' : psHTML(ME.name, ME.color, M.level, '나')) + '</div>'; }).join('') + '</div>' +
           '<p class="d-pnote">비슷한 레벨끼리 자동으로 모여요 · 섬 전체 HP 를 같이 깎아요</p>' +
@@ -584,7 +595,7 @@
       label: '한 달 뒤',
       run: function () {
         ov.innerHTML = ''; ov.className = 'd-ov'; hud.hidden = false; hub.setInput(true); hub.pause(false); renderMe(); renderSkills();
-        var g = hub.places.gate; hub.teleport(g.nx + 2.5, g.nz - 1.5, Math.PI * 0.75);
+        var g = hub.places.gate; if (g) hub.teleport(g.x - 1.5, g.z - 2.5);
         hint('<b>Lv' + M.level + '</b> 이 됐어요!<br>전광판의 <b>섬 전체 HP</b>가 줄고 내 순위가 올랐어요<br>이렇게 한 달 동안 여러 번 토벌해요');
         var mb = $('[data-month]'); mb.hidden = false; mb.onclick = function () { advance(); };
         setTimeout(function () { hub.say('me', '레벨 ' + M.level + '!', 2000); }, 300);
@@ -599,7 +610,7 @@
     return [{
       label: '넘기기', nextLabel: '순위 보상',
       run: function (seq) {
-        var p = hub.places.sign; hub.teleport(p.nx + 1, p.nz - 4.5, Math.PI); hud.classList.add('final');
+        var p = hub.places.sign; if (p) hub.teleport(p.x, p.z - 3); hud.classList.add('final');
         overlay('month', '<div class="d-month-card panel" data-mc><div class="d-cal"><span>12월</span><b data-day>13</b></div><p data-mt>한 달 뒤… 섬의 모두가 롤롤이를 토벌했어요</p>' +
           '<div class="d-bar boss big"><i data-mhp style="width:' + (M.island.hpLeft / M.island.hpMax * 100) + '%"></i><span data-mhpt>' + fmt(M.island.hpLeft) + '</span></div></div>');
         hub.setInput(false);
@@ -614,7 +625,7 @@
             M.island.hpLeft = 0; M.island.days = 0; M.island.done = true; renderMe();
             var c = $('[data-mc]', ov); c.classList.add('done');
             $('[data-mt]', ov).innerHTML = '<b class="d-done">토벌 완료!</b><br>섬 전체 HP 0 — 12월의 「롤롤이」를 모두 함께 잡았어요';
-            sfx.fan(); confetti.start(); hub.fireworks(8);
+            sfx.fan(); confetti.start(); hub.fireworks();
             return seq.wait(2400);
           });
       },
@@ -690,27 +701,24 @@
   })();
 
   /* ═════════ 키 · 단추 ═════════ */
+  // 섬 조작(스킬 · 이동 · 공격 · E)은 moba-controls.js 가 받는다. 여기는 발표자 키(N)와 전광판 판 닫기만
   window.addEventListener('keydown', function (e) {
-    if (e.repeat && e.code !== 'KeyA') return;
+    if (e.repeat) return;
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.code === 'KeyN') { e.preventDefault(); next(); return; }
-    if (e.code === 'Escape' && S.panel) { closePanel(); return; }
-    if (S.panel) { if (e.code === 'KeyE') closePanel(); return; }
-    if (!islandOn()) return;
-    sfx.unlock();
-    if (e.code === 'KeyE' && interact()) { e.preventDefault(); return; }
-    var map = { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' };
-    if (map[e.code]) { e.preventDefault(); useSkill(map[e.code]); }
-    else if (e.code === 'KeyA') { e.preventDefault(); basicAttack(); }
+    if (S.panel && (e.code === 'Escape' || e.code === 'KeyE')) { e.preventDefault(); e.stopImmediatePropagation(); closePanel(); return; }   // 닫는 E 가 섬 조작(소용돌이)으로 새지 않게
+    if (islandOn()) sfx.unlock();
   });
   $('[data-next]').onclick = function () { next(); };
   [].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { closePanel(); goStep(+b.getAttribute('data-go')); }; });
-  $('[data-skills]').addEventListener('click', function (e) { var s = e.target.closest('[data-slot]'); if (!s || !islandOn()) return; var id = s.getAttribute('data-slot'); if (id === 'basic') basicAttack(); else useSkill(id); });
+  // 스킬 칸을 누르면 그 키를 누른 것과 같다(겨누기 표시 → 섬을 클릭해 쓰기)
+  $('[data-skills]').addEventListener('click', function (e) { var s = e.target.closest('[data-slot]'); if (!s || !islandOn()) return; var id = s.getAttribute('data-slot'); if (id === 'basic') toast('물총 = 작은 이상 현상을 우클릭'); else hub.aim(id); });
 
   // 크롬 시험 · 발표자 도구용
   DL.demoDebug = {
     hub: hub, model: function () { return M; }, step: function () { return S.step; }, phase: function () { return S.pi; },
-    done: function () { return !!(S.seq && S.seq.done); }, next: next, go: goStep, temp: TEMP.slice(), rank: function () { return myRank().rank; }
+    done: function () { return !!(S.seq && S.seq.done); }, next: next, go: goStep, temp: TEMP.slice(), rank: function () { return myRank().rank; },
+    raid: function () { return S.raid; }
   };
   goStep(1);
 })();

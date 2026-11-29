@@ -4,7 +4,8 @@
      opts = { player: { name, color, level, skills: { dash:{level}, bubble:{level}, whirl:{level}, tide:{level} } },   // 없거나 0 = 잠김
               party: [{ name, color, level }], world: { bossName, hpMax, hpLeft }, onEnd(result), onQuit?, quitLabel?, autostart?, seed? }
      result = { damage, partyDamage(파티 전체 — 내 것 포함), seconds, cleared, skillUse: { id: 횟수 }, ranking, rank, skipped }
-   조작(노트북): 왼쪽 클릭(누르고 있기) = 그 자리로 걷기 · Q W E R = 커서 쪽으로 스킬 · 오른쪽 클릭 / A = 물총 · Space = 구르기(잠깐 무적). e.code 라 한글 자판도 된다.
+   조작(노트북) = 섬과 같은 moba-controls.js: 우클릭 = 걷기(누르고 있으면 계속) · 우클릭 롤롤이 · 정령 = 물총을 계속 · Q W E R = 겨누기 표시 → 왼쪽 클릭(또는 같은 키)으로 쓰기 ·
+   우클릭 · Esc = 겨누기 취소 · Space = 구르기(잠깐 무적). e.code 라 한글 자판도 된다.
    생김새는 도로랜드 것(파스텔 놀이공원 · 나무 레일 · 풍선 · 도로랜드 롤러코스터 차가 괴물이 된 「롤롤이」). 다른 게임의 생김새 · 이름은 쓰지 않는다. */
 (function () {
   'use strict';
@@ -146,7 +147,7 @@
     function on(t, ev, fn, cap) { t.addEventListener(ev, fn, cap); offs.push(function () { t.removeEventListener(ev, fn, cap); }); }
 
     box.classList.add('rd');
-    var slots = [{ id: 'basic', key: '우클릭 · A', S: SK.BASIC }].concat(SK.LIST.map(function (s) { return { id: s.id, key: s.key, S: s }; })).concat([{ id: 'dodge', key: 'Space', S: { name: '구르기', cd: R.CFG.dodgeCd } }]);
+    var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.LIST.map(function (s) { return { id: s.id, key: s.key, S: s }; })).concat([{ id: 'dodge', key: 'Space', S: { name: '구르기', cd: R.CFG.dodgeCd } }]);
     box.innerHTML =
       '<canvas class="rd-canvas" aria-label="월드 보스 롤롤이 토벌"></canvas>' +
       '<div class="rd-hud">' +
@@ -636,52 +637,41 @@
     function tip(text) { var el = q('[data-tip]'); el.textContent = text; el.className = 'rd-tip on'; clearTimeout(tip.t); tip.t = setTimeout(function () { el.className = 'rd-tip'; }, 1600); }
     function hurtFlash(k) { var el = q('[data-hurt]'); el.style.opacity = String(Math.min(1, k)); el.className = 'rd-hurt on'; clearTimeout(hurtFlash.t); hurtFlash.t = setTimeout(function () { el.className = 'rd-hurt'; el.style.opacity = '0'; }, 60); }   // 번쩍 뒤 0 으로 (CSS 가 천천히 사라지게)
 
-    /* ───────── 입력: 왼쪽 클릭(누르고 있기) 걷기 · QWER 커서 쪽 · 오른쪽 클릭 / A 물총 · Space 구르기 ───────── */
-    var hold = { move: false, shoot: false, keyA: false, moveT: 0 };
+    /* ───────── 입력: 섬과 같은 조작(moba-controls.js) — 우클릭 걷기 · 우클릭 적 = 물총 계속 · Q W E R 겨누고 클릭 · Space 구르기 ───────── */
     function updateMouseGround() { if (mouse.x < 0) return; var g = groundAt(mouse.x, mouse.y); if (g) { mouse.gx = g.x; mouse.gz = g.z; } }
     on(canvas, 'pointermove', function (e) { var r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.in = true; });
     on(canvas, 'pointerleave', function () { mouse.in = false; });
-    on(canvas, 'pointerdown', function (e) {
-      var r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; updateMouseGround();
-      try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* */ }
-      if (st.phase !== 'fight' || paused) return;
-      e.preventDefault();
-      if (e.button === 2) { hold.shoot = true; shoot(); }
-      else if (e.button === 0) { hold.move = true; moveOrder(true); }
-    });
-    on(window, 'pointerup', function (e) { if (e.button === 2) hold.shoot = false; if (e.button === 0) hold.move = false; });
-    on(canvas, 'contextmenu', function (e) { e.preventDefault(); });
-    on(window, 'blur', function () { hold.move = hold.shoot = hold.keyA = false; });
-    function moveOrder(click) {
-      if (me.down) return;
-      R.order(st, 0, { type: 'move', x: mouse.gx, z: mouse.gz });
-      if (click) { FX.ring(scene, new V3(mouse.gx, 0, mouse.gz), { size: 1.4, color: '#ffffff', dur: 0.3 }); cursorKick = 1; }
-    }
-    function shoot() { if (R.order(st, 0, { type: 'basic', x: mouse.gx, z: mouse.gz }) === 'ok') { /* 소리는 cast 이벤트에서 */ } }
     var cursorKick = 0;
     var KEYS = { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' };
-    function press(code) {
-      if (st.phase !== 'fight' || paused) return 'off';
-      updateMouseGround();
-      if (KEYS[code]) {
-        var id = KEYS[code], r = R.order(st, 0, { type: 'cast', id: id, x: mouse.gx, z: mouse.gz });
-        if (r === 'locked') { tip('아직 잠긴 스킬이에요 — 롤러코스터 과제로 열어요'); shakeSlot(id); }
-        else if (r === 'cd') { shakeSlot(id); }
-        return r;
-      }
-      if (code === 'Space') return R.order(st, 0, { type: 'dodge', x: mouse.gx, z: mouse.gz });
-      if (code === 'KeyA') { hold.keyA = true; shoot(); return 'ok'; }
-      return 'none';
-    }
     function shakeSlot(id) { var el = q('[data-slot="' + id + '"]'); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
-    on(window, 'keydown', function (e) {
-      if (st.phase !== 'fight' || ended) return;
-      if (!KEYS[e.code] && e.code !== 'Space' && e.code !== 'KeyA') return;
-      e.preventDefault(); e.stopPropagation();
-      if (e.repeat) return;
-      press(e.code);
-    }, true);
-    on(window, 'keyup', function (e) { if (e.code === 'KeyA') hold.keyA = false; }, true);
+    var ctl = DL.MobaControls.attach({
+      canvas: canvas, scene: scene, camera: function () { return cam; },
+      player: function () { return { x: me.x, z: me.z, y: 0 }; },
+      enabled: function () { return st.phase === 'fight' && !paused && !ended && !me.down; },
+      enemyAt: function (x, z) {
+        var best = null, bd = 1e9;
+        st.minions.forEach(function (m) { var d = Math.hypot(m.x - x, m.z - z); if (d < 1.1 && d < bd) { bd = d; best = { minion: m.uid }; } });
+        if (best) return best;
+        return boss.hp > 0 && Math.hypot(boss.x - x, boss.z - z) < R.CFG.bossR + 0.5 ? { boss: true } : null;
+      },
+      enemyPos: function (t) {
+        if (t.boss) return boss.hp > 0 ? { x: boss.x, z: boss.z } : null;
+        var m = st.minions.filter(function (mm) { return mm.uid === t.minion; })[0];
+        return m ? { x: m.x, z: m.z } : null;
+      },
+      attackRange: function () { return SK.BASIC.range - 1.2 + (ctl && ctl.target() && ctl.target().boss ? R.CFG.bossR : 0); },
+      onMove: function (x, z, info) { if (R.order(st, 0, { type: 'move', x: x, z: z }) === 'ok' && info.click) cursorKick = 1; },
+      onStop: function () { R.order(st, 0, { type: 'stop' }); },
+      onAttack: function (t, x, z) { if (me.cds.basic <= 0) R.order(st, 0, { type: 'basic', x: x, z: z }); },
+      skills: KEYS,
+      shape: function (id) { var S = SK.get(id); return { kind: S.shape === 'circle' ? 'circle' : S.width >= 4 ? 'wave' : 'line', range: S.range, width: S.width, radius: S.radius, color: S.color }; },
+      canCast: function (id) { return !(me.skills[id] > 0) ? 'locked' : me.cds[id] > 0 ? 'cd' : 'ok'; },
+      onCast: function (id, x, z) { var r = R.order(st, 0, { type: 'cast', id: id, x: x, z: z }); if (r !== 'ok') shakeSlot(id); },
+      onDeny: function (id, why) { if (why === 'locked') tip('아직 잠긴 스킬이에요 — 롤러코스터 과제로 열어요'); shakeSlot(id); },
+      onDodge: function (x, z) { R.order(st, 0, { type: 'dodge', x: x, z: z }); }
+    });
+    offs.push(function () { ctl.destroy(); });
+    function press(code) { return ctl.press(code); }   // 시험 · 발표 도구용: 키를 누른 것과 같다(겨누기가 열린다)
     q('[data-skip]').onclick = function () { if (st.phase === 'ready') start(); R.skip(st); st.events.forEach(react); };
 
     /* ───────── 맞힘 · 범위 · 쓰러짐 … 하나하나에 반응 ───────── */
@@ -854,9 +844,6 @@
       if (paused) simDt = 0;
       updateMouseGround();
       if (st.phase === 'fight' && simDt > 0) {
-        hold.moveT -= simDt;
-        if (hold.move && hold.moveT <= 0) { hold.moveT = 0.08; moveOrder(false); }
-        if ((hold.shoot || hold.keyA) && me.cds.basic <= 0) shoot();
         R.step(st, simDt);
         st.events.slice().forEach(react);
         runT += simDt;
@@ -1019,7 +1006,7 @@
     }
     function endRun(cleared) {
       if (ended) return; ended = true;
-      hold.move = hold.shoot = hold.keyA = false;
+      ctl.clear();
       Object.keys(teles).forEach(function (id) { dropTele(id, false); });
       cheer = 3; sfx.win();
       runAway = { t: -0.9, x: boss.x, z: boss.z, a: Math.atan2(boss.x || 0.01, boss.z || 0.01) };
@@ -1058,7 +1045,7 @@
       over('<div class="rd-card">' +
         '<div class="rd-eyebrow">월드 보스 토벌 · 파티 ' + st.players.length + '명</div>' +
         '<h2>폭주 코스터 「' + esc(world.bossName) + '」를 막아요!</h2>' +
-        '<ul class="rd-rules"><li><b>왼쪽 클릭</b>(누르고 있기) 그 자리로 걸어가요</li><li><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> 커서 쪽으로 물 스킬 · <b>오른쪽 클릭</b> 또는 <kbd>A</kbd> 물총</li>' +
+        '<ul class="rd-rules"><li><b>우클릭</b> 그 자리로 걸어가요 · 롤롤이를 <b>우클릭</b>하면 물총을 계속 쏴요</li><li><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> 누르면 겨누기 → <b>왼쪽 클릭</b>으로 물 스킬 (우클릭 · Esc 취소)</li>' +
         '<li>바닥이 <b class="red">빨갛게 차오르면</b> 피해요 · <kbd>Space</kbd> 구르기(잠깐 무적)</li><li>화나면 등에 <b class="gold">빛나는 톱니</b>가 생겨요 — 맞히면 기절!</li></ul>' +
         '<ul class="rd-sk">' + skillList + '</ul>' +
         '<div class="rd-chips">' + st.players.map(function (p) { return '<span style="--pc:' + p.color + '">' + esc(p.me ? '나' : p.name) + ' <small>Lv' + p.level + '</small></span>'; }).join('') + '</div>' +

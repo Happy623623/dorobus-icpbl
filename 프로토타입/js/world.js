@@ -97,6 +97,13 @@
   const L = DL.Island.layout(DL.ISLAND);
   const WHEEL = { R: 14, hubY: 18.2, z: 1.15, bulbR0: 2.35, bulbStep: 1.19 };
   const FOLLOW = { beta: 1.46, radius: 13.5, lift: 5.0, fov: 0.92 };     // 섬 카메라: 수평에 가깝게 → 관람차·노을이 보인다
+  // 카메라 틀 (덧붙임, 토벌 시연 기획/27): DL.World.camera(이름) · init(.., { camera }) 로 FOLLOW 값을 바꾼다. 안 부르면 'level' 그대로
+  //   level = 원래 섬(index.html) · quarter = 비스듬히 내려다보는 쿼터뷰 · close = 연출용으로 가까이
+  const CAM_PRESETS = {
+    level: { beta: 1.46, radius: 13.5, lift: 5.0, fov: 0.92, betaMin: 0.6, betaMax: 1.52 },
+    quarter: { beta: 0.9, radius: 25, lift: 1.2, fov: 0.78, alpha: -HALF - 0.55, betaMin: 0.72, betaMax: 1.08 },
+    close: { beta: 1.18, radius: 12.5, lift: 1.6, fov: 0.8, betaMin: 0.72, betaMax: 1.3 }
+  };
   const WHEEL_FRONT = (() => { const x = -0.57, z = -0.82, l = Math.hypot(x, z); return [x / l, z / l]; })();
   const WHEEL_YAW = Math.atan2(-WHEEL_FRONT[0], -WHEEL_FRONT[1]);
   const wheelLocal = (lx, lz) => { const r = rotY(lx, lz, WHEEL_YAW); return [L.wheel[0] + r[0], L.wheel[1] + r[1]]; };
@@ -2828,10 +2835,11 @@ void main(void){
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable;
   }
   function inputActive() {
-    return G.ready && G.inputEnabled && (G.active === 'room' || G.active === 'island') && G.cineBusy === 0 && !G.riding;
+    return G.ready && G.inputEnabled && !G.paused && (G.active === 'room' || G.active === 'island') && G.cineBusy === 0 && !G.riding;
   }
   function onKeyDown(e) {
     if (!G.ready || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (G.moba) return;                   // controls:'moba' — 키보드 이동 · E 는 끈다. 조작은 쓰는 쪽(moba-controls.js)이 맡는다
     const dir = KEYMAP[e.code];
     if (dir) {
       if (!inputActive()) return;
@@ -2862,6 +2870,7 @@ void main(void){
       PTR.lx = e.offsetX; PTR.ly = e.offsetY;
       return;
     }
+    if (G.moba) return;                   // controls:'moba' — 커서 모양은 moba-controls.js 가 정한다
     const n = performance.now();
     if (n - PTR.lastHover < 90) return;
     PTR.lastHover = n;
@@ -2879,6 +2888,7 @@ void main(void){
   function onPointerUp(e) {
     if (!PTR.down) return;
     PTR.down = false;
+    if (G.moba) return;                   // controls:'moba' — 왼쪽 클릭으로 걷지 않는다(오른쪽 클릭 이동은 moba-controls.js)
     if (PTR.moved || performance.now() - PTR.t > 500) return;
     onClick(e.offsetX, e.offsetY);
   }
@@ -3167,7 +3177,8 @@ void main(void){
   }
 
   /* ═════════════════════════════ 전역 상태 · 트윈 ═════════════════════════════ */
-  const G = { ready: false, active: null, inputEnabled: true, cineBusy: 0, riding: false, readyPromise: null, needSync: false, bots: new Map() };
+  const G = { ready: false, active: null, inputEnabled: true, cineBusy: 0, riding: false, readyPromise: null, needSync: false, bots: new Map(),
+    paused: false, moba: false, signLines: null };   // 덧붙임(토벌 시연): pause() · init 의 controls:'moba' · setSign()
   const SEATS = {};
   let engine = null, canvas = null, I = null, R = null;
   const ctlActive = () => (G.active === 'room' ? R : (G.active === 'island' || G.active === 'title') ? I : null);
@@ -4125,6 +4136,7 @@ void main(void){
     const P = ctl.me;
     let moving = false;
     const SPD = 6.2 * (ctl === I && VEH.kind ? 2 : 1);      // 탈것이 있으면 두 배 (섬에서만)
+    const px0 = P.x, pz0 = P.z;
     if (!P.seat && inputActive()) {
       const f = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       if (f || s) {
@@ -4138,7 +4150,13 @@ void main(void){
         if (!P.path) P.path = ctl.nav ? findPath(ctl, P.x, P.z, P.target.x, P.target.z) : [[P.target.x, P.target.z]];
         const pt = P.path[0];
         const dx = pt[0] - P.x, dz = pt[1] - P.z, d = Math.hypot(dx, dz);
-        if (d < 0.35) {
+        let arrived = d < 0.35;
+        // controls:'moba' — 마지막 점은 0.35 앞에서 서지 않고, 이번 걸음에 닿으면 그 점에 딱 선다(미끄러짐 · 넘침 없음)
+        if (G.moba && P.path.length === 1) {
+          arrived = d <= SPD * dt / 1000;
+          if (arrived && d > 1e-4) { collide(ctl, pt[0], pt[1], 0.45, _cxz); P.x = _cxz[0]; P.z = _cxz[1]; P.yaw += angDiff(P.yaw, yawOf(dx, dz)) * (1 - Math.exp(-dt * 0.014)); moving = true; }
+        }
+        if (arrived) {
           P.path.shift();
           if (!P.path.length) {
             const use = P.pendingUse; P.target = null; P.path = null; P.pendingUse = null;
@@ -4162,8 +4180,15 @@ void main(void){
       let tx = P.x, tz = P.z;
       if (ctl === R) { tx = clamp(tx, -4.5, 4.5); tz = clamp(tz, -3.5, 1.5); }
       const lift = ctl === I ? FOLLOW.lift : 1.5;
+      if (G.moba && ctl === I) {
+        // controls:'moba' — 걷는 쪽으로 살짝 앞서 본다(흔들림 · 자동 회전 없음). 거리는 고정이라 가림 피하기(camAvoid)도 안 한다
+        const vk = 1 - Math.exp(-dt * 0.006), sec = Math.max(dt, 1) / 1000;
+        P.leadX = (P.leadX || 0) + (((P.x - px0) / sec) * 0.28 - (P.leadX || 0)) * vk;
+        P.leadZ = (P.leadZ || 0) + (((P.z - pz0) / sec) * 0.28 - (P.leadZ || 0)) * vk;
+        tx += P.leadX; tz += P.leadZ;
+      }
       t.x += (tx - t.x) * k; t.y += (P.y + lift + P.av.sitK * 0.3 - t.y) * k; t.z += (tz - t.z) * k;
-      if (ctl === I) camAvoid(ctl, dt);
+      if (ctl === I && !G.moba) camAvoid(ctl, dt);
     }
   }
   function updateBots(dt, nowMs) {
@@ -4331,6 +4356,7 @@ void main(void){
 
   const PERF = { acc: 0, n: 0, level: 0 };
   function frame() {
+    if (G.paused) return;                 // pause(true): 전체 화면 덮개(다른 엔진의 미니게임 · 레이드)가 떠 있는 동안 섬을 그리지 않는다
     const dt = Math.min(engine.getDeltaTime() || 16.7, 50);
     const nowMs = performance.now();
     if (G.needSync) { G.needSync = false; sync(); }
@@ -4449,6 +4475,7 @@ void main(void){
     const base = open.map(f => `오늘의 고장  ${f.title || ''}`.trim());
     faults.filter(f => f && (f.status === 'done' || f.status === 'solved')).forEach(f => base.push(`${f.title || '고장'} 켜졌어요`));
     I.S.base = base.length ? base.concat(['도로랜드 가상의 섬']) : ['도로랜드 가상의 섬'];
+    if (G.signLines && G.signLines.length) I.S.base = G.signLines.slice();   // setSign(): 쓰는 쪽이 정한 전광판 기본 문구
     // 이름 · 색
     const pl = s.player || {};
     if (pl.name) { I.me.ov.tag.textContent = pl.name; R.me.ov.tag.textContent = pl.name; }
@@ -4835,8 +4862,80 @@ void main(void){
   }
 
   /* 시작: 엔진 · 두 장면 · 입력 */
-  function init(canvasEl, overlayEl) {
+  /* ── 덧붙임(토벌 시연 기획/27 · demo.html 만 씀, index.html 은 안 부른다) ── */
+  // 카메라 틀 바꾸기: 'level'(원래) · 'quarter'(쿼터뷰) · 'close'(연출). ms 동안 부드럽게
+  function setCamera(name, ms) {
+    const p = CAM_PRESETS[name]; if (!p) return Promise.resolve(false);
+    FOLLOW.beta = p.beta; FOLLOW.radius = p.radius; FOLLOW.lift = p.lift; FOLLOW.fov = p.fov;
+    if (!I) return Promise.resolve(true);
+    const c = I.follow, b0 = c.beta, r0 = c.radius, f0 = c.fov, a0 = c.alpha, a1 = p.alpha == null ? a0 : a0 + angDiff(a0, p.alpha);
+    c.lowerBetaLimit = Math.min(p.betaMin, b0, p.beta); c.upperBetaLimit = Math.max(p.betaMax, b0, p.beta);
+    c.lowerRadiusLimit = Math.min(p.rMin || 6, r0, p.radius); c.upperRadiusLimit = Math.max(p.rMax || 34, r0, p.radius);
+    I.camFree = null; I.camPushed = false;
+    return tween(ms == null ? 600 : ms, k => { c.beta = lerp(b0, p.beta, k); c.radius = lerp(r0, p.radius, k); c.fov = lerp(f0, p.fov, k); c.alpha = lerp(a0, a1, k); }, EASE.inOut).then(() => {
+      c.lowerBetaLimit = p.betaMin; c.upperBetaLimit = p.betaMax; c.lowerRadiusLimit = p.rMin || 6; c.upperRadiusLimit = p.rMax || 34;
+      return true;
+    });
+  }
+  // 걷기 명령 (moba 조작의 우클릭): 길찾기 · 충돌은 클릭으로 걷는 것과 같은 길
+  function playerWalkTo(x, z) {
+    if (!I || G.active !== 'island' || !inputActive()) return false;
+    const P = I.me;
+    if (I.camMode === 'focus') returnToFollow(I, 400);
+    if (P.seat) playerStand(I);
+    const t = collide(I, x, z, 0.45, [0, 0]);
+    // 같은 곳을 계속 누르고 있으면(1초 10번) 길을 다시 찾지 않는다 — 걷던 걸음이 끊기지 않게
+    if (P.target && P.path && Math.hypot(P.target.x - t[0], P.target.z - t[1]) < 0.05) return true;
+    P.target = { x: t[0], z: t[1] }; P.path = null; P.pendingUse = null; P.stuck = 0;
+    return true;
+  }
+  // 물살 돌진 · 구르기: (dx, dz) 쪽으로 dist 만큼 ms 동안 빠르게, 장애물에 막히면 거기서 멈춘다
+  function playerDash(dx, dz, dist, ms) {
+    if (!I || !I.me) return Promise.resolve(null);
+    const P = I.me, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+    if (P.seat) playerStand(I);
+    P.target = null; P.path = null; P.pendingUse = null; P.yaw = yawOf(ux, uz);
+    const x0 = P.x, z0 = P.z;
+    let done = 0;
+    return tween(ms || 260, k => {
+      const want = dist * k, step = want - done;
+      if (step <= 0) return;
+      collide(I, P.x + ux * step, P.z + uz * step, 0.45, _cxz);
+      done += Math.hypot(_cxz[0] - P.x, _cxz[1] - P.z) > step * 0.3 ? step : 0;
+      P.x = _cxz[0]; P.z = _cxz[1];
+    }, EASE.out).then(() => ({ x: P.x, z: P.z, moved: Math.hypot(P.x - x0, P.z - z0) }));
+  }
+  // 이 자리에 바로 세우기(페이드 없음 · 카메라 각도 그대로)
+  function playerPlace(x, z, yaw) {
+    if (!I || !I.me) return;
+    const P = I.me;
+    if (P.seat) { SEATS[P.seat].occ = null; P.seat = null; P.av.sitK = 0; }
+    collide(I, x, z, 0.45, _cxz);
+    P.x = _cxz[0]; P.z = _cxz[1]; P.target = null; P.path = null; P.pendingUse = null; P.stuck = 0; P.leadX = P.leadZ = 0;
+    if (yaw != null) P.yaw = yaw;
+    placeAvatar(I, P);
+    if (G.active === 'island' && I.scene.activeCamera === I.follow) I.follow.target.set(P.x, P.y + FOLLOW.lift, P.z);
+    HOT.curSig = '';
+  }
+  // 쓰는 쪽이 더하는 핫스폿(다가가면 world:hotspot · E/클릭이면 world:use) · 장애물
+  function addHotspot(h) {
+    if (!I || !h || !h.id) return;
+    removeHotspot(h.id);
+    const lab = h.label, en = h.enabled;
+    I.hot.push({ id: h.id, x: h.x, z: h.z, r: h.r || 3, y: h.y || 2.6, label: typeof lab === 'function' ? lab : () => lab || '', enabled: typeof en === 'function' ? en : () => en !== false, extra: true });
+  }
+  function removeHotspot(id) { if (!I) return; const i = I.hot.findIndex(h => h.id === id && h.extra); if (i >= 0) I.hot.splice(i, 1); if (HOT.cur && HOT.cur.id === id) hotEmitOff(); }
+  function addObstacle(o) {
+    if (!I || !o) return;
+    const ob = { x: o.x, z: o.z, rx: o.rx || o.r || 1, rz: o.rz || o.r || 1 };
+    for (const list of [I.obstacles, I.obsClosed, I.obsOpen, I.nav && I.nav.obs]) if (list && list.indexOf(ob) < 0) list.push(ob);
+  }
+
+  function init(canvasEl, overlayEl, opts) {
     if (G.readyPromise) return G.readyPromise;
+    opts = opts || {};
+    G.moba = opts.controls === 'moba';           // 덧붙임: 키보드 이동 · E · 왼쪽 클릭 걷기 · 끌어서 카메라 돌리기를 끈다
+    if (CAM_PRESETS[opts.camera]) setCamera(opts.camera, 0);
     G.readyPromise = (async () => {
       canvas = canvasEl || document.getElementById('world-canvas');
       const overlay = overlayEl || document.getElementById('world-overlay');
@@ -4846,6 +4945,8 @@ void main(void){
       ovInit(overlay);
       buildIslandScene();
       buildRoomScene();
+      if (CAM_PRESETS[opts.camera]) { const p = CAM_PRESETS[opts.camera]; I.follow.beta = p.beta; I.follow.radius = p.radius; I.follow.fov = p.fov; I.follow.lowerBetaLimit = p.betaMin; I.follow.upperBetaLimit = p.betaMax; I.follow.lowerRadiusLimit = p.rMin || 6; I.follow.upperRadiusLimit = p.rMax || 34; }
+      if (G.moba) I.follow.inputs.removeByType('ArcRotateCameraPointersInput');   // 고정 쿼터뷰: 끌어서 돌리지 않는다(휠 확대만)
       if (VEH.kind) vehicleBuild(VEH.kind);            // init 전에 setVehicle 을 불렀으면 여기서 붙인다
       window.addEventListener('keydown', onKeyDown);
       window.addEventListener('keyup', onKeyUp);
@@ -4885,7 +4986,19 @@ void main(void){
     fireworks: o => fireworksFx(o),                   // {by?, color?} 광장 쇼 (약 6초, 움직임 줄이기면 한 번)
     setVehicle: kind => setVehicle(kind),             // null | 'cart' | 'drone' | 'bot' | 'board'
     places: () => placesList(),                       // [{id, name, x, z, seat, kind}] 섬 지도용
-    playerPos: () => (I && I.me ? { x: I.me.x, z: I.me.z } : { x: L.spawn[0], z: L.spawn[1] }),
+    playerPos: () => (I && I.me ? { x: I.me.x, z: I.me.z, y: I.me.y, yaw: I.me.yaw, moving: !!(I.me.target || I.me.path) } : { x: L.spawn[0], z: L.spawn[1], y: 0, yaw: 0, moving: false }),   // y · yaw · moving 은 덧붙임
+    // ── 덧붙임(토벌 시연 기획/27, demo.html 만): 카메라 틀 · 멈춤 · 장면 · 전광판 문구 · 핫스폿 · 장애물 · 땅 높이 ──
+    camera: (name, ms) => setCamera(name, ms),        // 'level' | 'quarter' | 'close'
+    pause: on => { G.paused = !!on; if (on) { clearKeys(); hotEmitOff(); } return G.paused; },   // 다른 엔진의 전체 화면(미니게임 · 레이드) 동안 섬을 안 그림
+    scene: () => (I ? I.scene : null),                 // 스킬 이펙트(DL.SkillFX) · 시연 물건을 섬 장면에 그리려고
+    setSign: lines => { G.signLines = Array.isArray(lines) && lines.length ? lines.map(String) : null; G.needSync = true; lastSig = ''; },   // 전광판 기본 문구 바꾸기(null = 원래대로)
+    hotspot: () => (HOT.cur ? HOT.cur.id : null),     // 지금 가까운 핫스폿 id
+    hotspots: () => (I ? I.hot.map(h => ({ id: h.id, x: h.x, z: h.z, r: h.r })) : []),
+    addHotspot: h => addHotspot(h),                   // { id, x, z, r?, y?, label, enabled? }
+    removeHotspot: id => removeHotspot(id),
+    addObstacle: o => addObstacle(o),                 // { x, z, r | rx, rz } 걷기 · 길찾기가 피한다
+    groundY: (x, z) => groundY(x, z),
+    walkable: (x, z) => { if (!I) return { x, z }; collide(I, x, z, 0.45, _cxz); return { x: _cxz[0], z: _cxz[1] }; },
     teleportTo: id => teleportTo(id),                 // 장소 id → 그 앞으로 순간 이동, Promise<boolean>
     mapGeometry: () => mapGeometry(),                 // {radius, outline, paths, plaza, places, signAt} 섬 지도 그리기용
     walkToPlace: id => walkToPlace(id),               // 지도에서 고른 장소로 걸어가기 (예전 지도의 mapGo)
@@ -4929,7 +5042,12 @@ void main(void){
         if (P.seat) { SEATS[P.seat].occ = null; P.seat = null; P.av.sitK = 0; }
         P.x = pt.p[0]; P.z = pt.p[1]; P.target = null; P.path = null; placeAvatar(pt.ctl, P);
         if (ctlActive() === pt.ctl) snapFollow(pt.ctl);
-      }
+      },
+      walkTo: (x, z) => playerWalkTo(x, z),            // 덧붙임: 아무 자리로 걷기(moba 우클릭)
+      stop: () => { if (I && I.me) { I.me.target = null; I.me.path = null; I.me.pendingUse = null; } },   // 덧붙임
+      place: (x, z, yaw) => playerPlace(x, z, yaw),     // 덧붙임: 바로 세우기
+      face: yaw => { if (I && I.me) I.me.yaw = yaw; },  // 덧붙임
+      dash: (dx, dz, dist, ms) => playerDash(dx, dz, dist, ms)   // 덧붙임: 물살 돌진 · 구르기
     },
     bots: {
       spawn: botSpawn,
@@ -4939,7 +5057,8 @@ void main(void){
       stand: id => botStand(id),
       say: (id, text, ms) => ovSay(entOf(id), text, ms),
       emote: (id, symbol) => { const e = entOf(id); ovEmote(e, symbol); const b = G.bots.get(id) || (id === 'me' && (ctlActive() || I).me); if (b && b.av) hop(b.av, 0.32); },
-      setHelp: (id, on) => { const e = entOf(id); if (e) e.help.style.display = on ? '' : 'none'; }
+      setHelp: (id, on) => { const e = entOf(id); if (e) e.help.style.display = on ? '' : 'none'; },
+      pos: id => { const b = G.bots.get(id); return b ? { x: b.x, z: b.z, y: b.y, yaw: b.yaw, moving: !!(b.path && b.path.length) } : null; }   // 덧붙임
     }
   };
 })();
