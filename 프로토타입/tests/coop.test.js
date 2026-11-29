@@ -5,9 +5,12 @@ const assert = require('assert');
 const REPO = path.join(__dirname, '..', '..');
 globalThis.window = globalThis;
 require(path.join(REPO, '프로토타입/js/data.js'));
+require(path.join(REPO, '프로토타입/js/coop-core.js'));
 require(path.join(REPO, '프로토타입/js/coop-lightpath.js'));
 require(path.join(REPO, '프로토타입/js/coop-rail.js'));
-const { Lightpath: LP, Rail } = globalThis.DL;
+require(path.join(REPO, '프로토타입/js/coop-melody.js'));
+require(path.join(REPO, '프로토타입/js/coop-dots.js'));
+const { Lightpath: LP, Rail, Melody: ML, Dots: DT } = globalThis.DL;
 
 let pass = 0, fail = 0;
 function t(name, fn) { try { fn(); pass++; console.log('  ok   ' + name); } catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message); } }
@@ -105,6 +108,70 @@ t('레일: 레일은 레일 끝 바로 옆 풀 칸에만 깔린다', () => {
   assert.ok(Rail.canPlace(st, e[0] + 1, e[1]));
   assert.ok(!Rail.canPlace(st, e[0] + 2, e[1]));
   assert.ok(!Rail.canPlace(st, e[0], e[1]));
+});
+
+// 소리 따라 치기: 나 · 짝이 각자 자기 톱니만, 차례대로
+function playMelody(m, rnd, mistakeAt) {
+  let steps = 0;
+  while (!m.done && steps++ < 500) {
+    const who = ML.whoseTurn(m);
+    if (who === 1) { const a = ML.botChoose(m, 1); ML.press(m, 1, a.g); continue; }
+    if (steps === mistakeAt) { const wrongG = m.gears.findIndex((g, i) => g.owner === 0 && i !== ML.expected(m)); ML.press(m, 0, wrongG); continue; }
+    ML.press(m, 0, ML.expected(m));
+    if (m.codex && !m.codexDone && m.round === m.goal) { m.codexDone = true; ML.codexStrike(m, rnd); }
+  }
+  return m;
+}
+t('소리: 톱니는 3개씩 나눠 갖고, 첫 소절부터 둘 다 누를 음이 있다', () => {
+  for (const stars of [1, 2, 3]) for (const seed of SEEDS) {
+    const m = ML.generate(stars, seed);
+    assert.strictEqual(m.gears.filter((g) => g.owner === 0).length, 3);
+    const owners = ML.pressList(m).map((g) => m.gears[g].owner);
+    assert.ok(owners.includes(0) && owners.includes(1), `첫 소절이 한 사람 것뿐 ★${stars} ${seed}`);
+  }
+});
+t('소리: 남의 톱니는 못 누르고(벌점 없음), 틀리면 그 소절 처음부터 + 실수 1', () => {
+  const m = ML.generate(1, 7);
+  const theirs = m.gears.findIndex((g) => g.owner === 1);
+  assert.strictEqual(ML.press(m, 0, theirs).type, 'notyours');
+  assert.strictEqual(m.mistakes, 0);
+  while (ML.whoseTurn(m) === 1) ML.press(m, 1, ML.expected(m));
+  const wrongG = m.gears.findIndex((g, i) => g.owner === 0 && i !== ML.expected(m));
+  assert.strictEqual(ML.press(m, 0, wrongG).type, 'miss');
+  assert.strictEqual(m.pos, 0); assert.strictEqual(m.mistakes, 1);
+});
+t('소리: 차례대로 치면 끝까지 간다 (★3 눈 문양 음은 안 누름 · 코덱스의 시험이 음을 바꿔도)', () => {
+  for (const stars of [1, 2, 3]) for (const seed of SEEDS) {
+    const m = playMelody(ML.generate(stars, seed), globalThis.DL.data.seeded(seed), 5);
+    assert.ok(m.done, `안 끝남 ★${stars} ${seed}`);
+    if (stars === 3) assert.strictEqual(m.items.filter((it) => it.eye).length, 2);
+  }
+});
+
+// 도트: 칸마다 주인, 짝 혼자서는 못 끝낸다
+t('도트: 그림 줄 길이 = 판 크기, 틀린 칸이 40% 넘고 둘 다 할 일이 있다', () => {
+  Object.keys(DT.PICS).forEach((n) => DT.PICS[n].forEach((p) => { assert.strictEqual(p.rows.length, +n, p.name); p.rows.forEach((r) => assert.strictEqual(r.length, +n, p.name)); }));
+  for (const stars of [1, 2, 3]) for (const seed of SEEDS) {
+    const b = DT.generate(stars, seed);
+    const w = DT.wrong(b);
+    assert.ok(w.length >= b.n * b.n * 0.4);
+    assert.ok(w.some((i) => b.owner[i] === 0) && w.some((i) => b.owner[i] === 1));
+  }
+});
+t('도트: 짝 혼자서는 못 끝내고, 둘이 하면 끝난다 (코덱스의 시험 뒤에도)', () => {
+  for (const stars of [1, 2, 3]) for (const seed of SEEDS) {
+    const rnd = globalThis.DL.data.seeded(seed);
+    const solo = DT.generate(stars, seed);
+    for (let k = 0; k < 200; k++) { const a = DT.botChoose(solo, rnd, 1); if (a && a.type === 'toggle') DT.toggle(solo, a.i, 1); }
+    assert.ok(!DT.solved(solo), '짝 혼자 끝냄');
+    const b = DT.generate(stars, seed);
+    for (let k = 0; k < 400 && !DT.solved(b); k++) {
+      const who = k % 2, a = DT.botChoose(b, rnd, who);
+      if (a && a.type === 'toggle') DT.toggle(b, a.i, who);
+      if (stars === 3 && k === 6) DT.codexStrike(b, rnd);
+    }
+    assert.ok(DT.solved(b), `둘이 해도 안 끝남 ★${stars} ${seed}`);
+  }
 });
 
 console.log(`\n협동 판 결과: ${pass}개 통과, ${fail}개 실패`);

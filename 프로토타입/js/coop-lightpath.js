@@ -16,18 +16,13 @@
     2: { w: 6, h: 5, targets: 1, dark: 0.3, codex: 0, par: 40 },
     3: { w: 7, h: 5, targets: 2, dark: 0.25, codex: 3, par: 55 }
   };
-  var GRADES = [['S', 1, 3], ['A', 1.5, 2], ['B', Infinity, 1]];   // 등급 · 기준 시간 배수 · 별 하나당 부품
 
   function turn(m) { return ((m << 1) | (m >> 3)) & 15; }
   function rotate(m, k) { for (var i = 0; i < (k & 3); i++) m = turn(m); return m; }
   function bits(m) { return (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1); }
   function maskOf(cell) { return rotate(BASE[cell.kind], cell.rot); }
   function isRight(cell) { return cell.sol == null || maskOf(cell) === cell.sol; }
-  function pick(arr, rnd) { return arr[Math.floor(rnd() * arr.length)]; }
-  function shuffle(arr, rnd) {
-    for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
-    return arr;
-  }
+  var pick = DL.Coop.pick, shuffle = DL.Coop.shuffle;
 
   // 열린 방향 → 조각 종류 + 맞는 돌림
   function shapeFor(m) {
@@ -230,16 +225,10 @@
     return hit;
   }
 
-  function grade(sec, par, stars) {
-    for (var i = 0; i < GRADES.length; i++) {
-      if (sec <= par * GRADES[i][1]) return { grade: GRADES[i][0], parts: GRADES[i][2] * stars };
-    }
-  }
-
   DL.Lightpath = {
     N: N, E: E, S: S, W: W, LEVELS: LEVELS,
     generate: generate, lit: lit, solved: solved, goalLit: goalLit, visible: visible, tap: tap,
-    frontier: frontier, botChoose: botChoose, codexStrike: codexStrike, grade: grade,
+    frontier: frontier, botChoose: botChoose, codexStrike: codexStrike, grade: DL.Coop.grade,
     maskOf: maskOf, isRight: isRight, shapeFor: shapeFor, BASE: BASE
   };
 })();
