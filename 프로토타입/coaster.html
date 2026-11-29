@@ -1,9 +1,9 @@
-<title>롤러코스터 레일 깔기</title>
+<title>롤러코스터 질주</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
-<link rel="stylesheet" href="css/rail-3d.css">
+<link rel="stylesheet" href="css/coaster-3d.css">
 <style>
 /* 시험판 한 장: 판이 화면 대부분, 위에 한 줄 설명. 밤의 놀이공원 바탕 위에 낮의 숲 판 */
 :root { --night: #121735; --ink: #f2f0ff; --muted: #a6acd8; color-scheme: dark; }
@@ -18,22 +18,23 @@ header p { margin: 0; color: var(--muted); font-size: 13px; }
 
 <div class="wrap">
   <header>
-    <h1>롤러코스터 레일 깔기</h1>
-    <p>도로랜드 롤러코스터 점검 · 시험판 · 짝은 가상 친구 민서 · 노트북 키보드로 해요</p>
+    <h1>롤러코스터 질주</h1>
+    <p>도로랜드 롤러코스터 점검 주행 · 시험판 · 한 차에 둘이(짝은 가상 친구 민서) · 키보드 ←→↑↓ 또는 화면 밀기</p>
   </header>
   <div id="game"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
 <script src="js/data.js"></script>
-<script src="js/rail-run.js"></script>
-<script src="js/rail-3d.js"></script>
+<script src="js/coop-core.js"></script>
+<script src="js/coaster-run.js"></script>
+<script src="js/coaster-3d.js"></script>
 <script>
 (function () {
   'use strict';
-  var game = DL.Rail3D.mount(document.getElementById('game'), {
+  var game = DL.Coaster3D.mount(document.getElementById('game'), {
     me: { name: '나', color: '#ff9f43' }, partner: { name: '민서', color: '#f7a8b8' }
   });
-  DL.railDebug = { game: function () { return game; } };   // 크롬 시험용
+  DL.coasterDebug = { game: function () { return game; } };   // 크롬 시험용
 })();
 </script>
