@@ -3117,7 +3117,7 @@ void main(void){
     const dist = new Float64Array(n + 2).fill(Infinity), prev = new Int32Array(n + 2).fill(-1), done = new Uint8Array(n + 2);
     const S = n, T = n + 1;
     const endAdj = [];
-    for (let i = 0; i < n; i++) if (Math.hypot(N[i].x - tx, N[i].z - tz) < 22 && segClear(obs, N[i].x, N[i].z, tx, tz, 0.55)) endAdj[i] = Math.hypot(N[i].x - tx, N[i].z - tz);
+    for (let i = 0; i < n; i++) if (!N[i].dead && Math.hypot(N[i].x - tx, N[i].z - tz) < 22 && segClear(obs, N[i].x, N[i].z, tx, tz, 0.55)) endAdj[i] = Math.hypot(N[i].x - tx, N[i].z - tz);
     dist[S] = 0;
     for (;;) {
       let u = -1, best = Infinity;
@@ -3127,7 +3127,7 @@ void main(void){
       if (u === S) {
         for (let i = 0; i < n; i++) {
           const d = Math.hypot(N[i].x - sx, N[i].z - sz);
-          if (d < 22 && segClear(obs, sx, sz, N[i].x, N[i].z, 0.55) && d < dist[i]) { dist[i] = d; prev[i] = S; }
+          if (!N[i].dead && d < 22 && segClear(obs, sx, sz, N[i].x, N[i].z, 0.55) && d < dist[i]) { dist[i] = d; prev[i] = S; }
         }
         continue;
       }
@@ -4146,7 +4146,7 @@ void main(void){
         if (cam === ctl.follow) { fx = -Math.cos(ctl.follow.alpha); fz = -Math.sin(ctl.follow.alpha); }
         else { fx = ctl.cineTarget.x - cam.position.x; fz = ctl.cineTarget.z - cam.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; }
         moving = stepWalker(ctl, P, dt, SPD, fx * f + fz * s, fz * f - fx * s);
-      } else if (P.target) {
+      } else if (P.target && !P.dashing) {          // dashing: 덧붙임(playerDash) — 구르는 동안엔 걷지 않고, 끝나면 남은 걷기 명령을 이어 간다
         if (!P.path) P.path = ctl.nav ? findPath(ctl, P.x, P.z, P.target.x, P.target.z) : [[P.target.x, P.target.z]];
         const pt = P.path[0];
         const dx = pt[0] - P.x, dz = pt[1] - P.z, d = Math.hypot(dx, dz);
@@ -4889,21 +4889,26 @@ void main(void){
     P.target = { x: t[0], z: t[1] }; P.path = null; P.pendingUse = null; P.stuck = 0;
     return true;
   }
-  // 물살 돌진 · 구르기: (dx, dz) 쪽으로 dist 만큼 ms 동안 빠르게, 장애물에 막히면 거기서 멈춘다
-  function playerDash(dx, dz, dist, ms) {
-    if (!I || !I.me) return Promise.resolve(null);
+  // 물살 돌진 · 구르기: (dx, dz) 쪽으로 dist 만큼 ms 동안 빠르게(ease = 빠르기 곡선, 없으면 EASE.out).
+  // 0.2m 씩 잘라 움직이고, 한 조각이라도 막히면(장애물 · 섬 끝) 막히기 직전 자리에 서고 돌진을 끝낸다 — 밀린 거리가 다음 장면에 쌓여 뚫고 지나가지 않게.
+  // 구르는 중이면 또 못 구른다(null) — 토벌(raid-core)과 같은 규칙.
+  function playerDash(dx, dz, dist, ms, ease) {
+    if (!I || !I.me || I.me.dashing) return Promise.resolve(null);
     const P = I.me, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
     if (P.seat) playerStand(I);
-    P.target = null; P.path = null; P.pendingUse = null; P.yaw = yawOf(ux, uz);
-    const x0 = P.x, z0 = P.z;
-    let done = 0;
+    P.target = null; P.path = null; P.pendingUse = null; P.yaw = yawOf(ux, uz); P.dashing = true;
+    const x0 = P.x, z0 = P.z, gen = P.dashGen = (P.dashGen || 0) + 1;   // 바로 세우기(place)가 끼면 남은 돌진은 버린다
+    let done = 0, blocked = false;
     return tween(ms || 260, k => {
-      const want = dist * k, step = want - done;
-      if (step <= 0) return;
-      collide(I, P.x + ux * step, P.z + uz * step, 0.45, _cxz);
-      done += Math.hypot(_cxz[0] - P.x, _cxz[1] - P.z) > step * 0.3 ? step : 0;
-      P.x = _cxz[0]; P.z = _cxz[1];
-    }, EASE.out).then(() => ({ x: P.x, z: P.z, moved: Math.hypot(P.x - x0, P.z - z0) }));
+      if (blocked || P.dashGen !== gen) return;
+      let step = Math.min(dist, dist * k) - done;
+      while (step > 1e-6) {
+        const s = Math.min(step, 0.2), ix = P.x + ux * s, iz = P.z + uz * s;
+        collide(I, ix, iz, 0.45, _cxz);
+        if (Math.hypot(_cxz[0] - ix, _cxz[1] - iz) > 1e-3) { blocked = true; break; }
+        P.x = ix; P.z = iz; done += s; step -= s;
+      }
+    }, ease || EASE.out).then(() => { if (P.dashGen === gen) P.dashing = false; return { x: P.x, z: P.z, moved: Math.hypot(P.x - x0, P.z - z0), blocked }; });
   }
   // 이 자리에 바로 세우기(페이드 없음 · 카메라 각도 그대로)
   function playerPlace(x, z, yaw) {
@@ -4912,6 +4917,7 @@ void main(void){
     if (P.seat) { SEATS[P.seat].occ = null; P.seat = null; P.av.sitK = 0; }
     collide(I, x, z, 0.45, _cxz);
     P.x = _cxz[0]; P.z = _cxz[1]; P.target = null; P.path = null; P.pendingUse = null; P.stuck = 0; P.leadX = P.leadZ = 0;
+    P.dashGen = (P.dashGen || 0) + 1; P.dashing = false;   // 구르는 중에 세우면 그 구르기는 거기서 끝(새 자리에서 마저 미끄러지지 않게)
     if (yaw != null) P.yaw = yaw;
     placeAvatar(I, P);
     if (G.active === 'island' && I.scene.activeCamera === I.follow) I.follow.target.set(P.x, P.y + FOLLOW.lift, P.z);
@@ -4929,6 +4935,14 @@ void main(void){
     if (!I || !o) return;
     const ob = { x: o.x, z: o.z, rx: o.rx || o.r || 1, rz: o.rz || o.r || 1 };
     for (const list of [I.obstacles, I.obsClosed, I.obsOpen, I.nav && I.nav.obs]) if (list && list.indexOf(ob) < 0) list.push(ob);
+    navBlock(I, ob);
+  }
+  // 길 그래프 고치기: 새 장애물 안에 든 점은 버리고(dead), 그 장애물을 지나는 잇기는 끊는다 — buildNav 와 같은 여유(점 1.0 · 잇기 0.6)
+  function navBlock(ctl, ob) {
+    const nav = ctl.nav; if (!nav) return;
+    const N = nav.nodes;
+    for (const n of N) if (!n.dead && insideAny([ob], n.x, n.z, 1.0)) { n.dead = true; n.adj = []; }
+    for (const n of N) if (!n.dead && n.adj.length) n.adj = n.adj.filter(([j]) => !N[j].dead && !segHits(n.x, n.z, N[j].x, N[j].z, ob, 0.6));
   }
 
   function init(canvasEl, overlayEl, opts) {
@@ -4986,12 +5000,14 @@ void main(void){
     fireworks: o => fireworksFx(o),                   // {by?, color?} 광장 쇼 (약 6초, 움직임 줄이기면 한 번)
     setVehicle: kind => setVehicle(kind),             // null | 'cart' | 'drone' | 'bot' | 'board'
     places: () => placesList(),                       // [{id, name, x, z, seat, kind}] 섬 지도용
-    playerPos: () => (I && I.me ? { x: I.me.x, z: I.me.z, y: I.me.y, yaw: I.me.yaw, moving: !!(I.me.target || I.me.path) } : { x: L.spawn[0], z: L.spawn[1], y: 0, yaw: 0, moving: false }),   // y · yaw · moving 은 덧붙임
+    playerPos: () => (I && I.me ? { x: I.me.x, z: I.me.z, y: I.me.y, yaw: I.me.yaw, moving: !!(I.me.target || I.me.path), dashing: !!I.me.dashing } : { x: L.spawn[0], z: L.spawn[1], y: 0, yaw: 0, moving: false, dashing: false }),   // y · yaw · moving · dashing 은 덧붙임
     // ── 덧붙임(토벌 시연 기획/27, demo.html 만): 카메라 틀 · 멈춤 · 장면 · 전광판 문구 · 핫스폿 · 장애물 · 땅 높이 ──
     camera: (name, ms) => setCamera(name, ms),        // 'level' | 'quarter' | 'close'
     pause: on => { G.paused = !!on; if (on) { clearKeys(); hotEmitOff(); } return G.paused; },   // 다른 엔진의 전체 화면(미니게임 · 레이드) 동안 섬을 안 그림
     scene: () => (I ? I.scene : null),                 // 스킬 이펙트(DL.SkillFX) · 시연 물건을 섬 장면에 그리려고
     setSign: lines => { G.signLines = Array.isArray(lines) && lines.length ? lines.map(String) : null; G.needSync = true; lastSig = ''; },   // 전광판 기본 문구 바꾸기(null = 원래대로)
+    signLines: () => (G.signLines ? G.signLines.slice() : null),   // 지금 전광판 기본 문구(시험용)
+    findPath: (ax, az, bx, bz) => (I ? findPath(I, ax, az, bx, bz).map(p => [p[0], p[1]]) : []),   // 길찾기 결과(시험용): 걷기가 밟을 점들
     hotspot: () => (HOT.cur ? HOT.cur.id : null),     // 지금 가까운 핫스폿 id
     hotspots: () => (I ? I.hot.map(h => ({ id: h.id, x: h.x, z: h.z, r: h.r })) : []),
     addHotspot: h => addHotspot(h),                   // { id, x, z, r?, y?, label, enabled? }
@@ -5047,7 +5063,7 @@ void main(void){
       stop: () => { if (I && I.me) { I.me.target = null; I.me.path = null; I.me.pendingUse = null; } },   // 덧붙임
       place: (x, z, yaw) => playerPlace(x, z, yaw),     // 덧붙임: 바로 세우기
       face: yaw => { if (I && I.me) I.me.yaw = yaw; },  // 덧붙임
-      dash: (dx, dz, dist, ms) => playerDash(dx, dz, dist, ms)   // 덧붙임: 물살 돌진 · 구르기
+      dash: (dx, dz, dist, ms, ease) => playerDash(dx, dz, dist, ms, ease)   // 덧붙임: 물살 돌진 · 구르기 → Promise<{ x, z, moved, blocked } | null(구르는 중)>
     },
     bots: {
       spawn: botSpawn,

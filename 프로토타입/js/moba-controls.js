@@ -3,6 +3,9 @@
    Q W E R = 누르면 겨누기 표시(내 둘레 사거리 원 + 스킬 모양: 줄 · 원 · 넓은 물결)가 커서를 따라옴 → 왼쪽 클릭이나 같은 키를 한 번 더 = 쓰기
              우클릭 · Esc = 취소(우클릭은 그대로 걷기도 함). 잠겼거나 쿨타임이면 겨누기를 열지 않고 onDeny 만 부른다.
    Space = 구르기 · 왼쪽 클릭 혼자 = 아무것도 안 함(겨누기 확인 · 화면 단추만). 방향키 · WASD 이동은 없다.
+   규칙(섬 · 토벌 같게, 숫자는 skills.js MOVE): 스킬 · 구르기 = 새 명령 → 걷기 · 공격 대상 · 쫓기를 모두 끊는다(스킬은 onStop 뒤 onCast).
+     onCast 가 'busy'(구르는 중 등)를 돌려주면 그 스킬을 MOVE.castBuffer(0.4초) 동안 기억했다가 되는 순간 쓴다. 다른 명령이 오면 잊는다.
+     onDodge 가 false 를 돌려주면(쿨타임 · 구르는 중) 아무 명령도 끊지 않는다.
 
    var c = DL.MobaControls.attach({
      canvas, scene, camera?() → 카메라(기본 scene.activeCamera),
@@ -12,12 +15,12 @@
      enemyPos?(target) → { x, z } | null,     // null = 사라짐(쓰러짐) → 공격 명령 끝
      attackRange: 숫자 | () → 숫자,
      onMove(x, z, info{ click, hold, chase }), onStop?(), onAttack(target, x, z),   // onAttack 은 사거리 안에서 매 장면 불린다(쿨타임은 쓰는 쪽이 거름)
-     skills: { KeyQ: 'dash', ... }, shape(id) → { kind: 'line' | 'circle' | 'wave', range, width?, radius?, color? },
-     canCast(id) → 'ok' | 'locked' | 'cd' | ..., onCast(id, x, z), onDeny?(id, why), onDodge?(x, z),
+     skills: { KeyQ: 'dash', ... }, shape(id) → { kind: 'line' | 'circle' | 'wave', range, width?, radius?, color?, toCursor?(줄 길이 = 커서까지) },
+     canCast(id) → 'ok' | 'locked' | 'cd' | ..., onCast(id, x, z) → 'ok' | 'busy' | ..., onDeny?(id, why), onDodge?(x, z) → false 면 못 구름,
      onKey?(code, ev) → true 면 그 키는 쓰는 쪽이 썼다(예: 섬에서 가까운 곳 E)
    })
-   c = { press(code) → 'aim' | 'cast' | 'locked' | 'cd' | 'off', cancel(), clear(), aiming() → id | null, target(), mouse() → { x, z }, destroy() }
-   화면에서 확인할 수 있게 canvas 에 data-aim="스킬 id"(겨누는 동안) · data-order="move | attack"(마지막 명령)를 단다. */
+   c = { press(code) → 'aim' | 'cast' | 'locked' | 'cd' | 'off', cancel(), clear(), aiming() → id | null, target(), pending() → id | null, mouse() → { x, z }, destroy() }
+   화면에서 확인할 수 있게 canvas 에 data-aim="스킬 id"(겨누는 동안) · data-order="move | attack | cast | dodge"(마지막 명령)를 단다. */
 (function () {
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
@@ -67,7 +70,7 @@
     var aim = null;   // { id, code, shape, node, ring, body }
     function openAim(id, code) {
       closeAim();
-      var sh = (o.shape && o.shape(id)) || { kind: 'circle', range: 6, radius: 2 };
+      var sh = (o.shape && o.shape(id)) || { kind: 'circle', range: 6, radius: 2 }, tip = null;
       var col = sh.color || '#7fd8ff';
       var node = new B.TransformNode('moba-aim', scene);
       var ring = flat(MB.CreateTorus('moba-range', { diameter: sh.range * 2, thickness: 0.07, tessellation: 64 }, scene)); ring.material = mat('#ffffff', 0.55); ring.parent = node;
@@ -82,10 +85,10 @@
         var w = sh.width || 1.4, L = sh.range;
         var rect = flat(MB.CreateGround('moba-aim-rect', { width: w, height: L }, scene)); rect.position.z = L / 2; rect.material = mat(col, sh.kind === 'wave' ? 0.26 : 0.32); rect.parent = body;
         [-1, 1].forEach(function (sd) { var e = flat(MB.CreateBox('moba-aim-side', { width: 0.07, height: 0.01, depth: L }, scene)); e.position.set(sd * w / 2, 0.01, L / 2); e.material = mat(col, 0.9); e.parent = body; });
-        var tip = flat(MB.CreateBox('moba-aim-tip', { width: w, height: 0.01, depth: 0.12 }, scene)); tip.position.set(0, 0.01, L); tip.material = mat(col, 0.95); tip.parent = body;
+        tip = flat(MB.CreateBox('moba-aim-tip', { width: w, height: 0.01, depth: 0.12 }, scene)); tip.position.set(0, 0.01, L); tip.material = mat(col, 0.95); tip.parent = body;
         if (sh.kind === 'wave') for (var k = 1; k <= 3; k++) { var cv = flat(MB.CreateBox('moba-aim-wave', { width: w * 0.86, height: 0.01, depth: 0.06 }, scene)); cv.position.set(0, 0.01, L * k / 4); cv.material = mat('#ffffff', 0.5); cv.parent = body; }
       }
-      aim = { id: id, code: code, shape: sh, node: node, ring: ring, body: body };
+      aim = { id: id, code: code, shape: sh, node: node, ring: ring, body: body, tip: tip || null };
       canvas.setAttribute('data-aim', id); canvas.style.cursor = 'crosshair';
       placeAim();
     }
@@ -104,15 +107,22 @@
       var p = o.player(), y = ((p && p.y) || 0) + 0.07, a = aimPoint();
       aim.node.position.set(p.x, y, p.z);
       if (aim.shape.kind === 'circle') { aim.body.position.set(a.x, y + 0.01, a.z); }
-      else aim.body.rotation.y = a.ang;
+      else {
+        aim.body.rotation.y = a.ang;
+        // 커서까지 가는 스킬(물살 돌진): 줄 길이 = 실제로 갈 거리
+        if (aim.shape.toCursor) { var kz = Math.max(0.06, a.d / aim.shape.range); aim.body.scaling.z = kz; if (aim.tip) aim.tip.scaling.z = 1 / kz; }
+      }
     }
 
     /* ───────── 명령 ───────── */
     var order = { kind: null, target: null, holdMove: false, holdT: 0, chaseT: 0, inRange: false };
     function setOrder(kind) { order.kind = kind; if (kind) canvas.setAttribute('data-order', kind); else canvas.removeAttribute('data-order'); }
     function move(x, z, info) { order.target = null; order.inRange = false; tgtRing.setEnabled(false); setOrder('move'); o.onMove(x, z, info || {}); }
+    // 새 명령(스킬 · 구르기): 걷기(누르고 있기 포함) · 공격 대상 · 쫓기 · 기억해 둔 스킬을 모두 끊는다
+    function dropOrders() { order.target = null; order.inRange = false; order.holdMove = false; order.chaseT = 0; tgtRing.setEnabled(false); pend = null; }
+    var pend = null;   // 'busy' 라 못 쓴 스킬 { id, x, z, until }
     function rightDown() {
-      closeAim();
+      closeAim(); pend = null;
       var t = o.enemyAt ? o.enemyAt(mouse.x, mouse.z) : null;
       if (t) {
         order.target = t; order.inRange = false; order.holdMove = false; order.chaseT = 0; setOrder('attack');
@@ -128,10 +138,19 @@
       var id = aim.id, a = aimPoint(), why = o.canCast ? o.canCast(id) : 'ok';
       closeAim();
       if (why !== 'ok') { if (o.onDeny) o.onDeny(id, why); return why; }
-      // 스킬을 쓰면 걷기 · 공격 명령은 멈춘다 (쓰는 쪽 규칙이 이동을 끊는다)
-      order.holdMove = false;
-      o.onCast(id, a.x, a.z);
+      // 스킬 = 새 명령: 걷기 · 공격 대상 · 쫓기를 끊고 그 자리에 서서 쓴다 (섬 · 토벌 같은 규칙)
+      dropOrders(); setOrder('cast');
+      if (o.onStop) o.onStop();
+      var r = o.onCast(id, a.x, a.z);
+      if (r === 'busy') pend = { id: id, x: a.x, z: a.z, until: performance.now() + bufMs() };
       return 'cast';
+    }
+    function bufMs() { var M = DL.Skills && DL.Skills.MOVE; return ((M && M.castBuffer) || 0.4) * 1000; }
+    function dodge() {
+      closeAim(); refreshMouse();
+      if (!o.onDodge || o.onDodge(mouse.x, mouse.z) === false) return false;
+      dropOrders(); setOrder('dodge');
+      return true;
     }
     function press(code) {
       if (!en()) return 'off';
@@ -159,7 +178,7 @@
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (o.onKey && o.onKey(e.code, e)) { e.preventDefault(); return; }
       if (e.code === 'Escape') { if (aim) { closeAim(); e.preventDefault(); } return; }
-      if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && o.onDodge) { closeAim(); refreshMouse(); o.onDodge(mouse.x, mouse.z); } return; }
+      if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) dodge(); return; }
       if (o.skills && o.skills[e.code]) { e.preventDefault(); if (!e.repeat) press(e.code); }
     });
 
@@ -168,7 +187,9 @@
     var obs = scene.onBeforeRenderObservable.add(function () {
       var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
       refreshMouse();
-      if (!en()) { order.holdMove = false; if (aim) closeAim(); }
+      if (!en()) { order.holdMove = false; pend = null; if (aim) closeAim(); }
+      // 기억해 둔 스킬: 되는 순간(구르기 · 돌진이 끝나면) 쓴다
+      if (pend && en()) { if (now > pend.until) pend = null; else { var pr = o.onCast(pend.id, pend.x, pend.z); if (pr !== 'busy') pend = null; } }
       if (en() && order.holdMove) { order.holdT -= dt; if (order.holdT <= 0) { order.holdT = 0.1; move(mouse.x, mouse.z, { hold: true }); } }
       if (order.target) {
         var tp = o.enemyPos(order.target), p = o.player();
@@ -195,8 +216,9 @@
     return {
       press: press,
       cancel: function () { closeAim(); },
-      clear: function () { closeAim(); order.target = null; order.holdMove = false; order.inRange = false; tgtRing.setEnabled(false); setOrder(null); },
+      clear: function () { closeAim(); dropOrders(); setOrder(null); },
       aiming: function () { return aim ? aim.id : null; },
+      pending: function () { return pend ? pend.id : null; },
       target: function () { return order.target; },
       mouse: function () { return { x: mouse.x, z: mouse.z }; },
       destroy: function () {

@@ -4,7 +4,9 @@
 // ① 마이룸 카드 → 포털 → 섬(마이룸 포털 받침) ② 우클릭 걷기: 바로 출발 · 넘치지 않고 멈춤 · 누르고 끌면 따라감 · 왼쪽 클릭은 안 걷기
 // ③ 이상 현상 우클릭 = 물총 계속 ④ W 겨누기 → 클릭 = 물방울 폭탄 · Esc 취소 ⑤ 전광판(진짜 전광판 앞 E) ⑥ 롤러코스터 점검대 의자 우클릭 → 미니게임
 // ⑦ 새 스킬 카드 Lv5 ⑧ Q 겨누기 → 클릭 = 물살 돌진 ⑨ 롤러코스터 나무 터널(이상 현상 구역) 보스 포털 우클릭 → 파티 → 토벌
-// ⑩ 토벌 안에서도 같은 조작(우클릭 이동 · Q 겨누기 · 클릭) ⑪ 결과 · 한 달 뒤 · 순위 · 예고 · 한 바퀴 ⑫ N 만으로 한 바퀴 ⑬ 콘솔 오류 0.
+// ⑩ 토벌: 보스 등장 오프닝 → Space 건너뛰기 · 같은 조작(우클릭 이동 · Q 겨누기 · 클릭) ⑪ 결과 · 섬으로 돌아오면 섬이 그려지고 걷는다 · 한 달 뒤 · 순위 · 예고 · 한 바퀴
+// ⑫ N 만으로 한 바퀴 ⑬ 같은 입력 = 같은 움직임: 섬과 토벌에서 Q(2m 앞) · Space · 걷다가 W 를 똑같이 눌러 거리 · 시간 · 멈춤을 견준다(장면마다 잼)
+// ⑭ 새 명령 규칙(구르기 = 공격 대상 끊기) · 섬 길찾기가 새 장애물을 피함 · 구르기가 장애물을 뚫지 않음 · 전광판 첫 문구 ⑮ 콘솔 오류 0.
 import { launch } from './cdp.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -35,8 +37,47 @@ const text = (sel) => b.eval('(document.querySelector(' + JSON.stringify(sel) + 
 const scr = (x, z, h = 0) => D(`H.screen(${x}, ${z}, ${h})`);
 const aimOf = (sel) => b.eval(`(document.querySelector(${JSON.stringify(sel)}) || { getAttribute: function () { return null; } }).getAttribute("data-aim")`);
 const orderOf = (sel) => b.eval(`(document.querySelector(${JSON.stringify(sel)}) || { getAttribute: function () { return null; } }).getAttribute("data-order")`);
-// 크롬 안에서 50ms 마다 내 자리를 잰다 (CDP 왕복이 끼지 않게)
-const traceStart = (n = 40) => b.eval(`(function(){ window.__tr = []; var t0 = performance.now(); (function f(){ var p = DL.World.playerPos(); window.__tr.push([performance.now() - t0, p.x, p.z]); if (window.__tr.length < ${n}) setTimeout(f, 50); })(); return true; })()`);
+// 크롬 안에서 장면마다(requestAnimationFrame) 내 자리를 잰다 (CDP 왕복이 끼지 않게). 누른 순간(pointerdown · keydown)도 같은 시계로 window.__in 에
+const ISL = 'DL.World.playerPos()', RAIDP = 'DL.demoDebug.raid().state().players[0]';
+const recStart = (posExpr = ISL, n = 120) => b.eval(`(function(){ window.__tr = []; window.__in = []; var t0 = performance.now(); window.__t0 = t0;
+  if (!window.__inHook) { window.__inHook = true; ['pointerdown', 'keydown'].forEach(function (k) { window.addEventListener(k, function (e) { if (window.__in) window.__in.push([performance.now() - window.__t0, k + ':' + (e.code || e.button)]); }, true); }); }
+  (function f(){ var p = ${posExpr}; window.__tr.push([performance.now() - t0, p.x, p.z]); if (window.__tr.length < ${n}) requestAnimationFrame(f); })(); return true; })()`);
+const traceStart = (n = 140) => recStart(ISL, n);
+// 한 번 움직인 것: 처음 움직인 장면 바로 앞 ~ 마지막으로 움직인 장면 (거리 · 시간)
+const motion = (tr) => { let s0 = -1, e = -1; for (let i = 1; i < tr.length; i++) if (Math.hypot(tr[i][1] - tr[i - 1][1], tr[i][2] - tr[i - 1][2]) > 1e-4) { if (s0 < 0) s0 = i; e = i; } if (s0 < 0) return { dist: 0, dur: 0 }; return { dist: +Math.hypot(tr[e][1] - tr[s0 - 1][1], tr[e][2] - tr[s0 - 1][2]).toFixed(3), dur: Math.round(tr[e][0] - tr[s0 - 1][0]) }; };
+
+// 토벌 HUD 판 + 시연 단계 막대 · 알림이 서로 겹치는지
+const hudOverlap = `(function(){ var sel = ['.rd-boss', '.rd-timer', '.rd-meter', '.rd-side', '.rd-me', '.rd-skills', '.rd-keys', '.d-steps'], R = sel.map(function (s) { var e = document.querySelector(s); if (!e) return null; var r = e.getBoundingClientRect(), o = getComputedStyle(e).opacity; return r.width && o !== '0' ? { s: s, r: r } : null; }).filter(Boolean), out = [];
+  for (var i = 0; i < R.length; i++) for (var j = i + 1; j < R.length; j++) { var a = R[i].r, c = R[j].r; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push(R[i].s + '×' + R[j].s); }
+  R.forEach(function (x) { if (x.r.left < -1 || x.r.right > innerWidth + 1 || x.r.top < -1 || x.r.bottom > innerHeight + 1) out.push(x.s + ' 밖'); });
+  return out; })()`;
+const RD = (e) => D('(function(){ var G = D.raid(); return ' + e + '; })()');
+// 같은 입력을 섬 · 토벌에 똑같이: ① Q 겨누고 2m 앞 클릭 ② 3m 앞을 보고 Space, 0.3초 뒤 또 Space(쿨타임) ③ 7m 앞 우클릭으로 걷다가 W 겨누고 클릭
+async function sameInput(env, place, scrAt, pos, x0, z0) {
+  const P = env === 'raid' ? RAIDP : ISL, out = {};
+  await place(x0, z0); await b.sleep(1300);
+  let me = await pos(), t = await scrAt(me.x + 2, me.z);
+  await mouse('mouseMoved', t.x, t.y); await b.sleep(50); await tap('KeyQ');
+  me = await pos(); t = await scrAt(me.x + 2, me.z); await mouse('mouseMoved', t.x, t.y);   // 누르기 바로 앞 화면으로 다시 맞춘다(카메라가 아직 조금 따라오는 중일 수 있어서)
+  await recStart(P, 70); await click(t, 'left'); await b.sleep(800);
+  out.q = motion(await b.eval('window.__tr'));
+  await place(x0, z0); await b.sleep(1300);
+  me = await pos(); t = await scrAt(me.x + 3, me.z);
+  await mouse('mouseMoved', t.x, t.y); await b.sleep(50); await recStart(P, 70); await tap('Space'); await b.sleep(800);
+  out.roll = motion(await b.eval('window.__tr'));
+  const rr = await pos(); await recStart(P, 30); await tap('Space'); await b.sleep(400);
+  out.roll2 = +Math.hypot((await pos()).x - rr.x, (await pos()).z - rr.z).toFixed(3);
+  await place(x0, z0); await b.sleep(1300);
+  me = await pos();
+  const far = await scrAt(me.x + 7, me.z), nearT = await scrAt(me.x + 3, me.z + 2.5);
+  const use0 = env === 'raid' ? await RD('G.state().players[0].skillUse.bubble || 0') : await D('D.model().skills.bubble.xp');
+  await click(far, 'right'); await b.sleep(350);
+  await mouse('mouseMoved', nearT.x, nearT.y); await tap('KeyW'); await click(nearT, 'left'); await b.sleep(250);
+  const a = await pos(); await b.sleep(600); const c = await pos();
+  const use1 = env === 'raid' ? await RD('G.state().players[0].skillUse.bubble || 0') : await D('D.model().skills.bubble.xp');
+  out.walked = +Math.hypot(a.x - me.x, a.z - me.z).toFixed(2); out.castStop = +Math.hypot(c.x - a.x, c.z - a.z).toFixed(3); out.cast = use1 > use0;
+  return out;
+}
 
 try {
   await b.goto(PAGE);
@@ -51,6 +92,8 @@ try {
   ok('포털 → 섬 (2단계) · 마이룸 포털 받침에 선다', await b.waitFor('DL.demoDebug.step() === 2', 4000) && (await D('Math.hypot(H.me().x - H.places.portal.x, H.me().z - H.places.portal.z)')) < 8);
   await b.sleep(1500);
   await shot('2-island');
+  const sign = await b.eval('({ lines: DL.World.signLines(), board: DL.demoDebug.hub.board() })');
+  ok('섬 3D 전광판에 처음부터 월드 보스 문구가 걸린다 (준비 전 받은 문구도 빠지지 않음)', !!sign.lines && /월드 보스/.test(sign.lines[0]) && /남은 HP/.test(sign.lines[0]) && sign.board === sign.lines.join('|'), JSON.stringify(sign.lines));
 
   // ② 우클릭 걷기
   const p0 = await D('H.me()');
@@ -65,17 +108,18 @@ try {
   await b.sleep(60);
   await shot('2-move-marker');
   await b.sleep(2090);
-  const tr = await b.eval('window.__tr');
+  const tr = await b.eval('window.__tr'), tPress = (await b.eval('(window.__in.filter(function (x) { return x[1] === "pointerdown:2"; })[0] || [0])'))[0];
   const dist = (q) => Math.hypot(goal.x - q[1], goal.z - q[2]);
   const first = tr.findIndex((q) => Math.hypot(q[1] - tr[0][1], q[2] - tr[0][2]) > 0.05);
   let over = 0; for (let i = 1; i < tr.length; i++) over = Math.max(over, dist(tr[i]) - dist(tr[i - 1]));
   const still = tr.slice(-6).every((q) => Math.hypot(q[1] - tr[tr.length - 1][1], q[2] - tr[tr.length - 1][2]) < 1e-6);
-  ok('섬: 우클릭하면 바로 출발 (100ms 안)', first >= 0 && tr[first][0] < 160, first >= 0 ? Math.round(tr[first][0]) + 'ms' : '안 움직임');
+  ok('섬: 우클릭하면 바로 출발 (장면마다 재서 누른 뒤 100ms 안)', first >= 0 && tr[first][0] - tPress < 100, first >= 0 ? Math.round(tr[first][0] - tPress) + 'ms' : '안 움직임');
   ok('섬: 우클릭한 자리에 넘치지 않고 딱 멈춘다', dist(tr[tr.length - 1]) < 0.3 && over < 0.03 && still, dist(tr[0]).toFixed(1) + ' → ' + dist(tr[tr.length - 1]).toFixed(2) + ' · 넘침 ' + over.toFixed(3));
-  // 걷는 속도가 고르다 (가속 · 미끄러짐 없음): 50ms 마다 간 거리
-  const steps = []; for (let i = first + 1; i < tr.length; i++) { const d = Math.hypot(tr[i][1] - tr[i - 1][1], tr[i][2] - tr[i - 1][2]); if (d > 0.01) steps.push(d / ((tr[i][0] - tr[i - 1][0]) / 1000)); }
-  const mid = steps.slice(1, -1), vmin = Math.min(...mid), vmax = Math.max(...mid);
-  ok('섬: 걷는 속도가 고르다 (처음부터 같은 빠르기)', mid.length >= 3 && vmin > 4.5 && vmax < 8, mid.map((v) => v.toFixed(1)).join(' '));
+  // 걷는 속도가 고르다 (가속 · 미끄러짐 없음): 장면마다 잰 자리로 100ms 창마다 빠르기 — 토벌과 같은 6.2m/s 근처
+  const moving = []; for (let i = first; i < tr.length; i++) { if (Math.hypot(tr[i][1] - tr[i - 1][1], tr[i][2] - tr[i - 1][2]) < 1e-4) break; moving.push(tr[i]); }
+  const vs = []; for (let i = 0, j = 0; i < moving.length; i++) { while (j < moving.length && moving[j][0] - moving[i][0] < 100) j++; if (j >= moving.length) break; vs.push(Math.hypot(moving[j][1] - moving[i][1], moving[j][2] - moving[i][2]) / ((moving[j][0] - moving[i][0]) / 1000)); }
+  const vmin = Math.min(...vs), vmax = Math.max(...vs);
+  ok('섬: 걷는 속도가 고르다 (처음부터 같은 빠르기 · 100ms 창)', vs.length >= 4 && vmin > 5.2 && vmax < 7.2, vs.length + '창 · ' + vmin.toFixed(1) + '~' + vmax.toFixed(1) + 'm/s');
   // 누르고 끌기: 오른쪽 버튼을 누른 채 커서를 옮기면 따라간다
   const h0 = await D('H.me()');
   const ha = await scr(h0.x + 3, h0.z + 3), hb = await scr(h0.x - 3, h0.z + 6);
@@ -186,7 +230,15 @@ try {
   await shot('5-party');
   await clickEl('[data-enter]');
   ok('입장 → 토벌 화면', await b.waitFor('DL.demoDebug.step() === 6 && !!document.querySelector("[data-raid]") && !!document.querySelector(".rd-canvas")', 4000));
-  await b.sleep(2500);
+  await b.waitFor('(DL.demoDebug.raid().stats().intro || 0) >= 1.2', 6000, 30);
+  const intro = await b.eval('({ on: DL.demoDebug.raid().inIntro(), cls: document.querySelector(".rd").classList.contains("intro"), label: document.querySelector(".rd-tn") && getComputedStyle(document.querySelector(".rd-tn")).opacity })');
+  await shot('6-raid-intro');
+  ok('토벌 입장 = 보스 등장 오프닝 (섬 이름표가 위로 새지 않음)', intro.on && intro.cls && !(await b.eval('[].some.call(document.querySelectorAll(".dlw-av"), function (e) { var r = e.getBoundingClientRect(); return r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest(".dlw-av"); })')), JSON.stringify(intro));
+  await tap('Space');
+  ok('Space = 오프닝 건너뛰기 → 싸움', await b.waitFor('!DL.demoDebug.raid().inIntro() && DL.demoDebug.raid().state().phase === "fight"', 1500, 50));
+  await b.sleep(600);
+  const raidOv = await b.eval(hudOverlap);
+  ok('토벌 화면 판(보스 막대 · 시간 · 딜 순위 · 파티 · 내 체력 · 스킬 칸 · 조작 안내)과 시연 단계 막대가 겹치지 않는다', raidOv.length === 0, raidOv.join(', '));
 
   // ⑩ 토벌 안에서도 같은 조작
   const R = (e) => D('(function(){ var G = D.raid(); return ' + e + '; })()');
@@ -209,6 +261,10 @@ try {
   ok('토벌: 우클릭 이동 · Q 겨누기 → 클릭 = 물살 돌진', raidSame, raidAim + ' · ' + JSON.stringify(raidUse));
   ok('같은 조작: 섬과 토벌 모두 우클릭 이동 · Q 겨누기 · 왼쪽 클릭 쓰기 (moba-controls.js 하나)', islandSame && raidSame && first >= 0);
   await shot('6-raid');
+  // ⑬ 같은 입력 재기(토벌 쪽): 보스는 멀리 멈춰 두고, 친구들도 세워 둔다
+  const raidPlace = (x, z) => R(`(function(){ var s = G.state(); s.boss.idleT = 99; s.boss.move = null; s.boss.act = { kind: 'hold', until: 1e9 }; s.boss.x = 9; s.boss.z = 9; s.teles.forEach(function (t) { t.done = true; }); s.teles = []; s.queue = []; s.minions = []; var m = s.players[0]; m.x = ${x}; m.z = ${z}; m.moveTo = null; m.dodge = null; m.dash = null; m.dodgeCd = 0; m.lock = 0; m.hp = m.hpMax; m.down = false; Object.keys(m.cds).forEach(function (k) { m.cds[k] = 0; }); s.players.forEach(function (p) { if (!p.me) { p.bot = false; p.moveTo = null; p.x = 9; p.z = -9 + p.i * 1.5; } }); return true; })()`);
+  const raidSame2 = await sameInput('raid', raidPlace, (x, z) => R(`G.ground(${x}, ${z})`), () => R('(function(){ var m = G.state().players[0]; return { x: m.x, z: m.z }; })()'), -6, -4);
+  console.log('       토벌 같은 입력: ' + JSON.stringify(raidSame2));
 
   // 6 → 7. 토벌 넘기기 → 결과
   const hpBefore = await D('D.model().island.hpLeft');
@@ -225,6 +281,17 @@ try {
   ok('섬으로 → "한 달 뒤" 단추', await b.waitFor('!document.querySelector("[data-month]").hidden', 2000));
   await b.sleep(900);
   await shot('7-island');
+  const rid0 = await b.eval('DL.World.scene().getRenderId()'); await b.sleep(400); const rid1 = await b.eval('DL.World.scene().getRenderId()');
+  await b.sleep(1200);   // 카메라가 쿼터뷰로 돌아오길 기다린 뒤 화면 자리를 잰다
+  // 곧게 걸어갈 수 있는(장애물 · 장소 없는) 4m 앞 자리를 골라 우클릭
+  const back0 = await D('H.me()'), backG = await b.eval(`(function(){ var W = DL.World, p = W.playerPos(), hs = W.hotspots();
+    for (var k = 0; k < 16; k++) { var a = k * Math.PI / 8, x = p.x + Math.sin(a) * 4, z = p.z + Math.cos(a) * 4, w = W.walkable(x, z);
+      if (Math.hypot(w.x - x, w.z - z) < 1e-6 && W.findPath(p.x, p.z, x, z).length === 1 && hs.every(function (h) { return Math.hypot(h.x - x, h.z - z) > h.r + 1; })) return { x: x, z: z }; }
+    return null; })()`);
+  const backT = await scr(backG.x, backG.z);
+  await click(backT, 'right'); await b.sleep(1100);
+  const back1 = await D('H.me()');
+  ok('토벌에서 돌아오면 섬이 다시 그려지고(장면이 돈다) 우클릭으로 걷는다', rid1 - rid0 >= 10 && Math.hypot(back1.x - back0.x, back1.z - back0.z) > 3, '장면 +' + (rid1 - rid0) + ' · ' + Math.hypot(back1.x - back0.x, back1.z - back0.z).toFixed(1) + 'm · 화면에서 우클릭한 자리 ' + Math.hypot(back1.x - backG.x, back1.z - backG.z).toFixed(2) + 'm 앞');
 
   // 8. 한 달 뒤
   await clickEl('[data-month]');
@@ -250,6 +317,54 @@ try {
   let presses = 0;
   while (presses < 60 && !(await b.eval('document.querySelectorAll(".d-node").length === 5'))) { await tap('KeyN'); await b.sleep(250); presses++; }
   ok('N 만 눌러도 1 → 8 한 바퀴 카드까지 간다', await b.eval('document.querySelectorAll(".d-node").length === 5'), 'N ' + presses + '번 · Lv' + (await D('D.model().level')));
+
+  // ⑬ 같은 입력 재기(섬 쪽): 섬의 트인 풀밭을 찾아 토벌과 똑같이 누른다
+  await D('D.go(4)');
+  await b.waitFor('DL.demoDebug.step() === 4 && !document.querySelector(".d-ov.on")', 4000);
+  await b.sleep(800);
+  const open = await b.eval(`(function(){ var W = DL.World, hs = W.hotspots();
+    // 장애물 · 장소 · 분수 광장(작은 이상 현상 · 봇이 도는 곳)에서 떨어진 자리
+    function clear(x, z) { var w = W.walkable(x, z); return Math.hypot(w.x - x, w.z - z) < 1e-6 && Math.hypot(x, z + 6) > 26 && hs.every(function (h) { return Math.hypot(h.x - x, h.z - z) > h.r + 3; }); }
+    for (var gz = -42; gz <= 42; gz += 7) for (var gx = -42; gx <= 42; gx += 7) {
+      var ok = true; for (var x = gx - 15; x <= gx + 15 && ok; x += 0.5) for (var dz = -3; dz <= 3 && ok; dz += 1.5) if (!clear(x, gz + dz)) ok = false;
+      if (ok && W.findPath(gx - 14, gz, gx + 14, gz).length === 1) return { x: gx, z: gz };
+    }
+    return null; })()`);
+  ok('섬에 트인 풀밭(30m 줄)이 있다 — 아래 재기용', !!open, JSON.stringify(open));
+  const islPlace = (x, z) => D(`(function(){ H.teleport(${x}, ${z}, Math.PI / 2); return true; })()`);
+  const islSame = await sameInput('island', islPlace, (x, z) => scr(x, z), () => D('H.me()'), open.x - 13, open.z);
+  console.log('       섬 같은 입력: ' + JSON.stringify(islSame));
+  const near = (a, c, tol) => Math.abs(a - c) <= tol;
+  ok('같은 입력 = 같은 움직임 ①: Q 를 2m 앞에 = 섬 · 토벌 모두 2m 를 같은 시간에', near(islSame.q.dist, 2, 0.15) && near(raidSame2.q.dist, 2, 0.15) && near(islSame.q.dur, raidSame2.q.dur, 50), '섬 ' + JSON.stringify(islSame.q) + ' · 토벌 ' + JSON.stringify(raidSame2.q));
+  ok('같은 입력 = 같은 움직임 ②: Space = 섬 · 토벌 모두 4.2m 를 같은 시간에, 쿨타임 안에 또 누르면 안 구름', near(islSame.roll.dist, 4.2, 0.15) && near(raidSame2.roll.dist, 4.2, 0.15) && near(islSame.roll.dur, raidSame2.roll.dur, 50) && islSame.roll2 < 0.01 && raidSame2.roll2 < 0.01, '섬 ' + JSON.stringify(islSame.roll) + ' · 토벌 ' + JSON.stringify(raidSame2.roll));
+  ok('같은 입력 = 같은 움직임 ③: 걷다가 W 쓰기 = 섬 · 토벌 모두 그 자리에 선다', islSame.walked > 0.5 && raidSame2.walked > 0.5 && islSame.castStop < 0.01 && raidSame2.castStop < 0.01 && islSame.cast && raidSame2.cast, '섬 ' + JSON.stringify(islSame) + ' · 토벌 ' + JSON.stringify(raidSame2));
+
+  // ⑭ 새 명령 규칙: 이상 현상을 우클릭(공격) → Space = 공격 대상 · 쫓기가 끊긴다 (다시 쫓아가지 않음)
+  const mobT = await D(`(function(){ var m = H.mobs().filter(function (x) { return !x.dead; })[0]; H.teleport(m.x - 9, m.z - 2, 0); return m; })()`);
+  await b.sleep(300);
+  const mobS = await D(`(function(){ var me = H.me(), m = H.mobs().filter(function (x) { return !x.dead; }).sort(function (a, c) { return Math.hypot(a.x-me.x,a.z-me.z) - Math.hypot(c.x-me.x,c.z-me.z); })[0]; return H.screen(m.x, m.z, 1); })()`);
+  await click(mobS, 'right'); await b.sleep(150);
+  const tgtA = await D('!!H.controls.target()');
+  const awayS = await D('(function(){ var me = H.me(); return H.screen(me.x - 4, me.z - 3); })()');
+  await mouse('mouseMoved', awayS.x, awayS.y); await tap('Space'); await b.sleep(400);
+  const dz0 = await D('H.me()'); await b.sleep(800); const dz1 = await D('H.me()');
+  ok('섬: 공격 중 Space = 새 명령 — 공격 대상이 풀리고 다시 쫓지 않는다', tgtA && !(await D('H.controls.target()')) && (await orderOf('.di-canvas')) === 'dodge' && Math.hypot(dz1.x - dz0.x, dz1.z - dz0.z) < 0.01, JSON.stringify({ tgtA, after: Math.hypot(dz1.x - dz0.x, dz1.z - dz0.z).toFixed(3) }));
+
+  // ⑭ 섬 길찾기: 곧은 길 한가운데에 장애물을 더하면 길이 그 장애물을 지나지 않는다 (그래프 잇기도 고친다)
+  const navT = await b.eval(`(function(){ var W = DL.World, o = ${JSON.stringify(open)}, A = [o.x - 14, o.z], Bp = [o.x + 14, o.z];
+    var before = W.findPath(A[0], A[1], Bp[0], Bp[1]).length;
+    W.addObstacle({ x: o.x, z: o.z, r: 2 });
+    var path = W.findPath(A[0], A[1], Bp[0], Bp[1]), pts = [A].concat(path), near = 1e9;
+    for (var i = 1; i < pts.length; i++) { var ax = pts[i-1][0], az = pts[i-1][1], vx = pts[i][0] - ax, vz = pts[i][1] - az, L = vx*vx + vz*vz || 1, t = Math.max(0, Math.min(1, ((o.x - ax) * vx + (o.z - az) * vz) / L)); near = Math.min(near, Math.hypot(ax + vx * t - o.x, az + vz * t - o.z)); }
+    return { before: before, n: path.length, near: +near.toFixed(2) }; })()`);
+  ok('섬 길찾기: 새 장애물(반지름 2)을 더하면 길이 돌아간다 (장애물 가운데에서 2m 넘게)', navT.before === 1 && navT.n > 1 && navT.near > 2, JSON.stringify(navT));
+  // ⑭ 구르기가 장애물을 뚫지 않는다: 2m 앞 나무(반지름 0.6)를 향해 4.2m 구르기 → 나무 앞에서 멈춤
+  await b.eval(`(function(){ var o = ${JSON.stringify(open)}; DL.World.addObstacle({ x: o.x - 9, z: o.z, r: 0.6 }); return true; })()`);
+  await islPlace(open.x - 11, open.z); await b.sleep(1300);
+  const tre = await D('H.me()'), treS = await scr(open.x - 7, open.z);
+  await mouse('mouseMoved', treS.x, treS.y); await recStart(ISL, 60); await tap('Space'); await b.sleep(700);
+  const treM = motion((await b.eval('window.__tr'))), tre1 = await D('H.me()');
+  ok('섬: 나무를 향해 구르면 나무 앞에서 멈춘다 (뚫고 지나가지 않음 · 4.2m 를 넘지 않음)', tre1.x < open.x - 9 - 0.6 - 0.4 && treM.dist <= 4.2 + 1e-3 && tre1.x > tre.x + 0.3, JSON.stringify({ from: +tre.x.toFixed(2), to: +tre1.x.toFixed(2), tree: open.x - 9, moved: treM.dist }));
   ok('콘솔 오류 0', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));
 } finally {
   b.close();

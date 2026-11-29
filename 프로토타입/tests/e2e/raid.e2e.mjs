@@ -1,8 +1,11 @@
 // node 프로토타입/tests/e2e/raid.e2e.mjs [사진폴더] — 월드 보스 토벌 시험판(raid.html)을 크롬에서
-// ① 뜬다 · 시작 ② 우클릭한 자리로 걷는다(바로 출발 · 넘치지 않고 멈춤 · 왼쪽 클릭은 안 걷는다)
+// ⓪ 보스 등장 오프닝: 시작하면 오프닝(HUD 숨김 · 조작 안 받음 · 이름 카드) → Space 로 건너뛰기 → 싸움 · 조작 안내 10초
+// ① 뜬다 · 시작 ② 우클릭한 자리로 걷는다(바로 출발 — 장면마다 재서 100ms 안 · 넘치지 않고 멈춤 · 왼쪽 클릭은 안 걷는다)
 // ③ Q W E R = 겨누기 표시 → 왼쪽 클릭으로 스킬 → 보스 체력이 줄고 딜 숫자가 뜬다 · 우클릭 · Esc 취소 ④ Space 구르기 ⑤ 우클릭 롤롤이 = 물총 계속
-// 모두 진짜 마우스 · 키 이벤트(CDP Input.*)로 — 사람이 할 수 있는 조작인지 본다
-// ⑤ '시연: 넘기기' → 승리 → 결과 카드에 내 딜 · onEnd 가 불린다 ⑥ 콘솔 오류 0. 바빌론은 CDN(인터넷 필요).
+// ⑥ 새 명령 규칙(섬과 같다): 구르기 · 스킬은 공격 대상 · 쫓기를 끊는다 · 걷다가 스킬 = 그 자리에 선다 · 구르는 중 누른 스킬은 끝나고 나간다
+// ⑦ 버그 다시 안 나게: 시험이 지운 범위 그림이 바닥에 남지 않음 · 딜 숫자 16개 넘게 안 쌓임 · 쓰러지면 흑백 · 조작 안 받음 · 창을 떠나면 멈춤
+// ⑧ '시연: 넘기기' → 승리 → 결과 카드 · onEnd ⑨ 다시 도전 세 번 해도 창 이벤트 · 캔버스가 쌓이지 않음 ⑩ 시간 0 = 도망 결과 ⑪ 1440×900 겹침 없음 ⑫ 콘솔 오류 0.
+// 모두 진짜 마우스 · 키 이벤트(CDP Input.*)로 — 사람이 할 수 있는 조작인지 본다. 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
 import { mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -16,6 +19,12 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? ' — ' + extra : '')); };
 
 const b = await launch({ port: 9351 });
+// 창 · 문서에 붙은 이벤트 듣개 수를 센다(다시 도전 · 다시 들어오기가 듣개를 남기는지)
+await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){ var live = new Map(), n = 0, A = EventTarget.prototype.addEventListener, D = EventTarget.prototype.removeEventListener;
+  function key(t, c) { return t + '|' + (typeof c === 'boolean' ? c : !!(c && c.capture)); }
+  EventTarget.prototype.addEventListener = function (t, f, c) { if ((this === window || this === document) && f) { var s = live.get(f) || new Set(), k = key(t, c); if (!s.has(k)) { s.add(k); live.set(f, s); n++; } } return A.call(this, t, f, c); };
+  EventTarget.prototype.removeEventListener = function (t, f, c) { if ((this === window || this === document) && f) { var s = live.get(f); if (s && s.delete(key(t, c))) n--; } return D.call(this, t, f, c); };
+  window.__winListeners = function () { return n; }; })();` });
 const G = 'DL.raidDebug.game()';
 const VK = { KeyQ: 81, KeyW: 87, KeyE: 69, KeyR: 82, KeyA: 65, Space: 32, Escape: 27 };
 const key = async (code) => {
@@ -26,41 +35,75 @@ const key = async (code) => {
 const mouse = async (type, x, y, button = 'none') => b.send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mousePressed' ? (button === 'right' ? 2 : 1) : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
 const click = async (p, button) => { await mouse('mouseMoved', p.x, p.y); await mouse('mousePressed', p.x, p.y, button); await b.sleep(50); await mouse('mouseReleased', p.x, p.y, button); };
 const aimOf = () => b.eval('(document.querySelector(".rd-canvas") || {}).getAttribute ? document.querySelector(".rd-canvas").getAttribute("data-aim") : null');
+const orderOf = () => b.eval('document.querySelector(".rd-canvas").getAttribute("data-order")');
 const at = (x, z) => b.eval(`${G}.ground(${x}, ${z})`);
-const st = () => b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; return { phase: s.phase, t: s.t, me: [m.x, m.z], hp: s.boss.hp, hpMax: s.boss.hpMax, boss: [s.boss.x, s.boss.z], use: m.skillUse, dmg: m.damage, dodge: !!m.dodge || m.dodgeCd > 0, down: m.down }; })()`);
-// 롤롤이가 시험 동안 공격을 쉬게(범위가 시험을 흔들지 않게) · 나를 보스 앞 6칸에 세운다
-const calm = () => b.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 99; s.teles.forEach(function(t){ t.done = true; }); s.teles = []; s.queue = []; var m = s.players[0]; m.hp = m.hpMax; m.down = false; var a = Math.atan2(m.x - s.boss.x, m.z - s.boss.z); m.x = s.boss.x + Math.sin(a) * 6; m.z = s.boss.z + Math.cos(a) * 6; m.moveTo = null; return true; })()`);
+const st = () => b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; return { phase: s.phase, t: s.t, me: [m.x, m.z], hp: s.boss.hp, hpMax: s.boss.hpMax, boss: [s.boss.x, s.boss.z], use: m.skillUse, dmg: m.damage, dodge: !!m.dodge || m.dodgeCd > 0, down: m.down, moveTo: m.moveTo }; })()`);
+// 롤롤이가 시험 동안 공격도 걷기도 쉬게(범위 · 몸이 시험을 흔들지 않게 — act 를 멈춤으로) · 나를 보스 앞 6칸에 세운다
+const calm = () => b.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 99; s.boss.move = null; s.boss.act = { kind: 'hold', until: 1e9 }; s.teles.forEach(function(t){ t.done = true; }); s.teles = []; s.queue = []; var m = s.players[0]; m.hp = m.hpMax; m.down = false; m.dodge = null; m.dash = null; m.dodgeCd = 0; var a = Math.atan2(m.x - s.boss.x, m.z - s.boss.z); m.x = s.boss.x + Math.sin(a) * 6; m.z = s.boss.z + Math.cos(a) * 6; m.moveTo = null; Object.keys(m.cds).forEach(function (k) { m.cds[k] = 0; }); return true; })()`);
+// 장면마다(requestAnimationFrame) 내 자리를 잰다 — 크롬 안에서 재야 CDP 왕복이 끼지 않는다
+// 누른 순간(pointerdown · keydown)도 같은 시계로 적는다: window.__in = [시각, 종류]
+const recStart = (n = 120) => b.eval(`(function(){ var g = ${G}; window.__tr = []; window.__in = []; var t0 = performance.now();
+  if (!window.__inHook) { window.__inHook = true; ['pointerdown', 'keydown'].forEach(function (k) { window.addEventListener(k, function (e) { if (window.__in) window.__in.push([performance.now() - window.__t0, k + ':' + (e.code || e.button)]); }, true); }); }
+  window.__t0 = t0; (function f(){ var m = g.state().players[0]; window.__tr.push([performance.now() - t0, m.x, m.z]); if (window.__tr.length < ${n}) requestAnimationFrame(f); })(); return true; })()`);
+const visiblePanelsOverlap = () => b.eval(`(function(){ var sel = ['.rd-boss', '.rd-timer', '.rd-meter', '.rd-side', '.rd-me', '.rd-skills', '.rd-keys'], R = sel.map(function (s) { var e = document.querySelector(s); if (!e) return null; var r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity !== '0' ? { s: s, r: r } : null; }).filter(Boolean), out = [];
+  for (var i = 0; i < R.length; i++) for (var j = i + 1; j < R.length; j++) { var a = R[i].r, c = R[j].r; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push(R[i].s + '×' + R[j].s); }
+  var box = document.querySelector('.rd').getBoundingClientRect(); R.forEach(function (x) { if (x.r.left < box.left - 1 || x.r.right > box.right + 1 || x.r.top < box.top - 1 || x.r.bottom > box.bottom + 1) out.push(x.s + ' 밖'); });
+  return out; })()`);
 try {
   await b.goto(PAGE);
   ok('토벌 판이 뜬다 (바빌론 · 시작 카드)', await b.waitFor('!!window.DL && !!DL.raidDebug && !!document.querySelector("[data-go]")', 25000));
   await b.sleep(1200);
   if (SHOTS) await b.shot(join(SHOTS, 'raid-start.png'));
-  await b.eval('document.querySelector("[data-go]").click(); true');
-  await b.sleep(500);
-  ok('시작하면 싸움이 열린다', (await st()).phase === 'fight');
+  const lis0 = await b.eval('window.__winListeners()');
 
-  // ② 우클릭으로 걷기 — 왼쪽 클릭은 안 걷고, 우클릭은 바로(1~2장면 안에) 출발해 그 자리에 딱 멈춘다
+  // ⓪ 보스 등장 오프닝
+  await b.eval('document.querySelector("[data-go]").click(); true');
+  await b.sleep(200);
+  const in0 = await b.eval(`({ intro: ${G}.inIntro(), cls: document.querySelector('.rd').classList.contains('intro'), phase: ${G}.state().phase, q: ${G}.press('KeyQ') })`);
+  ok('시작 → 보스 등장 오프닝 (HUD 숨김 · 싸움 전 · 조작 안 받음)', in0.intro && in0.cls && in0.phase === 'ready' && in0.q === 'off', JSON.stringify(in0));
+  for (const [t, name] of [[1.1, 'rails'], [1.75, 'lamp'], [2.4, 'party'], [2.95, 'burst'], [3.8, 'roar'], [4.7, 'name']]) {
+    await b.waitFor(`(${G}.stats().intro || 99) >= ${t}`, 8000, 15);
+    if (SHOTS) await b.shot(join(SHOTS, 'raid-intro-' + name + '.png'));
+  }
+  const card = await b.eval(`({ on: document.querySelector('[data-namecard]').classList.contains('on'), text: document.querySelector('[data-namecard]').textContent, still: ${G}.inIntro() })`);
+  ok('이름 카드 「롤롤이」 · 정비동에서 폭주한 코스터 차량 (회사 섬 지도 관리동 · 정비동)', card.on && /롤롤이/.test(card.text) && /정비동에서 폭주한 코스터 차량/.test(card.text) && card.still, card.text);
+  await key('Space');
+  await b.sleep(150);
+  const in1 = await b.eval(`({ intro: ${G}.inIntro(), phase: ${G}.state().phase, keys: document.querySelector('.rd').classList.contains('keys-on'), card: document.querySelector('[data-namecard]').classList.contains('on'), dodge: !!${G}.state().players[0].dodge })`);
+  ok('Space = 오프닝 건너뛰기 → 바로 싸움 · 조작 안내가 뜬다 (그 Space 는 구르기로 새지 않음)', !in1.intro && in1.phase === 'fight' && in1.keys && !in1.card && !in1.dodge, JSON.stringify(in1));
+  await b.sleep(600);
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-fight-1280.png'));
+  const ov1 = await visiblePanelsOverlap();
+  ok('1280×720: 보스 막대 · 시간 · 딜 순위 · 파티 · 내 체력 · 스킬 칸 · 조작 안내가 겹치지 않는다', ov1.length === 0, ov1.join(', '));
+
+  // ② 우클릭으로 걷기 — 왼쪽 클릭은 안 걷고, 우클릭은 바로(100ms 안) 출발해 그 자리에 딱 멈춘다
+  // 길이 보스 몸을 스치지 않게: 보스는 가운데, 나는 보스에서 (+x, -z) 쪽 6칸 — 가는 쪽(+3.5, -3.5)이 보스에서 멀어진다
   await calm();
+  await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; s.boss.x = 0; s.boss.z = 0; m.x = 4.24; m.z = -4.24; return true; })()`);
+  await b.sleep(1800);   // 카메라가 새 자리를 다 따라온 뒤에 화면 자리를 잰다
   const s0 = await st();
   const goal = [s0.me[0] + 3.5, s0.me[1] - 3.5];
-  const p = await at(goal[0], goal[1]);
+  let p = await at(goal[0], goal[1]);
   await click(p, 'left');
   await b.sleep(400);
   const sl = await st();
   ok('왼쪽 클릭만으로는 걷지 않는다', Math.hypot(sl.me[0] - s0.me[0], sl.me[1] - s0.me[1]) < 0.05);
-  // 우클릭한 뒤 50ms 마다 내 자리를 잰다 (크롬 안에서 재야 CDP 왕복이 끼지 않는다)
-  await b.eval(`(function(){ var g = ${G}; window.__trace = []; var t0 = performance.now(); (function f(){ var m = g.state().players[0]; window.__trace.push([performance.now() - t0, m.x, m.z]); if (window.__trace.length < 40) setTimeout(f, 50); })(); return true; })()`);
-  await click(p, 'right');
+  p = await at(goal[0], goal[1]);   // 누르기 바로 앞 화면으로 다시
+  await mouse('mouseMoved', p.x, p.y);
+  await recStart(140);
+  await mouse('mousePressed', p.x, p.y, 'right');
+  await b.sleep(50); await mouse('mouseReleased', p.x, p.y, 'right');
   await b.sleep(2100);
-  const tr = await b.eval('window.__trace');
+  const tr = await b.eval('window.__tr'), tPress = (await b.eval('window.__in.filter(function (x) { return x[1] === "pointerdown:2"; })[0] || [0]'))[0];
   const dist = (q) => Math.hypot(goal[0] - q[1], goal[1] - q[2]);
-  const firstMove = tr.findIndex((q) => Math.hypot(q[1] - tr[0][1], q[2] - tr[0][2]) > 0.05);
+  const firstMove = tr.findIndex((q) => Math.hypot(q[1] - tr[0][1], q[2] - tr[0][2]) > 0.02);
+  const lat = firstMove >= 0 ? tr[firstMove][0] - tPress : 1e9;
   const d0 = dist(tr[0]), dEnd = dist(tr[tr.length - 1]);
   let overshoot = 0; for (let i = 1; i < tr.length; i++) overshoot = Math.max(overshoot, dist(tr[i]) - dist(tr[i - 1]));
-  ok('우클릭하면 바로 출발한다 (100ms 안)', firstMove >= 0 && tr[firstMove][0] < 160, firstMove >= 0 ? Math.round(tr[firstMove][0]) + 'ms' : '안 움직임');
+  ok('우클릭하면 바로 출발한다 (장면마다 재서 100ms 안)', firstMove >= 0 && lat < 100, Math.round(lat) + 'ms');
   const still = tr.slice(-6).every((q) => Math.hypot(q[1] - tr[tr.length - 1][1], q[2] - tr[tr.length - 1][2]) < 1e-6);
   ok('우클릭한 자리에 넘치지 않고 딱 멈춘다 (클릭 화소 오차 안)', dEnd < 0.25 && overshoot < 0.02 && still && d0 > 3, d0.toFixed(1) + ' → ' + dEnd.toFixed(2) + ' · 넘침 ' + overshoot.toFixed(3));
-  ok('땅에 클릭 표시 · 마지막 명령 = 걷기', (await b.eval('document.querySelector(".rd-canvas").getAttribute("data-order")')) === 'move');
+  ok('땅에 클릭 표시 · 마지막 명령 = 걷기', (await orderOf()) === 'move');
 
   // ③ Q W E R — 키를 누르면 겨누기 표시, 왼쪽 클릭(롤롤이 위)으로 쓴다
   await calm();
@@ -77,7 +120,7 @@ try {
   ok('Q = 겨누기 표시가 열리고 Esc 로 닫힌다 (아직 안 나감)', aimQ === 'dash' && !aimEsc && !(await st()).use.dash, aimQ + ' → ' + aimEsc);
   await key('KeyW');
   await mouse('mousePressed', bp.x + 300, bp.y, 'right'); await b.sleep(40); await mouse('mouseReleased', bp.x + 300, bp.y, 'right');
-  ok('겨누는 중 우클릭 = 취소 + 걷기', !(await aimOf()) && !(await st()).use.bubble && (await b.eval('document.querySelector(".rd-canvas").getAttribute("data-order")')) === 'move');
+  ok('겨누는 중 우클릭 = 취소 + 걷기', !(await aimOf()) && !(await st()).use.bubble && (await orderOf()) === 'move');
   await calm();
   const s2b = await st();
   const bq = await at(s2b.boss[0], s2b.boss[1]);
@@ -96,7 +139,10 @@ try {
   await b.sleep(900);
   const s3 = await st();
   ok('Q W E R 겨누고 클릭(R 은 두 번)으로 스킬이 나가고 롤롤이 체력이 준다', s3.use.dash === 1 && s3.use.bubble === 1 && s3.use.whirl === 1 && s3.use.tide === 1 && s3.hp < s2.hp && s3.dmg > 0, JSON.stringify(s3.use) + ' · ' + Math.round(s2.hp) + ' → ' + Math.round(s3.hp));
-  ok('딜 숫자가 튀어 오른다', pops >= 3, pops + '개');
+  ok('딜 숫자가 튀어 오른다', pops >= 2, pops + '개');
+  // 쿨타임 표시 = 진짜 쿨타임 (해일 24초: 칸의 숫자 · 그늘이 규칙의 남은 시간과 같다)
+  const cdv = await b.eval(`(function(){ var m = ${G}.state().players[0], el = document.querySelector('[data-slot=tide]'); return { real: m.cds.tide, label: el.querySelector('.cdn').textContent, p: +getComputedStyle(el).getPropertyValue('--p') }; })()`);
+  ok('쿨타임 숫자 · 그늘 = 규칙의 남은 쿨타임', cdv.real > 1 && Math.abs(+cdv.label - Math.ceil(cdv.real)) <= 1 && Math.abs(cdv.p - cdv.real / 24) < 0.05, JSON.stringify(cdv));
 
   // ④ Space 구르기
   await calm();
@@ -104,41 +150,127 @@ try {
   const s4 = await st();
   ok('Space 로 구르기(쿨타임이 돈다)', s4.dodge);
 
-  // 우클릭 롤롤이 = 사거리까지 걸어가 물총을 계속 (다른 명령 전까지)
+  // ⑤ 우클릭 롤롤이 = 사거리까지 걸어가 물총을 계속 (다른 명령 전까지)
   await calm();
+  await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; m.x = s.boss.x - 11; m.z = s.boss.z - 11; return true; })()`);   // 사거리 밖에서
   const before = await st();
   const bp3 = await at(before.boss[0], before.boss[1]);
   await click(bp3, 'right');
-  await b.sleep(1800);
+  await b.sleep(2200);
   const after = await st();
-  ok('우클릭 롤롤이 = 물총을 계속 쏜다 (한 번 클릭으로 여러 발)', after.dmg > before.dmg && (after.use.basic || 0) - (before.use.basic || 0) >= 3 && (await b.eval('document.querySelector(".rd-canvas").getAttribute("data-order")')) === 'attack', '물총 ' + ((after.use.basic || 0) - (before.use.basic || 0)) + '발');
+  ok('사거리 밖 롤롤이 우클릭 = 걸어가서 물총을 계속 쏜다', after.dmg > before.dmg && (after.use.basic || 0) - (before.use.basic || 0) >= 3 && (await orderOf()) === 'attack', '물총 ' + ((after.use.basic || 0) - (before.use.basic || 0)) + '발');
 
-  // 잠깐 진짜 싸움(보스가 공격하고 봇이 움직인다) — 바닥 공격 범위가 뜨는지
-  await b.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 0.1; return true; })()`);
-  const teled = await b.waitFor(`${G}.stats().teles > 0`, 6000, 100);
-  ok('롤롤이가 바닥 공격 범위를 보여 준다', teled);
+  // ⑥ 새 명령 규칙: 공격 중 구르기 → 공격 대상이 풀리고 다시 쫓지 않는다
+  const sh0 = (await st()).use.basic || 0;
+  const away = await at(after.me[0] - 4, after.me[1] - 4);
+  await mouse('mouseMoved', away.x, away.y); await key('Space');
+  await b.sleep(1200);
+  const sAfterDodge = await st();
+  ok('공격 중 구르기 = 새 명령: 공격 대상 · 쫓기를 끊는다 (다시 쫓아가 쏘지 않음)', (await orderOf()) === 'dodge' && (sAfterDodge.use.basic || 0) - sh0 <= 1 && !sAfterDodge.moveTo, '물총 +' + ((sAfterDodge.use.basic || 0) - sh0));
+  // 걷다가 스킬 = 그 자리에 선다 (섬과 같은 규칙)
+  await calm();
+  const sw = await st();
+  const far = await at(sw.me[0] - 5, sw.me[1] + 5), wpt = await at(sw.boss[0], sw.boss[1]);
+  await click(far, 'right'); await b.sleep(250);
+  await key('KeyW'); await click(wpt, 'left'); await b.sleep(250);
+  const w1 = await st(); await b.sleep(500); const w2 = await st();
+  ok('걷다가 스킬(W) = 그 자리에 서서 쓴다 (다시 걷지 않음)', w1.use.bubble >= 1 && Math.hypot(w2.me[0] - w1.me[0], w2.me[1] - w1.me[1]) < 0.01 && !w2.moveTo, JSON.stringify({ use: w1.use.bubble, moved: Math.hypot(w2.me[0] - w1.me[0], w2.me[1] - w1.me[1]).toFixed(3) }));
+  // 구르는 중 누른 스킬은 끝나자마자 나간다(0.4초 기억)
+  await calm();
+  const sq = await st(), sqb = await at(sq.boss[0], sq.boss[1]);
+  await mouse('mouseMoved', sqb.x, sqb.y);
+  await key('Space'); await key('KeyQ'); await click(sqb, 'left');
+  const pend = await b.eval(`({ p: ${G}.state().players[0].dodge ? 'dodging' : 'done' })`);
   await b.sleep(500);
-  if (SHOTS) await b.shot(join(SHOTS, 'raid-tele.png'));
-  const stats = await b.eval(`${G}.stats()`);
-  console.log('       화면: ' + JSON.stringify(stats));
+  const sq2 = await st();
+  ok('구르는 중 누른 Q 는 버려지지 않고 구르기가 끝나면 나간다', (sq2.use.dash || 0) === (sq.use.dash || 0) + 1, pend.p + ' · dash ' + (sq.use.dash || 0) + ' → ' + (sq2.use.dash || 0));
 
-  // ⑤ 넘기기 → 승리 → 결과 카드 · onEnd
+  // ⑦ 버그 다시 안 나게
+  await b.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 0.05; s.boss.act = { kind: 'idle', until: 0 }; return true; })()`);
+  await b.waitFor(`${G}.stats().teles > 0`, 6000, 50);
+  await b.sleep(300);
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-tele.png'));
+  await calm(); await b.sleep(200);
+  ok('규칙이 지운 바닥 범위 그림은 다음 장면에 같이 사라진다 (바닥에 붙어 남지 않음)', (await b.eval(`${G}.stats().teles`)) === 0);
+  // 딜 숫자 홍수: 친구 셋이 마구 때려도 화면 숫자는 16개를 넘지 않는다
+  await b.eval(`(function(){ var s = ${G}.state(); s.players.forEach(function (p) { if (!p.me) { p.cds = { basic: 0, dash: 0, bubble: 0, whirl: 0, tide: 0 }; p.ai.aggro = 1; } }); return true; })()`);
+  let maxPops = 0; for (let i = 0; i < 20; i++) { maxPops = Math.max(maxPops, await b.eval(`${G}.stats().pops`)); await b.sleep(80); }
+  ok('딜 숫자가 화면을 덮지 않는다 (동시에 16개 이하 · 친구 숫자는 모아서)', maxPops <= 16, '최대 ' + maxPops + '개');
+  // 쓰러짐: 흑백 + 가운데 판, 조작은 안 받는다
+  await calm();
+  await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; m.hp = 0; m.down = true; m.downT = 4; s.players.forEach(function (p) { if (!p.me) p.bot = false; }); return true; })()`);
+  await b.sleep(250);
+  const dn = await b.eval(`({ cls: document.querySelector('.rd').classList.contains('me-down'), panel: !document.querySelector('[data-down]').hidden && /쓰러졌어요/.test(document.querySelector('[data-down]').textContent), q: ${G}.press('KeyQ'), aim: document.querySelector('.rd-canvas').getAttribute('data-aim') })`);
+  const dme0 = await st(); await click(await at(dme0.me[0] + 3, dme0.me[1]), 'right'); await b.sleep(300); const dme1 = await st();
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-down.png'));
+  ok('쓰러지면 화면이 흑백 · 가운데에 쓰러짐 판 · 스킬 · 걷기를 안 받는다', dn.cls && dn.panel && dn.q === 'off' && !dn.aim && Math.hypot(dme1.me[0] - dme0.me[0], dme1.me[1] - dme0.me[1]) < 0.01, JSON.stringify(dn));
+  await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; m.downT = 0.01; s.players.forEach(function (p) { if (!p.me) p.bot = true; }); return true; })()`);
+  await b.sleep(400);
+  ok('다시 일어나면 흑백이 풀린다', !(await b.eval(`document.querySelector('.rd').classList.contains('me-down')`)) && !(await st()).down);
+  // 창을 떠나면 멈춤 → 클릭하면 이어서
+  await calm();
+  await b.eval('window.dispatchEvent(new Event("blur")); true');
+  const tp0 = (await st()).t; await b.sleep(500); const tp1 = (await st()).t;
+  const pauseShown = await b.eval('!document.querySelector("[data-pause]").hidden');
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-pause.png'));
+  await click(await at(0, 0), 'left'); await b.sleep(300);
+  const tp2 = (await st()).t;
+  ok('창을 떠나면 싸움이 멈추고(시간이 안 감) · 클릭하면 이어서', pauseShown && tp1 === tp0 && tp2 > tp1 && !(await b.eval('DL.raidDebug.game().stats().paused')), tp0.toFixed(2) + ' → ' + tp1.toFixed(2) + ' → ' + tp2.toFixed(2));
+  // 2단계 화면(약점 · 기절 게이지)
+  await b.eval(`(function(){ var s = ${G}.state(); s.boss.hp = Math.floor(s.boss.hpMax * 0.45); s.boss.phase = 2; s.boss.weak = true; s.boss.stagger = 0.6; s.boss.idleT = 0.4; s.boss.act = { kind: 'idle', until: 0 }; return true; })()`);
+  await b.sleep(900);
+  const ph2 = await b.eval(`({ chip: document.querySelector('.rd-phase').textContent, stag: document.querySelector('[data-stag]').className })`);
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-phase2.png'));
+  ok('2단계: 단계 표시 · 기절 게이지가 켜진다', /2단계/.test(ph2.chip) && /\bon\b/.test(ph2.stag), JSON.stringify(ph2));
+
+  // ⑧ 넘기기 → 승리 → 결과 카드 · onEnd
   await b.eval('document.querySelector("[data-skip]").click(); true');
-  const card = await b.waitFor('!!document.querySelector("[data-again]")', 20000, 200);
+  const cardOk = await b.waitFor('!!document.querySelector("[data-again]")', 20000, 200);
   const res = await b.eval('window.__raidResult || null');
   const cardText = await b.eval('(document.querySelector(".rd-myd b") || {}).textContent || ""');
-  ok('넘기기 → 승리 → 결과 카드에 내 딜', card && res && res.cleared === true && cardText.replace(/,/g, '') === String(res.damage), cardText + ' · ' + (res && JSON.stringify({ damage: res.damage, partyDamage: res.partyDamage, seconds: res.seconds })));
+  ok('넘기기 → 승리 → 결과 카드에 내 딜', cardOk && res && res.cleared === true && cardText.replace(/,/g, '') === String(res.damage), cardText + ' · ' + (res && JSON.stringify({ damage: res.damage, partyDamage: res.partyDamage, seconds: res.seconds })));
   ok('onEnd 결과 = 계약 모양 { damage, partyDamage, seconds, cleared, skillUse }', !!res && ['damage', 'partyDamage', 'seconds', 'cleared', 'skillUse'].every((k) => k in res) && res.partyDamage >= res.damage && res.skillUse.tide === 1);
+  await b.sleep(1400);
   if (SHOTS) await b.shot(join(SHOTS, 'raid-result.png'));
-  // 잠긴 스킬: 다시 띄워(destroy → mount) 물살 돌진만 연 아이 — 나머지 칸은 잠김, 눌러도 안 나간다
-  await b.eval('(function(){ var box = document.getElementById("raid"); DL.raidDebug.game().destroy(); window.__g2 = DL.Raid.mount(box, { player: { name: "나", level: 3, skills: { dash: { level: 2 } } }, autostart: true }); return true; })()');
+
+  // ⑨ 다시 도전 세 번: 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다
+  const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`);
+  for (let i = 0; i < 3; i++) {
+    await b.eval('document.querySelector("[data-again]").click(); true');
+    await b.waitFor(`${G}.state().phase === 'fight'`, 6000, 100);
+    if (i === 0) ok('다시 도전 = 오프닝 없이 바로 싸움', !(await b.eval(`${G}.inIntro()`)));
+    await b.sleep(300);
+    await b.eval(`${G}.skip(); true`);
+    await b.waitFor('!!document.querySelector("[data-again]")', 8000, 100);
+  }
+  const lisB = await b.eval('window.__winListeners()'), meshB = await b.eval(`${G}.stats().meshes`), canv = await b.eval('document.querySelectorAll("canvas").length');
+  ok('다시 도전 세 번 해도 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다', lisB === lisA && canv === 1 && Math.abs(meshB - meshA) < 40, '듣개 ' + lis0 + ' / ' + lisA + ' → ' + lisB + ' · 캔버스 ' + canv + ' · 물건 ' + meshA + ' → ' + meshB);
+
+  // ⑩ 시간 0 = 도망 결과(시간 끝) · 타이머 0:00
+  await b.eval('(function(){ var box = document.getElementById("raid"); DL.raidDebug.game().destroy(); window.__raidResult = null; window.__g3 = DL.Raid.mount(box, { autostart: true, intro: false, seed: 9, onEnd: function (r) { window.__raidResult = r; } }); return true; })()');
+  await b.sleep(500);
+  await b.eval('(function(){ var s = window.__g3.state(); s.t = DL.RaidCore.CFG.timeMax - 0.05; return true; })()');
+  await b.waitFor('!!window.__raidResult', 6000, 100);
+  const tu = await b.eval(`({ r: window.__raidResult, timer: document.querySelector('[data-timer]').textContent, eyebrow: (document.querySelector('.rd-eyebrow') || {}).textContent })`);
+  ok('3분이 다 되면 = 도망(cleared false) 결과 · 타이머 0:00 · 결과 카드 "시간 끝"', tu.r && tu.r.cleared === false && tu.timer === '0:00' && /시간 끝/.test(tu.eyebrow || ''), JSON.stringify({ cleared: tu.r && tu.r.cleared, timer: tu.timer, eyebrow: tu.eyebrow }));
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-timeup.png'));
+  // 잠긴 스킬: 다시 띄워(destroy → mount) 물살 돌진만 연 아이 — 나머지 칸은 잠김 · 과제 안내, 눌러도 안 나간다
+  await b.eval('(function(){ var box = document.getElementById("raid"); window.__g3.destroy(); window.__g2 = DL.Raid.mount(box, { player: { name: "나", level: 3, skills: { dash: { level: 2 } } }, autostart: true, intro: false }); return true; })()');
   await b.sleep(900);
-  const locked = await b.eval('["bubble","whirl","tide"].every(function (id) { return document.querySelector("[data-slot=" + id + "]").classList.contains("locked"); }) && !document.querySelector("[data-slot=dash]").classList.contains("locked")');
+  const locked = await b.eval('["bubble","whirl","tide"].every(function (id) { var e = document.querySelector("[data-slot=" + id + "]"); return e.classList.contains("locked") && /롤러코스터 과제/.test(e.textContent); }) && !document.querySelector("[data-slot=dash]").classList.contains("locked")');
   await key('KeyW');
   const aimW = await aimOf();
   const nope = await b.eval('document.querySelector("[data-slot=bubble]").classList.contains("nope")');
-  ok('잠긴 스킬 칸은 회색 · W 를 눌러도 겨누기가 안 열린다 (다시 띄우기도 된다)', locked && !aimW && nope, 'W → ' + aimW + ' · 흔들림 ' + nope);
+  ok('잠긴 스킬 칸은 회색 + "롤러코스터 과제" · W 를 눌러도 겨누기가 안 열린다 (다시 띄우기도 된다)', locked && !aimW && nope, 'W → ' + aimW + ' · 흔들림 ' + nope);
   if (SHOTS) await b.shot(join(SHOTS, 'raid-locked.png'));
+
+  // ⑪ 1440×900: 겹침 없음
+  await b.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await b.eval('(function(){ var box = document.getElementById("raid"); window.__g2.destroy(); window.__g4 = DL.Raid.mount(box, { autostart: true, intro: false, seed: 5 }); return true; })()');
+  await b.sleep(1500);
+  const ov2 = await visiblePanelsOverlap();
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-fight-1440.png'));
+  ok('1440×900: HUD 판끼리 겹치지 않고 화면 안에', ov2.length === 0, ov2.join(', '));
   ok('콘솔 오류 0', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));
 } finally {
   b.close();

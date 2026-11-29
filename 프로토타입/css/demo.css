@@ -23,7 +23,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: normal; margin: 0; text-w
 em { font-style: normal; color: var(--orange); }
 
 /* ───────── 섬 3D (진짜 섬 world.js 캔버스) + 위 글자 ───────── */
-.d-hub { position: absolute; inset: 0; }
+.d-hub { position: absolute; inset: 0; isolation: isolate; }   /* 섬 이름표(z-index 2000 까지)가 덮개 · 토벌 위로 새지 않게 섬 안에 가둔다 */
 .di-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 .di-ov, .di-pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .di-pops > * { position: absolute; left: 0; top: 0; }
@@ -316,3 +316,5 @@ em { font-style: normal; color: var(--orange); }
 .d-raid.rd, .d-raid .rd { aspect-ratio: auto; width: 100%; height: 100%; max-height: none; min-height: 0; border-radius: 0; }
 body:has(.d-ov.raid) .d-steps { top: auto; bottom: 12px; left: auto; right: 12px; transform: scale(.82); transform-origin: right bottom; min-width: 0; max-width: none; }
 body:has(.d-ov.raid) .d-steps ol span { display: none; }
+body:has(.d-ov.raid) .d-toast { top: auto; bottom: 156px; }   /* 토벌 위 보스 막대 · 공격 이름과 겹치지 않게 아래로 */
+body:has(.rd.intro) .d-steps { opacity: .2; transition: opacity .3s; }   /* 보스 등장 오프닝 동안엔 단계 막대를 흐리게(N 은 그대로 된다) */
