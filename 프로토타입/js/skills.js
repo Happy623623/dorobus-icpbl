@@ -14,20 +14,22 @@
   // cd = 쿨타임(초) · range = 닿는 거리 · shape = 맞는 모양 · power = 체급 1 기본 공격 대비 배수 · hits = 몇 번 맞나 · impact = 쓰고 나서 맞기까지(초)
   var LIST = [
     { id: 'dash', key: 'Q', name: '물살 돌진', desc: '물살을 타고 커서 쪽으로 쭉! 지나가는 길에 부딪혀요', color: '#38c6f4',
-      cd: 6, range: 8, shape: 'line', width: 2.4, power: 3.2, hits: 1, impact: 0.24, toCursor: true },   // toCursor: 커서 자리까지(사거리 안) 달려간다 · impact = 달리는 시간
+      cd: 6, range: 8, shape: 'line', width: 2.4, power: 3.2, hits: 1, impact: 0.24, lock: 0, toCursor: true },   // toCursor: 커서 자리까지(사거리 안) 달려간다 · impact = 달리는 시간(그동안 'busy')
     { id: 'bubble', key: 'W', name: '물방울 폭탄', desc: '커다란 물방울을 던져 펑! 둘레가 다 젖어요', color: '#7fd8ff',
-      cd: 4.5, range: 11, shape: 'circle', radius: 2.8, power: 2.6, hits: 1, impact: 0.55 },
+      cd: 4.5, range: 11, shape: 'circle', radius: 2.8, power: 2.6, hits: 1, impact: 0.55, lock: 0.18 },
     { id: 'whirl', key: 'E', name: '소용돌이', desc: '커서 자리에 소용돌이를 만들어 여러 번 맞혀요', color: '#4fb3e8',
-      cd: 9, range: 10, shape: 'circle', radius: 3.2, power: 1.0, hits: 6, interval: 0.4, impact: 0.3 },
+      cd: 9, range: 10, shape: 'circle', radius: 3.2, power: 1.0, hits: 6, interval: 0.4, impact: 0.3, lock: 0.2 },
     { id: 'tide', key: 'R', name: '해일', desc: '바다를 불러 앞을 통째로 쓸어요. 필살기!', color: '#2f8cff',
-      cd: 24, range: 15, shape: 'line', width: 7, power: 14, hits: 1, impact: 0.7 }
+      cd: 24, range: 15, shape: 'line', width: 7, power: 14, hits: 1, impact: 0.7, lock: 0.45 }
   ];
-  var BASIC = { id: 'basic', key: 'A', name: '물총', desc: '찍 — 기본 공격', color: '#9fe3ff', cd: 0.42, range: 9, shape: 'line', width: 0.9, power: 1, hits: 1, impact: 0.12 };
+  var BASIC = { id: 'basic', key: 'A', name: '물총', desc: '찍 — 기본 공격', color: '#9fe3ff', cd: 0.42, range: 9, shape: 'line', width: 0.9, power: 1, hits: 1, impact: 0.12, lock: 0.05 };
+  // lock = 쓰고 나서 잠깐 굳는 시간(초): 그동안 걷지 않고(누른 걷기는 끝나면 이어 감) 다른 스킬은 'busy'. 구르기 · 물총은 굳어도 된다.
   var BY = {}; LIST.concat([BASIC]).forEach(function (s) { BY[s.id] = s; });
 
   // 움직임: 걷는 빠르기(초당 m) · 구르기(거리 m · 시간 초 · 쿨타임 초 · 무적 초). 물살 돌진은 위 dash 의 range · impact.
   // 규칙(moba-controls.js 가 지킨다): 스킬 · 구르기는 새 명령 — 걷기 · 공격 대상 · 쫓기를 모두 끊고 그 자리에서 쓴다.
-  //   구르기 · 돌진 중에는 다른 스킬 · 구르기를 못 쓴다('busy') — 누른 스킬은 0.4초 동안 기억했다가 끝나면 나간다.
+  //   구르기 · 돌진 중 · 스킬을 쓴 뒤 굳는 동안(각 스킬의 lock)에는 다른 스킬을 못 쓴다('busy') — 누른 스킬은 0.4초 동안 기억했다가 끝나면 나간다.
+  //   걷는 빠르기 speed 는 섬(world.js, controls:'moba')과 토벌(raid-core.js)이 같이 읽는다.
   var MOVE = { speed: 6.2, dodge: { dist: 4.2, time: 0.28, cd: 1.1, invuln: 0.42 }, castBuffer: 0.4 };
   // 겨눈 자리: 커서 쪽으로, 사거리 안이면 커서 자리 · 밖이면 사거리 끝. 커서가 발밑(0.3 안)이면 바라보는 쪽으로 1칸.
   // full = 그 쪽으로 사거리 끝(해일 · 물총처럼 늘 끝까지 가는 스킬)

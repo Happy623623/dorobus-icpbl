@@ -724,7 +724,8 @@
   DL.demoDebug = {
     hub: hub, model: function () { return M; }, step: function () { return S.step; }, phase: function () { return S.pi; },
     done: function () { return !!(S.seq && S.seq.done); }, next: next, go: goStep, temp: TEMP.slice(), rank: function () { return myRank().rank; },
-    raid: function () { return S.raid; }
+    raid: function () { return S.raid; },
+    resetCooldowns: function () { for (var k in cds) cds[k] = 0; return true; }   // 시험용: 섬 스킬 쿨타임을 0 으로(같은 입력 재기를 기다림 없이)
   };
   goStep(1);
 })();

@@ -8,18 +8,19 @@
   --rd-body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --rd-gap: 12px; --rd-r: 16px;
   position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 110px); min-height: 340px;
+  container-type: inline-size;   /* 판 너비로 자리를 고른다(창이 아니라 판 크기 — 시연 · 시험판 · 좁은 창 모두) */
   border-radius: 24px; overflow: hidden; background: #f6ecff; color: var(--rd-ink); font: 14px/1.4 var(--rd-display); user-select: none; -webkit-user-select: none;
   box-shadow: 0 0 0 4px #fff, 0 12px 0 rgba(74, 63, 92, .08), 0 20px 50px rgba(160, 120, 200, .25);
 }
 .rd * { box-sizing: border-box; }
 .rd [hidden] { display: none !important; }
 .rd-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: crosshair; transition: filter .35s; }
-.rd-hud { position: absolute; inset: 0; pointer-events: none; }
+.rd-hud { position: absolute; inset: 0; pointer-events: none; --rd-colw: 196px; }   /* 왼쪽 · 오른쪽 기둥(파티 · 시간 · 딜 순위) 너비 */
 .rd-panel { background: var(--rd-card); border-radius: var(--rd-r); box-shadow: 0 3px 0 rgba(74, 63, 92, .1), 0 8px 18px rgba(74, 63, 92, .08); }
 .rd-hud > .rd-panel, .rd-side, .rd-keys { transition: opacity .3s, transform .3s; }
 
 /* ── 위 가운데: 보스 막대(여러 줄 겹친 막대 ×24 · %) · 전체 진행(2단계 · 폭주 눈금) · 기절 게이지 · 섬 전체 HP ── */
-.rd-boss { position: absolute; top: var(--rd-gap); left: 50%; transform: translateX(-50%); width: clamp(380px, 44%, 600px); padding: 8px 14px 8px; display: grid; gap: 5px; }
+.rd-boss { position: absolute; top: var(--rd-gap); left: 50%; transform: translateX(-50%); width: min(600px, 46%, calc(100% - 2 * (var(--rd-colw) + 2 * var(--rd-gap)))); padding: 8px 14px 8px; display: grid; gap: 5px; }
 .rd-btop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rd-btag { font-size: 11px; color: #fff; background: var(--rd-pink); padding: 2px 8px; border-radius: 10px; flex: none; }
 .rd-bname { font: 21px/1 var(--rd-display); font-weight: normal; }
@@ -52,11 +53,11 @@
 .rd-world b { font-weight: normal; color: var(--rd-ink); font-variant-numeric: tabular-nums; }
 
 /* ── 위 오른쪽: 남은 시간 · 아래로 딜 순위 ── */
-.rd-timer { position: absolute; top: var(--rd-gap); right: var(--rd-gap); width: 196px; padding: 6px 14px 7px; display: flex; align-items: baseline; justify-content: space-between; }
+.rd-timer { position: absolute; top: var(--rd-gap); right: var(--rd-gap); width: var(--rd-colw); padding: 6px 14px 7px; display: flex; align-items: baseline; justify-content: space-between; }
 .rd-timer span { font-size: 12px; color: var(--rd-muted); }
 .rd-timer b { font: 26px/1 var(--rd-display); font-weight: normal; color: var(--rd-sky); font-variant-numeric: tabular-nums; }
 .rd-timer.low b { color: var(--rd-bad); animation: rd-shiver .1s infinite alternate; }
-.rd-meter { position: absolute; top: 64px; right: var(--rd-gap); width: 196px; padding: 7px 10px 8px; }
+.rd-meter { position: absolute; top: 64px; right: var(--rd-gap); width: var(--rd-colw); padding: 7px 10px 8px; }
 .rd-mh { font-size: 12px; color: var(--rd-muted); margin-bottom: 5px; }
 .rd-meter [data-meter] { display: flex; flex-direction: column; gap: 3px; }
 .rd-mr { position: relative; display: flex; align-items: center; gap: 6px; height: 23px; padding: 0 8px; border-radius: 9px; overflow: hidden; font-size: 13px; background: #f7f1f7; }
@@ -67,7 +68,7 @@
 .rd-mr.me i { opacity: .55; }
 
 /* ── 위 왼쪽: 발표자 단추 · 파티 칸 ── */
-.rd-side { position: absolute; top: var(--rd-gap); left: var(--rd-gap); width: 184px; display: grid; gap: 8px; }
+.rd-side { position: absolute; top: var(--rd-gap); left: var(--rd-gap); width: var(--rd-colw); display: grid; gap: 8px; }
 .rd-tools { display: flex; gap: 6px; }
 .rd-skip, .rd-quit { pointer-events: auto; border: 0; padding: 5px 11px; border-radius: 12px; font: 12px var(--rd-display); cursor: pointer; background: rgba(255, 252, 247, .8); color: var(--rd-muted); box-shadow: 0 2px 0 rgba(74, 63, 92, .1); }
 .rd-skip:hover, .rd-quit:hover { color: var(--rd-ink); background: #fff; }
@@ -91,7 +92,7 @@
 .rd-mename { display: flex; align-items: baseline; gap: 6px; margin-bottom: 5px; }
 .rd-mename b { font-weight: normal; font-size: 16px; }
 .rd-lv { font-size: 12px; color: #fff; background: var(--rd-violet); padding: 1px 7px; border-radius: 8px; }
-.rd-mehp { margin-left: auto; font-size: 13px; color: var(--rd-ink); font-variant-numeric: tabular-nums; }
+.rd-mehp { margin-left: auto; font-size: 13px; color: var(--rd-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rd-hpbar { height: 12px; border-radius: 7px; }
 .rd-me.low .rd-hpbar i { background: linear-gradient(90deg, #ff8f8f, #ff5f6d); animation: rd-blink .3s infinite alternate; }
 .rd-me.low .rd-mehp { color: var(--rd-bad); }
@@ -178,9 +179,9 @@
 .rd-namecard small { font: 14px/1 var(--rd-display); color: #fff; background: var(--rd-pink); border-radius: 10px; padding: 4px 10px; box-shadow: 0 3px 0 #d9587a; }
 .rd-namecard b { font: clamp(56px, 9vw, 104px)/1 var(--rd-display); font-weight: normal; color: #ff7e9c; -webkit-text-stroke: 12px #fff; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(74, 63, 92, .25); letter-spacing: .02em; }
 .rd-namecard span { font: 17px/1.2 var(--rd-display); color: var(--rd-ink); background: #fff; border-radius: 12px; padding: 5px 12px; box-shadow: 0 3px 0 rgba(74, 63, 92, .18); }
-.rd-introskip { pointer-events: auto; position: absolute; right: 18px; top: calc(5.5% - 12px); border: 0; background: transparent; color: rgba(255, 255, 255, .78); font: 13px var(--rd-display); cursor: pointer; opacity: 0; transition: opacity .3s; }
+.rd-introskip { display: none; pointer-events: auto; position: absolute; right: 18px; top: calc(5.5% - 12px); border: 0; background: transparent; color: rgba(255, 255, 255, .78); font: 13px var(--rd-display); cursor: pointer; }   /* 오프닝 밖에선 없다(클릭 · Tab 을 먹지 않게) */
 .rd-introskip kbd { font: 11px var(--rd-display); color: #1b1430; background: rgba(255, 255, 255, .85); border: 0; border-radius: 5px; padding: 1px 5px; }
-.rd.intro .rd-introskip { opacity: 1; }
+.rd.intro .rd-introskip { display: block; }
 .rd-introskip:hover { color: #fff; }
 /* 오프닝 동안엔 HUD 를 감추고(이름표 · 체력 막대도) 말풍선만 */
 .rd.intro .rd-hud > .rd-panel, .rd.intro .rd-side, .rd.intro .rd-keys, .rd.intro .rd-tn, .rd.intro .rd-th { opacity: 0; }
@@ -251,10 +252,22 @@
 @keyframes rd-fire { 0% { transform: scale(.86); } 100% { transform: scale(1); } }
 @keyframes rd-nope { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @keyframes rd-shrink { from { width: var(--from, 100%); } }
-@media (max-width: 760px) {
-  .rd-meter, .rd-party { display: none; }
-  .rd-boss { width: 62%; }
-  .rd-sbox { width: 46px; height: 46px; } .rd-slot.small .rd-sbox { width: 40px; height: 40px; } .rd-slot .nm { display: none; }
-  .rd-me { width: 150px; } .rd-keys { display: none; }
+/* 좁은 판(시험판을 좁은 창에서 · 작은 노트북): 기둥을 좁히고 보스 막대는 기둥 사이에 맞춘다. 판 크기로 고르니 싸우는 중에 창을 줄여도 바로 맞는다 */
+@container (max-width: 1000px) {
+  .rd-hud { --rd-colw: 150px; }
+  .rd-boss { width: min(560px, calc(100% - 2 * (var(--rd-colw) + 2 * var(--rd-gap)))); }
+  .rd-btop { gap: 6px; } .rd-bname { font-size: 18px; } .rd-stagt { min-width: 0; }
+  .rd-timer b { font-size: 22px; }
+  .rd-me { width: var(--rd-colw); padding: 7px 10px 9px; } .rd-mename b { font-size: 14px; } .rd-mehp { font-size: 11px; }
+  .rd-skills { gap: 8px; }
+  .rd-sbox { width: 50px; height: 50px; border-radius: 14px; } .rd-slot.small .rd-sbox { width: 42px; height: 42px; } .rd-slot .nm { display: none; }
+}
+@container (max-width: 700px) {
+  .rd-hud { --rd-colw: 112px; }
+  .rd-party, .rd-meter { display: none; }
+  .rd-timer span { display: none; } .rd-mename b { display: none; }
+  .rd-world, .rd-stagt { display: none; }
+  .rd-keys span { font-size: 11px; padding: 3px 7px; }
+  .rd-sbox { width: 44px; height: 44px; } .rd-slot.small .rd-sbox { width: 38px; height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { .rd-phase.rage, .rd-timer.low b, .rd-me.low .rd-hpbar i, .rd-stag.full i, .rd-wbar .now { animation: none; } .rd-namecard { transition: opacity .2s; } }

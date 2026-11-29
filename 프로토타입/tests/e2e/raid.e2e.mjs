@@ -24,7 +24,13 @@ await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){ va
   function key(t, c) { return t + '|' + (typeof c === 'boolean' ? c : !!(c && c.capture)); }
   EventTarget.prototype.addEventListener = function (t, f, c) { if ((this === window || this === document) && f) { var s = live.get(f) || new Set(), k = key(t, c); if (!s.has(k)) { s.add(k); live.set(f, s); n++; } } return A.call(this, t, f, c); };
   EventTarget.prototype.removeEventListener = function (t, f, c) { if ((this === window || this === document) && f) { var s = live.get(f); if (s && s.delete(key(t, c))) n--; } return D.call(this, t, f, c); };
-  window.__winListeners = function () { return n; }; })();` });
+  window.__winListeners = function () { return n; };
+  var ST = window.setTimeout, CT = window.clearTimeout, SI = window.setInterval, CI = window.clearInterval, tos = new Set(), ivs = new Set();
+  window.setTimeout = function (fn, ms) { var a = [].slice.call(arguments, 2), id = ST.call(window, function () { tos.delete(id); if (typeof fn === 'function') fn.apply(this, a); }, ms); tos.add(id); return id; };
+  window.clearTimeout = function (id) { tos.delete(id); return CT.call(window, id); };
+  window.setInterval = function () { var id = SI.apply(window, arguments); ivs.add(id); return id; };
+  window.clearInterval = function (id) { ivs.delete(id); return CI.call(window, id); };
+  window.__liveTimers = function () { return tos.size + ivs.size; }; })();` });
 const G = 'DL.raidDebug.game()';
 const VK = { KeyQ: 81, KeyW: 87, KeyE: 69, KeyR: 82, KeyA: 65, Space: 32, Escape: 27 };
 const key = async (code) => {
@@ -65,6 +71,7 @@ try {
     await b.waitFor(`(${G}.stats().intro || 99) >= ${t}`, 8000, 15);
     if (SHOTS) await b.shot(join(SHOTS, 'raid-intro-' + name + '.png'));
   }
+  const skipBtn = await b.eval(`(function(){ var r = document.querySelector('[data-introskip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; })()`);
   const card = await b.eval(`({ on: document.querySelector('[data-namecard]').classList.contains('on'), text: document.querySelector('[data-namecard]').textContent, still: ${G}.inIntro() })`);
   ok('이름 카드 「롤롤이」 · 정비동에서 폭주한 코스터 차량 (회사 섬 지도 관리동 · 정비동)', card.on && /롤롤이/.test(card.text) && /정비동에서 폭주한 코스터 차량/.test(card.text) && card.still, card.text);
   await key('Space');
@@ -72,6 +79,8 @@ try {
   const in1 = await b.eval(`({ intro: ${G}.inIntro(), phase: ${G}.state().phase, keys: document.querySelector('.rd').classList.contains('keys-on'), card: document.querySelector('[data-namecard]').classList.contains('on'), dodge: !!${G}.state().players[0].dodge })`);
   ok('Space = 오프닝 건너뛰기 → 바로 싸움 · 조작 안내가 뜬다 (그 Space 는 구르기로 새지 않음)', !in1.intro && in1.phase === 'fight' && in1.keys && !in1.card && !in1.dodge, JSON.stringify(in1));
   await b.sleep(600);
+  const skipGone = await b.eval(`(function(){ var e = document.querySelector('[data-introskip]'), hit = document.elementFromPoint(${skipBtn.x}, ${skipBtn.y}); return { display: getComputedStyle(e).display, hit: !!(hit && hit.closest('[data-introskip]')) }; })()`);
+  ok('오프닝이 끝나면 건너뛰기 단추가 사라진다 (그 자리 클릭 · Tab 을 먹지 않음)', skipBtn.w > 0 && skipGone.display === 'none' && !skipGone.hit, JSON.stringify(skipGone));
   if (SHOTS) await b.shot(join(SHOTS, 'raid-fight-1280.png'));
   const ov1 = await visiblePanelsOverlap();
   ok('1280×720: 보스 막대 · 시간 · 딜 순위 · 파티 · 내 체력 · 스킬 칸 · 조작 안내가 겹치지 않는다', ov1.length === 0, ov1.join(', '));
@@ -143,6 +152,18 @@ try {
   // 쿨타임 표시 = 진짜 쿨타임 (해일 24초: 칸의 숫자 · 그늘이 규칙의 남은 시간과 같다)
   const cdv = await b.eval(`(function(){ var m = ${G}.state().players[0], el = document.querySelector('[data-slot=tide]'); return { real: m.cds.tide, label: el.querySelector('.cdn').textContent, p: +getComputedStyle(el).getPropertyValue('--p') }; })()`);
   ok('쿨타임 숫자 · 그늘 = 규칙의 남은 쿨타임', cdv.real > 1 && Math.abs(+cdv.label - Math.ceil(cdv.real)) <= 1 && Math.abs(cdv.p - cdv.real / 24) < 0.05, JSON.stringify(cdv));
+
+  // 겨누기 표시 = 실제 움직임: 바라보는 쪽(+z) 반대편 0.1m(발밑 뒤)를 겨누면 표시도 돌진도 앞으로 1m
+  await calm();
+  const sb = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; s.boss.x = 9; s.boss.z = 9; m.x = -4; m.z = -6; m.face = 0; return { x: m.x, z: m.z }; })()`);
+  await b.sleep(1800);   // 카메라가 새 자리를 다 따라온 뒤
+  await key('KeyQ');
+  const behind = await at(sb.x, sb.z - 0.1);   // 누르기 바로 앞 화면 자리
+  await mouse('mouseMoved', behind.x, behind.y); await b.sleep(120);
+  const ap = await b.eval(`${G}.controls().aimPoint()`);
+  await key('KeyQ'); await b.sleep(500);
+  const sb1 = await st();
+  ok('겨누기 표시 = 실제 움직임: 발밑 뒤를 겨누면 표시 · 돌진 모두 바라보는 쪽으로 1m', ap && Math.abs(ap.x - sb.x) < 0.02 && Math.abs(ap.z - (sb.z + 1)) < 0.02 && Math.abs(ap.d - 1) < 1e-6 && Math.abs(sb1.me[0] - sb.x) < 0.03 && Math.abs(sb1.me[1] - (sb.z + 1)) < 0.03, JSON.stringify({ aim: ap && [ap.x.toFixed(2), ap.z.toFixed(2), ap.d], moved: sb1.me.map((v) => v.toFixed(2)) }));
 
   // ④ Space 구르기
   await calm();
@@ -234,17 +255,40 @@ try {
   if (SHOTS) await b.shot(join(SHOTS, 'raid-result.png'));
 
   // ⑨ 다시 도전 세 번: 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다
-  const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`);
+  const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`), timA = await b.eval('window.__liveTimers()');
+  const oldInfo = [];
   for (let i = 0; i < 3; i++) {
+    await b.eval(`(function(){ var g = ${G}; window.__old = g.inner(); window.__oldScene = g.scene(); window.__oldEngine = g.scene().getEngine(); window.__oldCanvas = document.querySelector('.rd-canvas'); window.__oldTimers = window.__old.timers(); return true; })()`);
     await b.eval('document.querySelector("[data-again]").click(); true');
+    oldInfo.push(await b.eval(`({ before: window.__oldTimers, after: window.__old.timers(), scene: window.__oldScene.isDisposed === true, engine: window.__oldEngine.isDisposed === true || window.__oldEngine._isDisposed === true, canvas: !window.__oldCanvas.isConnected, same: window.__old === ${G}.inner() })`));
     await b.waitFor(`${G}.state().phase === 'fight'`, 6000, 100);
     if (i === 0) ok('다시 도전 = 오프닝 없이 바로 싸움', !(await b.eval(`${G}.inIntro()`)));
     await b.sleep(300);
     await b.eval(`${G}.skip(); true`);
     await b.waitFor('!!document.querySelector("[data-again]")', 8000, 100);
   }
+  ok('다시 도전 = 옛 판의 장면 · 엔진이 버려지고 캔버스가 빠지고, 걸어 둔 타이머가 0 이 된다', oldInfo.every((x) => x.scene && x.engine && x.canvas && x.after === 0 && !x.same), JSON.stringify(oldInfo));
+  await b.sleep(300);
+  const timB = await b.eval('window.__liveTimers()');
+  ok('다시 도전 세 번 뒤 살아 있는 타이머가 늘지 않는다 (같은 결과 카드 상태끼리)', timB <= timA, timA + ' → ' + timB);
   const lisB = await b.eval('window.__winListeners()'), meshB = await b.eval(`${G}.stats().meshes`), canv = await b.eval('document.querySelectorAll("canvas").length');
   ok('다시 도전 세 번 해도 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다', lisB === lisA && canv === 1 && Math.abs(meshB - meshA) < 40, '듣개 ' + lis0 + ' / ' + lisA + ' → ' + lisB + ' · 캔버스 ' + canv + ' · 물건 ' + meshA + ' → ' + meshB);
+
+  // 오프닝 중에 창을 떠나면(blur) → 오프닝이 끝나도 싸움은 멈춘 채로 시작, 돌아와 클릭하면 이어서
+  await b.eval('(function(){ var box = document.getElementById("raid"); DL.raidDebug.game().destroy(); window.__g5 = DL.Raid.mount(box, { autostart: true, seed: 3 }); return true; })()');
+  await b.sleep(700);
+  const inI = await b.eval('window.__g5.inIntro()');
+  await b.eval('window.dispatchEvent(new Event("blur")); true');
+  await b.waitFor('window.__g5.state().phase === "fight"', 9000, 100);
+  const c0 = await b.eval('({ t: window.__g5.state().t, paused: window.__g5.stats().paused, overlay: !document.querySelector("[data-pause]").hidden })');
+  await b.sleep(600);
+  const c1 = await b.eval('window.__g5.state().t');
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-intro-blur-paused.png'));
+  const cBox = await b.eval('(function(){ var r = document.querySelector(".rd").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()');
+  await click(cBox, 'left'); await b.sleep(400);
+  const c2 = await b.eval('window.__g5.state().t');
+  ok('오프닝 중에 창을 떠나면 싸움이 멈춘 채로 시작한다 (뒤에서 혼자 싸우지 않음) · 클릭하면 이어서', inI && c0.paused && c0.overlay && c1 === c0.t && c2 > c1, JSON.stringify({ inI, c0, c1, c2 }));
+  await b.eval('window.__g5.destroy(); true');
 
   // ⑩ 시간 0 = 도망 결과(시간 끝) · 타이머 0:00
   await b.eval('(function(){ var box = document.getElementById("raid"); DL.raidDebug.game().destroy(); window.__raidResult = null; window.__g3 = DL.Raid.mount(box, { autostart: true, intro: false, seed: 9, onEnd: function (r) { window.__raidResult = r; } }); return true; })()');
@@ -271,6 +315,18 @@ try {
   const ov2 = await visiblePanelsOverlap();
   if (SHOTS) await b.shot(join(SHOTS, 'raid-fight-1440.png'));
   ok('1440×900: HUD 판끼리 겹치지 않고 화면 안에', ov2.length === 0, ov2.join(', '));
+  // 싸우는 판 그대로(새로 띄우지 않고) 창 크기를 바꾼다: 1024 · 800 · 640 너비
+  const narrow = [];
+  for (const [w, h] of [[1024, 640], [800, 600], [640, 480]]) {
+    await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await b.sleep(700);
+    const ov = await visiblePanelsOverlap(), bw = await b.eval('Math.round(document.querySelector(".rd").getBoundingClientRect().width)');
+    narrow.push(w + '(판 ' + bw + '): ' + (ov.join(', ') || '겹침 0'));
+    if (SHOTS && w === 800) await b.shot(join(SHOTS, 'raid-fight-800.png'));
+    if (ov.length) narrow.bad = true;
+  }
+  const runOn = await b.eval('window.__g4.state().phase === "fight" && window.__g4.stats().fps > 0');
+  ok('싸우는 중에 창을 1024 · 800 · 640 으로 줄여도 HUD 판이 겹치지 않는다', !narrow.bad && runOn, narrow.join(' · '));
   ok('콘솔 오류 0', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));
 } finally {
   b.close();

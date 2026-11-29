@@ -231,6 +231,25 @@ t('움직임 숫자 · 겨눈 자리는 섬과 같은 곳(skills.js MOVE · aimA
   assert.strictEqual(SK.moveEase('dash', 0.5), 0.5); assert.ok(SK.moveEase('dodge', 0.5) > 0.5, '구르기는 처음이 빠르다');
 });
 
+t('쓴 뒤 굳는 시간(lock)도 skills.js 한 곳: W 뒤 바로 Q = busy, 굳는 동안 걷지 않고 끝나면 걷는다 (섬도 같은 값을 읽는다)', () => {
+  assert.deepStrictEqual(['basic', 'dash', 'bubble', 'whirl', 'tide'].map((id) => SK.get(id).lock), [0.05, 0, 0.18, 0.2, 0.45]);
+  const st = fight({ player: ME }); calm(st);
+  const me = st.players[0], b = st.boss; b.x = 12; b.z = 12; me.x = -4; me.z = -4;
+  for (const id of ['bubble', 'whirl', 'tide']) {
+    me.lock = 0; Object.keys(me.cds).forEach((k) => { me.cds[k] = 0; });
+    assert.strictEqual(R.order(st, 0, { type: 'cast', id, x: 0, z: 0 }), 'ok');
+    assert.strictEqual(me.lock, SK.get(id).lock, id + ' 굳는 시간');
+    assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'dash', x: 0, z: -4 }), 'busy', id + ' 뒤 바로 Q');
+  }
+  me.lock = 0; me.cds.bubble = 0;
+  R.order(st, 0, { type: 'cast', id: 'bubble', x: 0, z: 0 }); R.order(st, 0, { type: 'move', x: -4, z: 4 });
+  const x0 = me.x, z0 = me.z; R.step(st, 0.1);
+  assert.ok(Math.hypot(me.x - x0, me.z - z0) < 1e-9, '굳는 동안은 안 걷는다');
+  for (let i = 0; i < 12; i++) R.step(st, 1 / 60);
+  assert.ok(Math.hypot(me.x - x0, me.z - z0) > 0.2, '끝나면 걷는다');
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'dash', x: me.x, z: me.z + 2 }), 'ok', '굳음이 끝나면 Q');
+});
+
 t('넘기기는 지난 걸음의 사건을 다시 보내지 않는다 (같은 맞힘 · 숫자가 두 번 그려지던 버그)', () => {
   const st = fight({ player: ME }); calm(st);
   const me = st.players[0]; me.x = 0; me.z = st.boss.z - 6; me.cds.basic = 0;
