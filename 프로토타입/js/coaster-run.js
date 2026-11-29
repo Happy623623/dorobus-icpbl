@@ -14,9 +14,10 @@
   var GRASS = 0, ROCK = 1, TREE = 2, WATER = 3;
   var CFG = {
     startRails: 4, countdown: 3, hits: { 1: 3, 2: 2 },        // 두드릴 횟수: 바위 3 · 나무 2
-    v0: 0.8, accel: 0.03, vMax: 5, stationBoost: 0.05,          // 코스터 속도(줄/초)
+    v0: 0.8, accel: 0.012, vMax: 3.6, stationBoost: 0.05,      // 코스터 속도(줄/초)
     bpm0: 92, bpm1: 168, beatWin: 0.1,                        // 박자: 속도 따라 92 → 168, 앞뒤 0.1초 안이면 '딱'
     actGap: 0.08, moveRepeat: 0.1, meters: 4,                  // 한 줄 = 4m
+    maxAhead: 8, botLayGap: 2.5, turnCost: 0.2,                 // 코스터보다 8줄 넘게 앞서 못 놓음 · 짝은 여유가 2.5줄 아래일 때만 놓음 · 꺾을 때 덤 비용(지그재그 줄임)
     botAct: 0.34, botMove: 0.14,                                // 짝 손 빠르기(초)
     dens0: 0.22, densK: 0.04, densMax: 0.45                    // 바위 · 나무 빽빽함: 구간마다 늘어남
   };
@@ -82,10 +83,10 @@
   // 지금이 박자 앞뒤 beatWin 초 안인가
   function onBeat(st) { var f = st.beat - Math.round(st.beat); return Math.abs(f) * 60 / bpm(st) <= CFG.beatWin; }
 
-  // 레일을 놓을 수 있는 칸: 맨 앞줄 · 레일 끝 바로 앞이나 비스듬히 옆 · 풀
+  // 레일을 놓을 수 있는 칸: 맨 앞줄 · 레일 끝 바로 앞이나 비스듬히 옆 · 풀 · 코스터보다 maxAhead 줄 넘게 앞서지 않음
   function canPlace(st, x, z) {
     var e = trackEnd(st);
-    return z === e[1] + 1 && Math.abs(x - e[0]) <= 1 && cell(st, x, z) === GRASS;
+    return z === e[1] + 1 && Math.abs(x - e[0]) <= 1 && cell(st, x, z) === GRASS && gap(st) < CFG.maxAhead;
   }
 
   // 앞 몇 줄을 내다본 가장 좋은 길 (줄마다 한 칸, 옆으로는 한 칸씩 · 풀 1 · 바위/나무는 칠 횟수만큼 · 물은 못 감 · 역을 지나면 덤)
@@ -100,7 +101,8 @@
       if (sta && sta.x === x && sta.z === e[1] + z) w -= 6;
       for (d = -1; d <= 1; d++) {
         var px = x - d; if (px < 0 || px >= COLS || cost[z - 1][px] === Infinity) continue;
-        if (cost[z - 1][px] + w < cost[z][x]) { cost[z][x] = cost[z - 1][px] + w; prev[z][x] = px; }
+        var wt = w + (d ? CFG.turnCost : 0);
+        if (cost[z - 1][px] + wt < cost[z][x]) { cost[z][x] = cost[z - 1][px] + wt; prev[z][x] = px; }
       }
     }
     for (var h = H; h >= 1; h--) {          // 끝까지 못 가면 갈 수 있는 가장 먼 줄까지
@@ -135,7 +137,7 @@
       st.events.push({ type: 'place', x: x, z: z, who: p, beat: beat, station: !!stationAt(st, x, z) });
       res = 'place';
     } else {
-      st.events.push({ type: g === WATER ? 'water' : 'far', who: p });
+      st.events.push({ type: g === WATER ? 'water' : g === GRASS && Math.abs(x - trackEnd(st)[0]) <= 1 ? 'ahead' : 'far', who: p });
       return null;
     }
     if (beat) { st.combo++; st.bestCombo = Math.max(st.bestCombo, st.combo); } else st.combo = 0;
@@ -148,14 +150,17 @@
     p.x = nx; return true;
   }
 
-  // 짝(가상 친구) — 눈치: 내가 레일을 놓고 있으면 길을 막을 다음 바위 · 나무 칸에 먼저 가서 기다렸다 부수고, 내가 부수고 있으면 놓는다. 급하면 무조건 놓는다
+  // 짝(가상 친구) — 돕는 쪽: 레일은 여유가 바닥날 때(또는 내가 부수느라 바쁠 때)만 놓고, 평소엔 길을 막을 다음 바위 · 나무 칸에 먼저 가서 기다렸다 부순다.
+  // 혼자 앞서 깔아 버리면 내가 할 일이 없다(영균 11/30 "왜 지 혼자 앞으로 가는데")
   function decide(st, p, me) {
     var R = frontRow(st), route = plannedRoute(st), next = route[0];
     var meLaying = me && !me.bot && me.lastKind === 'lay' && st.t - me.lastAct < 1.0;
     var meHitting = me && !me.bot && me.lastKind === 'hit' && st.t - me.lastAct < 1.0;
     if (!next) return null;
     var go = { x: next[0], wait: false };                                      // 놓거나, 막혔으면 거기를 친다
-    if (p.role === 'lay' || !meLaying || meHitting || gap(st) < 1.2 || isObstacle(st, next[0], next[1])) return go;   // 같이 두드리면 두 배
+    if (p.role === 'lay' || isObstacle(st, next[0], next[1])) return go;       // 길이 막혔으면 같이 두드린다(두 배)
+    if (gap(st) < CFG.botLayGap && !meLaying) return go;                       // 급할 때만 놓는다
+    if (meHitting && gap(st) < CFG.botLayGap + 1.5) return go;
     for (var i = 1; i < route.length && i < 5; i++) if (isObstacle(st, route[i][0], route[i][1])) return { x: route[i][0], wait: true };   // 다음에 막을 칸으로 미리 가서 기다림
     return null;
   }

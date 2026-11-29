@@ -2,17 +2,17 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=Orbitron:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <link rel="stylesheet" href="css/coaster-3d.css">
 <style>
-/* 시험판 한 장: 판이 화면 대부분, 위에 한 줄 설명. 밤의 놀이공원 바탕 */
-:root { --night: #06051a; --ink: #f2f0ff; --muted: #a6a0d6; color-scheme: dark; }
+/* 시험판 한 장: 판이 화면 대부분, 위에 한 줄 설명. 맑은 낮 바탕 */
+:root { --bg: #dff1ff; --ink: #4a3f5c; --muted: #8a7f9c; color-scheme: light; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; background: radial-gradient(ellipse at 50% 0%, #2a0f5c 0%, var(--night) 60%) fixed, var(--night); color: var(--ink); font: 15px/1.5 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+body { margin: 0; background: linear-gradient(#bfe6ff, var(--bg) 40%, #fff6e6) fixed, var(--bg); color: var(--ink); font: 15px/1.5 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
 .wrap { max-width: 1280px; margin: 0 auto; padding-block: 14px 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 10px; }
 header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-h1 { font: 26px/1.1 'Jua', sans-serif; margin: 0; text-shadow: 0 0 16px rgba(62, 240, 255, .5); }
+h1 { font: 26px/1.1 'Jua', sans-serif; margin: 0; color: #ff8f5a; }
 header p { margin: 0; color: var(--muted); font-size: 13px; }
 </style>
 
@@ -32,7 +32,7 @@ header p { margin: 0; color: var(--muted); font-size: 13px; }
 (function () {
   'use strict';
   var game = DL.Coaster3D.mount(document.getElementById('game'), {
-    me: { name: '나', color: '#ffb02e' }, partner: { name: '민서', color: '#ff5fc8' }
+    me: { name: '나', color: '#ff9f43' }, partner: { name: '민서', color: '#ff7eb6' }
   });
   DL.coasterDebug = { game: function () { return game; } };   // 크롬 시험용
 })();

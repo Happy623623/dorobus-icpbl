@@ -68,6 +68,17 @@ t('물 위에는 못 놓는다', () => {
   assert.ok(!C.canPlace(st, e[0], e[1] + 1));
 });
 
+t('짝은 혼자 앞서 깔지 않고(급할 때만), 누구도 코스터보다 maxAhead 줄 넘게 앞서 못 놓는다', () => {
+  for (const seed of SEEDS.slice(0, 10)) for (const withMe of [false, true]) {
+    const st = C.create(seed, [{ name: '나', bot: withMe, role: 'lay' }, { name: '민서', bot: true }]);
+    C.start(st);
+    let most = 0;
+    for (let i = 0; i < 30 * 120 && st.phase !== 'over'; i++) { C.step(st, 1 / 30, {}); if (st.phase === 'run') most = Math.max(most, C.gap(st)); }
+    if (!withMe) assert.ok(most <= C.CFG.botLayGap + 1.6, '짝 혼자 ' + most.toFixed(1) + '줄 앞섬 ' + seed);
+    else assert.ok(most <= C.CFG.maxAhead + 1, '둘이 ' + most.toFixed(1) + '줄 앞섬 ' + seed);
+  }
+});
+
 t('점점 빨라지고 박자도 빨라진다 · 짝 혼자면 금방 탈선, 둘이면 훨씬 오래 간다 · 끝없이 가지는 않는다', () => {
   let alone = 0, together = 0, endless = 0, faster = 0;
   for (const seed of SEEDS) {
