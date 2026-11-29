@@ -204,5 +204,44 @@ t('넘기기(발표자용): 몇 초 안에 승리, 딜은 체급만큼 그럴듯
   assert.ok(r.skipped);
 });
 
+t('움직임 숫자 · 겨눈 자리는 섬과 같은 곳(skills.js MOVE · aimAt) 하나에서: 토벌 규칙이 그 값을 그대로 쓴다', () => {
+  assert.strictEqual(R.CFG.speed, SK.MOVE.speed); assert.strictEqual(R.CFG.dodgeDist, SK.MOVE.dodge.dist);
+  assert.strictEqual(R.CFG.dodgeTime, SK.MOVE.dodge.time); assert.strictEqual(R.CFG.dodgeCd, SK.MOVE.dodge.cd); assert.strictEqual(R.CFG.dodgeInvuln, SK.MOVE.dodge.invuln);
+  // 물살 돌진: 커서가 사거리 안이면 커서 자리까지, 밖이면 사거리 끝까지
+  const a = SK.aimAt('dash', 0, 0, 0, 2, 0); assert.ok(Math.abs(a.d - 2) < 1e-9 && Math.abs(a.x - 2) < 1e-9);
+  const f = SK.aimAt('dash', 0, 0, 0, 30, 0); assert.strictEqual(f.d, SK.get('dash').range);
+  const n = SK.aimAt('dash', 0, 0, Math.PI / 2, 0.1, 0); assert.ok(Math.abs(n.x - 1) < 1e-9, '발밑이면 바라보는 쪽 1칸');
+  assert.ok(SK.get('dash').toCursor, '돌진은 커서까지(겨누기 표시도 그 길이)');
+  // 토벌에서 2m 앞을 겨눈 물살 돌진 = 2m 를 impact 초 동안
+  const st = fight({ player: ME }); calm(st);
+  const me = st.players[0], b = st.boss; b.x = 12; b.z = 12; me.x = -4; me.z = -4; me.face = 0;
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'dash', x: -2, z: -4 }), 'ok');
+  let t = 0; while (me.dash && t < 2) { R.step(st, 1 / 120); t += 1 / 120; }
+  assert.ok(Math.abs(me.x - -2) < 0.02 && Math.abs(me.z - -4) < 0.02, '2m 만 감 — ' + me.x.toFixed(2));
+  assert.ok(Math.abs(t - SK.get('dash').impact) < 0.02, '시간 ' + t.toFixed(3));
+  // 구르기 = MOVE.dodge 거리 · 시간, 구르는 중엔 스킬 'busy'(조작이 잠깐 기억했다 쓴다)
+  me.x = -4; me.z = -4; me.dodgeCd = 0;
+  assert.strictEqual(R.order(st, 0, { type: 'dodge', x: 0, z: -4 }), 'ok');
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'bubble', x: 0, z: 0 }), 'busy');
+  assert.strictEqual(R.order(st, 0, { type: 'dodge', x: 0, z: -4 }), 'busy', '구르는 중엔 또 못 구름');
+  let t2 = 0; while (me.dodge && t2 < 2) { R.step(st, 1 / 120); t2 += 1 / 120; }
+  assert.ok(Math.abs(me.x - (-4 + SK.MOVE.dodge.dist)) < 0.02, '구르기 거리 ' + me.x.toFixed(2));
+  assert.ok(Math.abs(t2 - SK.MOVE.dodge.time) < 0.02, '구르기 시간 ' + t2.toFixed(3));
+  assert.strictEqual(R.order(st, 0, { type: 'dodge', x: 0, z: 0 }), 'cd', '쿨타임');
+  assert.strictEqual(SK.moveEase('dash', 0.5), 0.5); assert.ok(SK.moveEase('dodge', 0.5) > 0.5, '구르기는 처음이 빠르다');
+});
+
+t('넘기기는 지난 걸음의 사건을 다시 보내지 않는다 (같은 맞힘 · 숫자가 두 번 그려지던 버그)', () => {
+  const st = fight({ player: ME }); calm(st);
+  const me = st.players[0]; me.x = 0; me.z = st.boss.z - 6; me.cds.basic = 0;
+  R.order(st, 0, { type: 'basic', x: st.boss.x, z: st.boss.z });
+  let hitStep = null; for (let i = 0; i < 30 && !hitStep; i++) { R.step(st, 1 / 30); if (st.events.some((e) => e.type === 'hit')) hitStep = st.events.slice(); }
+  assert.ok(hitStep, '물총이 맞음');
+  R.skip(st);
+  assert.ok(!st.events.some((e) => e.type === 'hit'), '넘기기 사건에 지난 맞힘이 없다');
+  assert.ok(st.events.some((e) => e.type === 'skip'));
+  assert.strictEqual(R.skip({ phase: 'won', events: [{ type: 'hit' }], boss: {} }), false);
+});
+
 console.log(`\n월드 보스 토벌 결과: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

@@ -34,10 +34,11 @@ header p { margin: 0; color: var(--muted); font-size: 13px; }
 <script>
 (function () {
   'use strict';
-  // 주소 뒤 ?auto 면 시작 카드 없이 바로 (시험 · 발표용)
+  // 주소 뒤 ?auto 면 시작 카드 없이 바로 · ?intro=0 이면 보스 등장 오프닝 없이 (시험 · 발표용)
   var q = new URLSearchParams(location.search);
   var game = DL.Raid.mount(document.getElementById('raid'), {   // 나 · 파티 · 보스는 시연 기본값(DL.Raid.DEMO)
     autostart: q.has('auto'),
+    intro: q.get('intro') !== '0',
     seed: q.has('seed') ? +q.get('seed') : undefined,
     onEnd: function (r) { window.__raidResult = r; }
   });

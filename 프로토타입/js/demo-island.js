@@ -267,14 +267,14 @@
       return n;
     }
     function segDist(px, pz, ax, az, bx, bz) { var vx = bx - ax, vz = bz - az, L = vx * vx + vz * vz || 1, t = clamp(((px - ax) * vx + (pz - az) * vz) / L, 0, 1); return Math.hypot(px - (ax + vx * t), pz - (az + vz * t)); }
-    var RANGE = { dash: 8, bubble: 11, whirl: 10, tide: 15, basic: 7 };
-    function skillInfo(id) { return (DL.Skills && DL.Skills.get && DL.Skills.get(id)) || null; }
+    // 사거리 · 겨눈 자리 · 돌진 · 구르기 숫자는 토벌과 같은 곳(skills.js: LIST · BASIC · MOVE · aimAt) 하나에서 읽는다
+    var SK = DL.Skills, MV = SK.MOVE;
+    function skillInfo(id) { return SK.get(id); }
     function aimFor(ent, id, to) {
-      var face = ent.yaw, dx = Math.sin(face), dz = Math.cos(face), r = RANGE[id] || 6, S = skillInfo(id);
-      if (S && S.range) r = S.range;
-      var tgt = to || (ent.me ? aim : null);
-      if (tgt) { var ax = tgt.x - ent.x, az = tgt.z - ent.z, d = Math.hypot(ax, az); if (d > 0.5) { dx = ax / d; dz = az / d; if (id !== 'dash' && id !== 'tide') r = Math.min(d, r); } }
-      return { x: ent.x + dx * r, z: ent.z + dz * r, dx: dx, dz: dz };
+      var tgt = to || (ent.me ? aim : null), face = ent.yaw || 0;
+      var a = tgt ? SK.aimAt(id, ent.x, ent.z, face, tgt.x, tgt.z) : SK.aimAt(id, ent.x, ent.z, face, ent.x + Math.sin(face) * 99, ent.z + Math.cos(face) * 99);
+      var end = id === 'tide' ? a.full : a;                      // 해일은 늘 사거리 끝까지(토벌과 같다)
+      return { x: end.x, z: end.z, dx: a.dx, dz: a.dz, d: id === 'tide' ? (SK.get(id) || {}).range : a.d };
     }
     function cast(id, tier, co) {
       co = co || {};
@@ -295,7 +295,7 @@
       catch (e) { console.warn('[DemoIsland] 스킬 이펙트', e); }
       var dur = Math.max(0.2, +res.duration || 0.5);
       setTimeout(doHit, Math.min(dur, 1.2) * 1000 + 60);               // 이펙트가 onHit 을 안 불러도 맞는다
-      if (id === 'dash' && ent.me && !co.noMove) W().player.dash(t.dx, t.dz, Math.hypot(t.x - ent.x, t.z - ent.z), 280);
+      if (id === 'dash' && ent.me && !co.noMove) W().player.dash(t.dx, t.dz, t.d, S.impact * 1000, function (k) { return SK.moveEase('dash', k); });
       return dur;
     }
     // 기본 공격(물총): 섬도 토벌과 같은 물총 — 대상(또는 겨눈 쪽)으로 쏜다
@@ -303,7 +303,7 @@
       var me = meEnt(), to = target || aim, tp = to ? { x: to.x, z: to.z } : { x: me.x + Math.sin(me.yaw) * 6, z: me.z + Math.cos(me.yaw) * 6 };
       var dx = tp.x - me.x, dz = tp.z - me.z, d = Math.hypot(dx, dz) || 1, y = gy(me.x, me.z);
       W().player.face(Math.atan2(dx, dz));
-      var from = new V3(me.x, y + 0.9, me.z), end = new V3(me.x + dx / d * Math.min(d, RANGE.basic), gy(tp.x, tp.z) + 0.9, me.z + dz / d * Math.min(d, RANGE.basic));
+      var from = new V3(me.x, y + 0.9, me.z), end = new V3(me.x + dx / d * Math.min(d, SK.BASIC.range), gy(tp.x, tp.z) + 0.9, me.z + dz / d * Math.min(d, SK.BASIC.range));
       try { if (o.fx) o.fx.cast(scene, { id: 'basic', tier: 1, from: from, to: end, color: o.skillColor ? o.skillColor('basic') : '#9fe3ff', scale: 1, noLens: true }); } catch (e) { /* */ }
       var n = 0;
       setTimeout(function () { n = hitMobs(function (x, z) { return segDist(x, z, from.x, from.z, end.x, end.z) < 1.1; }, 1, 'me', me.x, me.z); }, 120);
@@ -343,7 +343,6 @@
         portal: pt && { x: pt.x, z: pt.z, nx: pt.x, nz: pt.z, r: pt.r, label: '마이룸 포털' },
         zone: { x: ZONE.x, z: ZONE.z, r: ZONE.r }
       };
-      if (o.board) api.setBoard(o.board);
       DL.on('world:use', function (p) { var id = p && HOT_MAP[p.id]; if (id && o.onUse) o.onUse(id); });
       ctl = DL.MobaControls.attach({
         canvas: canvas, scene: scene,
@@ -351,7 +350,7 @@
         enabled: function () { return isReady && inputOn && !paused && (!o.enabled || o.enabled()); },
         enemyAt: function (x, z) { var best = null, bd = 1.5; mobs.forEach(function (m) { if (m.dead) return; var d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; best = m; } }); return best; },
         enemyPos: function (m) { return m.dead ? null : { x: m.x, z: m.z }; },
-        attackRange: RANGE.basic - 0.8,
+        attackRange: SK.BASIC.range - 1.2,               // 토벌의 정령과 같은 사거리(raid-3d.js attackRange)
         onMove: function (x, z, info) {
           aim = null;
           // 장소(전광판 · 점검대 의자 · 보스 포털) 위를 우클릭하면 거기까지 걸어가 쓴다
@@ -361,14 +360,18 @@
         onStop: function () { W().player.stop(); },
         onAttack: function (m) { if (o.onBasic && !o.onBasic()) return; aim = { x: m.x, z: m.z }; attack(m); },
         skills: { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' },
-        shape: function (id) { var S = skillInfo(id) || {}; return { kind: S.shape === 'circle' ? 'circle' : (S.width || 0) >= 4 ? 'wave' : 'line', range: S.range || RANGE[id], width: S.width || 2, radius: S.radius || 2.8, color: S.color }; },
+        shape: function (id) { var S = skillInfo(id) || {}; return { kind: S.shape === 'circle' ? 'circle' : (S.width || 0) >= 4 ? 'wave' : 'line', range: S.range, width: S.width || 2, radius: S.radius || 2.8, color: S.color, toCursor: !!S.toCursor }; },
         canCast: function (id) { return o.canCast ? o.canCast(id) : 'ok'; },
-        onCast: function (id, x, z) { aim = { x: x, z: z }; W().player.stop(); if (o.onSkill) o.onSkill(id, { x: x, z: z }); },
+        // 걷기를 멈추는 건 조작(moba-controls)이 onStop 으로 한다 — 토벌과 같은 규칙. 구르는 · 돌진하는 중이면 'busy' (조작이 잠깐 기억했다가 쓴다)
+        onCast: function (id, x, z) { if (W().playerPos().dashing) return 'busy'; aim = { x: x, z: z }; if (o.onSkill && o.onSkill(id, { x: x, z: z }) === false) return 'no'; return 'ok'; },
         onDeny: function (id, why) { if (o.onDeny) o.onDeny(id, why); },
         onDodge: function (x, z) {
-          var me = meEnt(), now = performance.now(); if (now < (api._dodgeT || 0)) return; api._dodgeT = now + 1200;
-          var dx = x - me.x, dz = z - me.z; if (Math.hypot(dx, dz) < 0.3) { dx = Math.sin(me.yaw); dz = Math.cos(me.yaw); }
-          W().player.dash(dx, dz, 4, 220); if (o.onDodge) o.onDodge();
+          var me = meEnt(), now = performance.now();
+          if (now < (api._dodgeT || 0) || W().playerPos().dashing) return false;      // 쿨타임 · 구르는 중 = 못 구름(토벌과 같다)
+          var a = SK.aimAt('dodge', me.x, me.z, me.yaw, x, z);
+          api._dodgeT = now + MV.dodge.cd * 1000;
+          W().player.dash(a.dx, a.dz, MV.dodge.dist, MV.dodge.time * 1000, function (k) { return SK.moveEase('dodge', k); }); if (o.onDodge) o.onDodge();
+          return true;
         },
         onKey: function (code, e) { return !!(o.onKey && o.onKey(code, e)); }
       });
@@ -376,6 +379,7 @@
       scene.onBeforeRenderObservable.add(tick);
       isReady = true;
       W().pause(paused); W().setInput(inputOn);
+      if (o.board) api.setBoard(o.board);   // 준비되기 전에 받은 전광판 문구를 이제 그린다
     }
 
     var chatT = 2.5, castT = 4;
@@ -421,6 +425,7 @@
       me: function () { var p = W().playerPos(); return { x: p.x, z: p.z, y: p.y, face: p.yaw, moving: p.moving, level: level }; },
       mobs: function () { return mobs.map(function (m) { return { x: m.x, z: m.z, dead: !!m.dead, hp: m.hp }; }); },
       cast: function (id, tier, co) { if (!isReady) return 0; return cast(id, tier, Object.assign({}, co || {}, co && co.to ? {} : { to: aim })); },
+      board: function () { return boardSig; },   // 시험용: 전광판에 실제로 그린 문구
       attack: function (t) { return isReady ? attack(t) : false; },
       aim: function (id) { var code = { dash: 'KeyQ', bubble: 'KeyW', whirl: 'KeyE', tide: 'KeyR' }[id]; return ctl && code ? ctl.press(code) : 'off'; },
       setInput: function (v) { inputOn = !!v; if (isReady) W().setInput(!!v); if (!v && ctl) ctl.clear(); },
@@ -431,8 +436,10 @@
         var pct = Math.round(d.hpLeft / d.hpMax * 100), lines = d.done
           ? ['토벌 완료! ' + d.month + ' 월드 보스 ' + d.boss + ' 모두 함께 잡았어요']
           : [d.month + ' 월드 보스 ' + d.boss + '  남은 HP ' + pct + '%  남은 날 ' + d.days + '일', '롤러코스터 나무 터널 보스 포털로', '딜 순위 1위 ' + d.top[0].name + '  나 ' + d.me.rank + '위'];
-        var sig = lines.join('|'); if (sig === boardSig) return; boardSig = sig;
-        if (isReady) W().setSign(lines); else o.board = d;
+        // 준비 전엔 기억만 하고(서명도 안 남김), 준비된 뒤 실제로 그린 문구만 서명으로 남긴다 — 첫 문구가 빠지지 않게
+        if (!isReady) { o.board = d; return; }
+        var sig = lines.join('|'); if (sig === boardSig) return;
+        W().setSign(lines); boardSig = sig;
       },
       teleport: function (x, z, yaw) { if (isReady) W().player.place(x, z, yaw); },
       faceTo: function (x, z) { var p = W().playerPos(); W().player.face(Math.atan2(x - p.x, z - p.z)); aim = { x: x, z: z }; },

@@ -65,6 +65,7 @@
 
   /* ═════════ 모듈 고르기 ═════════ */
   var SK = DL.Skills || FakeSkills, FX = DL.SkillFX || FakeFX;
+  var BASIC_CD = (SK.BASIC && SK.BASIC.cd) || 0.42;   // 물총 쿨타임 = 토벌과 같은 값(skills.js BASIC)
   var TEMP = [];
   if (!DL.Skills) TEMP.push('스킬 자료');
   if (!DL.SkillFX) TEMP.push('스킬 이펙트');
@@ -214,7 +215,7 @@
     var now = performance.now();
     Object.keys(cds).forEach(function (id) {
       var el = $('[data-slot="' + id + '"] .d-cd'); if (!el) return;
-      var total = id === 'basic' ? 0.45 : (info(id).cd || 3), left = Math.max(0, (cds[id] - now) / 1000);
+      var total = id === 'basic' ? BASIC_CD : (info(id).cd || 3), left = Math.max(0, (cds[id] - now) / 1000);
       el.style.setProperty('--cd', String(left / total)); el.parentNode.classList.toggle('cool', left > 0);
     });
     requestAnimationFrame(cdTick);
@@ -238,7 +239,7 @@
   // 물총(기본 공격): 이상 현상을 우클릭하면 조작이 사거리 안에서 계속 부른다 — 쿨타임이 지났을 때만 쏜다
   function basicReady() {
     var now = performance.now(); if (cds.basic > now) return false;
-    cds.basic = now + 450; flashSlot('basic'); sfx.hit();
+    cds.basic = now + BASIC_CD * 1000; flashSlot('basic'); sfx.hit();   // 토벌과 같은 물총 쿨타임(skills.js BASIC)
     return true;
   }
   function gainSkillXp(id, amt, show) {
@@ -523,13 +524,18 @@
                 player: { name: ME.name, color: ME.color, level: M.level, skills: skills }, party: PARTY.slice(),
                 world: { bossName: '롤롤이', hpMax: M.island.hpMax, hpLeft: M.island.hpLeft },
                 onEnd: function (res) { if (!seq.stale) setTimeout(function () { end(res); }, 300); },
-                onQuit: function () { goStep(4); }, autostart: true
+                onQuit: function () { goStep(4); }, autostart: true,
+                resultCard: false   // 결과는 시연의 7단계 화면이 보여 준다(토벌 안 결과 카드가 잠깐 떴다 사라지지 않게)
               });
             } catch (e) { console.warn('[Demo] 레이드', e); fakeRaid(box, seq, end); }
           } else fakeRaid(box, seq, end);
         });
       },
-      skip: function () { if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; } end(null); },
+      // 발표자 N: 보스 등장 오프닝 중이면 오프닝만 넘기고(싸움을 보여 줄 수 있게), 싸우는 중이면 토벌째로 넘긴다
+      skip: function () {
+        if (S.raid && S.raid.inIntro && S.raid.inIntro()) { S.raid.skipIntro(); return; }
+        if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; } end(null);
+      },
       auto: true
     }];
   }

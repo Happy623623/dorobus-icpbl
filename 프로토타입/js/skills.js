@@ -3,7 +3,9 @@
    성장 셋: ① 스킬 해금 = 롤러코스터 미니게임 과제(coasterTasks) ② 스킬 레벨 = 이펙트 모양(tier 1 · 2 · 3, 피해는 그대로)
             ③ 사람 레벨 = 체급(피해 damage) · 체력(hp).
    DL.Skills = { LIST, BASIC, MAX_LEVEL, get(id), tier(level), TIERS, damage(id, personLv), attack(personLv), hp(personLv),
-                 xpFor(level), addXp(state, amount), XP_MINIGAME, XP_USE, coasterTasks, tasksDone(score), botLevel(personLv) } */
+                 xpFor(level), addXp(state, amount), XP_MINIGAME, XP_USE, coasterTasks, tasksDone(score), botLevel(personLv),
+                 MOVE, aimAt(id, px, pz, face, cx, cz), moveEase(kind, k) }
+   MOVE · aimAt · moveEase = 섬과 토벌이 같이 쓰는 움직임 숫자 · 규칙(영균 11/30 "이동 · 조작은 어디서나 똑같이"). 여기 한 곳에만 둔다. */
 (function () {
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
@@ -12,7 +14,7 @@
   // cd = 쿨타임(초) · range = 닿는 거리 · shape = 맞는 모양 · power = 체급 1 기본 공격 대비 배수 · hits = 몇 번 맞나 · impact = 쓰고 나서 맞기까지(초)
   var LIST = [
     { id: 'dash', key: 'Q', name: '물살 돌진', desc: '물살을 타고 커서 쪽으로 쭉! 지나가는 길에 부딪혀요', color: '#38c6f4',
-      cd: 6, range: 8, shape: 'line', width: 2.4, power: 3.2, hits: 1, impact: 0.24 },
+      cd: 6, range: 8, shape: 'line', width: 2.4, power: 3.2, hits: 1, impact: 0.24, toCursor: true },   // toCursor: 커서 자리까지(사거리 안) 달려간다 · impact = 달리는 시간
     { id: 'bubble', key: 'W', name: '물방울 폭탄', desc: '커다란 물방울을 던져 펑! 둘레가 다 젖어요', color: '#7fd8ff',
       cd: 4.5, range: 11, shape: 'circle', radius: 2.8, power: 2.6, hits: 1, impact: 0.55 },
     { id: 'whirl', key: 'E', name: '소용돌이', desc: '커서 자리에 소용돌이를 만들어 여러 번 맞혀요', color: '#4fb3e8',
@@ -22,6 +24,21 @@
   ];
   var BASIC = { id: 'basic', key: 'A', name: '물총', desc: '찍 — 기본 공격', color: '#9fe3ff', cd: 0.42, range: 9, shape: 'line', width: 0.9, power: 1, hits: 1, impact: 0.12 };
   var BY = {}; LIST.concat([BASIC]).forEach(function (s) { BY[s.id] = s; });
+
+  // 움직임: 걷는 빠르기(초당 m) · 구르기(거리 m · 시간 초 · 쿨타임 초 · 무적 초). 물살 돌진은 위 dash 의 range · impact.
+  // 규칙(moba-controls.js 가 지킨다): 스킬 · 구르기는 새 명령 — 걷기 · 공격 대상 · 쫓기를 모두 끊고 그 자리에서 쓴다.
+  //   구르기 · 돌진 중에는 다른 스킬 · 구르기를 못 쓴다('busy') — 누른 스킬은 0.4초 동안 기억했다가 끝나면 나간다.
+  var MOVE = { speed: 6.2, dodge: { dist: 4.2, time: 0.28, cd: 1.1, invuln: 0.42 }, castBuffer: 0.4 };
+  // 겨눈 자리: 커서 쪽으로, 사거리 안이면 커서 자리 · 밖이면 사거리 끝. 커서가 발밑(0.3 안)이면 바라보는 쪽으로 1칸.
+  // full = 그 쪽으로 사거리 끝(해일 · 물총처럼 늘 끝까지 가는 스킬)
+  function aimAt(id, px, pz, face, cx, cz) {
+    var S = BY[id], R = S ? S.range : 6, dx = cx - px, dz = cz - pz, d = Math.sqrt(dx * dx + dz * dz);
+    if (!(d >= 0.3)) { dx = Math.sin(face || 0); dz = Math.cos(face || 0); d = 1; }
+    var k = Math.min(d, R) / d;
+    return { x: px + dx * k, z: pz + dz * k, ang: Math.atan2(dx, dz), d: Math.min(d, R), dx: dx / d, dz: dz / d, full: { x: px + dx / d * R, z: pz + dz / d * R } };
+  }
+  // 빠르기 곡선: 물살 돌진 = 고르게, 구르기 = 처음 빠르고 끝에 느리게
+  function moveEase(kind, k) { k = k < 0 ? 0 : k > 1 ? 1 : k; return kind === 'dodge' ? 1 - (1 - k) * (1 - k) : k; }
 
   // 스킬 레벨 → 이펙트 단계. 0 = 잠김
   var TIERS = [
@@ -69,7 +86,8 @@
     get: function (id) { return BY[id] || null; },
     tier: tier, attack: attack, damage: damage, hp: hp,
     xpFor: xpFor, addXp: addXp, XP_MINIGAME: XP_MINIGAME, XP_USE: XP_USE,
-    coasterTasks: coasterTasks, tasksDone: tasksDone, botLevel: botLevel
+    coasterTasks: coasterTasks, tasksDone: tasksDone, botLevel: botLevel,
+    MOVE: MOVE, aimAt: aimAt, moveEase: moveEase
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DL.Skills;
 })();

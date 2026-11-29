@@ -10,9 +10,10 @@
   var DL = (globalThis.DL = globalThis.DL || {});
   var SK = DL.Skills;
 
+  var MV = SK.MOVE;   // 걷기 · 구르기 숫자는 섬과 같은 곳(skills.js MOVE) 하나에서 — 여기서 따로 정하지 않는다
   var CFG = {
-    arenaR: 15, playerR: 0.45, bossR: 2.1, speed: 6.2, botSpeed: 5.7,
-    dodgeDist: 4.2, dodgeTime: 0.28, dodgeCd: 1.1, dodgeInvuln: 0.42,
+    arenaR: 15, playerR: 0.45, bossR: 2.1, speed: MV.speed, botSpeed: 5.7,
+    dodgeDist: MV.dodge.dist, dodgeTime: MV.dodge.time, dodgeCd: MV.dodge.cd, dodgeInvuln: MV.dodge.invuln,
     downTime: 5, reviveTime: 1.3, reviveHp: 0.5, autoReviveHp: 0.6, reviveInvuln: 1.5,
     timeMax: 180, targetSeconds: 115, layers: 24,
     critChance: 0.2, critMul: 1.8, dizzyMul: 1.5, weakMul: 1.3, weakR: 1.5, weakBack: 1.75,
@@ -140,12 +141,8 @@
   function inArena(x, z, m) { var r = CFG.arenaR - (m || 0.6), d = hyp(x, z); return d <= r ? { x: x, z: z } : { x: x / d * r, z: z / d * r }; }
 
   /* ───────── 내 명령 (나 · 봇 같은 길) ───────── */
-  function aimFrom(p, x, z, range) {
-    var dx = x - p.x, dz = z - p.z, d = hyp(dx, dz);
-    if (d < 0.3) { dx = Math.sin(p.face); dz = Math.cos(p.face); d = 1; }
-    var k = Math.min(d, range) / d;
-    return { x: p.x + dx * k, z: p.z + dz * k, ang: Math.atan2(dx, dz), d: Math.min(d, range) };
-  }
+  // 겨눈 자리 = 섬과 같은 식(skills.js aimAt): 사거리 안이면 커서 자리, 밖이면 사거리 끝, 발밑이면 바라보는 쪽 1칸
+  function aimFrom(p, x, z, id) { return SK.aimAt(id, p.x, p.z, p.face, x, z); }
   function busy(p) { return p.down || !!p.dodge || !!p.dash; }
   function order(st, who, cmd) {
     var p = typeof who === 'number' ? st.players[who] : who;
@@ -154,7 +151,7 @@
     if (cmd.type === 'stop') { p.moveTo = null; return 'ok'; }
     if (cmd.type === 'dodge') {
       if (busy(p)) return 'busy'; if (p.dodgeCd > 0) return 'cd';
-      var a = aimFrom(p, cmd.x == null ? p.x + Math.sin(p.face) : cmd.x, cmd.z == null ? p.z + Math.cos(p.face) : cmd.z, 99);
+      var a = SK.aimAt('dodge', p.x, p.z, p.face, cmd.x == null ? p.x + Math.sin(p.face) : cmd.x, cmd.z == null ? p.z + Math.cos(p.face) : cmd.z);
       var to = inArena(p.x + Math.sin(a.ang) * CFG.dodgeDist, p.z + Math.cos(a.ang) * CFG.dodgeDist);
       p.dodge = { t: 0, dur: CFG.dodgeTime, fx: p.x, fz: p.z, tx: to.x, tz: to.z }; p.face = a.ang;
       p.invulnT = Math.max(p.invulnT, CFG.dodgeInvuln); p.dodgeCd = CFG.dodgeCd; p.moveTo = null; p.lock = 0;
@@ -176,7 +173,7 @@
   function schedule(st, p, id, shape, at) { shape.owner = p.i; shape.id = id; shape.at = st.t + at; shape.uid = st.uid++; st.hits.push(shape); return shape; }
   function cast(st, p, id, x, z) {
     var S = SK.get(id), b = st.boss, tierN = id === 'basic' ? 0 : SK.tier(p.skills[id]);
-    var a = aimFrom(p, x, z, S.range);
+    var a = aimFrom(p, x, z, id);
     p.face = a.ang; p.cds[id] = S.cd; p.skillUse[id] = (p.skillUse[id] || 0) + 1;
     var e = ev(st, 'cast', { who: p.i, id: id, tier: tierN, fx: p.x, fz: p.z, tx: a.x, tz: a.z, ang: a.ang });
     if (id === 'basic') {
@@ -524,11 +521,11 @@
         else { p.revive.t += dt; if (p.revive.t >= CFG.reviveTime) { reviveP(st, tgt, p); p.revive = null; say(st, p, '일어나!', true); } }
       }
       if (p.dash) {
-        p.dash.t += dt; var kd = Math.min(1, p.dash.t / p.dash.dur);
+        p.dash.t += dt; var kd = SK.moveEase('dash', Math.min(1, p.dash.t / p.dash.dur));
         p.x = p.dash.fx + (p.dash.tx - p.dash.fx) * kd; p.z = p.dash.fz + (p.dash.tz - p.dash.fz) * kd;
         if (kd >= 1) p.dash = null;
       } else if (p.dodge) {
-        p.dodge.t += dt; var ko = Math.min(1, p.dodge.t / p.dodge.dur), e = 1 - (1 - ko) * (1 - ko);
+        p.dodge.t += dt; var ko = Math.min(1, p.dodge.t / p.dodge.dur), e = SK.moveEase('dodge', ko);
         p.x = p.dodge.fx + (p.dodge.tx - p.dodge.fx) * e; p.z = p.dodge.fz + (p.dodge.tz - p.dodge.fz) * e;
         if (ko >= 1) p.dodge = null;
       } else if (p.moveTo && p.lock <= 0 && !p.revive) {
@@ -554,6 +551,7 @@
   /* ───────── 발표자용: 넘기기 — 남은 체력을 파티 체급만큼 나눠 깎고, 마지막 조금은 눈앞에서 ───────── */
   function skip(st) {
     var b = st.boss;
+    st.events = [];   // 넘기기도 한 걸음처럼: 지난 걸음의 사건을 다시 보내지 않는다(그리는 쪽이 같은 맞힘 · 끝을 두 번 그리지 않게)
     if (st.phase === 'ready') start(st);
     if (st.phase !== 'fight') return false;
     var keep = Math.round(b.hpMax * 0.02), remain = b.hp - keep;
