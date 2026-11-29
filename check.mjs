@@ -15,6 +15,7 @@ const steps = [
   ['고장 묶음 = JSON', 'node', [join(P, 'tools/pack-faults.mjs'), '--check']],
   ['수업 정보 0 (커리큘럼 분리)', 'node', [join(P, 'tools/check-no-curriculum.mjs')]],
   ['장소 이름 = 회사 지도', 'node', [join(P, 'tools/check-places.mjs')]],
+  ['협동 판 (관람차 빛길 · 롤러코스터 레일)', 'node', [join(P, 'tests/coop.test.js')]],
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
   ['섬 접속점 32가지 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
   ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],
@@ -25,6 +26,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 오프라인 키트 판', 'node', [join(P, 'tests/e2e/kits.e2e.mjs')]]);
   steps.push(['크롬: 서버 + 셋', 'node', [join(P, 'tests/e2e/live.e2e.mjs')]]);
   steps.push(['크롬: 이어 하기', 'node', [join(P, 'tests/e2e/handoff.e2e.mjs')]]);
+  steps.push(['크롬: 협동 판 시안', 'node', [join(P, 'tests/e2e/coop.e2e.mjs')]]);
   steps.push(['크롬: three.js GLB → Babylon (합치기 기술 확인)', 'node', [join(P, 'tests/e2e/glb-bridge.e2e.mjs')]]);
 }
 

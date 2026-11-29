@@ -1,0 +1,577 @@
+<title>도로랜드 같이 고치기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* 밤의 놀이공원 — 판 하나가 무대 가운데, 짝의 말은 옆 기둥에. 한 가지 모습(밤)으로만 간다 */
+:root {
+  --night: #121735; --panel: #1c2350; --panel2: #232c63; --line: #34407f;
+  --ink: #f2f0ff; --muted: #a6acd8; --glow: #ffd257; --glow-soft: rgba(255, 210, 87, .28);
+  --me: #ff9f43; --friend: #8ec5ff; --friend2: #f7a8b8; --codex: #b48cff; --bad: #ff6b6b;
+  --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background: var(--night); color: var(--ink); font: 15px/1.55 var(--body);
+  background-image: radial-gradient(circle at 18% 12%, rgba(142, 197, 255, .10), transparent 40%), radial-gradient(circle at 85% 0%, rgba(255, 210, 87, .08), transparent 35%);
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.eyebrow { font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+h1 { font: 34px/1.1 var(--display); margin: 2px 0 0; text-wrap: balance; }
+h2 { font: 24px/1.2 var(--display); margin: 0; }
+.parts { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font: 18px var(--display); font-variant-numeric: tabular-nums; }
+.parts svg { width: 20px; height: 20px; }
+button { font: inherit; color: inherit; }
+button:focus-visible, .tile:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; cursor: pointer; font: 16px var(--display); }
+.btn.main { background: var(--glow); color: #2a2200; border-color: transparent; }
+.btn:hover { filter: brightness(1.12); }
+
+/* 고르기 */
+.menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.pick { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px; cursor: pointer; display: grid; gap: 10px; }
+.pick:hover { border-color: var(--glow); }
+.pick .who { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.pick p { margin: 0; color: var(--muted); min-width: 0; }
+.pick .art { height: 120px; border-radius: 14px; background: var(--night); display: grid; place-items: center; overflow: hidden; }
+.note { color: var(--muted); font-size: 13px; max-width: 70ch; margin: 0; }
+
+/* 공통 판 머리 */
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bar .grow { flex: 1; }
+.chips { display: flex; gap: 6px; }
+.chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; font: 15px var(--display); }
+.chip[aria-pressed="true"] { background: var(--glow); color: #2a2200; border-color: transparent; }
+.clock { font: 22px var(--display); font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
+
+/* ② 관람차 빛길 */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.board-box { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 16px; position: relative; overflow: hidden; display: grid; place-items: center; min-width: 0; }
+.board { display: grid; gap: 4px; --t: 64px; }
+.tile { width: var(--t); height: var(--t); border-radius: 12px; border: 3px solid var(--line); background: var(--night); padding: 0; cursor: pointer; position: relative; }
+.tile.mine { border-color: var(--me); background: #2a2140; }
+.tile.theirs { border-color: var(--friend); background: #1b2a4f; cursor: help; }
+.tile svg { width: 100%; height: 100%; display: block; transform: rotate(var(--deg, 0deg)); transition: transform .16s ease-out; }
+.tile .arm { stroke: #56609a; stroke-width: 16; stroke-linecap: round; }
+.tile.lit .arm { stroke: var(--glow); filter: drop-shadow(0 0 6px var(--glow)); }
+.tile.fog svg { opacity: 0; }
+.tile.fog::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 26px var(--display); color: var(--muted); background: repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 6px, transparent 6px 12px); border-radius: 9px; }
+.tile.pinged { animation: ping 0.8s ease-in-out infinite; }
+.tile.asked::before { content: '부탁'; position: absolute; top: -10px; right: -8px; font: 11px var(--display); background: var(--me); color: #2a1600; border-radius: 6px; padding: 1px 5px; z-index: 2; }
+.tile.hit { animation: hit .7s ease-out 2; }
+.tile.bump { animation: bump .3s ease-out; }
+@keyframes ping { 50% { box-shadow: 0 0 0 5px var(--glow-soft), 0 0 18px var(--glow); } }
+@keyframes hit { 0% { box-shadow: 0 0 0 6px var(--codex); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes bump { 40% { box-shadow: 0 0 0 5px var(--friend); } }
+.side-cell { width: var(--t); height: var(--t); display: grid; place-items: center; }
+.side-cell svg { width: 88%; height: 88%; }
+.wheel .ring { stroke: #56609a; }
+.wheel.on .ring { stroke: var(--glow); filter: drop-shadow(0 0 8px var(--glow)); }
+.wheel.on svg { animation: spin 6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.buddy { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: grid; gap: 12px; }
+.face { display: flex; gap: 10px; align-items: center; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 18px var(--display); color: #10162f; flex: none; }
+.bubble { background: var(--ink); color: #191d3d; border-radius: 14px; padding: 10px 12px; font: 16px var(--display); min-height: 48px; position: relative; }
+.bubble::before { content: ''; position: absolute; top: -8px; left: 16px; border: 8px solid transparent; border-top: 0; border-bottom-color: var(--ink); }
+.legend { display: grid; gap: 6px; font-size: 13px; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+.legend b { color: var(--ink); font-weight: normal; font-family: var(--display); }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 3px solid; vertical-align: -2px; margin-right: 6px; }
+
+.flash { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(60, 20, 110, .55); font: 30px var(--display); color: var(--ink); pointer-events: none; text-align: center; z-index: 5; }
+.flash .eye { font-size: 54px; color: var(--codex); display: block; }
+.result { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(12, 15, 38, .82); z-index: 6; }
+.card { background: var(--panel2); border: 1px solid var(--line); border-radius: 20px; padding: 22px 26px; display: grid; gap: 10px; justify-items: center; text-align: center; max-width: 90%; }
+.grade { font: 72px/1 var(--display); color: var(--glow); }
+.grade.lose { color: var(--bad); font-size: 44px; }
+.card .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+/* ④ 롤러코스터 레일 */
+.rail-box { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 10px; position: relative; overflow: hidden; }
+canvas { width: 100%; height: auto; display: block; border-radius: 12px; touch-action: none; }
+.hud { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-variant-numeric: tabular-nums; }
+.meter { display: flex; align-items: center; gap: 8px; font: 15px var(--display); }
+.meter .track { width: 120px; height: 10px; border-radius: 6px; background: var(--night); overflow: hidden; }
+.meter .fill { height: 100%; background: var(--glow); transition: width .2s; }
+.meter .fill.low { background: var(--bad); }
+.keys { color: var(--muted); font-size: 13px; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+kbd { font: 12px var(--display); background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 0 6px; color: var(--ink); }
+.pad { display: none; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(2, 54px); gap: 6px; justify-content: space-between; align-items: center; }
+.pad button { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; font: 20px var(--display); touch-action: none; }
+.pad .act { grid-column: 4; grid-row: 1 / span 2; width: 90px; height: 100%; background: var(--glow); color: #2a2200; }
+@media (pointer: coarse) { .pad { display: grid; grid-template-columns: repeat(3, 54px) 1fr; } }
+@media (prefers-reduced-motion: reduce) { .wheel.on svg, .tile.pinged, .tile.hit { animation: none; } .tile svg { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">도로랜드 · 같이 고치기 시안 (기획/26)</div>
+      <h1 id="pageTitle">도로랜드 같이 고치기</h1>
+    </div>
+    <div class="parts" title="모은 부품 (이 브라우저에만 남아요)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd257" d="M12 2l2.2 3.1 3.7-.6.6 3.7L21.6 10 19 12.8l.9 3.6-3.6.9L14 20.6 12 18l-2 2.6-2.3-3.3-3.6-.9.9-3.6L2.4 10l3.1-1.8.6-3.7 3.7.6z"/><circle cx="12" cy="11.5" r="3.2" fill="#121735"/></svg>
+      <span>부품</span> <span id="partsTotal">0</span>
+    </div>
+  </header>
+
+  <!-- 고르기 -->
+  <section id="viewMenu" class="menu" aria-label="판 고르기">
+    <button class="pick" id="goLight" type="button">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 220 110" width="220" height="110"><g stroke-width="10" stroke-linecap="round" fill="none"><path d="M20 55h50v-30h50" stroke="#ffd257"/><path d="M120 25v60h50" stroke="#56609a"/></g><rect x="10" y="10" width="40" height="40" rx="8" fill="none" stroke="#ff9f43" stroke-width="3"/><rect x="100" y="10" width="40" height="40" rx="8" fill="none" stroke="#8ec5ff" stroke-width="3"/><circle cx="190" cy="85" r="18" fill="none" stroke="#56609a" stroke-width="4"/></svg></div>
+      <h2>관람차 빛길 · 둘이</h2>
+      <div class="who"><span class="dot" style="background:var(--me)"></span>나 <span class="dot" style="background:var(--friend)"></span>하준 (가상 친구)</div>
+      <p>조각마다 주인이 있어요. 내 색 조각만 내가 돌릴 수 있어요. 빛을 하준에게 넘겨주고, 하준이 이어 받아 관람차까지 보내요.</p>
+    </button>
+    <button class="pick" id="goRail" type="button">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 220 110" width="220" height="110"><rect width="220" height="110" fill="#2f5e3d"/><g stroke="#c9ced8" stroke-width="3"><path d="M10 60h120M10 72h120"/></g><g fill="#8b5a2b"><rect x="20" y="56" width="6" height="20"/><rect x="50" y="56" width="6" height="20"/><rect x="80" y="56" width="6" height="20"/><rect x="110" y="56" width="6" height="20"/></g><rect x="70" y="52" width="34" height="28" rx="7" fill="#e2553f"/><rect x="30" y="54" width="32" height="24" rx="5" fill="#d9a441"/><rect x="140" y="56" width="20" height="20" rx="4" fill="none" stroke="#ffd257" stroke-width="3" stroke-dasharray="5 4"/><circle cx="185" cy="40" r="12" fill="#8a8f9c"/><circle cx="175" cy="90" r="11" fill="#1f4d2c"/></svg></div>
+      <h2>롤러코스터 레일 · 셋이</h2>
+      <div class="who"><span class="dot" style="background:var(--me)"></span>나 <span class="dot" style="background:var(--friend2)"></span>민서 <span class="dot" style="background:var(--friend)"></span>하준</div>
+      <p>열차는 멈추지 않아요. 물자칸에서 레일을 들고 와 열차 앞에 깔고, 길을 막은 바위와 나무를 치워요. 레일이 끊기면 탈선이에요.</p>
+    </button>
+    <p class="note">시안이라 가상 친구(컴퓨터)와 해요. 진짜 친구와 하는 연결은 섬에 붙일 때 이어요. 관람차 빛길은 마우스나 손가락으로 하고, 롤러코스터 레일은 키보드(노트북)나 화면 단추로 해요.</p>
+  </section>
+
+  <!-- ② 관람차 빛길 -->
+  <section id="viewLight" hidden aria-label="관람차 빛길">
+    <div class="bar">
+      <button class="btn" type="button" data-back>← 고르기</button>
+      <h2 class="grow">관람차 빛길</h2>
+      <div class="chips" role="group" aria-label="별">
+        <button class="chip" type="button" data-star="1" aria-pressed="true">★1</button>
+        <button class="chip" type="button" data-star="2" aria-pressed="false">★2</button>
+        <button class="chip" type="button" data-star="3" aria-pressed="false">★3</button>
+      </div>
+      <div class="clock" id="lpClock" aria-live="off">0.0</div>
+    </div>
+    <div class="stage" style="margin-top:12px">
+      <div class="board-box" id="lpBox">
+        <div class="board" id="lpBoard"></div>
+        <div class="flash" id="lpFlash" hidden><div><span class="eye">◉</span>코덱스의 시험!<br><small>조각 몇 개가 돌아갔어요</small></div></div>
+        <div class="result" id="lpResult" hidden></div>
+      </div>
+      <aside class="buddy">
+        <div class="face"><div class="avatar" style="background:var(--friend)">하</div><div><b style="font-family:var(--display)">하준</b><div style="font-size:12px;color:var(--muted)">가상 친구 · 하늘색 조각 담당</div></div></div>
+        <div class="bubble" id="lpSay" aria-live="polite">시작해! 왼쪽 태양광 패널 쪽 주황 조각부터 돌려 줘.</div>
+        <ul class="legend">
+          <li><span class="sw" style="border-color:var(--me)"></span><b>주황 = 내 조각</b> · 누르면 돌아가요</li>
+          <li><span class="sw" style="border-color:var(--friend)"></span><b>하늘 = 하준 조각</b> · 누르면 "이거 돌려 줘" 부탁</li>
+          <li><span class="sw" style="border-color:var(--glow)"></span><b>반짝임</b> · 하준이 나한테 부탁한 조각</li>
+          <li id="lpRule2"><b>★2</b> 어두운 칸 · 빛이 옆까지 와야 모양이 보여요</li>
+          <li id="lpRule3"><b>★3</b> 관람차 두 대에 다 보내기 + 코덱스의 시험</li>
+        </ul>
+        <div style="font-size:13px;color:var(--muted)" id="lpPar"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ④ 롤러코스터 레일 -->
+  <section id="viewRail" hidden aria-label="롤러코스터 레일">
+    <div class="bar">
+      <button class="btn" type="button" data-back>← 고르기</button>
+      <h2 class="grow">롤러코스터 레일</h2>
+      <div class="hud">
+        <div class="meter">여유 <div class="track"><div class="fill" id="rlGap" style="width:100%"></div></div></div>
+        <div class="meter">물자칸 <span id="rlStock">3</span>/5</div>
+        <div class="meter">들고 있음 <span id="rlCarry">0</span>/3</div>
+      </div>
+      <div class="clock" id="rlClock">0.0</div>
+    </div>
+    <div class="rail-box" style="margin-top:12px">
+      <canvas id="rlCanvas" width="960" height="480" aria-label="레일 깔기 판"></canvas>
+      <div class="result" id="rlResult"></div>
+    </div>
+    <div style="display:grid;gap:10px;margin-top:10px">
+      <p class="keys"><span><kbd>←↑↓→</kbd> <kbd>WASD</kbd> 걷기</span><span><kbd>Space</kbd> 물자칸 옆에서 레일 들기 · 빛나는 칸에 서서 깔기</span><span><kbd>Space</kbd> 꾹 = 바위 · 나무 치우기</span></p>
+      <div class="pad" id="rlPad">
+        <span></span><button type="button" data-dir="0,-1" aria-label="위">▲</button><span></span>
+        <button type="button" data-dir="-1,0" aria-label="왼쪽">◀</button><button type="button" data-dir="0,1" aria-label="아래">▼</button><button type="button" data-dir="1,0" aria-label="오른쪽">▶</button>
+        <button type="button" class="act" id="rlAct">들기·깔기<br>꾹 치우기</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/coop-lightpath.js"></script>
+<script src="js/coop-rail.js"></script>
+<script>
+(function () {
+  'use strict';
+  var DL = window.DL, LP = DL.Lightpath, Rail = DL.Rail;
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* 부품: 이 브라우저에만 남는다 */
+  var parts = 0;
+  try { parts = Number(localStorage.getItem('dl-coop-parts')) || 0; } catch (e) {}
+  function addParts(n) { parts += n; $('partsTotal').textContent = parts; try { localStorage.setItem('dl-coop-parts', String(parts)); } catch (e) {} }
+  addParts(0);
+
+  /* 화면 고르기: #lightpath · #rail */
+  var views = { '': 'viewMenu', lightpath: 'viewLight', rail: 'viewRail' };
+  function route() {
+    var name = location.hash.slice(1);
+    if (!views[name]) name = '';
+    Object.keys(views).forEach(function (k) { $(views[k]).hidden = k !== name; });
+    stopLight(); stopRail();
+    if (name === 'lightpath') startLight(curStar);
+    if (name === 'rail') showRailStart();
+  }
+  $('goLight').onclick = function () { location.hash = 'lightpath'; };
+  $('goRail').onclick = function () { location.hash = 'rail'; };
+  document.querySelectorAll('[data-back]').forEach(function (b) { b.onclick = function () { location.hash = ''; }; });
+  window.addEventListener('hashchange', route);
+
+  /* ───────── ② 관람차 빛길 ───────── */
+  var ARMS = { 1: 'M50 50V-4', 2: 'M50 50H104', 4: 'M50 50V104', 8: 'M50 50H-4' };
+  var curStar = 1, lp = null;
+  function pipeSvg(kind) {
+    var m = LP.BASE[kind], d = '';
+    [1, 2, 4, 8].forEach(function (k) { if (m & k) d += ARMS[k]; });
+    return '<svg viewBox="0 0 100 100" aria-hidden="true"><path class="arm" d="' + d + '" fill="none"/><circle cx="50" cy="50" r="9" fill="#121735"/></svg>';
+  }
+  var SUN = '<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="44" cy="14" r="8" fill="#ffd257"/><g stroke="#8ec5ff" stroke-width="2"><rect x="6" y="26" width="40" height="26" rx="3" fill="#24407a"/><path d="M19 26v26M32 26v26M6 39h40"/></g><path d="M46 39h14" stroke="#ffd257" stroke-width="6" stroke-linecap="round"/></svg>';
+  var WHEEL = '<svg viewBox="0 0 60 60" aria-hidden="true"><g class="ring" fill="none" stroke-width="3"><circle cx="30" cy="30" r="22"/><path d="M30 8v44M8 30h44M14 14l32 32M46 14L14 46"/></g><g fill="#ff9f43"><circle cx="30" cy="8" r="4"/><circle cx="52" cy="30" r="4"/><circle cx="30" cy="52" r="4"/><circle cx="8" cy="30" r="4"/></g></svg>';
+
+  function startLight(star) {
+    stopLight();
+    curStar = star;
+    document.querySelectorAll('[data-star]').forEach(function (c) { c.setAttribute('aria-pressed', String(Number(c.dataset.star) === star)); });
+    var seed = Math.floor(Math.random() * 1e9);
+    var b = LP.generate(star, seed);
+    lp = { b: b, rnd: DL.data.seeded(seed ^ 0x5bd1), t0: performance.now(), done: false, codexAt: b.codex ? b.par * 0.35 : Infinity, codexDone: false, deg: b.cells.map(function (c) { return c.rot * 90; }), pinged: -1, asked: {}, timer: null, raf: 0 };
+    $('lpResult').hidden = true; $('lpFlash').hidden = true;
+    $('lpPar').textContent = '기준 시간 ' + b.par + '초 · 안에 끝내면 S, 1.5배 안이면 A';
+    $('lpRule2').style.opacity = star >= 2 ? 1 : .45; $('lpRule3').style.opacity = star >= 3 ? 1 : .45;
+    var box = $('lpBox').getBoundingClientRect().width || 600;
+    var size = Math.max(38, Math.min(66, Math.floor((box - 32) / (b.w + 2)) - 4));
+    var el = $('lpBoard');
+    el.style.setProperty('--t', size + 'px');
+    el.style.gridTemplateColumns = 'repeat(' + (b.w + 2) + ', var(--t))';
+    var html = '';
+    for (var r = 0; r < b.h; r++) {
+      html += '<div class="side-cell">' + (r === b.start[0] ? SUN : '') + '</div>';
+      for (var c = 0; c < b.w; c++) {
+        var i = r * b.w + c, cell = b.cells[i];
+        html += '<button type="button" class="tile ' + (cell.owner === 0 ? 'mine' : 'theirs') + '" data-i="' + i + '" aria-label="' + (cell.owner === 0 ? '내 조각' : '하준 조각') + '">' + pipeSvg(cell.kind) + '</button>';
+      }
+      var gi = b.goals.findIndex(function (g) { return g[0] === r; });
+      html += '<div class="side-cell wheel" data-goal="' + gi + '">' + (gi >= 0 ? WHEEL : '') + '</div>';
+    }
+    el.innerHTML = html;
+    el.onclick = function (e) {
+      var t = e.target.closest('.tile');
+      if (!t || lp.done) return;
+      var i = Number(t.dataset.i);
+      if (b.cells[i].owner === 0) { LP.tap(b, i, 0); lp.deg[i] += 90; if (lp.pinged === i) lp.pinged = -1; afterMove(); }
+      else { b.requests.push(i); lp.asked[i] = performance.now(); say('알았어, 그거 볼게!'); paint(); }
+    };
+    say(star === 3 ? '관람차가 두 대야! 빛을 둘 다에 보내야 해.' : '시작! 태양광 패널 쪽 주황 조각부터 돌려 줘.');
+    paint();
+    botLoop();
+    tick();
+  }
+
+  function stopLight() {
+    if (!lp) return;
+    clearTimeout(lp.timer); cancelAnimationFrame(lp.raf); lp.done = true;
+  }
+
+  function say(text) { $('lpSay').textContent = text; }
+
+  function paint() {
+    var b = lp.b, on = LP.lit(b), now = performance.now();
+    document.querySelectorAll('#lpBoard .tile').forEach(function (t) {
+      var i = Number(t.dataset.i);
+      t.classList.toggle('lit', !!on[i]);
+      t.classList.toggle('fog', !LP.visible(b, on, i));
+      t.classList.toggle('pinged', lp.pinged === i);
+      t.classList.toggle('asked', !!lp.asked[i] && now - lp.asked[i] < 2500);
+      t.querySelector('svg').style.setProperty('--deg', lp.deg[i] + 'deg');
+    });
+    document.querySelectorAll('#lpBoard .wheel').forEach(function (w) {
+      var gi = Number(w.dataset.goal);
+      w.classList.toggle('on', gi >= 0 && LP.goalLit(b, on, b.goals[gi]));
+    });
+  }
+
+  function afterMove() {
+    paint();
+    if (!lp.done && LP.solved(lp.b)) finishLight();
+  }
+
+  function botLoop() {
+    var gap = { 1: [1300, 2000], 2: [1100, 1800], 3: [1000, 1600] }[curStar];
+    lp.timer = setTimeout(function () {
+      if (lp.done) return;
+      var a = LP.botChoose(lp.b, lp.rnd, 1);
+      if (a) {
+        if (a.type === 'rotate') {
+          LP.tap(lp.b, a.i, 1); lp.deg[a.i] += 90; delete lp.asked[a.i];
+          bump(a.i);
+        }
+        if (a.type === 'say') delete lp.asked[a.i];
+        if (a.type === 'ping') lp.pinged = a.i;
+        if (a.type !== 'ping' || $('lpSay').textContent !== a.say || Math.random() < 0.3) say(a.say);
+        afterMove();
+      }
+      if (!lp.done) botLoop();
+    }, gap[0] + Math.random() * (gap[1] - gap[0]));
+  }
+
+  function bump(i) {
+    var t = document.querySelector('#lpBoard .tile[data-i="' + i + '"]');
+    if (!t) return;
+    t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump');
+  }
+
+  function tick() {
+    if (lp.done) return;
+    var sec = (performance.now() - lp.t0) / 1000;
+    $('lpClock').textContent = sec.toFixed(1);
+    if (!lp.codexDone && sec >= lp.codexAt) {
+      lp.codexDone = true;
+      var hit = LP.codexStrike(lp.b, lp.rnd);
+      hit.forEach(function (i) {
+        lp.deg[i] += 90;
+        var t = document.querySelector('#lpBoard .tile[data-i="' + i + '"]');
+        if (t) { t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit'); }
+      });
+      $('lpFlash').hidden = false;
+      setTimeout(function () { $('lpFlash').hidden = true; }, 1300);
+      say('으악, 코덱스의 시험이다! 보라색으로 번쩍인 조각 다시 맞추자.');
+      paint();
+    }
+    if (performance.now() - (lp.painted || 0) > 500) { lp.painted = performance.now(); paint(); }   // 부탁 표시 지우기
+    lp.raf = requestAnimationFrame(tick);
+  }
+
+  function finishLight() {
+    lp.done = true; clearTimeout(lp.timer); cancelAnimationFrame(lp.raf);
+    var sec = (performance.now() - lp.t0) / 1000, g = LP.grade(sec, lp.b.par, lp.b.stars);
+    $('lpClock').textContent = sec.toFixed(1);
+    lp.pinged = -1; paint();
+    say({ S: '완벽해! 관람차에 금빛 불이 들어왔어!', A: '좋았어! 파란 불이 들어왔어.', B: '켜졌다! 다음엔 더 빨리 해 보자.' }[g.grade]);
+    addParts(g.parts);
+    setTimeout(function () {
+      var res = $('lpResult');
+      res.innerHTML = '<div class="card"><div class="eyebrow">하준과 같이 고침 · ★' + lp.b.stars + '</div><div class="grade">' + g.grade + '</div>' +
+        '<div>' + sec.toFixed(1) + '초 (기준 ' + lp.b.par + '초) · 부품 +' + g.parts + '</div><div class="row">' +
+        '<button class="btn" type="button" data-again>다시</button>' + (lp.b.stars < 3 ? '<button class="btn main" type="button" data-next>★' + (lp.b.stars + 1) + ' 해 보기</button>' : '<button class="btn main" type="button" data-rail>롤러코스터 레일 하기</button>') + '</div></div>';
+      res.hidden = false;
+      res.querySelector('[data-again]').onclick = function () { startLight(curStar); };
+      var nx = res.querySelector('[data-next]'); if (nx) nx.onclick = function () { startLight(curStar + 1); };
+      var rl = res.querySelector('[data-rail]'); if (rl) rl.onclick = function () { location.hash = 'rail'; };
+    }, 900);
+  }
+  document.querySelectorAll('[data-star]').forEach(function (c) { c.onclick = function () { startLight(Number(c.dataset.star)); }; });
+
+  /* ───────── ④ 롤러코스터 레일 ───────── */
+  var CELL = 30, cv = $('rlCanvas'), ctx = cv.getContext('2d'), rl = null;
+  var keys = {}, pressQueued = false, padDir = [0, 0], padHeld = false;
+  (function fitCanvas() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Rail.COLS * CELL * dpr; cv.height = Rail.ROWS * CELL * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  })();
+
+  function showRailStart() {
+    stopRail();
+    var seed = Math.floor(Math.random() * 1e9);
+    var crew = [{ name: '나', color: '#ff9f43' }, { name: '민서', color: '#f7a8b8', bot: true, role: 'carry' }, { name: '하준', color: '#8ec5ff', bot: true, role: 'clear' }];
+    rl = { st: Rail.create(seed, crew), running: false, raf: 0, last: 0, flashT: 0 };
+    drawRail();
+    overlay('<div class="card"><div class="eyebrow">셋이 · 큰 고장</div><h2>열차 앞에 레일을 이어 깔아요</h2>' +
+      '<p class="note" style="text-align:center">물자칸(노란 칸)에서 레일을 들고, 레일 끝 옆 <b style="color:var(--glow)">빛나는 칸</b>에 서서 Space.<br>바위 · 나무 옆에서 Space를 꾹 누르면 치워요. 오른쪽 체크무늬 역까지 이으면 성공!</p>' +
+      '<div class="row"><button class="btn main" type="button" id="rlStart">출발 준비</button></div></div>');
+    $('rlStart').onclick = function () { $('rlResult').hidden = true; rl.running = true; rl.last = performance.now(); cv.focus && cv.focus(); loop(); };
+  }
+  function stopRail() { if (rl) { rl.running = false; cancelAnimationFrame(rl.raf); } }
+  function overlay(html) { var r = $('rlResult'); r.innerHTML = html; r.hidden = false; }
+
+  function inputNow() {
+    var mx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0) + padDir[0];
+    var my = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0) + padDir[1];
+    var inp = { mx: mx, my: my, press: pressQueued, held: !!keys[' '] || padHeld };
+    pressQueued = false;
+    return inp;
+  }
+
+  function loop() {
+    if (!rl || !rl.running) return;
+    var now = performance.now(), dt = Math.min(0.05, (now - rl.last) / 1000);
+    rl.last = now;
+    var st = rl.st;
+    Rail.step(st, dt, inputNow());
+    if (st.events.indexOf('codex') >= 0) rl.flashT = 1.6;
+    if (rl.flashT > 0) rl.flashT -= dt;
+    drawRail();
+    hud();
+    if (st.phase === 'win' || st.phase === 'lose') return finishRail();
+    rl.raf = requestAnimationFrame(loop);
+  }
+
+  function hud() {
+    var st = rl.st, g = Rail.gap(st);
+    var w = Math.max(0, Math.min(1, g / 6));
+    $('rlGap').style.width = (w * 100) + '%';
+    $('rlGap').classList.toggle('low', g < 2.5);
+    $('rlStock').textContent = st.stock;
+    $('rlCarry').textContent = st.players[0].carry;
+    $('rlClock').textContent = st.phase === 'countdown' ? '-' + Math.ceil(st.countdown) : st.runT.toFixed(1);
+  }
+
+  function finishRail() {
+    var st = rl.st, g = Rail.grade(st);
+    rl.running = false;
+    if (g.parts) addParts(g.parts);
+    var tight = isFinite(st.minGap) ? st.minGap.toFixed(1) + '칸' : '-';
+    overlay('<div class="card"><div class="eyebrow">민서 · 하준과 같이</div>' +
+      (st.phase === 'win' ? '<div class="grade">' + g.grade + '</div><div>역 도착! ' + st.runT.toFixed(1) + '초 · 가장 아슬아슬했던 순간 여유 ' + tight + ' · 부품 +' + g.parts + '</div>'
+        : '<div class="grade lose">탈선!</div><div>레일이 끊겼어요. 역까지 ' + remaining(st) + '칸 남았어요.</div>') +
+      '<div class="note">등급은 여유로 매겨요: 4칸 이상 S · 2칸 이상 A · 그 아래 B</div>' +
+      '<div class="row"><button class="btn main" type="button" id="rlAgain">새 판</button><button class="btn" type="button" id="rlToLight">관람차 빛길 하기</button></div></div>');
+    $('rlAgain').onclick = showRailStart;
+    $('rlToLight').onclick = function () { location.hash = 'lightpath'; };
+  }
+  function remaining(st) { return Math.max(0, Rail.plannedRoute(st).length - 1); }
+
+  addEventListener('keydown', function (e) {
+    if ($('viewRail').hidden) return;
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(k) >= 0) e.preventDefault();
+    if ((k === ' ' || k === 'e') && !keys[k]) pressQueued = true;
+    if (k === 'e') k = ' ';
+    keys[k] = true;
+  });
+  addEventListener('keyup', function (e) { var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (k === 'e') k = ' '; keys[k] = false; });
+  addEventListener('blur', function () { keys = {}; });
+  document.querySelectorAll('#rlPad [data-dir]').forEach(function (b) {
+    var d = b.dataset.dir.split(',').map(Number);
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); padDir = d; });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { padDir = [0, 0]; }); });
+  });
+  var actBtn = $('rlAct');
+  actBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); pressQueued = true; padHeld = true; });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { actBtn.addEventListener(ev, function () { padHeld = false; }); });
+
+  /* 그리기 */
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+  function drawRail() {
+    var st = rl.st, T = performance.now() / 1000, C = CELL;
+    for (var r = 0; r < Rail.ROWS; r++) for (var c = 0; c < Rail.COLS; c++) {
+      var g = st.grid[Rail.idx(c, r)], x = c * C, y = r * C;
+      ctx.fillStyle = (c + r) % 2 ? '#2f5e3d' : '#336442';
+      ctx.fillRect(x, y, C, C);
+      if (g === Rail.WATER) {
+        ctx.fillStyle = '#2a6f9e'; ctx.fillRect(x, y, C, C);
+        ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2; ctx.beginPath();
+        var o = Math.sin(T * 2 + r) * 3; ctx.moveTo(x + 5, y + 12 + o); ctx.quadraticCurveTo(x + 15, y + 7 + o, x + 25, y + 12 + o); ctx.stroke();
+      }
+    }
+    // 역
+    var sx = st.station[0] * C, sy = st.station[1] * C;
+    for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { ctx.fillStyle = (i + j) % 2 ? '#f2f0ff' : '#232c63'; ctx.fillRect(sx + i * C / 4, sy + j * C / 4, C / 4, C / 4); }
+    ctx.fillStyle = '#f2f0ff'; ctx.font = '14px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('역', sx + C / 2, sy - 6);
+    // 레일
+    var tr = st.track;
+    ctx.fillStyle = '#8b5a2b';
+    tr.forEach(function (p, n) {
+      var q = n + 1 < tr.length ? tr[n + 1] : tr[n - 1];
+      var horiz = q[1] === p[1];
+      if (horiz) for (var k = 0; k < 3; k++) ctx.fillRect(p[0] * C + 3 + k * 10, p[1] * C + 6, 4, C - 12);
+      else for (var k2 = 0; k2 < 3; k2++) ctx.fillRect(p[0] * C + 6, p[1] * C + 3 + k2 * 10, C - 12, 4);
+    });
+    ctx.strokeStyle = '#c9ced8'; ctx.lineWidth = 3;
+    [-6, 6].forEach(function (off) {
+      ctx.beginPath();
+      tr.forEach(function (p, n) {
+        var q = tr[Math.min(n + 1, tr.length - 1)], pv = tr[Math.max(n - 1, 0)];
+        var dx = q[0] - pv[0], dy = q[1] - pv[1], len = Math.hypot(dx, dy) || 1;
+        var x = p[0] * C + C / 2 - dy / len * off, y = p[1] * C + C / 2 + dx / len * off;
+        if (n === 0) ctx.moveTo(p[0] * C + 2, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+    // 깔 수 있는 칸 (레일 끝 옆)
+    var e = Rail.trackEnd(st), low = Rail.gap(st) < 2.5 && st.phase === 'run';
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+      var c = e[0] + d[0], r = e[1] + d[1];
+      if (!Rail.canPlace(st, c, r)) return;
+      ctx.strokeStyle = low ? 'rgba(255,107,107,' + (0.5 + 0.5 * Math.sin(T * 12)) + ')' : 'rgba(255,210,87,' + (0.45 + 0.35 * Math.sin(T * 5)) + ')';
+      ctx.lineWidth = 3; ctx.setLineDash([6, 4]); rr(c * C + 3, r * C + 3, C - 6, C - 6, 6); ctx.stroke(); ctx.setLineDash([]);
+    });
+    // 바위 · 나무
+    for (var r2 = 0; r2 < Rail.ROWS; r2++) for (var c2 = 0; c2 < Rail.COLS; c2++) {
+      var g2 = st.grid[Rail.idx(c2, r2)], cx = c2 * C + C / 2, cy = r2 * C + C / 2;
+      if (g2 === Rail.ROCK) {
+        ctx.fillStyle = '#7d8291'; ctx.beginPath(); ctx.ellipse(cx, cy + 2, 12, 10, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#a3a8b6'; ctx.beginPath(); ctx.ellipse(cx - 3, cy - 2, 6, 4, -0.4, 0, 7); ctx.fill();
+      } else if (g2 === Rail.TREE) {
+        ctx.fillStyle = '#5a3a1e'; ctx.fillRect(cx - 2, cy + 4, 4, 8);
+        ctx.fillStyle = '#1f4d2c'; ctx.beginPath(); ctx.arc(cx, cy - 1, 12, 0, 7); ctx.fill();
+        ctx.fillStyle = '#2f7a3f'; ctx.beginPath(); ctx.arc(cx - 3, cy - 4, 7, 0, 7); ctx.fill();
+      }
+      var pr = st.prog[Rail.idx(c2, r2)];
+      if (pr > 0 && (g2 === Rail.ROCK || g2 === Rail.TREE)) {
+        ctx.strokeStyle = '#ffd257'; ctx.lineWidth = 4; ctx.beginPath();
+        ctx.arc(cx, cy, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pr / Rail.CFG.clearTime[g2]); ctx.stroke();
+      }
+    }
+    if (rl.flashT > 0 && st.codexHit) st.codexHit.forEach(function (q) {
+      ctx.strokeStyle = 'rgba(180,140,255,' + Math.min(1, rl.flashT) + ')'; ctx.lineWidth = 4; rr(q[0] * C + 1, q[1] * C + 1, C - 2, C - 2, 6); ctx.stroke();
+    });
+    // 열차: 물자칸 + 기관차
+    var wp = Rail.wagonPos(st), ep = Rail.posAt(st, st.s), ang = Math.atan2(ep.y - wp.y, ep.x - wp.x) || 0;
+    drawCar(wp.x * C, wp.y * C, ang, '#d9a441', String(st.stock));
+    drawCar(ep.x * C, ep.y * C, ang, '#e2553f', '');
+    // 사람
+    st.players.forEach(function (p, n) {
+      var x = p.x * C, y = p.y * C;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y + 9, 9, 4, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = p.color; ctx.strokeStyle = '#f2f0ff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.stroke();
+      for (var k = 0; k < p.carry; k++) { ctx.fillStyle = '#c9ced8'; ctx.fillRect(x - 8, y - 15 - k * 4, 16, 3); }
+      ctx.fillStyle = '#f2f0ff'; ctx.font = '12px Jua, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(n === 0 ? '▼ 나' : p.name, x, y - 18 - p.carry * 4);
+      if (p.sayT > 0 && p.say) bubble(x, y - 32 - p.carry * 4, p.say);
+    });
+    if (st.phase === 'countdown' && rl.running) bigText(String(Math.ceil(st.countdown)), '#f2f0ff');
+    if (st.events.indexOf('go') >= 0) rl.goT = 0.8;
+    if (rl.goT > 0) { rl.goT -= 1 / 60; bigText('출발!', '#ffd257'); }
+    if (rl.flashT > 0) {
+      ctx.fillStyle = 'rgba(60,20,110,' + Math.min(0.45, rl.flashT * 0.4) + ')'; ctx.fillRect(0, 0, Rail.COLS * C, Rail.ROWS * C);
+      bigText('◉ 코덱스의 시험!', '#d9c4ff');
+    }
+  }
+  function drawCar(x, y, ang, color, label) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.fillStyle = color; rr(-13, -10, 26, 20, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-9, -7, 18, 4);
+    ctx.restore();
+    if (label) { ctx.fillStyle = '#2a1600'; ctx.font = '14px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, x, y + 5); }
+  }
+  function bubble(x, y, text) {
+    ctx.font = '13px Jua, sans-serif';
+    var w = ctx.measureText(text).width + 14;
+    x = Math.max(w / 2 + 2, Math.min(Rail.COLS * CELL - w / 2 - 2, x));
+    ctx.fillStyle = '#f2f0ff'; rr(x - w / 2, y - 18, w, 22, 8); ctx.fill();
+    ctx.fillStyle = '#191d3d'; ctx.textAlign = 'center'; ctx.fillText(text, x, y - 2);
+  }
+  function bigText(text, color) {
+    ctx.font = '56px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(18,23,53,.8)';
+    ctx.strokeText(text, Rail.COLS * CELL / 2, Rail.ROWS * CELL / 2 + 18); ctx.fillStyle = color; ctx.fillText(text, Rail.COLS * CELL / 2, Rail.ROWS * CELL / 2 + 18);
+  }
+
+  DL.coopDebug = { light: function () { return lp; }, rail: function () { return rl; } };   // 크롬 시험용
+  route();
+})();
+</script>
