@@ -73,9 +73,9 @@ t('빛길: 등급 = 시간 (기준 안 S · 1.5배 안 A · 그 위 B), 부품 =
   assert.deepStrictEqual(LP.grade(90, 55, 3), { grade: 'B', parts: 3 });
 });
 
-// 레일: 같은 판을 '나 없이(가만히)' · '나도 같이(사람 속도로 나르는 봇)' 두 번 돌린다
+// 레일: 같은 판을 '나 없이(가만히)' · '나도 같이(사람 속도로 나르는 봇)' 두 번 돌린다 — 늘 둘이(영균 11/29)
 function runRail(seed, withMe) {
-  const crew = [{ name: '나', color: '#fff', bot: withMe, role: 'carry' }, { name: '민서', bot: true, role: 'carry' }, { name: '하준', bot: true, role: 'clear' }];
+  const crew = [{ name: '나', color: '#fff', bot: withMe, role: 'carry' }, { name: '민서', bot: true, role: 'clear' }];
   const st = Rail.create(seed, crew);
   if (withMe) { st.players[0].speed = Rail.CFG.playerSpeed; st.players[0].carryMax = Rail.CFG.carryMax; }
   for (let i = 0; i < 30 * 300 && st.phase !== 'win' && st.phase !== 'lose'; i++) Rail.step(st, 1 / 30, { mx: 0, my: 0 });
@@ -86,7 +86,7 @@ t('레일: 판마다 레일 끝에서 역까지 길이 있다 (강에 틈이 있
   for (const seed of SEEDS) assert.ok(Rail.plannedRoute(Rail.create(seed, [{ name: '나' }])).length > 10, '길 없음 ' + seed);
 });
 
-t('레일: 가상 친구 둘만으로는 대부분 탈선, 내가 같이 하면 대부분 성공', () => {
+t('레일: 가상 친구 혼자서는 대부분 탈선, 내가 같이 하면 대부분 성공', () => {
   let alone = 0, together = 0, times = [];
   for (const seed of SEEDS) {
     if (runRail(seed, false).phase === 'win') alone++;
@@ -94,9 +94,9 @@ t('레일: 가상 친구 둘만으로는 대부분 탈선, 내가 같이 하면 
     if (st.phase === 'win') { together++; times.push(st.t); }
   }
   const avg = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length);
-  console.log(`       둘만 성공 ${alone}/${SEEDS.length} · 셋이 성공 ${together}/${SEEDS.length} · 성공 평균 ${avg.toFixed(0)}초`);
-  assert.ok(alone <= SEEDS.length * 0.35, '친구 둘만으로 너무 쉽게 성공');
-  assert.ok(together >= SEEDS.length * 0.7, '셋이 해도 너무 자주 탈선');
+  console.log(`       친구 혼자 성공 ${alone}/${SEEDS.length} · 둘이 성공 ${together}/${SEEDS.length} · 성공 평균 ${avg.toFixed(0)}초`);
+  assert.ok(alone <= SEEDS.length * 0.4, '친구 혼자서도 너무 쉽게 성공');
+  assert.ok(together >= SEEDS.length * 0.85, '둘이 해도 너무 자주 탈선');
 });
 
 t('레일: 레일은 레일 끝 바로 옆 풀 칸에만 깔린다', () => {

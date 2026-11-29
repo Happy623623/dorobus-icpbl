@@ -133,9 +133,9 @@ kbd { font: 12px var(--display); background: var(--panel2); border: 1px solid va
     </button>
     <button class="pick" id="goRail" type="button">
       <div class="art" aria-hidden="true"><svg viewBox="0 0 220 110" width="220" height="110"><rect width="220" height="110" fill="#2f5e3d"/><g stroke="#c9ced8" stroke-width="3"><path d="M10 60h120M10 72h120"/></g><g fill="#8b5a2b"><rect x="20" y="56" width="6" height="20"/><rect x="50" y="56" width="6" height="20"/><rect x="80" y="56" width="6" height="20"/><rect x="110" y="56" width="6" height="20"/></g><rect x="70" y="52" width="34" height="28" rx="7" fill="#e2553f"/><rect x="30" y="54" width="32" height="24" rx="5" fill="#d9a441"/><rect x="140" y="56" width="20" height="20" rx="4" fill="none" stroke="#ffd257" stroke-width="3" stroke-dasharray="5 4"/><circle cx="185" cy="40" r="12" fill="#8a8f9c"/><circle cx="175" cy="90" r="11" fill="#1f4d2c"/></svg></div>
-      <h2>롤러코스터 레일 · 셋이</h2>
-      <div class="who"><span class="dot" style="background:var(--me)"></span>나 <span class="dot" style="background:var(--friend2)"></span>민서 <span class="dot" style="background:var(--friend)"></span>하준</div>
-      <p>열차는 멈추지 않아요. 물자칸에서 레일을 들고 와 열차 앞에 깔고, 길을 막은 바위와 나무를 치워요. 레일이 끊기면 탈선이에요.</p>
+      <h2>롤러코스터 레일 · 둘이</h2>
+      <div class="who"><span class="dot" style="background:var(--me)"></span>나 <span class="dot" style="background:var(--friend2)"></span>민서 (가상 친구)</div>
+      <p>열차는 멈추지 않아요. 한 명이 레일을 나르면 한 명은 길을 막은 바위와 나무를 치워요. 레일이 끊기면 탈선이에요.</p>
     </button>
     <p class="note">시안이라 가상 친구(컴퓨터)와 해요. 진짜 친구와 하는 연결은 섬에 붙일 때 이어요. 관람차 빛길은 마우스나 손가락으로 하고, 롤러코스터 레일은 키보드(노트북)나 화면 단추로 해요.</p>
   </section>
@@ -386,10 +386,10 @@ kbd { font: 12px var(--display); background: var(--panel2); border: 1px solid va
   function showRailStart() {
     stopRail();
     var seed = Math.floor(Math.random() * 1e9);
-    var crew = [{ name: '나', color: '#ff9f43' }, { name: '민서', color: '#f7a8b8', bot: true, role: 'carry' }, { name: '하준', color: '#8ec5ff', bot: true, role: 'clear' }];
+    var crew = [{ name: '나', color: '#ff9f43' }, { name: '민서', color: '#f7a8b8', bot: true, role: 'clear' }];
     rl = { st: Rail.create(seed, crew), running: false, raf: 0, last: 0, flashT: 0 };
     drawRail();
-    overlay('<div class="card"><div class="eyebrow">셋이 · 큰 고장</div><h2>열차 앞에 레일을 이어 깔아요</h2>' +
+    overlay('<div class="card"><div class="eyebrow">둘이 · 민서와 같이</div><h2>열차 앞에 레일을 이어 깔아요</h2>' +
       '<p class="note" style="text-align:center">물자칸(노란 칸)에서 레일을 들고, 레일 끝 옆 <b style="color:var(--glow)">빛나는 칸</b>에 서서 Space.<br>바위 · 나무 옆에서 Space를 꾹 누르면 치워요. 오른쪽 체크무늬 역까지 이으면 성공!</p>' +
       '<div class="row"><button class="btn main" type="button" id="rlStart">출발 준비</button></div></div>');
     $('rlStart').onclick = function () { $('rlResult').hidden = true; rl.running = true; rl.last = performance.now(); cv.focus && cv.focus(); loop(); };
@@ -434,7 +434,7 @@ kbd { font: 12px var(--display); background: var(--panel2); border: 1px solid va
     rl.running = false;
     if (g.parts) addParts(g.parts);
     var tight = isFinite(st.minGap) ? st.minGap.toFixed(1) + '칸' : '-';
-    overlay('<div class="card"><div class="eyebrow">민서 · 하준과 같이</div>' +
+    overlay('<div class="card"><div class="eyebrow">민서와 같이</div>' +
       (st.phase === 'win' ? '<div class="grade">' + g.grade + '</div><div>역 도착! ' + st.runT.toFixed(1) + '초 · 가장 아슬아슬했던 순간 여유 ' + tight + ' · 부품 +' + g.parts + '</div>'
         : '<div class="grade lose">탈선!</div><div>레일이 끊겼어요. 역까지 ' + remaining(st) + '칸 남았어요.</div>') +
       '<div class="note">등급은 여유로 매겨요: 4칸 이상 S · 2칸 이상 A · 그 아래 B</div>' +

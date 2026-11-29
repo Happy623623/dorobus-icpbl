@@ -1,5 +1,5 @@
 /* coop-rail.js — 협동 판 ④ 롤러코스터 레일 깔기 (기획/26, 영균 11/28 "2번 4번 만들어봐").
-   열차는 멈추지 않는다. 물자칸이 레일을 만들고, 셋이 나르고 · 깔고 · 길을 막은 바위와 나무를 치운다.
+   열차는 멈추지 않는다. 물자칸이 레일을 만들고, 둘이 나르고 · 깔고 · 길을 막은 바위와 나무를 치운다(영균 11/29 "무조건 2명").
    레일이 끝나면 탈선, 역까지 이으면 성공. 나 = players[0], 가상 친구 = bot. 화면은 coop.html. */
 (function () {
   'use strict';
@@ -9,9 +9,9 @@
   var GRASS = 0, ROCK = 1, TREE = 2, WATER = 3;
   var CFG = {
     startRails: 4, countdown: 5,
-    stock0: 3, stockMax: 5, craftEvery: 1.9,       // 물자칸: 처음 3개, 1.9초마다 1개, 5개까지
+    stock0: 3, stockMax: 5, craftEvery: 2.0,       // 물자칸: 처음 3개, 2초마다 1개, 5개까지
     carryMax: 3, botCarryMax: 2,                   // 한 번에 드는 레일 (가상 친구는 2개까지)
-    v0: 0.32, vMax: 0.55, vRamp: 0.005,            // 열차 속도(칸/초)와 1초마다 느는 양
+    v0: 0.28, vMax: 0.45, vRamp: 0.003,            // 열차 속도(칸/초)와 1초마다 느는 양 — 친구 혼자 21/60 · 둘이 60/60 (coop.test.js)
     playerSpeed: 4.6, botSpeed: 3.3, reach: 1.3,
     clearTime: { 1: 1.4, 2: 1.0 },                 // 바위 · 나무 치우는 시간(초)
     codexCol: 15, codexRocks: 3                    // 레일 끝이 섬 가운데를 넘으면 코덱스의 시험
@@ -61,11 +61,11 @@
 
     for (var i = 1; i <= CFG.startRails; i++) { st.track.push([i, r0]); st.trackSet[idx(i, r0)] = 1; }
 
-    var spots = [[2.5, r0 - 0.5], [3.5, r0 + 1.5], [5.5, r0 + 0.5]];
+    var spots = [[2.5, r0 - 0.5], [3.5, r0 + 1.5]];
     st.players = crew.map(function (m, n) {
       return {
         name: m.name, color: m.color, bot: !!m.bot, role: m.role || 'carry',
-        x: spots[n % 3][0], y: spots[n % 3][1], carry: 0, speed: m.bot ? CFG.botSpeed : CFG.playerSpeed,
+        x: spots[n % 2][0], y: spots[n % 2][1], carry: 0, speed: m.bot ? CFG.botSpeed : CFG.playerSpeed,
         carryMax: m.bot ? CFG.botCarryMax : CFG.carryMax, say: '', sayT: 0, think: 0, wait: 0, goal: null, path: [], clearing: -1
       };
     });
