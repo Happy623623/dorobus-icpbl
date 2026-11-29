@@ -1,0 +1,39 @@
+<title>롤러코스터 레일 깔기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="css/rail-3d.css">
+<style>
+/* 시험판 한 장: 판이 화면 대부분, 위에 한 줄 설명. 밤의 놀이공원 바탕 위에 낮의 숲 판 */
+:root { --night: #121735; --ink: #f2f0ff; --muted: #a6acd8; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--night); color: var(--ink); font: 15px/1.5 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 14px 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 10px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+h1 { font: 26px/1.1 'Jua', sans-serif; margin: 0; }
+header p { margin: 0; color: var(--muted); font-size: 13px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>롤러코스터 레일 깔기</h1>
+    <p>도로랜드 롤러코스터 점검 · 시험판 · 짝은 가상 친구 민서 · 노트북 키보드로 해요</p>
+  </header>
+  <div id="game"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
+<script src="js/data.js"></script>
+<script src="js/rail-run.js"></script>
+<script src="js/rail-3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var game = DL.Rail3D.mount(document.getElementById('game'), {
+    me: { name: '나', color: '#ff9f43' }, partner: { name: '민서', color: '#f7a8b8' }
+  });
+  DL.railDebug = { game: function () { return game; } };   // 크롬 시험용
+})();
+</script>
