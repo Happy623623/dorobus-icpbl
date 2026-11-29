@@ -1,0 +1,208 @@
+// node 프로토타입/tests/raid-core.test.js — 물 스킬 성장 식 · 롤롤이 토벌 규칙 (기획/27: 스킬 레벨 = 이펙트, 사람 레벨 = 체급 · 체력, 2분 안팎, 게임 오버 없음)
+'use strict';
+const path = require('path');
+const assert = require('assert');
+const REPO = path.join(__dirname, '..', '..');
+globalThis.window = globalThis;
+require(path.join(REPO, '프로토타입/js/skills.js'));
+require(path.join(REPO, '프로토타입/js/raid-core.js'));
+const SK = globalThis.DL.Skills, R = globalThis.DL.RaidCore;
+
+let pass = 0, fail = 0;
+function t(name, fn) { try { fn(); pass++; console.log('  ok   ' + name); } catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message); } }
+
+const PARTY = [{ name: '민서', color: '#ff7eb6', level: 9 }, { name: '하준', color: '#7c9cff', level: 12 }, { name: '도윤', color: '#5ad17a', level: 6 }];
+const ME = { name: '나', color: '#ff9f43', level: 7, skills: { dash: { level: 5 }, bubble: { level: 4 }, whirl: { level: 6 }, tide: { level: 10 } } };
+function fight(opts) { const st = R.create(Object.assign({ seed: 7, player: ME, party: PARTY }, opts || {})); R.start(st); return st; }
+function runOut(st, limit) { const evs = []; while (st.phase === 'fight' && st.t < (limit || 999)) { R.step(st, 1 / 30); evs.push(...st.events); } return evs; }
+function calm(st) { st.boss.idleT = 999; st.players.forEach((p) => { p.bot = false; p.moveTo = null; }); }   // 보스도 봇도 멈춘 판(규칙만 보려고)
+
+t('스킬 넷 = 롤러코스터 물 계열, Q W E R, 계약 필드가 다 있다', () => {
+  assert.deepStrictEqual(SK.LIST.map((s) => s.id + s.key), ['dashQ', 'bubbleW', 'whirlE', 'tideR']);
+  assert.deepStrictEqual(SK.LIST.map((s) => s.name), ['물살 돌진', '물방울 폭탄', '소용돌이', '해일']);
+  SK.LIST.forEach((s) => ['cd', 'range', 'shape', 'power', 'desc', 'color', 'impact'].forEach((k) => assert.ok(s[k] != null, s.id + '.' + k)));
+});
+
+t('스킬 레벨 → 이펙트 단계: Lv1~4 = 1, Lv5~9 = 2, Lv10 = 3, 잠김 = 0', () => {
+  assert.deepStrictEqual([0, 1, 4, 5, 9, 10].map(SK.tier), [0, 1, 1, 2, 2, 3]);
+});
+
+t('사람 레벨이 오르면 같은 스킬 피해 · 체력이 오른다 (스킬 레벨은 피해에 안 들어감)', () => {
+  for (const s of SK.LIST.concat([SK.BASIC])) {
+    assert.ok(SK.damage(s.id, 8) > SK.damage(s.id, 7), s.id + ' 체급');
+    assert.ok(SK.damage(s.id, 12) > SK.damage(s.id, 8), s.id);
+  }
+  assert.ok(SK.hp(8) > SK.hp(7) && SK.hp(12) > SK.hp(8));
+  assert.ok(SK.damage('tide', 7) > SK.damage('dash', 7) && SK.damage('dash', 7) > SK.damage('basic', 7), '필살기가 가장 세다');
+  assert.strictEqual(SK.damage('nope', 7), 0);
+});
+
+t('스킬 경험치: 미니게임 한 판이면 Lv1 → 5 (이펙트가 바뀜), 쓰면 조금, 잠긴 스킬은 안 오름, 10 에서 멈춤', () => {
+  const s = { level: 1, xp: 0 }, r = SK.addXp(s, SK.XP_MINIGAME);
+  assert.strictEqual(r.level, 5); assert.ok(r.leveledUp && r.tierUp); assert.strictEqual(s.level, 5);
+  const u = { level: 5, xp: 0 }; assert.strictEqual(SK.addXp(u, SK.XP_USE).leveledUp, false);
+  assert.ok(SK.XP_USE * 10 < SK.xpFor(5), '스킬 열 번 써도 한 레벨이 안 된다');
+  const locked = { level: 0 }; assert.strictEqual(SK.addXp(locked, 9999).level, 0);
+  const top = { level: 9, xp: 0 }; const r2 = SK.addXp(top, 99999); assert.strictEqual(r2.level, 10); assert.strictEqual(top.xp, 0); assert.ok(r2.tierUp);
+  assert.strictEqual(SK.xpFor(10), Infinity);
+});
+
+t('롤러코스터 과제: 코스터 점수 { meters, signals, seconds } 로 판정, 과제마다 스킬 하나 해금', () => {
+  assert.ok(SK.coasterTasks.length >= 4);
+  assert.deepStrictEqual(SK.coasterTasks.map((x) => x.unlock).sort(), ['bubble', 'dash', 'tide', 'whirl']);
+  const m300 = SK.coasterTasks.find((x) => x.id === 'm300');
+  assert.strictEqual(m300.text, '롤러코스터 300m 달리기'); assert.strictEqual(m300.unlock, 'dash');
+  assert.ok(m300.test({ meters: 300, signals: 0, seconds: 10 })); assert.ok(!m300.test({ meters: 299 }));
+  assert.deepStrictEqual(SK.tasksDone({ meters: 320, signals: 1, seconds: 40 }).map((x) => x.id), ['m300']);
+  assert.strictEqual(SK.tasksDone({ meters: 1200, signals: 5, seconds: 90 }).length, 4);
+  assert.strictEqual(SK.tasksDone(null).length, 0);
+});
+
+t('바닥 공격 범위: 줄 · 동그라미 · 부채꼴 · 도넛(가운데는 안전)', () => {
+  const line = { shape: 'line', x: 0, z: 0, ang: 0, len: 10, width: 2 };   // +z 로 10, 폭 2
+  assert.ok(R.hitTest(line, 0, 5)); assert.ok(R.hitTest(line, 0.9, 9.9)); assert.ok(!R.hitTest(line, 1.2, 5)); assert.ok(!R.hitTest(line, 0, 10.5)); assert.ok(!R.hitTest(line, 0, -0.5));
+  assert.ok(R.hitTest(line, 1.2, 5, 0.3), '넓혀 보면 닿음');
+  const side = { shape: 'line', x: 0, z: 0, ang: Math.PI / 2, len: 6, width: 2 };   // +x 로
+  assert.ok(R.hitTest(side, 5, 0)); assert.ok(!R.hitTest(side, 0, 5));
+  const c = { shape: 'circle', x: 3, z: 3, r: 2 };
+  assert.ok(R.hitTest(c, 4, 4)); assert.ok(!R.hitTest(c, 5.5, 3));
+  const cone = { shape: 'cone', x: 0, z: 0, ang: 0, spread: Math.PI / 2, r: 8 };   // 앞으로 ±45°
+  assert.ok(R.hitTest(cone, 0, 7)); assert.ok(R.hitTest(cone, 3, 4)); assert.ok(!R.hitTest(cone, 5, 2), '옆은 안전'); assert.ok(!R.hitTest(cone, 0, -3), '뒤는 안전'); assert.ok(!R.hitTest(cone, 0, 9));
+  const donut = { shape: 'donut', x: 0, z: 0, r0: 4, r1: 12 };
+  assert.ok(!R.hitTest(donut, 0, 3), '가운데는 안전'); assert.ok(R.hitTest(donut, 0, 6)); assert.ok(R.hitTest(donut, 8, 8)); assert.ok(!R.hitTest(donut, 0, 13), '아주 멀어도 안전');
+  assert.ok(!R.hitTest(donut, 0, 3.9, 0.5), '가운데 구멍은 넓혀 보지 않는다');
+});
+
+t('바닥 공격이 터지면 범위 안 사람만 다치고, 구르기(무적) 중이면 안 다친다', () => {
+  const st = fight(); calm(st);
+  const [me, a] = st.players;
+  me.x = 0; me.z = -6; a.x = 8; a.z = 8;
+  st.teles.push({ id: 99, kind: 'sweep', shape: 'circle', x: 0, z: -6, r: 3, t0: st.t, fill: 0.2, dmg: 400, done: false, react: {} });
+  R.step(st, 0.25);
+  assert.strictEqual(me.hp, me.hpMax - 400); assert.strictEqual(a.hp, a.hpMax);
+  const before = me.hp;
+  st.teles.push({ id: 100, kind: 'sweep', shape: 'circle', x: me.x, z: me.z, r: 3, t0: st.t, fill: 0.2, dmg: 400, done: false, react: {} });
+  assert.strictEqual(R.order(st, 0, { type: 'dodge', x: me.x + 5, z: me.z }), 'ok');
+  R.step(st, 0.1); R.step(st, 0.1); R.step(st, 0.05);
+  assert.strictEqual(me.hp, before, '구르는 동안은 무적');
+});
+
+t('명령: 잠긴 스킬은 안 나가고, 쿨타임 동안 다시 못 쓰고, 쓰면 보스 체력이 준다', () => {
+  const st = fight({ player: { name: '나', level: 7, skills: { dash: { level: 0 }, bubble: { level: 3 } } } }); calm(st);
+  const b = st.boss, me = st.players[0];
+  me.x = 0; me.z = b.z - 6;
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'dash', x: b.x, z: b.z }), 'locked');
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'tide', x: b.x, z: b.z }), 'locked', '없는 스킬 = 잠김');
+  const hp0 = b.hp;
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'bubble', x: b.x, z: b.z }), 'ok');
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'bubble', x: b.x, z: b.z }), 'cd');
+  for (let i = 0; i < 30; i++) R.step(st, 1 / 30);
+  assert.ok(b.hp < hp0, '물방울 폭탄이 맞음'); assert.strictEqual(me.skillUse.bubble, 1);
+  assert.ok(me.damage === hp0 - b.hp);
+});
+
+t('약점: 1단계엔 없다 · 2단계(50% 아래)에 등 뒤 톱니가 열리고, 앞에서 맞히면 안 쌓이고 뒤에서 맞히면 쌓인다', () => {
+  const st = fight(); calm(st);
+  const b = st.boss, me = st.players[0];
+  b.x = 0; b.z = 0; b.face = 0;   // 롤롤이가 +z 를 본다 → 등은 -z
+  b.target = 1; st.players[1].x = 0; st.players[1].z = 4;   // 앞의 친구를 노려보고 있게(가만히 있으면 노리는 쪽으로 돌아선다)
+  me.x = 0; me.z = -7; me.cds.basic = 0;
+  R.order(st, 0, { type: 'basic', x: 0, z: 0 }); for (let i = 0; i < 10; i++) R.step(st, 1 / 30);
+  assert.strictEqual(b.stagger, 0, '1단계엔 약점 없음');
+  b.hp = Math.floor(b.hpMax * 0.49); me.cds.basic = 0; R.order(st, 0, { type: 'basic', x: 0, z: 0 }); for (let i = 0; i < 10; i++) R.step(st, 1 / 30);
+  assert.strictEqual(b.phase, 2); assert.ok(b.weak, '2단계에 약점이 열림');
+  const s1 = b.stagger;
+  me.x = 0; me.z = 7; me.cds.basic = 0; R.order(st, 0, { type: 'basic', x: 0, z: 0 }); for (let i = 0; i < 10; i++) R.step(st, 1 / 30);
+  assert.strictEqual(b.stagger, s1, '앞(얼굴)에서 맞히면 안 쌓임');
+  me.x = 0; me.z = -7; me.cds.basic = 0; R.order(st, 0, { type: 'basic', x: 0, z: 0 }); for (let i = 0; i < 10; i++) R.step(st, 1 / 30);
+  assert.ok(b.stagger > s1, '등(톱니)에서 맞히면 쌓임');
+});
+
+t('기절: 게이지가 차면 5초 기절 · 바닥 공격이 사라지고 · 피해 ×1.5 · 끝나면 다시 약점', () => {
+  const st = fight(); calm(st);
+  const b = st.boss, me = st.players[0];
+  b.hp = Math.floor(b.hpMax * 0.45); b.phase = 2; b.weak = true; b.x = 0; b.z = 0; b.face = 0;
+  st.teles.push({ id: 5, kind: 'loop', shape: 'donut', x: 0, z: 0, r0: 4, r1: 12, t0: st.t, fill: 9, dmg: 500, done: false, react: {} });
+  b.stagger = 0.99; me.x = 0; me.z = -6; me.cds.basic = 0;
+  R.order(st, 0, { type: 'basic', x: R.weakPos(b).x, z: R.weakPos(b).z });
+  const evs = []; for (let i = 0; i < 10; i++) { R.step(st, 1 / 30); evs.push(...st.events); }
+  assert.ok(evs.some((e) => e.type === 'stagger')); assert.ok(b.dizzyT > 4.5 && b.dizzyT <= 5);
+  assert.strictEqual(st.teles.length, 0, '범위가 사라짐'); assert.ok(evs.some((e) => e.type === 'cancel'));
+  assert.ok(!b.weak, '기절 중엔 톱니가 숨는다');
+  me.cds.basic = 0; R.order(st, 0, { type: 'basic', x: 0, z: 0 });
+  const ev2 = []; for (let i = 0; i < 10; i++) { R.step(st, 1 / 30); ev2.push(...st.events); }
+  const h = ev2.find((e) => e.type === 'hit');
+  assert.ok(h && h.dizzy, '기절 중 맞힘');
+  const base = SK.damage('basic', 7) * (h.crit ? R.CFG.critMul : 1);
+  assert.ok(h.amount >= base * 1.5 * 0.9 && h.amount <= base * 1.5 * 1.1, '×1.5 — ' + h.amount + ' / ' + base);
+  for (let i = 0; i < 6 * 30; i++) R.step(st, 1 / 30);
+  assert.strictEqual(b.dizzyT, 0); assert.ok(b.weak, '깨어나면 톱니가 다시');
+});
+
+t('쓰러져도 게임 오버 없음: 혼자면 5초 뒤 일어나고, 봇이 오면 더 빨리 일으켜 준다', () => {
+  const st = fight(); calm(st);
+  const me = st.players[0];
+  me.hp = 10; st.teles.push({ id: 7, kind: 'sweep', shape: 'circle', x: me.x, z: me.z, r: 3, t0: st.t, fill: 0.05, dmg: 400, done: false, react: {} });
+  R.step(st, 0.1);
+  assert.ok(me.down);
+  for (let i = 0; i < 4.8 * 30; i++) R.step(st, 1 / 30);
+  assert.ok(me.down, '5초 전엔 아직');
+  for (let i = 0; i < 0.4 * 30; i++) R.step(st, 1 / 30);
+  assert.ok(!me.down && me.hp > 0, '5초 뒤 스스로 일어남');
+  assert.strictEqual(st.phase, 'fight');
+  // 봇이 일으켜 주기
+  const st2 = fight({ seed: 3 }); st2.boss.idleT = 999;
+  const m2 = st2.players[0]; m2.bot = false;
+  m2.hp = 10; st2.teles.push({ id: 8, kind: 'sweep', shape: 'circle', x: m2.x, z: m2.z, r: 2, t0: st2.t, fill: 0.05, dmg: 400, done: false, react: {} });
+  R.step(st2, 0.1); assert.ok(m2.down);
+  let up = null; for (let i = 0; i < 5 * 30 && up == null; i++) { R.step(st2, 1 / 30); const e = st2.events.find((x) => x.type === 'revive' && x.who === 0); if (e) up = { t: st2.t, by: e.by }; }
+  assert.ok(up && up.by != null, '봇이 일으켜 줌'); assert.ok(up.t < 0.1 + 4.5, '5초보다 빨리 — ' + (up && up.t.toFixed(2)));
+});
+
+t('한 판 끝: 체력 0 이면 승리(cleared), 3분이 지나면 도망(cleared=false) — 둘 다 결과가 나온다', () => {
+  const st = fight(); calm(st);
+  st.boss.hp = 1; st.players[0].x = 0; st.players[0].z = st.boss.z - 5; st.players[0].cds.basic = 0;
+  R.order(st, 0, { type: 'basic', x: st.boss.x, z: st.boss.z });
+  const evs = runOut(st, 5);
+  assert.strictEqual(st.phase, 'won'); assert.ok(evs.some((e) => e.type === 'end' && e.cleared));
+  const r = R.result(st);
+  assert.strictEqual(r.cleared, true); assert.ok(r.damage >= 1); assert.ok(r.partyDamage >= r.damage);
+  ['damage', 'partyDamage', 'seconds', 'cleared', 'skillUse'].forEach((k) => assert.ok(k in r, k));
+  const st2 = fight(); calm(st2); st2.boss.hp = st2.boss.hpMax;
+  runOut(st2, 400);
+  assert.strictEqual(st2.phase, 'timeup'); assert.strictEqual(R.result(st2).cleared, false); assert.strictEqual(R.result(st2).seconds, 180);
+});
+
+t('봇만으로 한 판(기본 파티: 나 Lv7 · 민서 9 · 하준 12 · 도윤 6): 3분 안에 이긴다, 2분 안팎', () => {
+  const times = [];
+  for (const seed of [11, 22, 33, 44, 55, 66]) {
+    const st = R.create({ seed, player: Object.assign({ bot: true }, ME), party: PARTY }); R.start(st);
+    const evs = runOut(st, 200);
+    assert.strictEqual(st.phase, 'won', 'seed ' + seed + ' 못 이김 (' + st.t.toFixed(0) + '초)');
+    assert.ok(evs.some((e) => e.type === 'phase2'), '2단계를 지난다'); assert.ok(evs.some((e) => e.type === 'stagger'), '기절을 한 번은 본다');
+    assert.ok(evs.some((e) => e.type === 'slam'), '바닥 공격이 터진다');
+    times.push(st.t);
+  }
+  const avg = times.reduce((a, c) => a + c, 0) / times.length;
+  console.log('       봇 넷 평균 ' + avg.toFixed(0) + '초 (' + times.map((x) => x.toFixed(0)).join(' · ') + ')');
+  assert.ok(avg >= 90 && avg <= 150, '90~150초여야 함');
+  // 나는 가만히(봇 셋만) 있어도 3분 안엔 끝난다
+  const st = R.create({ seed: 5, player: ME, party: PARTY }); R.start(st); runOut(st, 200);
+  console.log('       나 가만히 + 봇 셋 ' + st.t.toFixed(0) + '초');
+  assert.strictEqual(st.phase, 'won');
+});
+
+t('넘기기(발표자용): 몇 초 안에 승리, 딜은 체급만큼 그럴듯하게 나뉜다', () => {
+  const st = fight({ player: ME }); st.players[0].bot = false;
+  for (let i = 0; i < 90; i++) R.step(st, 1 / 30);
+  assert.ok(R.skip(st));
+  const t0 = st.t; runOut(st, t0 + 15);
+  assert.strictEqual(st.phase, 'won', '넘기기 뒤 못 이김');
+  const r = R.result(st);
+  assert.ok(r.seconds < 180 && r.seconds > 30, '시간 ' + r.seconds);
+  assert.ok(r.damage > 0 && r.ranking[0].name === '하준', '레벨 12 가 1등');
+  assert.ok(r.skipped);
+});
+
+console.log(`\n월드 보스 토벌 결과: ${pass}개 통과, ${fail}개 실패`);
+process.exit(fail ? 1 : 0);

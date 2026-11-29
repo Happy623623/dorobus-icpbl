@@ -1,0 +1,45 @@
+<title>월드 보스 토벌</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="css/raid.css">
+<style>
+/* 시험판 한 장: 토벌 판이 화면 대부분, 위에 한 줄 설명. 맑은 파스텔 바탕 */
+:root { --bg: #f3e9ff; --ink: #4a3f5c; --muted: #8a7f9c; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: linear-gradient(#e6d8ff, var(--bg) 40%, #fff3ea) fixed, var(--bg); color: var(--ink); font: 15px/1.5 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 12px 18px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 10px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+h1 { font: 26px/1.1 'Jua', sans-serif; margin: 0; color: #ff7e9c; }
+header p { margin: 0; color: var(--muted); font-size: 13px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>월드 보스 토벌</h1>
+    <p>도로랜드 12월 월드 보스 「롤롤이」 · 시험판 · 파티는 가상 친구 셋 · 클릭으로 걷고 Q W E R · 소리를 켜 주세요</p>
+  </header>
+  <div id="raid"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/skill-fx.js"></script>
+<script src="js/raid-core.js"></script>
+<script src="js/raid-3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  // 주소 뒤 ?auto 면 시작 카드 없이 바로 (시험 · 발표용)
+  var q = new URLSearchParams(location.search);
+  var game = DL.Raid.mount(document.getElementById('raid'), {   // 나 · 파티 · 보스는 시연 기본값(DL.Raid.DEMO)
+    autostart: q.has('auto'),
+    seed: q.has('seed') ? +q.get('seed') : undefined,
+    onEnd: function (r) { window.__raidResult = r; }
+  });
+  DL.raidDebug = { game: function () { return game; } };   // 크롬 시험용
+})();
+</script>
