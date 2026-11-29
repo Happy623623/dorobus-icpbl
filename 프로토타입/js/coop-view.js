@@ -275,8 +275,10 @@
     }
 
     // 키: 판이 떠 있는 동안만, 섬의 단축키보다 먼저 받는다
-    var MOVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'w', 'a', 's', 'd', 'e'];
-    function keyName(e) { return e.key.length === 1 ? e.key.toLowerCase() : e.key; }
+    // e.code 로 받는다 — 한글 자판이면 e.key 가 'ㅈ' 같은 글자라서 (섬 걷기도 e.code)
+    var CODE = { ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Space: ' ', KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e' };
+    var MOVE = Object.keys(CODE).map(function (c) { return CODE[c]; });
+    function keyName(e) { return CODE[e.code] || (e.key.length === 1 ? e.key.toLowerCase() : e.key); }
     S.on(window, 'keydown', function (e) {
       var k = keyName(e);
       if (MOVE.indexOf(k) < 0 || !g || !g.running) return;
@@ -432,9 +434,10 @@
     }
     S.offs.push(function () { if (ac && ac.close) try { ac.close(); } catch (e) { /* */ } });
 
-    function light(i, eye, ms) {
+    function light(i, eye, ms, changed) {
       var el = gearEl(i);
       el.classList.add('on'); el.classList.toggle('eye', !!eye);
+      if (changed) restart(el, 'hit');
       S.after(ms, function () { el.classList.remove('on', 'eye'); });
     }
     function status() {
@@ -453,8 +456,9 @@
     function play() {
       g.phase = 'listen'; status();
       var list = ML.showList(m), gap = m.tempo;
+      var changed = g.changed; g.changed = -1;
       list.forEach(function (it, k) {
-        S.after(300 + k * gap, function () { light(it.g, it.eye, gap * 0.7); tone(ML.NOTES[it.g], gap / 1000 * 0.8, it.eye); });
+        S.after(300 + k * gap, function () { light(it.g, it.eye, gap * 0.7, m.items.indexOf(it) === changed); tone(ML.NOTES[it.g], gap / 1000 * 0.8, it.eye); });
       });
       S.after(300 + list.length * gap + 150, function () { g.phase = 'input'; status(); bot(); });
     }
@@ -485,9 +489,9 @@
         S.after(800, function () {
           if (!g.codexDone && m.round === m.goal) {
             g.codexDone = true;
-            ML.codexStrike(m, rnd);
-            ui.flash(S, '외운 음 하나가 바뀌었어요 · 다시 잘 들어요', 1500);
-            ui.say('코덱스의 시험이다! 음이 하나 바뀌었대, 잘 들어 봐.');
+            g.changed = ML.codexStrike(m, rnd);
+            ui.flash(S, '외운 음 하나가 바뀌었어요 · 보라색으로 번쩍이는 음을 잘 들어요', 1500);
+            ui.say('코덱스의 시험이다! 보라색으로 번쩍이는 음이 바뀐 거야.');
             S.after(1600, play);
           } else play();
         });

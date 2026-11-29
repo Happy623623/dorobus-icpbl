@@ -332,13 +332,15 @@
     root.innerHTML = '';
     root.hidden = false;
     var host = root.appendChild(document.createElement('div'));
-    Main.coop = DL.CoopView.mount(host, {
+    var mine = function () { return Main.coop === board; };   // 시연 도구가 먼저 닫은 판이면 아무것도 안 한다
+    var board = Main.coop = DL.CoopView.mount(host, {
       kind: kind, star: Math.min(3, fault.star || 1),
       me: { name: me.name, color: me.color || '#7CC79A' },
       partner: { name: partner.name, color: partner.color || (friend && friend.color) || '#F7A8B8' },
       doneLabel: '불 켜러 가기',
-      onQuit: function () { closeCoop(); DL.emit('repair:closed', { faultId: fault.id, solved: false }); },
+      onQuit: function () { if (!mine()) return; closeCoop(); DL.emit('repair:closed', { faultId: fault.id, solved: false }); },
       onDone: function (res) {
+        if (!mine()) return;
         closeCoop();
         DL.emit('repair:solved', { faultId: fault.id, machine: fault.machine, line: fault.line, bulb: fault.bulb, partner: partner, role: role,
           seconds: res.seconds, attempts: 1, grade: res.grade, star: fault.star, coop: res });
@@ -573,7 +575,8 @@
       // 등급 → 내 자리 분야 경험치 · 빛 조각 · 이달 순위 점수(고장별 최고 등급). 다시 고쳐도 받는다(셀만 하루 3판)
       var flow = DL.Flow ? DL.Flow.award({ faultId: fault.id, role: role0, star: star, grade: grade }) : null;
       if (flow) {
-        flow.hints = hintsN;
+        flow.hints = p.coop ? null : hintsN;
+        if (p.coop) flow.timeNote = p.coop.raw.toFixed(1) + '초' + (p.coop.mistakes ? ' · 실수 ' + p.coop.mistakes + '번' : '') + ' · 걸린 시간으로 매겨요';
         if (flow.helper) record.helper = true;   // 내 자리 분야 Lv.5 = 도우미
         if (raised) { flow.raised = true; flow.raisedText = DL.RULES.grades[raised.old || 'B'].light + '에서 ' + DL.RULES.grades[raised.now].light + '으로'; }
         if (flow.vehicle) Main.pendingVehicle = flow.vehicle;
@@ -865,6 +868,7 @@
   /* ───────── 시연 도구 ───────── */
   function closeOpenThings() {
     UI().closePanels();
+    closeCoop();
     if (Main.sitting && !Main.repair) cancelSit();
     if (DL.Repair && DL.Repair.isOpen && DL.Repair.isOpen()) {
       var ctx = Main.repair;
@@ -994,6 +998,7 @@
 
   function resetAll() {
     UI().closePanels();
+    closeCoop();
     if (DL.Repair && DL.Repair.isOpen && DL.Repair.isOpen()) { try { DL.Repair.close(); } catch (e) { console.warn(e); } }
     if (pagesOpen() && DL.Pages && DL.Pages.close) { try { DL.Pages.close(); } catch (e) { console.warn(e); } }
     if (Main.riding) wcall('endRide');

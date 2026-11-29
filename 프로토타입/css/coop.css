@@ -126,8 +126,9 @@
 .coop-mini.hide i { background: #262d5c; }
 
 /* 섬 위에 뜨는 판 (점검대에 앉았을 때) */
-#coop-root { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8, 10, 30, .55); padding: 16px; overflow-y: auto; }
+#coop-root { position: fixed; top: 0; right: 0; bottom: 0; left: calc(var(--chat-w, 340px) + 24px); z-index: 30; display: grid; place-items: center; padding: 12px 12px 12px 0; overflow-y: auto; }
 #coop-root[hidden] { display: none; }
+@media (max-width: 700px) { #coop-root { left: 0; padding: 8px 8px 80px; } }
 #coop-root > .coop { width: min(1040px, 100%); background: #121735; border: 1px solid #34407f; border-radius: 24px; padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
 
 @media (prefers-reduced-motion: reduce) {

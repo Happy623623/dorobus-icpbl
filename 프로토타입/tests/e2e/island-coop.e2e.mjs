@@ -59,6 +59,10 @@ try {
     ok(`${name}: ${machine} 점검대 → ${name} 판`, s.up && await b.eval(`!!document.querySelector('#coop-root ${sel}')`), 'seat ' + s.seat);
     if (machine === 'harmonia') await b.shot(join(SHOTS, 'island-coop-harmonia.png'));
   }
+  // 시연 도구 '다음 날' → 열린 판도 같이 닫힌다 (검수 11/29: 판이 남아 보상을 두 번 받던 문제)
+  await b.eval('DL.emit("demo", { kind: "day" }); true');
+  ok('시연 도구로 날을 넘기면 판도 닫힌다', await b.waitFor('document.getElementById("coop-root").hidden && !DL.Main.coop', 8000));
+  await sitAt('sign');
   // 일어나기 → 판이 닫히고 섬으로
   await b.eval('document.querySelector("#coop-root [data-quit]").click(); true');
   ok('일어나기 → 판이 닫히고 다시 걸을 수 있다', await b.waitFor('document.getElementById("coop-root").hidden && DL.state.screen === "island"', 5000));

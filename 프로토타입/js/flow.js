@@ -543,7 +543,7 @@
     var pctAfter = a.levelUp ? 100 : Math.round((a.xpAfter % a.per) / a.per * 100);
     var fill = el('i', { style: { width: pctBefore + '%' } });
     var gain = el('div', { 'class': 'flow-gain', style: { '--fc': a.color, '--gc': G.color } },
-      el('div', { 'class': 'fg-grade' }, gradeBadge(a.grade, true), el('div', null, el('b', null, a.grade + ' 등급 · ' + G.light), el('small', null, a.hints === 0 ? '힌트 없이 고쳤어요' : '힌트 ' + a.hints + '개'))),
+      el('div', { 'class': 'fg-grade' }, gradeBadge(a.grade, true), el('div', null, el('b', null, a.grade + ' 등급 · ' + G.light), el('small', null, a.hints == null ? (a.timeNote || '걸린 시간으로 매겨요') : a.hints === 0 ? '힌트 없이 고쳤어요' : '힌트 ' + a.hints + '개'))),
       el('div', { 'class': 'fg-xp' },
         el('div', { 'class': 'fg-row' }, el('span', null, a.fieldName + ' 자리'), el('b', { 'class': 'num' }, '+' + a.gain), el('small', null, 'Lv.' + a.lvBefore + (a.levelUp ? ' → Lv.' + a.lvAfter : ''))),
         el('div', { 'class': 'lv-bar' }, fill)),
