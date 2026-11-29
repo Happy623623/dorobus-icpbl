@@ -9,7 +9,7 @@
 단계:
 - [x] 1 rail-run.js 규칙 + node 시험 — 3분 평균 역: 짝 혼자 1.1 · 둘이 3.4 (6772ae1)
 - [x] 2 rail-3d.js + rail3d.html 시험판(따라가는 카메라 · 판 둘레 숲 · 탁탁탁 파편 · 흔들림 · 소리 · 신호등 HUD)
-- [ ] 3 크롬 시험 · 링크 올리기 · 영균이 해 봄
+- [ ] 3 크롬 rail3d.e2e 5/5 · check.mjs 통과 · 링크 https://claude.ai/artifact/EMx9XqGxQC8BqM4XLNaNyk — 영균이 해 봄 (대기)
 - [ ] 4 (영균 OK 뒤) 섬 롤러코스터 점검대에 붙이기 · 역 = 신호등 · 2D 레일(coop-rail.js) 지우기 · 다른 세 점검대 판은 숨김
 지난 마일스톤: 섬 점검대 = 협동 판 넷(11/29) — 구현 · 검수 끝. 커밋 e916d12 · 2d7ca26 · ead6beb.
 임시: 옛 아두이노 판은 ?board=arduino 일 때만. 고장공방(AI+X 12/2) 뒤 영균 확인을 받고 지운다.
