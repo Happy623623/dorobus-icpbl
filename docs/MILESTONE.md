@@ -9,7 +9,7 @@
 - [x] 1 레일 깔기 시험판(rail-run · rail-3d) — 영균 "이런 식 말고" → 지움 (6772ae1 · 0cfe8e3 에 남음)
 - [x] 2 coaster-run.js 규칙 + 시험 — 나 가만히 평균 260m · 둘이 1,917m · 신호등 평균 5.8
 - [x] 3 coaster-3d.js + coaster.html + 크롬 시험(출발 · 갈래 옮기기 · 남의 손 알림 · 역 · 빨라짐 · 오류 0)
-- [ ] 4 영균이 해 봄 (링크)
+- [ ] 4 영균이 해 봄 — https://claude.ai/artifact/QGiyQh7pbwqYGVdnjEyGXm (대기)
 - [ ] 5 (영균 OK 뒤) 섬 롤러코스터 점검대에 붙이기 · 신호등 = 롤러코스터 1단계 · 2D 레일(coop-rail.js) 지우기 · 다른 세 점검대 판은 숨김
 지난 마일스톤: 섬 점검대 = 협동 판 넷(11/29) — 구현 · 검수 끝. 커밋 e916d12 · 2d7ca26 · ead6beb.
 임시: 옛 아두이노 판은 ?board=arduino 일 때만. 고장공방(AI+X 12/2) 뒤 영균 확인을 받고 지운다.
