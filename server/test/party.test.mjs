@@ -92,6 +92,9 @@ test('정리: 명령 · 내 정보 숫자만', () => {
   assert.equal(cleanOrder({ type: 'move', x: 1 }), null);
   assert.equal(cleanProfile({ level: 999 }).level, 30);
   assert.equal(cleanProfile({ level: 'x' }).level, 1);
+  assert.equal(cleanProfile({ name: '<b>민서</b>!!' }, { name: '지안' }).name, 'b민서b', '앱 이름도 hello 와 같은 규칙으로');
+  assert.equal(cleanProfile({}, { name: '지안' }).name, '지안');
+  assert.equal(cleanProfile({ color: 'red' }, { color: '#123456' }).color, '#123456');
 });
 
 function client(port, name) {

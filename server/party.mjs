@@ -16,7 +16,8 @@ const SKILL_IDS = ['dash', 'bubble', 'whirl', 'tide'];       // 프로토타입/
 const ORDER_TYPES = new Set(['move', 'stop', 'basic', 'cast', 'dodge']);
 const LEVEL_MAX = 30, SKILL_MAX = 10, COORD_MAX = 60;
 
-// 아이가 보낸 내 정보(이름 · 색은 hello 때 서버가 이미 정리한 것을 쓴다) — 숫자만 받는다
+// 아이가 보낸 내 정보: 레벨 · 스킬은 숫자만. 이름 · 색은 앱 화면의 것을 hello 이름과 같은 규칙(한글 · 영문 · 숫자 8자)으로 가려 받고, 없으면 hello 때 것
+export function cleanName(n) { return typeof n === 'string' ? n.replace(/[^가-힣A-Za-z0-9 ]/g, '').trim().slice(0, 8) : ''; }
 export function cleanProfile(info = {}, base = {}) {
   const lv = Math.round(Number(info.level));
   const skills = {};
@@ -26,15 +27,15 @@ export function cleanProfile(info = {}, base = {}) {
     skills[id] = { level: Number.isFinite(n) ? Math.max(0, Math.min(SKILL_MAX, n)) : 0 };
   }
   return {
-    name: base.name || '친구',
-    color: base.color || '#7CC79A',
+    name: cleanName(info.name) || base.name || '친구',
+    color: /^#[0-9a-fA-F]{6}$/.test(info.color || '') ? info.color : (base.color || '#7CC79A'),
     level: Number.isFinite(lv) ? Math.max(1, Math.min(LEVEL_MAX, lv)) : 1,
     skills
   };
 }
 // 빈자리 봇 (파티장이 시작할 때 보낸 것). 이름은 가린 글자만
 function cleanBot(b = {}, k) {
-  const name = typeof b.name === 'string' ? b.name.replace(/[^가-힣A-Za-z0-9 ]/g, '').trim().slice(0, 8) : '';
+  const name = cleanName(b.name);
   return {
     name: name || ['민서', '하준', '도윤'][k % 3],
     color: /^#[0-9a-fA-F]{6}$/.test(b.color || '') ? b.color : ['#ff7eb6', '#7c9cff', '#5ad17a'][k % 3],

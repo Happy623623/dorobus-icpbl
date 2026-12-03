@@ -134,6 +134,39 @@ try {
   A.close(); B.close();
 }
 
+console.log('\n[앱(index.html) 파티 찾기 → 같은 판]');
+const X = await launch({ port: 9374 }), Y = await launch({ port: 9375 });
+try {
+  const app = 'http://localhost:' + srv.port + '/index.html?present=1';
+  await X.goto(app + '&name=지안'); await Y.goto(app + '&name=하준');
+  ok('두 앱이 뜨고 서버에 붙음', await X.waitFor('!!(window.DL&&DL.appDebug&&DL.Net&&DL.Net.online&&DL.appDebug.step()===1)', 30000) && await Y.waitFor('!!(window.DL&&DL.appDebug&&DL.Net&&DL.Net.online&&DL.appDebug.step()===1)', 30000));
+  for (const b of [X, Y]) await b.eval('DL.MobaControls.noLock = true; DL.appDebug.go(5); true');
+  ok('파티 찾기: 기본은 봇 셋 · 입장 켜짐 · 아래에 "친구랑 하기"', await X.waitFor('document.querySelectorAll(".d-ps.in").length === 3 && !document.querySelector("[data-enter]").disabled && !!document.querySelector(".rn-bar [data-rn-create]")', 15000) && await Y.waitFor('!!document.querySelector(".rn-bar [data-rn-joinf]")', 15000));
+  await X.eval('document.querySelector("[data-rn-create]").click(); true');
+  ok('지안: 파티 만들기 → 코드', await X.waitFor('!!document.querySelector(".rn-bar [data-code]")', 4000));
+  const code2 = await X.eval('document.querySelector(".rn-bar [data-code]").textContent');
+  await Y.eval(`(function(){ var i = document.querySelector('[data-rn-code]'); i.value = ${JSON.stringify(code2)}; document.querySelector('[data-rn-joinf] button').click(); return true; })()`);
+  ok('지안 칸에 하준(진짜 친구) · 나머지 둘 = 봇', await X.waitFor('document.querySelectorAll(".d-ps.real").length === 1 && document.querySelector(".d-ps.real").textContent.indexOf("하준") >= 0 && document.querySelectorAll(".d-ps.in").length === 3', 4000));
+  ok('하준 화면: 입장 꺼짐 · "파티장이 입장하길 기다려요"', await Y.waitFor('document.querySelector("[data-enter]").disabled && document.querySelector(".d-pnote").textContent.indexOf("파티장") >= 0', 4000));
+  await shot(X, 'party-app-host.png');
+  await X.eval('document.querySelector("[data-enter]").click(); true');
+  const inRaid = (b) => b.waitFor('DL.appDebug.step() === 6 && !!DL.appDebug.raid() && DL.appDebug.raid().state().players.length === 4', 20000);
+  ok('지안이 입장 → 둘 다 토벌로', await inRaid(X) && await inRaid(Y));
+  const ax = await X.eval('DL.appDebug.raid().state().players.map(function(p){ return p.name + (p.me ? ":me" : p.human ? ":human" : ":bot"); }).join(",")');
+  const ay = await Y.eval('DL.appDebug.raid().state().players.map(function(p){ return p.name + (p.me ? ":me" : p.bot ? ":bot" : ":human"); }).join(",")');
+  ok('지안 판: 나 · 하준(사람) · 봇 둘 / 하준 화면: 나(하준) · 지안 · 봇 둘', /^지안:me,하준:human,[^,]+:bot,[^,]+:bot$/.test(ax) && /^하준:me,지안:human,[^,]+:bot,[^,]+:bot$/.test(ay), ax + ' / ' + ay);
+  for (const b of [X, Y]) { await b.eval('(function(){ var r = DL.appDebug.raid(); if (r.inIntro && r.inIntro()) r.skipIntro(); return true; })()'); }
+  ok('하준 화면이 파티장 판을 받는다(보스 체력이 같이 준다)', await Y.waitFor('DL.appDebug.raid().state().phase === "fight" && DL.appDebug.raid().state().boss.hp < DL.appDebug.raid().state().boss.hpMax', 15000));
+  await shot(Y, 'party-app-member.png');
+  const errs = [...X.errors, ...Y.errors].filter((e) => !/favicon|404/.test(e));
+  ok('두 앱 콘솔 오류 0', errs.length === 0, errs.slice(0, 5).join('\n       '));
+} catch (e) {
+  fail++;
+  console.log('  FAIL 시험 도중 멈춤: ' + e.message);
+} finally {
+  X.close(); Y.close();
+}
+
 console.log('\n[서버 없이 = 혼자(봇 셋) 그대로]');
 const C = await launch({ port: 9373 });
 try {

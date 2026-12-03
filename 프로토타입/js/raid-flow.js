@@ -314,6 +314,11 @@
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
     if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; }
     if (S.lobby) { try { S.lobby.destroy(); } catch (e) { /* */ } S.lobby = null; }
+    if (S.raidNet) {   // 진짜 파티 판을 떠남: 싸우는 중이었으면 파티에서도 나간다(내 자리 → 파티장 판의 봇 · 파티장이면 모두 끝)
+      var ph = S.raidNet.state && S.raidNet.state.phase;
+      if (ph === 'fight' || ph === 'ready') DL.RaidNet.leave();
+      S.raidNet.destroy(); S.raidNet = null;
+    }
     ov.innerHTML = ''; ov.className = 'd-ov'; hud.classList.remove('final'); document.body.classList.remove('rl-full');
     if (hub && hub.ready()) { hub.cinematic(false); hub.clearAim(); hub.setInput(true); hub.pause(false); }
     hud.hidden = !S.on; $('[data-month]', root).hidden = true; $('[data-prompt]', root).hidden = true;
@@ -492,7 +497,9 @@
           '<p class="d-pnote">비슷한 레벨끼리 자동으로 모여요 · 빈자리는 도로랜드 친구(봇)가 채워요 · 섬 전체 HP 를 같이 깎아요</p>' +
           '<div class="d-prow"><button type="button" class="d-btn" data-pleave>섬으로</button><button type="button" class="d-btn main" data-enter disabled>입장!</button></div></div>');
         var btn = $('[data-enter]', ov);
-        btn.onclick = function () { advance(); };
+        // 입장: 진짜 파티의 파티장이면 시작을 보내고(모두 onStart 로 같이 들어감), 아니면 봇 파티로 바로
+        btn.onclick = function () { if (S.lobby && S.lobby.enter && S.lobby.enter()) { btn.disabled = true; return; } advance(); };
+        S.netStart = null;
         $('[data-pleave]', ov).onclick = function () { goStep(islandStep()); };
         party = PARTY.slice();
         function fill(list) {
@@ -502,9 +509,11 @@
         if (DL.RaidNet && DL.RaidNet.lobby) {
           try {
             S.lobby = DL.RaidNet.lobby($('[data-slots]', ov), {
-              me: { name: ME().name, color: ME().color, level: M.level }, bots: PARTY.slice(), boss: M.island.boss,
+              me: { name: ME().name, color: ME().color, level: M.level, skills: raidSkills() }, bots: PARTY.slice(), boss: M.island.boss,
               onParty: function (list) { party = (list || []).slice(0, 3); fill(party); },
-              onReady: function (list) { if (list) party = list.slice(0, 3); fill(party); btn.disabled = false; btn.focus(); $('.d-pnote', ov).textContent = '파티 완성! 입장하면 바로 토벌이 시작돼요'; }
+              onReady: function (list) { if (list) party = list.slice(0, 3); fill(party); btn.disabled = false; btn.focus(); $('.d-pnote', ov).textContent = '파티 완성! 입장하면 바로 토벌이 시작돼요'; },
+              onWait: function (text) { btn.disabled = true; $('.d-pnote', ov).textContent = text; },
+              onStart: function (m) { S.netStart = m; advance(); }   // 파티장이 입장 → 파티 모두 같은 판으로
             });
             return new Promise(function () {});
           } catch (e) { console.warn('[RaidFlow] 진짜 파티를 못 열어 봇으로 채워요', e); S.lobby = null; }
@@ -523,6 +532,7 @@
       auto: false
     }];
   }
+  function raidSkills() { var o = {}; IDS.forEach(function (id) { o[id] = { level: M.skills[id].level || 0 }; }); return o; }
   function psHTML(name, color, lv, tag) { return '<div class="d-pav" style="--pc:' + color + '"><i></i></div><b>' + esc(name) + '</b><span>Lv' + lv + '</span>' + (tag ? '<em>' + tag + '</em>' : ''); }
 
   /* ═════════ 6. 토벌 ═════════ */
@@ -536,12 +546,19 @@
         return new Promise(function (resolve) {
           resolveRaid = resolve;
           var box = $('[data-raid]', ov);
-          var skills = {}; IDS.forEach(function (id) { skills[id] = { level: M.skills[id].level || 0 }; });
+          var skills = raidSkills();
+          // 진짜 파티(raid-net.js): 파티장 = 진짜 규칙 + 친구 명령 · 친구 = 파티장 판을 받아 그림. 자리표(roster)가 파티 · 씨앗을 정한다
+          var start = S.netStart; S.netStart = null;
+          var net = S.raidNet = start && DL.RaidNet ? DL.RaidNet.adapter(start, {
+            onEnded: function () { DL.RaidNet.endedCard(box, function () { goStep(islandStep()); }); },
+            onLeft: function (name) { DL.RaidNet.toast(box, name + ' 나갔어요 — 그 자리는 봇이 이어 싸워요'); }
+          }) : null;
           S.raid = DL.Raid.mount(box, {
+            net: net || undefined, seed: start ? start.seed : undefined,
             player: { name: ME().name, color: ME().color, level: M.level, skills: skills }, party: party.slice(),
             loadout: Object.assign({}, M.loadout),   // 섬에서 도감으로 고른 단축키 그대로(싸우는 동안은 안 바뀜)
             world: { bossName: M.island.boss, hpMax: M.island.hpMax, hpLeft: M.island.hpLeft },
-            onEnd: function (res) { if (!seq.stale) setTimeout(function () { end(res); }, 300); },
+            onEnd: function (res) { if (net && net.role === 'host') DL.RaidNet.finish(); if (!seq.stale) setTimeout(function () { end(res); }, 300); },
             onQuit: function () { goStep(islandStep()); }, quitLabel: '섬으로', autostart: true,
             resultCard: false   // 결과는 7단계 화면이 보여 준다(토벌 안 결과 카드가 잠깐 떴다 사라지지 않게)
           });

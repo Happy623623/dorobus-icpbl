@@ -16,7 +16,13 @@
      profile(fn)             파티에 보낼 내 정보 { level, skills } (기본 = DL.Raid.DEMO.player)
      adapter(startMsg, hooks) → net   DL.Raid.mount 의 opts.net
      play(box, startMsg, mountOpts) → { game(), net(), destroy() }   파티 판 하나 띄우기(다시 도전 = 파티장이 다시 시작하면 모두 새 판)
-     lobby(el, opts) → { destroy, refresh }   작은 방 화면 (raid.html?net=1 · 섬 파티 찾기에 끼움)
+     lobby(el, opts) → { destroy, refresh, enter() }   방 화면 두 가지:
+       opts.me 없음 = 혼자 선 방 화면(raid.html?net=1) — el 을 통째로 그린다. opts = { title, onStart(startMsg), onSolo() }
+       opts.me 있음 = 앱 파티 찾기(raid-flow.js stepParty) — el(네 칸)은 앱이 그리고, 아래에 '친구랑 하기' 줄만 붙인다.
+         opts = { me:{ name, color, level, skills }, bots:[{ name, color, level }], boss,
+                  onParty(list), onReady(list), onWait?(글), onStart?(startMsg) }   list = 나 빼고 셋(자리 순서, 사람은 bot:false · 빈자리는 봇)
+         기본은 봇: 서버가 없거나 · 파티에 안 들었으면 봇 셋으로 바로 onReady. 파티장 = onReady(사람 + 봇) · 친구 = onWait(파티장 기다림).
+         enter() — 앱의 '입장!' 단추: 진짜 파티의 파티장이면 시작을 보내고 true(모두 onStart 로 들어감) · 아니면 false(앱이 봇 파티로 들어감)
    }
    사건(서버 → 화면): party:update(방) · party:start({ code, run, seed, leader, roster }) · party:ended({ why:'host-left' }) · raid:left({ seat, run })
                       raid:order({ run, seat, o }) → 파티장 · raid:snap(상태) → 친구
@@ -236,7 +242,8 @@
           stats.snaps += 1; if (json) { stats.bytes += json; stats.maxBytes = Math.max(stats.maxBytes, json); }
           stats.lastAt = now();
           buf.push({ t: s.t, s: s, done: false });
-          if (buf.length > 120) buf.splice(0, buf.length - 120);
+          // 오래 밀렸으면(오프닝을 길게 보는 중 등) 앞 것을 버리되, 아직 안 쓴 사건(정령 생김 · 끝 …)은 다음 묶음으로 넘긴다
+          while (buf.length > 120) { var d = buf.shift(); if (!d.done) buf[0].s.e = d.s.e.concat(buf[0].s.e); }
         });
         listen('raid:left', function (m) {
           if (!m || m.run !== msg.run || !st) return;
@@ -413,16 +420,8 @@
      mountOpts = DL.Raid.mount 의 opts(player · party · world · intro · onEnd(result, net) · onQuit() …). 파티장이 '다시 도전'하면 모두 새 판. */
   RN.play = function (box, msg, mountOpts) {
     var mo = mountOpts || {}, cur = null, net = null, stopped = false;
-    function toast(text) {
-      var el = document.createElement('div'); el.className = 'rn-toast'; el.textContent = text;
-      box.appendChild(el); setTimeout(function () { el.remove(); }, 2600);
-    }
-    function ended() {
-      var el = document.createElement('div'); el.className = 'rn-over';
-      el.innerHTML = '<div class="rn-card"><b>파티장이 나갔어요</b><p>이번 토벌은 여기까지예요. 파티 화면으로 돌아가요.</p><button type="button" class="rn-btn main" data-back>파티로</button></div>';
-      box.appendChild(el);
-      el.querySelector('[data-back]').onclick = quit;
-    }
+    function toast(text) { RN.toast(box, text); }
+    function ended() { RN.endedCard(box, quit); }
     function mountRun(m) {
       if (cur) cur.destroy(); if (net) net.destroy();
       net = RN.adapter(m, { onEnded: ended, onLeft: function (name) { toast(name + ' 나갔어요 — 그 자리는 봇이 이어 싸워요'); } });
@@ -451,6 +450,7 @@
   var WHY = { 'bad-code': '코드는 글자 4개예요', none: '그런 파티가 없어요', full: '파티가 꽉 찼어요(4명)', started: '그 파티는 지금 싸우는 중이에요', 'not-leader': '파티장만 시작할 수 있어요', offline: '서버에 안 붙었어요', timeout: '서버가 답이 없어요', busy: '지금은 파티를 못 만들어요', 'too-fast': '조금 천천히 눌러 주세요' };
   RN.lobby = function (el, opts) {
     opts = opts || {};
+    if (opts.me) return slotsLobby(el, opts);
     var offs = [], msg = '';
     el.classList.add('rn');
     function say(t) { msg = t || ''; var m = el.querySelector('[data-msg]'); if (m) m.textContent = msg; }
@@ -499,7 +499,111 @@
     RN.connect().then(function () { render(); });
     return {
       refresh: render,
+      enter: function () { return false; },
       destroy: function () { offs.forEach(function (f) { f(); }); offs = []; el.innerHTML = ''; el.classList.remove('rn'); }
     };
+  };
+
+  /* 앱 파티 찾기: 네 칸은 앱(raid-flow)이 그리고, 여기는 칸 아래 '친구랑 하기' 줄과 칸에 들어갈 목록만 */
+  function slotsLobby(slotsEl, opts) {
+    var me = opts.me, bots = (opts.bots || []).slice(), offs = [], msg = '', starting = false, alive = true, botTimer = null;
+    RN.profile(function () { return { name: me.name, color: me.color, level: me.level, skills: me.skills || {} }; });
+    var bar = document.createElement('div');
+    bar.className = 'rn-bar';
+    slotsEl.insertAdjacentElement('afterend', bar);
+    function botsFor(n, taken) { return bots.filter(function (b) { return taken.indexOf(b.name) < 0; }).slice(0, n).map(function (b) { return Object.assign({}, b, { bot: true }); }); }
+    // 지금 상태 → 네 칸 목록(나 빼고 셋)
+    function list() {
+      var p = RN.state.party, myId = RN.state.me && RN.state.me.id;
+      if (!p) return botsFor(3, []);
+      var humans = p.seats.filter(Boolean), taken = humans.map(function (x) { return x.name; }), fill = botsFor(4, taken), k = 0;
+      return p.seats.filter(function (x) { return !x || x.id !== myId; }).slice(0, 3).map(function (x) {
+        return x ? { name: x.name, color: x.color, level: x.level, bot: false } : fill[k++] || { name: '친구', color: '#7fd6a7', level: me.level, bot: true };
+      });
+    }
+    var shown = false;
+    function soloBots() {   // 기본: 봇이 한 칸씩 들어온다(처음 한 번만 천천히)
+      var L = list();
+      if (shown) { opts.onParty(L); opts.onReady(L); return; }
+      var i = 0;
+      (function step() {
+        if (!alive || RN.state.party) return;
+        i += 1; opts.onParty(L.slice(0, i));
+        if (i < L.length) botTimer = setTimeout(step, 450); else { shown = true; opts.onReady(L); }
+      })();
+    }
+    function sync() {
+      if (!alive) return;
+      var p = RN.state.party;
+      if (!p) { soloBots(); }
+      else {
+        clearTimeout(botTimer); shown = true;
+        var L = list();
+        opts.onParty(L);
+        if (RN.isLeader()) opts.onReady(L);
+        else if (opts.onWait) opts.onWait('파티장이 입장하길 기다려요');
+      }
+      render();
+    }
+    function render() {
+      var S = RN.state, p = S.party;
+      if (!S.online) { bar.innerHTML = ''; bar.hidden = true; return; }
+      bar.hidden = false;
+      bar.innerHTML = !p
+        ? '<span class="rn-bt">친구랑 하기</span><button type="button" class="rn-btn" data-rn-create>파티 만들기</button><button type="button" class="rn-btn" data-rn-quick>빠른 매칭</button>' +
+          '<form class="rn-join" data-rn-joinf><input data-rn-code maxlength="4" autocomplete="off" spellcheck="false" placeholder="코드" aria-label="친구 파티 코드"><button type="submit" class="rn-btn">들어가기</button></form>' +
+          '<span class="rn-msg" role="status">' + esc(msg) + '</span>'
+        : '<span class="rn-bt">' + (RN.isLeader() ? '내 파티' : '친구 파티') + '</span><span class="rn-code" title="친구에게 이 코드를 알려 주세요">코드 <kbd data-code>' + esc(p.code) + '</kbd></span>' +
+          '<span class="rn-note">' + (RN.isLeader() ? '빈자리는 봇이 채워요 · 입장하면 모두 함께 시작' : '파티장이 입장하면 함께 시작해요') + '</span>' +
+          '<button type="button" class="rn-btn ghost" data-rn-leave>파티 나가기</button><span class="rn-msg" role="status">' + esc(msg) + '</span>';
+      var b;
+      if ((b = bar.querySelector('[data-rn-create]'))) b.onclick = function () { act(RN.create(false)); };
+      if ((b = bar.querySelector('[data-rn-quick]'))) b.onclick = function () { act(RN.quick()); };
+      if ((b = bar.querySelector('[data-rn-leave]'))) b.onclick = function () { act(RN.leave()); };
+      var f = bar.querySelector('[data-rn-joinf]'), ci = bar.querySelector('[data-rn-code]');
+      if (f) f.onsubmit = function (e) { e.preventDefault(); act(RN.join(ci.value)); };
+      if (ci) ci.oninput = function () { ci.value = ci.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    }
+    function act(pr) {
+      bar.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+      return pr.then(function (r) { msg = r && !r.ok ? (WHY[r.why] || '안 됐어요') : ''; sync(); return r; });
+    }
+    offs.push(RN.on('update', sync));
+    offs.push(RN.on('offline', function () { msg = '서버와 끊겼어요 — 봇 친구와 해요'; sync(); }));
+    offs.push(RN.on('ended', function (m) { msg = m && m.why === 'host-left' ? '파티장이 나갔어요 — 봇 친구와 해요' : ''; sync(); }));
+    offs.push(RN.on('start', function (m) { if (!alive || !RN.state.party || m.code !== RN.state.party.code) return; starting = true; if (opts.onStart) opts.onStart(m); }));
+    sync();
+    RN.connect().then(function () { if (alive) render(); });
+    return {
+      refresh: sync,
+      // '입장!': 진짜 파티의 파티장이면 시작을 보내고(모두 onStart 로 들어감) true, 아니면 false = 앱이 봇 파티로 바로 들어감
+      enter: function () {
+        if (!RN.state.party) return false;
+        if (!RN.isLeader()) return true;   // 친구는 파티장을 기다린다
+        var taken = RN.state.party.seats.filter(Boolean).map(function (x) { return x.name; });
+        RN.start(botsFor(3, taken).map(function (b) { return { name: b.name, color: b.color, level: b.level }; })).then(function (r) { if (r && !r.ok) { msg = WHY[r.why] || '시작을 못 했어요'; render(); } });
+        return true;
+      },
+      destroy: function () {
+        alive = false; clearTimeout(botTimer);
+        offs.forEach(function (f) { f(); }); offs = [];
+        bar.remove();
+        // 파티 찾기 화면을 떠났는데 판이 시작된 게 아니면 파티에서도 나간다(남의 판에 빈 사람 자리가 남지 않게)
+        if (RN.state.party && !starting) RN.leave();
+      }
+    };
+  }
+
+  /* 앱(raid-flow)이 토벌을 띄울 때: 파티장이 나가면 판 위에 덮개 · 친구가 나가면 알림 */
+  RN.endedCard = function (box, onBack) {
+    var el = document.createElement('div'); el.className = 'rn-over';
+    el.innerHTML = '<div class="rn-card"><b>파티장이 나갔어요</b><p>이번 토벌은 여기까지예요.</p><button type="button" class="rn-btn main" data-back>돌아가기</button></div>';
+    box.appendChild(el);
+    el.querySelector('[data-back]').onclick = function () { el.remove(); if (onBack) onBack(); };
+    return el;
+  };
+  RN.toast = function (box, text) {
+    var el = document.createElement('div'); el.className = 'rn-toast'; el.textContent = text;
+    box.appendChild(el); setTimeout(function () { el.remove(); }, 2600);
   };
 })();
