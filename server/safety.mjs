@@ -30,8 +30,3 @@ export function maskChat(input) {
   }
   return { text, masked: reasons.some((r) => r !== 'long'), reasons };
 }
-
-// 판에서 쓰는 빠른 말은 정해진 것만 지나간다 (repair.js QUICK + 상황 문장은 고장 데이터의 말)
-export function isQuickPhrase(text, allowed) {
-  return typeof text === 'string' && text.length <= 40 && allowed.has(text);
-}

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-/* tools/pack-faults.mjs — 고장 JSON 을 화면이 읽는 한 파일로 묶는다. 의존성 없음.
+/* tools/pack-faults.mjs — 고장 JSON 검사 + 섬 배치 묶음. 의존성 없음.
  *
- *   node 프로토타입/tools/pack-faults.mjs          묶기 (js/faults-data.js 를 다시 씀)
- *   node 프로토타입/tools/pack-faults.mjs --check  묶은 파일이 JSON 과 같은지만 본다 (다르면 1로 끝남)
+ *   node 프로토타입/tools/pack-faults.mjs          검사 → 묶기 (js/island-data.js 를 다시 씀)
+ *   node 프로토타입/tools/pack-faults.mjs --check  검사 + 묶은 파일이 places.json 과 같은지만 본다 (다르면 1로 끝남)
  *
- * 왜: 화면은 file:// 로 열려서 JSON 을 fetch 할 수 없다. 서버(server/)와 고장공방은 faults/*.json 을 그대로 읽고,
- *     화면만 이 묶음(DL.FAULT_DATA · DL.CONCEPTS · DL.ISLAND · DL.RULES)을 읽는다. 새 고장 = faults/ 에 JSON 1개 + 이 명령 1번.
- *     규칙 숫자(등급 S·A·B · 분야 4칸 · 별→레벨 · 도우미)는 faults/rules.json 한 곳 — 서버도 같은 파일을 읽는다 (기획/24 3절).
+ * 12/4 E단계(기획/29): 앱은 고장을 더 쓰지 않는다(점검대 = 코스터 미니게임 · 토벌). 남은 두 일:
+ *   ① 고장 JSON(faults/*.json · concepts · rules) 모양 검사 — 고장공방(AI+X 기말, 고장공방/)이 이 자료를 읽고 쓰고,
+ *      판정은 tools/judge.mjs(→ tools/judge/faults.js · kits.js)가 한다. kitgen.install 이 이 명령을 부른다.
+ *   ② 섬 배치(faults/places.json 장소 카드 → DL.ISLAND)를 화면이 읽는 한 파일로. 화면은 file:// 로도 열려 JSON 을 fetch 할 수 없다.
  */
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = join(ROOT, 'faults');
-const OUT = join(ROOT, 'js', 'faults-data.js');
+const OUT = join(ROOT, 'js', 'island-data.js');
 
 const KIT_KEYS = {
   arduino: ['wirePin', 'gndWire', 'partFlip', 'resistor', 'modePin', 'mode', 'cmd', 'writePin', 'level', 'freq'],
@@ -119,17 +120,13 @@ export function validate(list, concepts, rules = loadRules()) {
   return errs;
 }
 
-function render(list, concepts, island, rules) {
-  const clean = list.map(({ _file, ...d }) => d);
-  return '/* 자동 생성 — tools/pack-faults.mjs 가 faults/*.json 에서 만든다. 손으로 고치지 않는다.\n' +
-    '   고장 ' + clean.length + '개 · 개념 분야 ' + Object.keys(concepts.fields).length + '칸 · 규칙 rules.json */\n' +
+function render(island) {
+  return '/* 자동 생성 — tools/pack-faults.mjs 가 faults/places.json(장소 카드)에서 만든다. 손으로 고치지 않는다.\n' +
+    '   섬 배치 DL.ISLAND — world.js · island.js 가 읽는다 (장소 ' + (island.places || []).length + '곳) */\n' +
     '(function () {\n' +
     "  var root = typeof window !== 'undefined' ? window : globalThis;\n" +
     '  var DL = root.DL = root.DL || {};\n' +
-    '  DL.FAULT_DATA = ' + JSON.stringify(clean, null, 1).replace(/\n/g, '\n  ') + ';\n' +
-    '  DL.CONCEPTS = ' + JSON.stringify(concepts, null, 1).replace(/\n/g, '\n  ') + ';\n' +
     '  DL.ISLAND = ' + JSON.stringify(island, null, 1).replace(/\n/g, '\n  ') + ';\n' +
-    '  DL.RULES = ' + JSON.stringify(rules, null, 1).replace(/\n/g, '\n  ') + ';\n' +
     '})();\n';
 }
 
@@ -144,15 +141,15 @@ if (isMain) {
     process.exit(1);
   }
   const island = JSON.parse(readFileSync(join(DIR, 'places.json'), 'utf8'));
-  const text = render(list, concepts, island, rules);
+  const text = render(island);
   if (process.argv.includes('--check')) {
     let cur = '';
     try { cur = readFileSync(OUT, 'utf8'); } catch (e) { /* 없음 */ }
     if (cur.replace(/\r\n/g, '\n') !== text) {  // 윈도 autocrlf 로 받은 사본도 같게 본다
-    console.error('js/faults-data.js 가 faults/*.json 과 다릅니다. node 프로토타입/tools/pack-faults.mjs 를 돌리세요.'); process.exit(1); }
-    console.log('faults-data.js 최신 · 고장 ' + list.length + '개');
+    console.error('js/island-data.js 가 faults/places.json 과 다릅니다. node 프로토타입/tools/pack-faults.mjs 를 돌리세요.'); process.exit(1); }
+    console.log('고장 JSON 검사 통과 · 고장 ' + list.length + '개 · island-data.js 최신');
   } else {
     writeFileSync(OUT, text);
-    console.log('묶음 → js/faults-data.js · 고장 ' + list.length + '개: ' + list.map((d) => d.id).join(', '));
+    console.log('고장 JSON 검사 통과 · 고장 ' + list.length + '개 · 묶음 → js/island-data.js');
   }
 }

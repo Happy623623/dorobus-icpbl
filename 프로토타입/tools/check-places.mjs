@@ -15,7 +15,7 @@ const problems = [];
 for (const c of cards) if (!company.includes(c.name)) problems.push('장소 카드 "' + c.name + '" 가 회사 지도에 없음');
 const ok = new Set(company.flatMap((n) => [n, ...n.split(/\s+/)]));
 const PLACE = /([가-힣]{1,8}\s?(?:광장|언덕|정문|항구|동굴|등대|호수|폭포|해변|마을|타워|하우스))/g;
-for (const f of readdirSync(join(ROOT, 'js')).filter((x) => x.endsWith('.js') && x !== 'faults-data.js')) {
+for (const f of readdirSync(join(ROOT, 'js')).filter((x) => x.endsWith('.js') && x !== 'island-data.js')) {
   const src = readFileSync(join(ROOT, 'js', f), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
   for (const m of src.matchAll(PLACE)) {
     const w = m[1].trim();

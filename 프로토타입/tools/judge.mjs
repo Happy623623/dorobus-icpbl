@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* tools/judge.mjs — 고장 판정 도구. 화면·서버가 쓰는 엔진(js/faults.js · js/kits.js)을 그대로 불러 고장 JSON 을 검사한다.
+/* tools/judge.mjs — 고장 판정 도구. 판정 엔진(tools/judge/faults.js · kits.js — 12/4 E단계에 앱 js/ 에서 옮김, 앱은 더 안 씀)을 불러 고장 JSON 을 검사한다.
  * 판정은 한 벌뿐이다: 고장공방(파이썬)은 이 도구를 부른다 — 규칙을 파이썬에 다시 베끼지 않는다.
  *
  *   node 프로토타입/tools/judge.mjs 고장.json [...]     (또는 표준 입력으로 JSON 하나 · 배열)
@@ -22,7 +22,7 @@ const require = createRequire(import.meta.url);
 function engine(defs) {
   globalThis.DL = { FAULT_DATA: defs, CONCEPTS: loadConcepts() };
   for (const f of ['faults.js', 'kits.js']) {
-    const p = join(ROOT, 'js', f);
+    const p = join(ROOT, 'tools', 'judge', f);
     delete require.cache[p];
     require(p);
   }

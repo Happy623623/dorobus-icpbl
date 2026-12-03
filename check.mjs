@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* check.mjs — 저장소 전체 빠른 검사 (브라우저 시험은 --e2e 를 붙일 때만: 크롬 · 인터넷 필요, 몇 분 걸림)
- *   node check.mjs          판정 · 키트 · 묶음 · 장소 · ER · 서버 · 고장공방
- *   node check.mjs --e2e    + 크롬 시험 (오프라인 키트 · 서버 셋 · 이어 하기)
+ *   node check.mjs          토벌 규칙 · 운영 숫자 · 섬 배치 · 장소 · ER · 서버 · 고장공방(판정 엔진 · 파이썬)
+ *   node check.mjs --e2e    + 크롬 시험 (서버 셋 · 운영자 화면 · 토벌 앱 흐름 …)
  * 하나라도 실패하면 1 로 끝난다. 커밋 전에 돌린다. */
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -10,27 +10,26 @@ import { fileURLToPath } from 'node:url';
 const R = dirname(fileURLToPath(import.meta.url));
 const P = join(R, '프로토타입');
 const steps = [
-  ['고장 판정 (공작소 · 공통)', 'node', [join(P, 'tests/faults.test.js')]],
-  ['키트 엔진 (조도 · 초음파 · 적외선)', 'node', [join(P, 'tests/kits.test.js')]],
-  ['고장 묶음 = JSON', 'node', [join(P, 'tools/pack-faults.mjs'), '--check']],
+  // 고장공방(AI+X 기말)이 tools/judge.mjs 로 부르는 판정 엔진 · 고장 자료 — 앱은 더 안 쓰지만 고장공방을 지킨다 (기획/29)
+  ['고장공방 판정 엔진 (공작소 · 공통)', 'node', [join(P, 'tests/faults.test.js')]],
+  ['고장공방 판정 엔진 (키트)', 'node', [join(P, 'tests/kits.test.js')]],
+  ['고장 JSON 검사 · 섬 배치 묶음 = places.json', 'node', [join(P, 'tools/pack-faults.mjs'), '--check']],
   ['수업 정보 0 (커리큘럼 분리)', 'node', [join(P, 'tools/check-no-curriculum.mjs')]],
   ['장소 이름 = 회사 지도', 'node', [join(P, 'tools/check-places.mjs')]],
   ['CC0 모델 묶음 = glb (cc0-models.js)', 'node', [join(P, 'tools/pack-models.mjs'), '--check']],
-  ['협동 판 넷 (빛길 · 레일 · 소리 · 도트)', 'node', [join(P, 'tests/coop.test.js')]],
   ['롤러코스터 레일 나르기', 'node', [join(P, 'tests/coaster-run.test.js')]],
   ['월드 보스 토벌 (스킬 · 레이드 규칙)', 'node', [join(P, 'tests/raid-core.test.js')]],
   ['토벌 진짜 파티 어댑터 (가짜 소켓 · 서버 검사와 같은 모양)', 'node', [join(P, 'tests/raid-net.test.js')]],
+  ['운영 숫자 한 곳 (보스 · 보상표 · 스킬 · 안전 — 운영자 화면)', 'node', [join(P, 'tests/ops.test.js')]],
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
-  ['섬 접속점 32가지 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
+  ['섬 접속점 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
   ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],
-  ['서버 (규칙 · 소켓 · 부하 · 토벌 파티)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs'), join(R, 'server/test/party.test.mjs')]],
+  ['서버 (채널 · 채팅 가림 · 이어 하기 · 부하 · 토벌 파티)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs'), join(R, 'server/test/party.test.mjs')]],
   ['고장공방 (파이썬)', 'python3', ['-c', "import os,sys,unittest; os.chdir(sys.argv[1]); sys.path.insert(0,sys.argv[1]); r=unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.discover('tests')); sys.exit(0 if r.wasSuccessful() else 1)", join(R, '고장공방')]]
 ];
 if (process.argv.includes('--e2e')) {
-  steps.push(['크롬: 오프라인 키트 판', 'node', [join(P, 'tests/e2e/kits.e2e.mjs')]]);
-  steps.push(['크롬: 서버 + 셋', 'node', [join(P, 'tests/e2e/live.e2e.mjs')]]);
-  steps.push(['크롬: 이어 하기', 'node', [join(P, 'tests/e2e/handoff.e2e.mjs')]]);
-  steps.push(['크롬: 협동 판 시안', 'node', [join(P, 'tests/e2e/coop.e2e.mjs')]]);
+  steps.push(['크롬: 서버 + 셋 (접속 수 · 채팅 가림 · 신고 · 새로고침 이어 하기)', 'node', [join(P, 'tests/e2e/live.e2e.mjs')]]);
+  steps.push(['크롬: 운영자 화면 (보스 HP · 보상 → 대시보드 · 전광판 · 결과)', 'node', [join(P, 'tests/e2e/operator.e2e.mjs')]]);
   steps.push(['크롬: 롤러코스터 레일 나르기', 'node', [join(P, 'tests/e2e/coaster.e2e.mjs')]]);
   steps.push(['크롬: 월드 보스 토벌', 'node', [join(P, 'tests/e2e/raid.e2e.mjs')]]);
   steps.push(['크롬: 서버 + 토벌 진짜 파티 (파티장 중계 · 빈자리 봇)', 'node', [join(P, 'tests/e2e/party.e2e.mjs')]]);
