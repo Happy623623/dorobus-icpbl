@@ -151,12 +151,12 @@
       g.dispose();
       hide(D.lamps.clay);
       out.lamps = D.lamps.list.length;
-      // 꼬마전구 줄: 광장 둘레 이웃한 등 사이에 걸친다(축제 놀이공원) — 바깥쪽 4.2m 높이
+      // 꼬마전구 줄: 광장 둘레 이웃한 등 사이에 걸친다(축제 놀이공원) — 등 머리 높이
       var ring = two.slice().sort(function (a, b) { return Math.atan2(a.z - h.plaza[1], a.x - h.plaza[0]) - Math.atan2(b.z - h.plaza[1], b.x - h.plaza[0]); }), lights = [];
       for (var i = 0; i < ring.length; i++) {
         var p = ring[i], q = ring[(i + 1) % ring.length], d = Math.hypot(q.x - p.x, q.z - p.z);
         if (d > 16 || d < 2) continue;
-        lights.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + 3.05, z: (p.z + q.z) / 2, yaw: Math.atan2(q.z - p.z, -(q.x - p.x)) + Math.PI / 2 * 0, sx: d, sy: 2.6, sz: 2.6, q: lineQ(p, q) });
+        lights.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + 3.05, z: (p.z + q.z) / 2, sx: d, sy: 2.6, sz: 2.6, q: lineQ(p, q) });
       }
       var lm = thin(I, K.holiday, 'lights-colored', lights, {}); out.lights = lights.length;
       if (lm) h.markGlow(lm, 0.25);
@@ -219,7 +219,7 @@
      구역은 섬이 준비된 뒤 생기므로 장면을 지켜보다가 생기면 한 번 입힌다(이름: boss-zone · zone-tree · zone-rail). 없으면 아무것도 안 함 */
   var DEAD = [0.62, 0.56, 0.72], DEAD2 = [0.5, 0.46, 0.6], WILT = [0.86, 0.72, 0.98], WILT2 = [0.74, 0.62, 0.9];   // 시든 나무 = 가을빛 소나무 × 연보라(잿빛 분홍)
   function zone(I, h, K, root) {
-    var r = rng(91), scene = I.scene, dead = [], fallen = [], rails = [], stumps = [], debris = [], fence = [], rocks = [], out = { trees: 0, rails: 0 };
+    var r = rng(91), dead = [], fallen = [], rails = [], stumps = [], debris = [], fence = [], rocks = [], out = { trees: 0, rails: 0 };
     root.getChildTransformNodes(false).forEach(function (tn) {
       if (tn.name === 'zone-tree') {
         tn.computeWorldMatrix(true);
