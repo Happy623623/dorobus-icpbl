@@ -29,10 +29,17 @@
   function readBest() { try { return +(localStorage.getItem(BEST_KEY) || 0) || 0; } catch (e) { return 0; } }
   function saveBest(m) { try { localStorage.setItem(BEST_KEY, String(m)); } catch (e) { /* 저장이 막혀도 판은 돈다 */ } }
 
-  /* ───────── 소리: 빨라지는 배경 음악(부드러운 킥 · 마림바 · 베이스) + 찰진 효과음. Web Audio, 출발 단추를 누른 뒤 ───────── */
+  /* ───────── 소리: CC0 배경음(빨라지면 같이 빨라짐) · 효과음(sound.js)을 먼저, 파일이 없으면(file:// 등) 예전 합성음 ─────────
+   * 이름(place · pick · station …)은 그대로라 부르는 곳은 안 바뀐다. 손님 '꺄'는 합성음 그대로. */
   function makeSound() {
-    var ac = null, master = null;
-    try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination); } catch (e) { ac = null; }
+    var SND = DL.Sound, ac = null, master = null, own = false;
+    try {
+      ac = SND && SND.ctx();
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); own = true; }
+      master = ac.createGain(); master.gain.value = 0.8; master.connect(own ? ac.destination : SND.sfxBus());
+    } catch (e) { ac = null; }
+    function S(name, o) { return !!(SND && SND.play(name, o)); }   // 진짜 소리를 냈으면 true → 합성음은 건너뛴다
+    if (SND) { SND.musicRate(1); SND.music('coaster'); }
     function env(node, t, peak, dur) { var g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); node.connect(g); g.connect(master); }
     var nb = null;
     function noiseBuf() { if (nb) return nb; var len = Math.floor(ac.sampleRate * 1), d; nb = ac.createBuffer(1, len, ac.sampleRate); d = nb.getChannelData(0); for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; return nb; }
@@ -43,11 +50,12 @@
       env(o, t, peak || 0.2, dur); o.start(t); o.stop(t + dur + 0.05);
     }
     function marimba(f, peak, at) { tone(f, 0.22, 'sine', peak, at); tone(f * 4, 0.05, 'sine', peak * 0.3, at); }
-    function safe(fn) { return function () { if (!ac) return; try { if (ac.state === 'suspended') ac.resume(); fn.apply(null, arguments); } catch (e) { /* 소리가 막혀도 판은 돈다 */ } }; }
+    function safe(fn) { return function () { if (!ac) return; try { if (ac.state === 'suspended' && !document.hidden) ac.resume(); fn.apply(null, arguments); } catch (e) { /* 소리가 막혀도 판은 돈다 */ } }; }
     var BASS = [130.8, 130.8, 110, 110, 87.3, 87.3, 98, 98];          // C · Am · F · G 두 박씩
     var MEL = [523.3, 659.3, 784, 659.3, 440, 523.3, 659.3, 523.3, 349.2, 440, 523.3, 440, 392, 493.9, 587.3, 493.9];
     return {
       beat: safe(function (n, bpm, k) {
+        if (SND && SND.musicOn('coaster')) { SND.musicRate(1 + 0.18 * k); return; }   // 진짜 배경음이 돌면 합성 박자 대신 음악을 조금씩 빠르게
         var half = 30 / bpm;
         tone(110, 0.12, 'sine', 0.3, 0, 50);                                    // 부드러운 킥
         noise(0.03, 8000, 0.02 + k * 0.03, half, 'highpass');                    // 엇박 찰랑
@@ -55,16 +63,19 @@
         marimba(MEL[(n * 2) % 16], 0.07);                                        // 마림바
         if (k > 0.3) marimba(MEL[(n * 2 + 1) % 16], 0.05, half);                 // 빨라지면 반 박마다
       }),
-      place: safe(function (n, d) { var f = (d > 0 ? 523 : d < 0 ? 330 : 392) * Math.pow(1.0595, n % 5); tone(95, 0.12, 'sine', 0.7, 0, 42); noise(0.06, 1400, 0.5); tone(f, 0.06, 'square', 0.07, 0.01); }),
-      pick: safe(function (n) { tone(420 + n * 90, 0.09, 'sine', 0.3, 0, 900 + n * 120); noise(0.03, 4000, 0.18, 0, 'highpass'); }),
-      hand: safe(function (n) { marimba(659 + n * 60, 0.12); tone(1318, 0.04, 'sine', 0.05, 0.03); }),
-      nope: safe(function () { tone(260, 0.12, 'triangle', 0.14, 0, 170); tone(200, 0.1, 'triangle', 0.1, 0.08, 150); }),
-      station: safe(function () { [523, 659, 784, 1046].forEach(function (f, i) { marimba(f, 0.14, i * 0.08); }); }),
+      place: safe(function (n, d) { if (S('wood', { rate: (d > 0 ? 1.12 : d < 0 ? 0.9 : 1) * Math.pow(1.03, n % 5) })) return; var f = (d > 0 ? 523 : d < 0 ? 330 : 392) * Math.pow(1.0595, n % 5); tone(95, 0.12, 'sine', 0.7, 0, 42); noise(0.06, 1400, 0.5); tone(f, 0.06, 'square', 0.07, 0.01); }),
+      pick: safe(function (n) { if (S('woodLight', { rate: 1.1 + n * 0.06 })) return; tone(420 + n * 90, 0.09, 'sine', 0.3, 0, 900 + n * 120); noise(0.03, 4000, 0.18, 0, 'highpass'); }),
+      hand: safe(function (n) { if (S('pluck', { rate: 1 + n * 0.06 })) return; marimba(659 + n * 60, 0.12); tone(1318, 0.04, 'sine', 0.05, 0.03); }),
+      nope: safe(function () { if (S('nope')) return; tone(260, 0.12, 'triangle', 0.14, 0, 170); tone(200, 0.1, 'triangle', 0.1, 0.08, 150); }),
+      station: safe(function () { if (S('jStation')) return; [523, 659, 784, 1046].forEach(function (f, i) { marimba(f, 0.14, i * 0.08); }); }),
       whee: safe(function () { noise(0.5, 900, 0.12, 0, 'bandpass'); }),
-      warn: safe(function () { tone(440, 0.07, 'triangle', 0.1); }),
-      derail: safe(function () { noise(0.7, 600, 0.6); tone(300, 0.8, 'triangle', 0.25, 0, 70); tone(60, 0.4, 'sine', 0.7, 0, 30); }),
-      go: safe(function () { marimba(523, 0.15); marimba(784, 0.15, 0.14); marimba(1046, 0.15, 0.28); }),
-      close: function () { try { if (ac && ac.close) ac.close(); } catch (e) { /* */ } }
+      warn: safe(function () { if (S('warn', { vol: 0.7 })) return; tone(440, 0.07, 'triangle', 0.1); }),
+      derail: safe(function () { if (S('plank')) { S('clang'); S('slam', { rate: 0.8 }); return; } noise(0.7, 600, 0.6); tone(300, 0.8, 'triangle', 0.25, 0, 70); tone(60, 0.4, 'sine', 0.7, 0, 30); }),
+      go: safe(function () { if (S('jGo')) return; marimba(523, 0.15); marimba(784, 0.15, 0.14); marimba(1046, 0.15, 0.28); }),
+      close: function () {
+        if (SND && SND.current() === 'coaster') { SND.music(null); SND.musicRate(1); }
+        try { if (master) master.disconnect(); if (own && ac && ac.close) ac.close(); } catch (e) { /* */ }
+      }
     };
   }
 

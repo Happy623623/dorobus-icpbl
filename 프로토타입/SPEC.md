@@ -11,6 +11,7 @@
 - 3D: **Babylon.js 9.29.0** UMD — `https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js` (전역 `BABYLON`). GUI·머티리얼 라이브러리는 쓰지 않는다(GlowLayer, DefaultRenderingPipeline, ShadowGenerator, DynamicTexture, ParticleSystem, thin instances는 코어에 있다). **12/4 바뀜(기획/28)**: CC0 모델(GLB)을 읽는 로더는 `babylonjs-loaders` 같은 판(9.29.0)을 쓴다.
 - 글꼴(Google Fonts 하나의 link): `Do Hyeon`(표시용), `IBM Plex Sans KR` 400·500·700(화면 글자), `IBM Plex Mono` 500(코드만).
 - **12/4 바뀜(기획/28 · 영균 "CC0 팩 OK")**: GLB 모델 · 소리 파일을 쓴다(`assets/cc0/` — 팔지 않는 시연, 출처는 그 폴더에). file:// 로는 GLB 를 못 읽으니 **시연은 로컬 서버(`server/`)로 연다**. 파일이 없거나 못 읽으면 지금처럼 코드로 만든 모양 · WebAudio 합성음으로 돌아간다(사용자 클릭 뒤에만).
+- 소리(기획/28 C): CC0 효과음 · 배경음(`assets/cc0/audio/`)을 `js/sound.js`(`DL.Sound`)가 읽는다 — http 로 열 때만(file:// 이면 읽지 않고 합성음). 첫 클릭 · 키 뒤에만 소리, M = 끄기(앱 index.html 은 M 이 지도라 비켜 줌).
 - 기준 화면 1280×720. 폭 700px 아래에선 줄여 보이되 깨지지 않게(채팅 접기, 판 세로 쌓기). 가로 스크롤 금지.
 - `prefers-reduced-motion`이면 카메라 비행·큰 애니메이션을 짧게 자르거나 바로 넘긴다(`DL.reducedMotion`).
 - localStorage는 쓰지 않아도 된다. 쓰면 반드시 try/catch.
