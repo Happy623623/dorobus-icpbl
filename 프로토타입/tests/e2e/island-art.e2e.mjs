@@ -86,9 +86,38 @@ try {
     var e = function (n) { var m = sc.getMaterialByName(n); return m ? +(m.emissiveColor.r + m.emissiveColor.g + m.emissiveColor.b).toFixed(3) : null; };
     return { spin: +g('car-spin').rotation.y.toFixed(3), horse: +g('hb0').position.y.toFixed(3), nod: +g('hb0').rotation.x.toFixed(3), cube: +g('car-cube0').rotation.y.toFixed(3),
       bulbA: e('sign-bulb-a'), base: e('h-baselights'), beacon: e('beacon-coaster'), wheel: +g('wheel-spin').rotation.z.toFixed(3), gear: +g('gi0').rotation.y.toFixed(3), toy: DL.World.art().toyAnim }; })()`;
-  const s0 = await b.eval(snap); await b.sleep(700); const s1 = await b.eval(snap);
-  const moved = ['spin', 'horse', 'nod', 'cube', 'bulbA', 'base', 'beacon', 'gear'].filter((k) => s0[k] !== s1[k]);
+  // 세 번 잰다: 주기 움직임(끄덕임 등)은 두 번만 재면 우연히 같은 값이 나올 수 있다(12/4 check 에서 nod 0.05 → 0.05 로 한 번 흔들림)
+  const s0 = await b.eval(snap); await b.sleep(700); const s1 = await b.eval(snap); await b.sleep(430); const s2 = await b.eval(snap);
+  const moved = ['spin', 'horse', 'nod', 'cube', 'bulbA', 'base', 'beacon', 'gear'].filter((k) => s0[k] !== s1[k] || s1[k] !== s2[k]);
   ok('기구가 움직인다: 회전목마 돌기 · 목마 오르내림 · 끄덕임 · 파란 큐브 · 전광판 전구 흐름 · 하모니아 받침 숨쉬기 · 점검대 경광등 · 톱니', moved.length === 8 && s1.toy >= 8, JSON.stringify({ moved, s0, s1 }));
+  // ⑪ 3차(기획/28 B 3차 — 찰흙으로 남았던 곳): 넓힌 섬 장소마다 세부 · 장소 소품(Kenney) · 서커스 천막 · 물결 처마 · 사파리(마른 → 초록 그대로)
+  const p3 = await b.eval(`(function(){ var sc = DL.World.scene(), v = {}; sc.meshes.forEach(function (m) { if (m.isEnabled()) v[m.name] = (v[m.name] || 0) + m.getTotalVertices(); });
+    var old = ['ferris-hill', 'coaster', 'harmonia', 'carousel', 'safari', 'fountain', 'tree', 'parade'];
+    var cards = (DL.ISLAND.places || []).filter(function (c) { return c.kind && c.at && old.indexOf(c.id) < 0; }).map(function (c) { return c.id; });
+    var plain = cards.filter(function (id) { return (v['pl-' + id] || 0) < 1800; });
+    var floats = [0, 1, 2, 3].every(function (k) { return (v['float' + k] || 0) > 1500; });
+    var d = DL.World.art().dress || {}, pp = d.placeProps || {};
+    var need = ['lantern', 'bench', 'queue-straight', 'coaster-train', 'iron-fence', 'gravestone-round', 'pumpkin-carved', 'lily_large', 'log', 'hedge-large', 'mushroom_red'];
+    var floor = sc.getMaterialByName('sf-floor');
+    return { places: cards.length, plain: plain, floats: floats, props: d.placePropCount || 0, missing: need.filter(function (n) { return !pp[n]; }),
+      tent: v['tent-toy'] || 0, tentSign: !!sc.getMeshByName('tent-sign'), safari: ['sf-deco', 'sf-tuft', 'sf-gate', 'sf-mound', 'sf-plank'].filter(function (n) { return !v[n]; }),
+      savanna: !!(floor && floor.diffuseTexture && floor.diffuseTexture.name === 'sf-savanna') }; })()`);
+  ok('넓힌 섬 장소 33곳 모두 세부가 있다(장소 몸 꼭짓점 ≥ 1800 · 퍼레이드 수레 넷)', p3.places >= 32 && p3.plain.length === 0 && p3.floats, JSON.stringify({ places: p3.places, plain: p3.plain, floats: p3.floats }));
+  ok('장소 소품이 Kenney 모델로(등 · 의자 · 줄 울타리 · 정비동 차량 · 묘비 · 쇠 울타리 · 호박 · 연잎 · 통나무 · 생울타리 · 버섯)', p3.props >= 100 && p3.missing.length === 0, JSON.stringify({ props: p3.props, missing: p3.missing }));
+  ok('서커스 천막 다시 빚음(물결 처마 · 출입 차양 · 깃발 줄 · 간판) · 사파리(사바나 바닥 · 흙 둔덕 · 널 울타리 · 초가 문 · 물웅덩이 · 전망대 · 풀 포기)', p3.tent > 8000 && p3.tentSign && p3.safari.length === 0 && p3.savanna, JSON.stringify(p3));
+  const tabs = await b.eval(`(function(){ var sc = DL.World.scene(), st = sc.getMeshByName('station'), cb = sc.getMeshByName('car-base');
+    // 물결 처마가 납작한 공(위에서 접시처럼 보임)이 아니라 늘어진 반달 판인지: 예전 납작한 공이 닿지 않던 처마 아래 높이에 꼭짓점이 있다
+    function hang(m, lo, hi) { if (!m) return 0; var p = m.getVerticesData('position'), wm = m.getWorldMatrix(), v = new BABYLON.Vector3(), n = 0; for (var i = 0; i < p.length; i += 3) { BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(p[i], p[i + 1], p[i + 2], wm, v); if (v.y > lo && v.y < hi) n++; } return n; }
+    return { station: hang(st, 3.16, 3.37), carousel: hang(cb, 3.45, 3.6) }; })()`);
+  ok('승강장 · 회전목마 처마 = 아래로 늘어진 반달 판(위에서 접시처럼 보이던 납작한 공 아님)', tabs.station > 50 && tabs.carousel > 50, JSON.stringify(tabs));
+  const grow = await b.eval(`(function(){ var m = DL.World.scene().getMaterialByName('sf-crown'), st = DL.state = DL.state || {}, ms = st.machines = st.machines || {}, w = ms.wheel = ms.wheel || {}, was = w.stage;
+    var dry = m.diffuseColor.clone(); w.stage = 4; DL.World.sync(); var green = m.diffuseColor.clone(); w.stage = was; DL.World.sync(); var back = m.diffuseColor.clone();
+    return { dry: [dry.r, dry.g].map(function (x) { return +x.toFixed(2); }), green: [green.r, green.g].map(function (x) { return +x.toFixed(2); }), back: +back.r.toFixed(2) }; })()`);
+  ok('사파리 이야기 장치 그대로: 관람차 4단계면 나무 머리가 마른 빛 → 초록, 되돌리면 다시 마른 빛', grow.dry[0] > grow.dry[1] * 0.9 && grow.green[1] > grow.green[0] * 1.3 && grow.back === grow.dry[0], JSON.stringify(grow));
+  const ph0 = await b.eval(`(function(){ var sc = DL.World.scene(), g = sc.getTransformNodeByName('ph-ghost0'), m = sc.getMaterialByName('ph-win'); return [+g.position.x.toFixed(3), +m.emissiveColor.r.toFixed(3)]; })()`);
+  await b.sleep(600);
+  const ph1 = await b.eval(`(function(){ var sc = DL.World.scene(), g = sc.getTransformNodeByName('ph-ghost0'), m = sc.getMaterialByName('ph-win'); return [+g.position.x.toFixed(3), +m.emissiveColor.r.toFixed(3)]; })()`);
+  ok('팬텀 하우스: 유령이 맴돌고 창이 깜빡인다', ph0[0] !== ph1[0] && ph0[1] !== ph1[1], JSON.stringify({ ph0, ph1 }));
   // ⑨ 검은 호: 물살 파도 3단계를 쓰고, 파도가 다 줄어드는 동안 납작(높이 0)한 파도가 켜져 있지 않고 화면에 갑자기 까만 점이 늘지 않는다
   const arc = await b.eval(`new Promise(function (done) {
     var sc = DL.World.scene(), e = sc.getEngine(), gl = e._gl, W = e.getRenderWidth(), H = e.getRenderHeight(), px = new Uint8Array(W * H * 4), hist = [], flat = 0, fr = 0;
@@ -141,6 +170,16 @@ try {
   const costClay = await frameCost(), again = await frameCost();
   const ratio = {}; for (const k of Object.keys(costClay)) ratio[k] = +(costModels[k] / Math.max(costClay[k], again[k])).toFixed(2);
   ok('그리는 시간 ≤ 찰흙의 1.5배 (광장 · 넓게 본 섬)', Object.values(ratio).every((r) => r <= 1.5), JSON.stringify({ models: costModels, clay: costClay, clay2: again, ratio }));
+  // ⑫ 토벌 경기장 소품(기획/28 B 3차): 등불 · 풍선 · 먼 관람차 · 경기장 테두리가 다시 빚은 모양 · 관람차 칸은 돌아도 똑바로 매달림
+  b.errors.length = 0;
+  await b.goto(pathToFileURL(join(HERE, '..', '..', 'raid.html')).href + '?seed=5&intro=0');
+  const rup = await b.waitFor('!!window.DL && !!DL.raidDebug && !!DL.raidDebug.game() && !!DL.raidDebug.game().scene()', 30000, 200);
+  await b.sleep(2500);
+  const ra = rup && await b.eval(`(function(){ var sc = DL.raidDebug.game().scene(), v = {}; sc.meshes.forEach(function (m) { if (m.isEnabled()) v[m.name] = (v[m.name] || 0) + m.getTotalVertices() * Math.max(1, m.thinInstanceCount || 1); });
+    var cab = sc.getTransformNodeByName('wcab'); var up = null; if (cab) { cab.computeWorldMatrix(true); var q = new BABYLON.Quaternion(); cab.getWorldMatrix().decompose(undefined, q); var e = q.toEulerAngles(); up = +(Math.abs(e.z) + Math.abs(e.x)).toFixed(3); }
+    return { lpost: v.lpost || 0, wstand: v.wstand || 0, wbody: v.wbody || 0, rimBead: v.rimBead || 0, balloons: Object.keys(v).filter(function (n) { return /^balloon\\d$/.test(n); }).length, up: up }; })()`);
+  ok('토벌 경기장: 등불(받침 · 기둥 · 팔 · 육각 등) · 먼 관람차(서 있는 틀 · 바퀴 · 칸) · 테두리 구슬 · 풍선 여섯 색', !!ra && ra.lpost > 3000 && ra.wstand > 500 && ra.wbody > 2000 && ra.rimBead > 0 && ra.balloons === 6 && (ra.up === null || ra.up < 0.05), JSON.stringify(ra));
+  ok('콘솔 오류 0 (토벌 경기장)', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));
 } catch (e) { ok('시험이 끝까지 돈다', false, String(e && e.stack || e)); }
 finally { b.close(); }
 console.log(`\n섬 그림 크롬 결과: ${pass}개 통과, ${fail}개 실패`);

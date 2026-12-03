@@ -4,6 +4,7 @@
    팩 = Kenney Coaster · Fantasy Town · Graveyard · Holiday Kit (모두 CC0, 같은 Kenney 새 키트 계열 = 한 그림체) + Nature Kit(꽃 — 옛 키트, 꼭짓점 색). 출처 · 사용 허락 = assets/cc0/CREDITS.md
    도로랜드에만 있는 것(하모니아 · 전광판 · 관람차 · 회전목마 · 인포메이션 · 점검대 · 승강장 · 포털 · 나무 터널 아치 · 롤롤이)은 팩 모델로 바꾸지 않는다 —
    world.js 가 둥근 도형으로 다시 빚는다(기획/28 B 2차). 여기서는 흔한 소품(나무 · 꽃 · 바위 · 등 · 의자 · 노점 · 코스터 레일)만.
+   3차: 넓힌 섬 장소(world.js PLACE_BUILD)가 prop() 으로 적은 소품 자리(I.dress.places — 묘비 · 쇠 울타리 · 연잎 · 통나무 · 등불 · 생울타리 · 줄 울타리 · 정비동 차량)도 여기서 놓는다(placeProps).
 
    장소 · 이름 근거: 자료/도로랜드-섬-지도-2026-10-19.md
      · 롤러코스터 줄: "동쪽 끝 나무 터널" → 나무 터널 구역(이상 현상, 보스 포털)의 시든 나무 · 부서진 레일 (영균 11/30 보스 구역 = 롤러코스터 동쪽 끝 나무 터널)
@@ -259,6 +260,25 @@
     return { segs: segs.length, sups: sups.length };
   }
 
+  /* ───────── 넓힌 섬 장소 소품 (기획/28 B 3차) ─────────
+     world.js PLACE_BUILD 가 prop() 으로 적어 둔 자리(I.dress.places = [{ kit, name, x, y, z, yaw, s, c, cast }])에 키트 모델을 thin instance 로.
+     모델은 경계 상자 가운데(x, z)를 그 자리에 맞추고 바닥(최소 y)을 땅에 붙인다(자연 키트는 바닥이 -0.2). 같은 모델은 섬 전체에서 그리기 한 번 */
+  function placeProps(I, h, K) {
+    var list = I.dress.places || [], by = {}, out = {};
+    list.forEach(function (p) { var k = p.kit + '|' + p.name; (by[k] = by[k] || []).push(p); });
+    Object.keys(by).forEach(function (key) {
+      var a = by[key], kit = K[a[0].kit], name = a[0].name, sz = kit && kit.size(name); if (!sz) return;
+      var cx = (sz.min.x + sz.max.x) / 2, cz = (sz.min.z + sz.max.z) / 2, lift = -sz.min.y, tint = a.some(function (p) { return !!p.c; });
+      var L = a.map(function (p) {
+        var sx = p.sx || p.s, sy = p.sy || p.s, sz2 = p.sz || p.s, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), ox = cx * sx, oz = cz * sz2;
+        return { x: p.x - (ox * c + oz * sn), y: p.y + lift * sy, z: p.z - (-ox * sn + oz * c), yaw: p.yaw, sx: sx, sy: sy, sz: sz2, c: tint ? (p.c || [1, 1, 1]) : null };
+      });
+      // 그림자 · 빛 번짐 가림 대상에서 뺀다: 작은 소품이라 티가 안 나고, 모델마다 그리기 두 번씩 늘던 것(정비동 근처 자리에서 그리는 시간 1.5배 넘음 → 줄임)
+      if (thin(I, kit, name, L, { tint: tint, low: true })) out[name] = (out[name] || 0) + L.length;
+    });
+    return out;
+  }
+
   /* ───────── 나무 터널 이상 현상 구역 (demo-island.js 가 만든 'boss-zone') ─────────
      시든 나무 = 같은 층층 소나무가 잿빛 보라로 시들고 기울어짐 · 부서진 레일 = 같은 코스터 나무 레일 토막 · 쓰러진 울타리 · 그루터기 · 잔해.
      구역은 섬이 준비된 뒤 생기므로 장면을 지켜보다가 생기면 한 번 입힌다(이름: boss-zone · zone-tree · zone-rail). 없으면 아무것도 안 함 */
@@ -359,6 +379,7 @@
       if (K.coaster && K.grave && K.town) Object.assign(res, nature(I, h, K));
       if (K.coaster && K.grave && K.town && K.holiday) Object.assign(res, props(I, h, K));
       if (K.coaster) res.coaster = coaster(I, h, K);
+      if (I.dress.places) { res.placeProps = placeProps(I, h, K); res.placePropCount = Object.keys(res.placeProps).reduce(function (n, k) { return n + res.placeProps[k]; }, 0); }
       if (K.coaster && K.grave) watchZone(I, h, K, res);
       res.bridge = bridgeSkillAnims(I);
       res.meshes = I.dressMeshes.length;
