@@ -10,7 +10,8 @@
 - 브라우저 하나, 빌드 없이 `index.html` 더블클릭(file://)으로 열린다 → **ES 모듈 금지, 클래식 `<script src>`만.** 모든 코드는 전역 `window.DL` 아래에 붙인다.
 - 3D: **Babylon.js 9.29.0** UMD — `https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js` (전역 `BABYLON`). 다른 라이브러리 없음(로더·GUI·머티리얼 라이브러리도 쓰지 않는다. 필요한 건 코어로 만든다: GlowLayer, DefaultRenderingPipeline, ShadowGenerator, DynamicTexture, ParticleSystem, thin instances는 코어에 있다).
 - 글꼴(Google Fonts 하나의 link): `Do Hyeon`(표시용), `IBM Plex Sans KR` 400·500·700(화면 글자), `IBM Plex Mono` 500(코드만).
-- 외부 이미지·소리 파일 없음. 그림은 SVG·캔버스·3D로 직접 만들고, 소리는 WebAudio로 합성(사용자 클릭 뒤에만).
+- 외부 이미지 파일 없음. 그림은 SVG·캔버스·3D로 직접 만든다.
+- 소리(기획/28 C): CC0 효과음 · 배경음 파일(`assets/cc0/audio/`, 출처 `assets/cc0/CREDITS.md`)을 `js/sound.js`(`DL.Sound`)가 읽는다 — http 로 열 때만. file:// 이면 파일을 읽지 않고 예전 WebAudio 합성음으로 대신한다. 사용자 클릭 · 키 뒤에만 소리가 난다, M = 끄기(앱 index.html 은 M 이 지도라 비켜 줌).
 - 기준 화면 1280×720. 폭 700px 아래에선 줄여 보이되 깨지지 않게(채팅 접기, 판 세로 쌓기). 가로 스크롤 금지.
 - `prefers-reduced-motion`이면 카메라 비행·큰 애니메이션을 짧게 자르거나 바로 넘긴다(`DL.reducedMotion`).
 - localStorage는 쓰지 않아도 된다. 쓰면 반드시 try/catch.

@@ -43,10 +43,17 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function ease(k) { return 1 - (1 - k) * (1 - k); }
 
-  /* ───────── 소리: 통통 튀는 전투 음악 + 퐁 · 철썩 · 쿵 · 뿌잉 (Web Audio, 시작 단추를 누른 뒤) ───────── */
+  /* ───────── 소리: CC0 효과음 · 배경음(sound.js)을 먼저, 파일이 없으면(file:// 등) 예전 합성음 ─────────
+   * 이름(pew · splash · hit …)은 그대로라 부르는 곳은 안 바뀐다. 롤롤이 목소리 · 김 · 오프닝 웅 소리는 합성음 그대로(귀여운 목소리 = 우리 것). */
   function makeSound() {
-    var ac = null, master = null;
-    try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination); } catch (e) { ac = null; }
+    var SND = DL.Sound, ac = null, master = null, own = false;
+    try {
+      ac = SND && SND.ctx();
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); own = true; }
+      master = ac.createGain(); master.gain.value = 0.7; master.connect(own ? ac.destination : SND.sfxBus());
+    } catch (e) { ac = null; }
+    function S(name, o) { return !!(SND && SND.play(name, o)); }   // 진짜 소리를 냈으면 true → 합성음은 건너뛴다
+    if (SND) { SND.music(null); SND.preload('raid'); }             // 오프닝은 제 소리로(배경음 끔) · 싸움 음악은 미리 읽어 둔다
     function env(node, t, peak, dur) { var g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); node.connect(g); g.connect(master); }
     var nb = null;
     function noiseBuf() { if (nb) return nb; var len = Math.floor(ac.sampleRate), d; nb = ac.createBuffer(1, len, ac.sampleRate); d = nb.getChannelData(0); for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; return nb; }
@@ -70,48 +77,53 @@
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + notes.length * 0.07 + 0.08);
       o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + notes.length * 0.07 + 0.12);
     }
-    function safe(fn) { return function () { if (!ac) return; try { if (ac.state === 'suspended') ac.resume(); fn.apply(null, arguments); } catch (e) { /* 소리가 막혀도 판은 돈다 */ } }; }
+    function safe(fn) { return function () { if (!ac) return; try { if (ac.state === 'suspended' && !document.hidden) ac.resume(); fn.apply(null, arguments); } catch (e) { /* 소리가 막혀도 판은 돈다 */ } }; }
     var BASS = [98, 98, 130.8, 130.8, 110, 110, 87.3, 98];
     var MEL = [587.3, 784, 880, 784, 659.3, 587.3, 523.3, 587.3, 659.3, 784, 987.8, 880, 784, 659.3, 587.3, 523.3];
     return {
       beat: safe(function (n, k) {
+        if (SND && SND.musicOn('raid')) return;   // 진짜 배경음이 돌면 합성 박자는 쉰다
         tone(120, 0.1, 'sine', 0.3, 0, 48);
         if (n % 2) noise(0.06, 2400, 0.06, 0, 'bandpass');
         noise(0.025, 9000, 0.025 + k * 0.02, 0.23, 'highpass');
         tone(BASS[n % 8], 0.32, 'triangle', 0.1);
         if (n % 2 === 0 || k > 0.5) marimba(MEL[n % 16], 0.05 + k * 0.02);
       }),
-      pew: safe(function () { tone(1100, 0.06, 'square', 0.03, 0, 520); noise(0.04, 4000, 0.06, 0, 'highpass'); }),
-      plop: safe(function () { tone(420, 0.12, 'sine', 0.18, 0, 980); }),
-      pop: safe(function (big) { tone(big ? 300 : 520, 0.1, 'sine', 0.22, 0, big ? 1300 : 1600); noise(big ? 0.3 : 0.15, 2600, big ? 0.35 : 0.2); }),
-      splash: safe(function (k) { noise(0.25 + k * 0.25, 1500 + k * 1500, 0.25 + k * 0.2, 0, 'lowpass', 400); tone(90, 0.18, 'sine', 0.25 * k, 0, 45); }),
-      whoosh: safe(function () { noise(0.22, 600, 0.16, 0, 'bandpass', 3000); }),
-      swirl: safe(function () { for (var i = 0; i < 5; i++) tone(300 + i * 80, 0.12, 'sine', 0.05, i * 0.09, 600 + i * 90); noise(0.6, 900, 0.1, 0, 'bandpass', 2400); }),
-      whomp: safe(function () { tone(140, 0.7, 'sine', 0.6, 0, 32); noise(0.9, 1200, 0.45, 0.02, 'lowpass', 200); tone(70, 0.5, 'triangle', 0.35, 0.05, 30); [523, 659, 784, 1046].forEach(function (f, i) { marimba(f, 0.07, 0.15 + i * 0.05); }); }),
-      hit: safe(function (crit, mine) { var p = mine ? 1 : 0.4; tone(200, 0.07, 'square', 0.06 * p, 0, 90); noise(0.06, crit ? 3400 : 1800, (crit ? 0.3 : 0.18) * p); tone(70, 0.09, 'sine', 0.35 * p, 0, 40); if (crit) tone(1320, 0.08, 'triangle', 0.08 * p, 0.01, 1760); }),
-      warn: safe(function () { tone(660, 0.06, 'triangle', 0.06); tone(880, 0.06, 'triangle', 0.05, 0.08); }),
-      slam: safe(function () { tone(90, 0.3, 'sine', 0.55, 0, 35); noise(0.3, 900, 0.35, 0, 'lowpass', 150); }),
-      hurt: safe(function () { tone(520, 0.16, 'triangle', 0.16, 0, 260); noise(0.08, 1800, 0.15); }),
-      dodge: safe(function () { noise(0.16, 1800, 0.12, 0, 'bandpass', 5000); tone(500, 0.08, 'sine', 0.05, 0, 900); }),
+      pew: safe(function () { if (S('pew')) return; tone(1100, 0.06, 'square', 0.03, 0, 520); noise(0.04, 4000, 0.06, 0, 'highpass'); }),
+      plop: safe(function () { if (S('plop')) return; tone(420, 0.12, 'sine', 0.18, 0, 980); }),
+      pop: safe(function (big) { if (S('pop', { rate: big ? 0.8 : 1.1 })) { if (big) S('splash', { vol: 0.6 }); return; } tone(big ? 300 : 520, 0.1, 'sine', 0.22, 0, big ? 1300 : 1600); noise(big ? 0.3 : 0.15, 2600, big ? 0.35 : 0.2); }),
+      splash: safe(function (k) { if (S(k > 0.6 ? 'splashBig' : 'splash', { vol: 0.45 + 0.55 * k })) return; noise(0.25 + k * 0.25, 1500 + k * 1500, 0.25 + k * 0.2, 0, 'lowpass', 400); tone(90, 0.18, 'sine', 0.25 * k, 0, 45); }),
+      whoosh: safe(function () { if (S('whoosh')) { S('splash', { vol: 0.3, rate: 1.25 }); return; } noise(0.22, 600, 0.16, 0, 'bandpass', 3000); }),
+      swirl: safe(function () { if (S('swirl')) return; for (var i = 0; i < 5; i++) tone(300 + i * 80, 0.12, 'sine', 0.05, i * 0.09, 600 + i * 90); noise(0.6, 900, 0.1, 0, 'bandpass', 2400); }),
+      whomp: safe(function () { if (S('splashBig')) { S('thud', { rate: 0.8 }); return; } tone(140, 0.7, 'sine', 0.6, 0, 32); noise(0.9, 1200, 0.45, 0.02, 'lowpass', 200); tone(70, 0.5, 'triangle', 0.35, 0.05, 30); [523, 659, 784, 1046].forEach(function (f, i) { marimba(f, 0.07, 0.15 + i * 0.05); }); }),
+      hit: safe(function (crit, mine) { if (S(crit ? 'crit' : 'hit', { vol: mine ? 1 : 0.4, pan: mine ? 0 : (Math.random() - 0.5) * 0.6 })) return; var p = mine ? 1 : 0.4; tone(200, 0.07, 'square', 0.06 * p, 0, 90); noise(0.06, crit ? 3400 : 1800, (crit ? 0.3 : 0.18) * p); tone(70, 0.09, 'sine', 0.35 * p, 0, 40); if (crit) tone(1320, 0.08, 'triangle', 0.08 * p, 0.01, 1760); }),
+      warn: safe(function () { if (S('warn')) return; tone(660, 0.06, 'triangle', 0.06); tone(880, 0.06, 'triangle', 0.05, 0.08); }),
+      slam: safe(function () { if (S('slam')) return; tone(90, 0.3, 'sine', 0.55, 0, 35); noise(0.3, 900, 0.35, 0, 'lowpass', 150); }),
+      hurt: safe(function () { if (S('thud', { rate: 1.25 })) return; tone(520, 0.16, 'triangle', 0.16, 0, 260); noise(0.08, 1800, 0.15); }),
+      dodge: safe(function () { if (S('whoosh', { rate: 1.3 })) return; noise(0.16, 1800, 0.12, 0, 'bandpass', 5000); tone(500, 0.08, 'sine', 0.05, 0, 900); }),
       boss: safe(function (kind) {
+        if (kind === 'stagger') S('stun'); else if (kind === 'mad') S('clang', { rate: 0.8, vol: 0.5 });   // 목소리는 합성 그대로, 진짜 소리를 한 겹 더
         if (kind === 'stagger') voice([900, 700, 1000, 600, 800, 420], 0, 'triangle');
         else if (kind === 'mad') voice([300, 520, 380, 640], 0, 'square');
         else if (kind === 'hurt') voice([700, 1100], 0, 'triangle');
         else voice([420, 760, 520], 0, 'square');
       }),
       steam: safe(function () { noise(0.4, 5000, 0.05, 0, 'highpass'); }),
-      revive: safe(function () { [659, 784, 988, 1319].forEach(function (f, i) { marimba(f, 0.1, i * 0.07); }); }),
-      down: safe(function () { tone(500, 0.5, 'triangle', 0.12, 0, 150); }),
-      minion: safe(function () { tone(1200, 0.05, 'square', 0.03, 0, 600); }),
-      poof: safe(function () { noise(0.15, 3000, 0.12, 0, 'bandpass'); tone(880, 0.06, 'sine', 0.06, 0, 1400); }),
-      win: safe(function () { [523, 659, 784, 1046, 784, 1046, 1319].forEach(function (f, i) { marimba(f, 0.16, i * 0.11); tone(f / 2, 0.2, 'triangle', 0.06, i * 0.11); }); }),
-      go: safe(function () { marimba(523, 0.14); marimba(659, 0.14, 0.12); marimba(784, 0.14, 0.24); marimba(1046, 0.18, 0.36); }),
+      revive: safe(function () { if (S('revive')) return; [659, 784, 988, 1319].forEach(function (f, i) { marimba(f, 0.1, i * 0.07); }); }),
+      down: safe(function () { if (S('down')) return; tone(500, 0.5, 'triangle', 0.12, 0, 150); }),
+      minion: safe(function () { if (S('pluck', { rate: 1.4, vol: 0.6 })) return; tone(1200, 0.05, 'square', 0.03, 0, 600); }),
+      poof: safe(function () { if (S('pop', { rate: 1.3 })) return; noise(0.15, 3000, 0.12, 0, 'bandpass'); tone(880, 0.06, 'sine', 0.06, 0, 1400); }),
+      win: safe(function () { if (SND) SND.music('result', { delay: 1.6, fadeIn: 1.2 }); if (S('jWin')) return; [523, 659, 784, 1046, 784, 1046, 1319].forEach(function (f, i) { marimba(f, 0.16, i * 0.11); tone(f / 2, 0.2, 'triangle', 0.06, i * 0.11); }); }),
+      go: safe(function () { if (SND) SND.music('raid', { fadeIn: 0.4 }); if (S('jGo')) return; marimba(523, 0.14); marimba(659, 0.14, 0.12); marimba(784, 0.14, 0.24); marimba(1046, 0.18, 0.36); }),
       // 오프닝: 장면이 딱 바뀔 때 '뿅' · 낮게 웅 · 멀리서 레일 덜컹 · 귀엽게 화난 으르렁
-      blip: safe(function (n) { var f = [392, 523, 587, 659, 784, 880, 1046][n % 7]; tone(f, 0.07, 'square', 0.05); tone(f * 2, 0.05, 'sine', 0.04, 0.03); }),
+      blip: safe(function (n) { if (S('blip', { rate: 0.9 + (n % 7) * 0.08 })) return; var f = [392, 523, 587, 659, 784, 880, 1046][n % 7]; tone(f, 0.07, 'square', 0.05); tone(f * 2, 0.05, 'sine', 0.04, 0.03); }),
       hum: safe(function () { tone(55, 2.6, 'sine', 0.16, 0, 50); tone(82, 2.4, 'triangle', 0.05, 0.1, 78); }),
-      rattle: safe(function (k) { noise(0.035, 2600, 0.05 + k * 0.1, 0, 'bandpass'); noise(0.035, 2000, 0.04 + k * 0.08, 0.07, 'bandpass'); tone(160, 0.05, 'square', 0.02 * k, 0, 120); }),
-      roar: safe(function () { voice([380, 620, 470, 760, 520, 300], 0, 'square'); voice([760, 1240, 940, 1500], 0.02, 'triangle'); noise(0.5, 4500, 0.08, 0.05, 'highpass'); }),
-      close: function () { try { if (ac && ac.close) ac.close(); } catch (e) { /* */ } }
+      rattle: safe(function (k) { if (S('woodLight', { vol: 0.25 + 0.6 * k, rate: 1.2 })) return; noise(0.035, 2600, 0.05 + k * 0.1, 0, 'bandpass'); noise(0.035, 2000, 0.04 + k * 0.08, 0.07, 'bandpass'); tone(160, 0.05, 'square', 0.02 * k, 0, 120); }),
+      roar: safe(function () { S('slam', { rate: 0.75, vol: 0.7 }); voice([380, 620, 470, 760, 520, 300], 0, 'square'); voice([760, 1240, 940, 1500], 0.02, 'triangle'); noise(0.5, 4500, 0.08, 0.05, 'highpass'); }),
+      close: function () {
+        if (SND && SND.current() === 'raid') SND.music(null);   // 결과 음악(result)은 다음 화면까지 이어 둔다
+        try { if (master) master.disconnect(); if (own && ac && ac.close) ac.close(); } catch (e) { /* */ }
+      }
     };
   }
 
@@ -718,6 +730,8 @@
     var cursorKick = 0;
     var KEYS = { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' };
     function shakeSlot(id) { var el = q('[data-slot="' + id + '"]'); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
+    // 조작이 낸 명령(물총 · 스킬 · 구르기)의 사건은 그 자리에서 그린다 — 다음 걸음(R.step)이 st.events 를 비우므로 기다리면 내 스킬 그림 · 소리가 사라진다
+    function act(cmd) { var n0 = st.events.length, r = R.order(st, 0, cmd); if (r === 'ok') st.events.slice(n0).forEach(react); return r; }
     var ctl = DL.MobaControls.attach({
       canvas: canvas, scene: scene, camera: function () { return cam; },
       player: function () { return { x: me.x, z: me.z, y: 0, face: me.face }; },
@@ -736,14 +750,14 @@
       attackRange: function () { return SK.BASIC.range - 1.2 + (ctl && ctl.target() && ctl.target().boss ? R.CFG.bossR : 0); },
       onMove: function (x, z, info) { if (R.order(st, 0, { type: 'move', x: x, z: z }) === 'ok' && info.click) cursorKick = 1; },
       onStop: function () { R.order(st, 0, { type: 'stop' }); },
-      onAttack: function (t, x, z) { if (me.cds.basic <= 0) R.order(st, 0, { type: 'basic', x: x, z: z }); },
+      onAttack: function (t, x, z) { if (me.cds.basic <= 0) act({ type: 'basic', x: x, z: z }); },
       skills: KEYS,
       shape: function (id) { var S = SK.get(id); return { kind: S.shape === 'circle' ? 'circle' : S.width >= 4 ? 'wave' : 'line', range: S.range, width: S.width, radius: S.radius, color: S.color, toCursor: !!S.toCursor }; },
       canCast: function (id) { return !(me.skills[id] > 0) ? 'locked' : me.cds[id] > 0 ? 'cd' : 'ok'; },
       // 'busy'(구르기 · 돌진 · 짧은 굳음 중)는 조작이 0.4초 기억했다가 쓴다 — 흔들지 않는다
-      onCast: function (id, x, z) { var r = R.order(st, 0, { type: 'cast', id: id, x: x, z: z }); if (r !== 'ok' && r !== 'busy') shakeSlot(id); return r; },
+      onCast: function (id, x, z) { var r = act({ type: 'cast', id: id, x: x, z: z }); if (r !== 'ok' && r !== 'busy') shakeSlot(id); return r; },
       onDeny: function (id, why) { if (why === 'locked') tip('아직 잠긴 스킬이에요 — ' + lockHint(id).short + '로 열어요'); shakeSlot(id); },
-      onDodge: function (x, z) { var r = R.order(st, 0, { type: 'dodge', x: x, z: z }); if (r === 'cd') shakeSlot('dodge'); return r === 'ok'; },
+      onDodge: function (x, z) { var r = act({ type: 'dodge', x: x, z: z }); if (r === 'cd') shakeSlot('dodge'); return r === 'ok'; },
       view: { follow: function (m) { camMode = m; }, pan: function (dx, dz) { camLook(camT.x + dx, camT.z + dz); }, center: function () { camT.x = me.x; camT.z = me.z; } },
       holdCursor: function () { return !ended && !paused && st.phase === 'fight'; }   // 쓰러진 동안도 가둬 둔다 · 멈춤 · 결과 화면이면 풂
     });
