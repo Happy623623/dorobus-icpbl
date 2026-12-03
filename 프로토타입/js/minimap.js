@@ -6,10 +6,12 @@
      opts = { title?,
               shape() → { outline?: [[x, z]…], paths?: [[[x, z]…]…], plaza?: { x, z, r }, circle?: { x, z, r } } | null(아직 준비 안 됨 — 다음에 다시 부른다),
               points() → [{ x, z, kind: 'me' | 'ally' | 'enemy' | 'boss' | 'place' | 'portal' | 'zone' | 'landmark', label?, yaw?, r?, color? }],
-              view?() → { x, z } | null(카메라가 보는 땅 자리 — 없으면 카메라 틀을 안 그림), viewSize?: { w, h } | () → { w, h }(m, 대강),
+              view?() → { x, z, quad? } | null(카메라가 보는 땅 자리 — 없으면 카메라 틀을 안 그림. quad = 화면 네 귀퉁이 땅 자리 [[x, z]×4], groundQuad 로 만든다),
+              viewSize?: { w, h } | () → { w, h }(quad 가 없을 때 대강 네모, m),
               up?() → 각도(땅에서 지도 위쪽 = (sin a, cos a), 기본 0 = +z),
               span: 지도 한 변이 덮는 m, home?: { x, z }(처음 가운데), follow?: bool(내가 가장자리 가까이 가면 지도가 따라 밀린다),
               onLook?(x, z), onMove?(x, z), fps?(기본 12) }
+   DL.Minimap.groundQuad(camera, y?, maxD?) → [[x, z]×4] — 카메라 화면 네 귀퉁이가 닿는 땅(view().quad 에 넣는다)
      좌표는 섬 · 토벌 모두 x 오른쪽 · z 앞(world.js mapGeometry 와 같다). yaw 는 (sin, cos) 쪽을 본다(바빌론 rotation.y). */
 (function () {
   'use strict';
@@ -137,8 +139,10 @@
       var v = null; try { v = o.view ? o.view() : null; } catch (er) { v = null; }
       if (v) {
         var vs = typeof o.viewSize === 'function' ? o.viewSize() : (o.viewSize || { w: 36, h: 26 }), vm = toMap(v.x, v.z), w2 = vs.w * k, h2 = vs.h * k;
-        cx.lineWidth = 1.6; cx.strokeStyle = COL.view; cx.fillStyle = 'rgba(255,255,255,.12)';
-        cx.beginPath(); cx.roundRect(vm.x - w2 / 2, vm.y - h2 / 2, w2, h2, 3); cx.fill(); cx.stroke();
+        cx.lineWidth = 1.6; cx.strokeStyle = COL.view; cx.fillStyle = 'rgba(255,255,255,.12)'; cx.lineJoin = 'round';
+        cx.beginPath();
+        if (v.quad && v.quad.length === 4) poly(v.quad, true); else cx.roundRect(vm.x - w2 / 2, vm.y - h2 / 2, w2, h2, 3);   // 화면 네 귀퉁이가 있으면 사다리꼴, 없으면 대강 네모
+        cx.fill(); cx.stroke();
         info.view = { x: vm.x, y: vm.y, w: w2, h: h2 };
       } else info.view = null;
       // 우클릭한 자리 표시(작은 고리가 줄며 사라짐)
@@ -180,5 +184,18 @@
     };
   }
 
-  DL.Minimap = { mount: mount };
+  // 카메라가 보는 땅(화면 네 귀퉁이를 땅 높이 y 평면에 비춘 네 점) → view().quad 로 넘기면 지도에 사다리꼴로 그린다.
+  // 쿼터뷰는 앞쪽이 훨씬 멀리 보이니 가운데 둔 네모보다 맞다. 지평선 위로 가는 귀퉁이는 maxD(m)에서 끊는다.
+  function groundQuad(cam, y, maxD) {
+    var B = window.BABYLON, sc = cam && cam.getScene(), cv = sc && sc.getEngine().getRenderingCanvas(); if (!cv || !cv.clientWidth) return null;
+    var w = cv.clientWidth, h = cv.clientHeight, y0 = y || 0, M = maxD || 80;
+    return [[0, 0], [w, 0], [w, h], [0, h]].map(function (c) {
+      var r = sc.createPickingRay(c[0], c[1], B.Matrix.Identity(), cam), o = r.origin, d = r.direction;
+      var t = d.y < -1e-3 ? (y0 - o.y) / d.y : 1e9, hd = Math.hypot(d.x, d.z) || 1;
+      t = Math.min(t, M / hd);
+      return [o.x + d.x * t, o.z + d.z * t];
+    });
+  }
+
+  DL.Minimap = { mount: mount, groundQuad: groundQuad };
 })();

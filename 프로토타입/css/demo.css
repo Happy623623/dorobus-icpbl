@@ -305,7 +305,7 @@ em { font-style: normal; color: var(--orange); }
 @media (max-width: 900px) {
   .d-steps { min-width: 0; max-width: calc(100% - 24px); top: auto; bottom: 124px; }   /* 스킬 칸(아래 14 + 높이 102) 바로 위 */
   .d-hint { bottom: auto; top: 96px; }   /* 좁으면 왼쪽 아래가 스킬 칸 · 단계 막대와 겹친다 → 내 판 아래로 */
-  .d-skills .sb-btn { width: 40px; height: 40px; }
+  .d-skills .sb-btn { width: 40px; height: 40px; left: calc(100% + 6px); }
   .d-boss { display: none; }
   .d-title { grid-template-columns: 1fr; height: auto; } .d-room { height: 240px; }
   .d-cz-b { grid-template-columns: 1fr; }

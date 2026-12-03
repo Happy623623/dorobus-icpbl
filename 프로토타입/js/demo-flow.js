@@ -730,8 +730,7 @@
     title: '도로랜드', span: 100, home: { x: -6, z: 0 }, follow: true,   // 100m 한 변: 마이룸 포털(남) ~ 나무 터널(북)이 한눈에
     shape: function () { if (!hub.ready()) return null; mapGeo = DL.World.mapGeometry(); return mapGeo && { outline: mapGeo.outline, paths: mapGeo.paths, plaza: mapGeo.plaza }; },
     up: function () { var c = islandCam(); return c && c.alpha != null ? Math.atan2(-Math.cos(c.alpha), -Math.sin(c.alpha)) : 0; },   // 쿼터뷰 카메라가 보는 쪽이 지도 위
-    view: function () { if (hub.view) return hub.view(); var c = islandCam(); return c && c.target ? { x: c.target.x, z: c.target.z } : null; },
-    viewSize: function () { var c = islandCam(), r = (c && c.radius) || 25; return { w: r * 1.5, h: r * 1.05 }; },
+    view: function () { var v = hub.view(), c = islandCam(); if (v && c) v.quad = DL.Minimap.groundQuad(c, 0); return v; },   // 카메라 틀 = 화면 네 귀퉁이가 닿는 땅
     points: function () {
       if (!hub.ready()) return [];
       var P = hub.places, out = [], me = hub.me();
@@ -743,11 +742,12 @@
       out.push({ kind: 'me', x: me.x, z: me.z, yaw: me.face });
       return out;
     },
-    onLook: function (x, z) { if (hub.look && islandOn()) hub.look(x, z); },
+    onLook: function (x, z) { if (islandOn()) hub.look(x, z); },   // 카메라가 풀려 있을 때(free)만 옮겨진다 — Y 로 따라가기를 고정하면 그대로
     onMove: function (x, z) {
       if (!islandOn() || S.panel) return;
       sfx.unlock();
-      if (hub.walkTo) hub.walkTo(x, z); else { if (hub.controls) hub.controls.clear(); DL.World.player.walkTo(x, z); }
+      if (hub.controls) hub.controls.clear();   // 땅 우클릭처럼 새 명령: 공격 대상 · 겨누기를 끊는다
+      hub.walkTo(x, z);
     }
   }) : null;
 

@@ -6,7 +6,7 @@
               intro?(기본 true — 시작할 때 보스 등장 오프닝 약 5초, 클릭 · Space · Esc 로 건너뜀. 시험은 false),
               resultCard?(기본 true — false 면 끝 연출 뒤 결과 카드 없이 onEnd 만: 시연 흐름이 자기 결과 화면을 쓸 때) }
      result = { damage, partyDamage(파티 전체 — 내 것 포함), seconds, cleared, skillUse: { id: 횟수 }, ranking, rank, skipped }
-     api = { destroy, state, start, skip, skipIntro, inIntro, result, ground, stats, fx, pause, press, scene, zoom, controls, timers, inner }
+     api = { destroy, state, start, skip, skipIntro, inIntro, result, ground, stats, fx, pause, press, scene, zoom, controls, timers, minimap, inner }
    조작(노트북) = 섬과 같은 moba-controls.js: 우클릭 = 걷기(누르고 있으면 계속) · 우클릭 롤롤이 · 정령 = 물총을 계속 · Q W E R = 겨누기 표시 → 왼쪽 클릭(또는 같은 키)으로 쓰기 ·
    우클릭 · Esc = 겨누기 취소 · D = 구르기(잠깐 무적) · Space = 카메라를 나에게 · Y = 카메라 고정 · 가장자리 = 화면 밀기. e.code 라 한글 자판도 된다.
    생김새는 도로랜드 것(파스텔 놀이공원 · 나무 레일 · 풍선 · 도로랜드 롤러코스터 차가 괴물이 된 「롤롤이」). 다른 게임의 생김새 · 이름은 쓰지 않는다. */
@@ -140,7 +140,7 @@
       destroy: function () { if (outer.inner) outer.inner.destroy(); },
       state: function () { return outer.inner.state(); }
     };
-    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom', 'controls', 'timers', 'view', 'look'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
+    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom', 'controls', 'timers', 'view', 'look', 'minimap'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
     return api;
   }
 
@@ -1319,16 +1319,14 @@
         title: '토벌장', span: AR * 2 + 5,
         shape: function () { return { circle: { x: 0, z: 0, r: AR } }; },
         up: function () { return YAW; },
-        // 카메라 틀 · 옮기기는 카메라 쪽(camView · camLook)이 있을 때만. 없으면(카메라가 늘 싸움을 다 담음) 틀을 안 그리고 왼쪽 클릭은 무시
-        view: function () { return typeof camView === 'function' ? camView() : null; },
-        viewSize: function () { return { w: dist * 1.55, h: dist * 1.1 }; },
+        view: function () { var v = camView(); v.quad = DL.Minimap.groundQuad(cam, 0, 40); return v; },   // 카메라 틀 = 화면 네 귀퉁이가 닿는 땅 · 왼쪽 클릭 = 카메라를 거기로(경기장 안으로 가둠)
         points: function () {
           var out = boss.hp > 0 ? [{ kind: 'boss', x: boss.x, z: boss.z, r: R.CFG.bossR, yaw: boss.face }] : [];
           st.minions.forEach(function (m) { out.push({ kind: 'enemy', x: m.x, z: m.z }); });
           st.players.forEach(function (p) { out.push(p.me ? { kind: 'me', x: p.x, z: p.z, yaw: p.face } : { kind: 'ally', x: p.x, z: p.z, color: p.color }); });
           return out;
         },
-        onLook: function (x, z) { if (typeof camLook === 'function') camLook(x, z); },
+        onLook: function (x, z) { camLook(x, z); },
         onMove: function (x, z) {   // 우클릭 = 거기로 걷기(땅 우클릭과 같은 명령 — 공격 대상 · 겨누기는 끊는다)
           if (st.phase !== 'fight' || paused || ended || me.down || intro) return;
           ctl.clear(); if (R.order(st, 0, { type: 'move', x: x, z: z }) === 'ok') cursorKick = 1;
@@ -1387,6 +1385,7 @@
       controls: function () { return ctl; },   // 시험용: 겨누기 자리(aimPoint) · 기억해 둔 스킬
       timers: function () { return timers.size; },   // 시험용: 이 판이 걸어 둔 타이머 수
       scene: function () { return scene; },
+      minimap: function () { return mini; },   // 시험용: 오른쪽 아래 작은 지도(minimap.js api — toClient · toWorld · drawn)
       destroy: function () {
         if (!alive) return;
         alive = false;

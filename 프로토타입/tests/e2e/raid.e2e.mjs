@@ -332,8 +332,8 @@ try {
   await b.sleep(300);
   const timB = await b.eval('window.__liveTimers()');
   ok('다시 도전 세 번 뒤 살아 있는 타이머가 늘지 않는다 (같은 결과 카드 상태끼리)', timB <= timA, timA + ' → ' + timB);
-  const lisB = await b.eval('window.__winListeners()'), meshB = await b.eval(`${G}.stats().meshes`), canv = await b.eval('document.querySelectorAll("canvas").length');
-  ok('다시 도전 세 번 해도 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다', lisB === lisA && canv === 1 && Math.abs(meshB - meshA) < 40, '듣개 ' + lis0 + ' / ' + lisA + ' → ' + lisB + ' · 캔버스 ' + canv + ' · 물건 ' + meshA + ' → ' + meshB);
+  const lisB = await b.eval('window.__winListeners()'), meshB = await b.eval(`${G}.stats().meshes`), canv = await b.eval('document.querySelectorAll("canvas:not(.mm-cv)").length'), mmc = await b.eval('document.querySelectorAll(".mm-cv").length');   // 작은 지도(minimap.js)의 2D 캔버스는 따로 센다
+  ok('다시 도전 세 번 해도 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다', lisB === lisA && canv === 1 && mmc <= 1 && Math.abs(meshB - meshA) < 40, '듣개 ' + lis0 + ' / ' + lisA + ' → ' + lisB + ' · 캔버스 ' + canv + ' · 지도 ' + mmc + ' · 물건 ' + meshA + ' → ' + meshB);
 
   // 오프닝 중에 창을 떠나면(blur) → 오프닝이 끝나도 싸움은 멈춘 채로 시작, 돌아와 클릭하면 이어서
   await b.eval('(function(){ var box = document.getElementById("raid"); DL.raidDebug.game().destroy(); window.__g5 = DL.Raid.mount(box, { autostart: true, seed: 3 }); return true; })()');

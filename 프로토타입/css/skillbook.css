@@ -87,7 +87,8 @@ body:has(.rd:not(.intro)) .sb { padding-top: 146px; }   /* 토벌 중엔 위 보
 @media (max-width: 640px) { .sb-body { grid-template-columns: 1fr; } .sb-list { grid-template-columns: repeat(3, 1fr); border-right: 0; } .sb-row kbd, .sb-row .sb-rl { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sb-card { animation: none; } }
 
-/* 스킬 칸 옆 책 단추: 섬(.d-skills 안) · 토벌(.rd-skills 안) */
+/* 스킬 칸 옆 책 단추: 섬(.d-skills 안, 칸 밖 오른쪽에 붙여 스킬 칸 너비는 그대로 — 왼쪽 안내 판과 안 겹치게) · 토벌(.rd-skills 안) */
+.d-skills .sb-btn { position: absolute; left: calc(100% + 10px); bottom: 18px; }
 .sb-btn { position: relative; align-self: center; width: 46px; height: 46px; border: 0; border-radius: 15px; cursor: pointer; display: grid; place-items: center; background: #fff3e8; box-shadow: inset 0 0 0 3px #ffd9c2, 0 3px 0 rgba(74, 63, 92, .12); padding: 0; }
 .sb-btn svg { width: 26px; height: 26px; fill: none; stroke: #ff8f5a; stroke-width: 2.2; stroke-linejoin: round; }
 .sb-btn kbd { position: absolute; top: -8px; right: -8px; font: 11px/1 'Jua', sans-serif; color: #4a3f5c; background: #fff; border: 0; border-radius: 7px; padding: 3px 5px; box-shadow: 0 2px 0 rgba(74, 63, 92, .18); }
@@ -95,4 +96,5 @@ body:has(.rd:not(.intro)) .sb { padding-top: 146px; }   /* 토벌 중엔 위 보
 .sb-btn.on { background: #ff8f5a; box-shadow: inset 0 0 0 3px #ff8f5a, 0 3px 0 #e0703c; } .sb-btn.on svg { stroke: #fff; }
 .sb-btn:focus-visible { outline: 3px solid #5fb8f0; outline-offset: 2px; }
 .rd-skills .sb-btn { margin-bottom: 18px; pointer-events: auto; }   /* 토벌 HUD 는 클릭을 안 받는 층(.rd-hud) — 단추만 받는다 */
+@container (max-width: 700px) { .rd-skills .sb-btn { display: none; } }   /* 아주 좁은 판: 스킬 칸이 내 체력 판에 닿지 않게 단추는 빼고 K 만 */
 @container (max-width: 1000px) { .rd-skills .sb-btn { width: 40px; height: 40px; margin-bottom: 4px; } .rd-skills .sb-btn svg { width: 22px; height: 22px; } }

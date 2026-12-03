@@ -33,6 +33,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 롤러코스터 레일 나르기', 'node', [join(P, 'tests/e2e/coaster.e2e.mjs')]]);
   steps.push(['크롬: 월드 보스 토벌', 'node', [join(P, 'tests/e2e/raid.e2e.mjs')]]);
   steps.push(['크롬: 토벌 시연 한 흐름', 'node', [join(P, 'tests/e2e/demo.e2e.mjs')]]);
+  steps.push(['크롬: 작은 지도 · 스킬북', 'node', [join(P, 'tests/e2e/hud.e2e.mjs')]]);
   steps.push(['크롬: three.js GLB → Babylon (합치기 기술 확인)', 'node', [join(P, 'tests/e2e/glb-bridge.e2e.mjs')]]);
 }
 

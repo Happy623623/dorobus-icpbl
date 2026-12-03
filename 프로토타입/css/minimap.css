@@ -18,3 +18,8 @@
 /* 토벌: 지도 크기 · 오프닝 · 끝 장면에서는 다른 판처럼 숨긴다 */
 .rd .mm { width: var(--mm-raid); }
 .rd.intro .mm, .rd.ended .mm { opacity: 0; pointer-events: none; }
+/* 처음 10초 조작 안내(raid.css .rd-keys)는 양옆 지도 자리를 비우고, 좁으면 두 줄로 */
+.rd .rd-keys { max-width: calc(100% - 2 * (var(--mm-raid) + 24px)); flex-wrap: wrap; justify-content: center; }
+.rd .rd-keys span { white-space: nowrap; }
+/* 좁은 창의 시연 토벌: 두 줄이 된 조작 안내 위로 단계 막대를 한 칸 더 올린다(넓을 땐 demo.css 의 지도 바로 위) */
+@media (max-width: 900px) { body:has(.d-ov.raid) .d-steps { bottom: calc(12px + var(--mm-raid) + 54px); } }
