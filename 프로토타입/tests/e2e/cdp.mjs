@@ -48,6 +48,8 @@ export async function launch({ port: _fixed, width = 1280, height = 720 } = {}) 
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  // E2E_CPU=4 처럼 주면 CPU 를 그만큼 느리게(느린 노트북 · 부하 흉내) — 부하 때만 흔들리는 시험을 혼자서 다시 내 보려고
+  if (+process.env.E2E_CPU > 1) await send('Emulation.setCPUThrottlingRate', { rate: +process.env.E2E_CPU });
 
   const api = {
     errors, send,

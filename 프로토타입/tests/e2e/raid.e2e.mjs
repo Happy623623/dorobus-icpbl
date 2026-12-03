@@ -25,12 +25,15 @@ await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){ va
   EventTarget.prototype.addEventListener = function (t, f, c) { if ((this === window || this === document) && f) { var s = live.get(f) || new Set(), k = key(t, c); if (!s.has(k)) { s.add(k); live.set(f, s); n++; } } return A.call(this, t, f, c); };
   EventTarget.prototype.removeEventListener = function (t, f, c) { if ((this === window || this === document) && f) { var s = live.get(f); if (s && s.delete(key(t, c))) n--; } return D.call(this, t, f, c); };
   window.__winListeners = function () { return n; };
-  var ST = window.setTimeout, CT = window.clearTimeout, SI = window.setInterval, CI = window.clearInterval, tos = new Set(), ivs = new Set();
-  window.setTimeout = function (fn, ms) { var a = [].slice.call(arguments, 2), id = ST.call(window, function () { tos.delete(id); if (typeof fn === 'function') fn.apply(this, a); }, ms); tos.add(id); return id; };
+  // 타이머마다 만든 곳(호출 줄 셋)을 같이 적는다 — 남은 타이머가 누구 것인지 실패 메시지에 바로 보이게
+  var ST = window.setTimeout, CT = window.clearTimeout, SI = window.setInterval, CI = window.clearInterval, tos = new Map(), ivs = new Map();
+  function where() { return String(new Error().stack || '').split(String.fromCharCode(10)).slice(3, 6).map(function (l) { return l.trim().replace(/^at /, '').replace(/[a-z]+:[^ )]*[/]/g, ''); }).join(' < '); }
+  window.setTimeout = function (fn, ms) { var a = [].slice.call(arguments, 2), id = ST.call(window, function () { tos.delete(id); if (typeof fn === 'function') fn.apply(this, a); }, ms); tos.set(id, where()); return id; };
   window.clearTimeout = function (id) { tos.delete(id); return CT.call(window, id); };
-  window.setInterval = function () { var id = SI.apply(window, arguments); ivs.add(id); return id; };
+  window.setInterval = function () { var id = SI.apply(window, arguments); ivs.set(id, where()); return id; };
   window.clearInterval = function (id) { ivs.delete(id); return CI.call(window, id); };
-  window.__liveTimers = function () { return tos.size + ivs.size; }; })();` });
+  window.__liveTimers = function () { return tos.size + ivs.size; };
+  window.__liveTimerWhere = function () { var o = []; tos.forEach(function (w) { o.push('timeout ' + w); }); ivs.forEach(function (w) { o.push('interval ' + w); }); return o; }; })();` });
 const G = 'DL.raidDebug.game()';
 const VK = { KeyQ: 81, KeyW: 87, KeyE: 69, KeyR: 82, KeyA: 65, KeyD: 68, KeyY: 89, Space: 32, Escape: 27 };
 const key = async (code) => {
@@ -316,7 +319,15 @@ try {
   if (SHOTS) await b.shot(join(SHOTS, 'raid-result.png'));
 
   // ⑨ 다시 도전 세 번: 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다
-  const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`), timA = await b.eval('window.__liveTimers()');
+  // 타이머 수는 '가라앉은 때'끼리 견준다(12/5 부하 때 0 → 1 의 원인 = 바빌론이 셰이더 컴파일을 16ms 마다 묻는 interval(Effect._checkIsReady).
+  // 다시 도전마다 새 엔진이 셰이더를 다시 짓고, 부하가 크면 결과 카드 300ms 뒤에도 하나가 아직 짓는 중이었다 — 112ms 뒤 스스로 끝남, 샌 것 아님).
+  // 새는 타이머는 끝나지 않으니 기다려도 줄지 않는다 → 정해진 시간 안에 기준까지 내려오는지로 가른다(재는 때가 달라 흔들리지 않게)
+  const settledTimers = async (limit) => {
+    if (limit == null) { let last = -1, same = 0; for (let i = 0; i < 80 && same < 6; i++) { const n = await b.eval('window.__liveTimers()'); same = n === last ? same + 1 : 0; last = n; await b.sleep(100); } return last; }
+    await b.waitFor(`window.__liveTimers() <= ${limit}`, 10000, 100);
+    return b.eval('window.__liveTimers()');
+  };
+  const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`), timA = await settledTimers();
   const oldInfo = [];
   for (let i = 0; i < 3; i++) {
     await b.eval(`(function(){ var g = ${G}; window.__old = g.inner(); window.__oldScene = g.scene(); window.__oldEngine = g.scene().getEngine(); window.__oldCanvas = document.querySelector('.rd-canvas'); window.__oldTimers = window.__old.timers(); return true; })()`);
@@ -329,9 +340,8 @@ try {
     await b.waitFor('!!document.querySelector("[data-again]")', 8000, 100);
   }
   ok('다시 도전 = 옛 판의 장면 · 엔진이 버려지고 캔버스가 빠지고, 걸어 둔 타이머가 0 이 된다', oldInfo.every((x) => x.scene && x.engine && x.canvas && x.after === 0 && !x.same), JSON.stringify(oldInfo));
-  await b.sleep(300);
-  const timB = await b.eval('window.__liveTimers()');
-  ok('다시 도전 세 번 뒤 살아 있는 타이머가 늘지 않는다 (같은 결과 카드 상태끼리)', timB <= timA, timA + ' → ' + timB);
+  const timB = await settledTimers(timA);
+  ok('다시 도전 세 번 뒤 살아 있는 타이머가 늘지 않는다 (같은 결과 카드 상태 · 가라앉은 뒤끼리)', timB <= timA, timA + ' → ' + timB + (timB > timA ? ' · 남은 것: ' + JSON.stringify(await b.eval('window.__liveTimerWhere()')) : ''));
   const lisB = await b.eval('window.__winListeners()'), meshB = await b.eval(`${G}.stats().meshes`), canv = await b.eval('document.querySelectorAll("canvas:not(.mm-cv)").length'), mmc = await b.eval('document.querySelectorAll(".mm-cv").length');   // 작은 지도(minimap.js)의 2D 캔버스는 따로 센다
   ok('다시 도전 세 번 해도 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다', lisB === lisA && canv === 1 && mmc <= 1 && Math.abs(meshB - meshA) < 40, '듣개 ' + lis0 + ' / ' + lisA + ' → ' + lisB + ' · 캔버스 ' + canv + ' · 지도 ' + mmc + ' · 물건 ' + meshA + ' → ' + meshB);
 
