@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PAGE = pathToFileURL(join(HERE, '..', '..', 'demo.html')).href;
+const PAGE = pathToFileURL(join(HERE, '..', '..', 'index.html')).href + '?present=1';   // 진짜 앱 발표 모드(12/4 A: demo.html → index.html?present=1)
 const SHOTS = process.argv[2] || process.env.SHOTS || null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
@@ -24,22 +24,22 @@ const rclick = async (p) => { await mouse('mouseMoved', p.x, p.y); await mouse('
 async function island() {
   b.errors.length = 0;
   await b.goto(PAGE);
-  const up = await b.waitFor('!!window.DL && !!DL.demoDebug && DL.demoDebug.hub.ready() && !document.querySelector("[data-portal]").disabled', 60000, 200);
+  const up = await b.waitFor('!!window.DL && !!DL.appDebug && !!DL.UI && DL.UI.worldReady && DL.Main.worldOK()', 60000, 200);
   if (!up) return false;
-  await b.eval('document.querySelector("[data-portal]").click(); true');
-  await b.waitFor('DL.demoDebug.step() === 2', 6000);
+  await b.eval('DL.appDebug.go(2); true');   // 발표 2단계 = 섬
+  if (!(await b.waitFor('DL.appDebug.step() === 2 && DL.appDebug.hub.ready()', 15000))) return false;
   await b.sleep(1500);
   return true;
 }
 // 우클릭 걷기 — 걷는 동안 동작 · 다 걸은 뒤 거리
 async function walk(dx, dz) {
-  const me0 = await b.eval('DL.demoDebug.hub.me()');
-  const t = await b.eval(`DL.demoDebug.hub.screen(${me0.x + dx}, ${me0.z + dz}, 0)`);
+  const me0 = await b.eval('DL.appDebug.hub.me()');
+  const t = await b.eval(`DL.appDebug.hub.screen(${me0.x + dx}, ${me0.z + dz}, 0)`);
   await rclick(t);
   await b.sleep(250);
   const mid = await b.eval('DL.World.player.anim()');
   await b.sleep(1200);
-  const me1 = await b.eval('DL.demoDebug.hub.me()');
+  const me1 = await b.eval('DL.appDebug.hub.me()');
   // 다 걸었으면(이상 현상을 쫓아가는 중이면 세운다) 쉬기로 돌아오나
   if (!(await b.waitFor('!DL.World.playerPos().moving', 2500))) await b.eval('DL.World.player.stop(); true');
   await b.sleep(400);
@@ -48,7 +48,7 @@ async function walk(dx, dz) {
 
 try {
   // ② 모델 있음
-  ok('섬이 뜬다 (demo.html → 섬)', await island());
+  ok('섬이 뜬다 (index.html?present=1 → 2단계 섬)', await island());
   const loaded = await b.waitFor('(function(){ var a = DL.World.art(); return a.clay === 0 && a.models >= 4 && a.dress && a.dress.trees > 0; })()', 20000);
   const art = await b.eval('DL.World.art()');
   ok('나 + 봇 모두 KayKit 모델 (찰흙 아이 0) · 토벌 파티와 같은 몸 표', loaded && art.clay === 0 && art.models === art.bots + 1, JSON.stringify({ models: art.models, clay: art.clay, bots: art.bots }));
@@ -65,7 +65,7 @@ try {
   ok('가만히 = 쉬기(Idle)', (await b.eval('DL.World.player.anim()')) === 'Idle', await b.eval('DL.World.player.anim()'));
   const w = await walk(5, 3);
   ok('우클릭으로 걷는다 · 걷는 동안 달리기(Running_A) · 서면 쉬기(Idle)', w.walked > 2 && w.mid === 'Running_A' && w.end === 'Idle', JSON.stringify(w));
-  await b.eval('DL.demoDebug.hub.cast("bubble", 1); true');
+  await b.eval('DL.appDebug.hub.cast("bubble", 1); true');
   let ca = ''; for (let i = 0; i < 10 && ca !== 'Throw'; i++) { await b.sleep(40); ca = await b.eval('DL.World.player.anim()'); }
   ok('섬에서 스킬을 쓰면 스킬 동작(물방울 폭탄 = Throw)', ca === 'Throw', ca);
   const botAnims = await b.eval('DL.World.art().anims');

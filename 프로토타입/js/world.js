@@ -4532,7 +4532,7 @@ void main(void){
       if ((sg && GRADE_RANK[sg] >= GRADE_RANK[o.g]) || nowMs > o.until) OVR.grades.delete(k);
     }
     const sig = JSON.stringify([m, faults.map(f => [f.id, f.status, f.machine]), inv.map(it => [it.id || it.type || it.kind, !!it.placed, (it.src || it.dataURL || it.url || it.image || '').length]),
-      [...OVR.bulbs.keys()], [...OVR.signals.keys()], OVR.stage, LOCK, s.player && s.player.name, s.player && s.player.color,
+      [...OVR.bulbs.keys()], [...OVR.signals.keys()], OVR.stage, LOCK, s.player && s.player.name, s.player && s.player.tag, s.player && s.player.color,
       bg, [...OVR.grades].map(([k, o]) => k + o.g), DL.RULES && DL.RULES.grades]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
@@ -4605,7 +4605,8 @@ void main(void){
     if (G.signLines && G.signLines.length) I.S.base = G.signLines.slice();   // setSign(): 쓰는 쪽이 정한 전광판 기본 문구
     // 이름 · 색
     const pl = s.player || {};
-    if (pl.name) { I.me.ov.tag.textContent = pl.name; R.me.ov.tag.textContent = pl.name; }
+    // 이름표: tag(앱 토벌 흐름이 '지안 Lv7' 처럼 붙임)가 있으면 그것, 없으면 이름
+    if (pl.tag || pl.name) { I.me.ov.tag.textContent = pl.tag || pl.name; R.me.ov.tag.textContent = pl.tag || pl.name; }
     if (pl.color) { const c = hex(pl.color); for (const P of [I.me, R.me]) { P.av.mats[0].diffuseColor.copyFrom(c); P.av.mats[0].emissiveColor.copyFrom(c.scale(0.12)); P.av.mats[1].diffuseColor.copyFrom(c.scale(0.8)); recolorModel(P === I.me ? I : R, P.av, pl.color); } }
     // 마이룸: 창밖 · 기념물 · 사진
     const wkey = JSON.stringify([m.wheel.stage, m.wheel.lines]);
@@ -4991,7 +4992,7 @@ void main(void){
   }
 
   /* 시작: 엔진 · 두 장면 · 입력 */
-  /* ── 덧붙임(토벌 시연 기획/27 · demo.html 만 씀, index.html 은 안 부른다) ── */
+  /* ── 덧붙임(토벌 시연 기획/27 → 12/4 앱 index.html 이 씀: 롤 조작 · 쿼터뷰 · 토벌 흐름) ── */
   // 카메라 틀 바꾸기: 'level'(원래) · 'quarter'(쿼터뷰) · 'close'(연출). ms 동안 부드럽게
   function setCamera(name, ms) {
     const p = CAM_PRESETS[name]; if (!p) return Promise.resolve(false);
@@ -5007,12 +5008,14 @@ void main(void){
     });
   }
   // 걷기 명령 (moba 조작의 우클릭): 길찾기 · 충돌은 클릭으로 걷는 것과 같은 길
+  // 덧붙임(12/4 앱 이식): 섬뿐 아니라 마이룸에서도 — 지금 보이는 장면(ctlActive)에서 걷는다
   function playerWalkTo(x, z) {
-    if (!I || G.active !== 'island' || !inputActive()) return false;
-    const P = I.me;
-    if (I.camMode === 'focus') returnToFollow(I, 400);
-    if (P.seat) playerStand(I);
-    const t = collide(I, x, z, 0.45, [0, 0]);
+    const c = ctlActive();
+    if (!c || (G.active !== 'island' && G.active !== 'room') || !inputActive()) return false;
+    const P = c.me;
+    if (c.camMode === 'focus') returnToFollow(c, 400);
+    if (P.seat) playerStand(c);
+    const t = collide(c, x, z, 0.45, [0, 0]);
     // 같은 곳을 계속 누르고 있으면(1초 10번) 길을 다시 찾지 않는다 — 걷던 걸음이 끊기지 않게
     if (P.target && P.path && Math.hypot(P.target.x - t[0], P.target.z - t[1]) < 0.05) return true;
     P.target = { x: t[0], z: t[1] }; P.path = null; P.pendingUse = null; P.stuck = 0;
@@ -5022,9 +5025,10 @@ void main(void){
   // 0.2m 씩 잘라 움직이고, 한 조각이라도 막히면(장애물 · 섬 끝) 막히기 직전 자리에 서고 돌진을 끝낸다 — 밀린 거리가 다음 장면에 쌓여 뚫고 지나가지 않게.
   // 구르는 중이면 또 못 구른다(null) — 토벌(raid-core)과 같은 규칙.
   function playerDash(dx, dz, dist, ms, ease) {
-    if (!I || !I.me || I.me.dashing) return Promise.resolve(null);
-    const P = I.me, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
-    if (P.seat) playerStand(I);
+    const C = ctlActive() === R ? R : I;   // 덧붙임(12/4): 마이룸에서도 구른다
+    if (!C || !C.me || C.me.dashing) return Promise.resolve(null);
+    const P = C.me, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+    if (P.seat) playerStand(C);
     P.target = null; P.path = null; P.pendingUse = null; P.yaw = yawOf(ux, uz); P.dashing = true;
     // 모델 동작: 물살 돌진(스킬 동작 'dash' 를 막 틀었으면)은 숙여 달리기, 아니면 구르기 — 구르기 시간에 딱 맞춰 돈다
     if (P.av && !(P.av.actKind === 'dash' && P.av.actT > 0)) { P.av.dodgeT = (ms || 260) / 1000; P.av.dodgeDur = P.av.dodgeT; P.av.restart = true; }
@@ -5035,7 +5039,7 @@ void main(void){
       let step = Math.min(dist, dist * k) - done;
       while (step > 1e-6) {
         const s = Math.min(step, 0.2), ix = P.x + ux * s, iz = P.z + uz * s;
-        collide(I, ix, iz, 0.45, _cxz);
+        collide(C, ix, iz, 0.45, _cxz);
         if (Math.hypot(_cxz[0] - ix, _cxz[1] - iz) > 1e-3) { blocked = true; break; }
         P.x = ix; P.z = iz; done += s; step -= s;
       }
@@ -5158,7 +5162,7 @@ void main(void){
     setVehicle: kind => setVehicle(kind),             // null | 'cart' | 'drone' | 'bot' | 'board'
     places: () => placesList(),                       // [{id, name, x, z, seat, kind}] 섬 지도용
     playerPos: () => (I && I.me ? { x: I.me.x, z: I.me.z, y: I.me.y, yaw: I.me.yaw, moving: !!(I.me.target || I.me.path), dashing: !!I.me.dashing } : { x: L.spawn[0], z: L.spawn[1], y: 0, yaw: 0, moving: false, dashing: false }),   // y · yaw · moving · dashing 은 덧붙임
-    // ── 덧붙임(토벌 시연 기획/27, demo.html 만): 카메라 틀 · 멈춤 · 장면 · 전광판 문구 · 핫스폿 · 장애물 · 땅 높이 ──
+    // ── 덧붙임(토벌 기획/27 → 12/4 앱 index.html 섬 · 마이룸): 카메라 틀 · 멈춤 · 장면 · 전광판 문구 · 핫스폿 · 장애물 · 땅 높이 ──
     camera: (name, ms) => setCamera(name, ms),        // 'level' | 'quarter' | 'close'
     // 덧붙임(controls:'moba' 카메라): follow(mode) 'free' = 나를 안 따라감(화면 밀기만) · 그 밖 = 따라감 / pan = 섬 끝 안쪽으로만 밀기 / center = 나에게 바로 / look = 지금 보는 땅 / lookAt = 그 자리로 바로
     view: {
@@ -5176,12 +5180,14 @@ void main(void){
       return { models: avs.filter(a => a.M).length, clay: avs.filter(a => !a.M).length, bots: G.bots.size, room: !!(R && R.me && R.me.av.M),
         anims: avs.map(a => (a.M ? a.anim : '')), dress: I && I.dressed ? Object.assign({}, I.dressed) : null };
     },
-    roomScene: () => (R ? R.scene : null),             // 덧붙임: 마이룸 장면(시험 · 사진용)
     setSign: lines => { G.signLines = Array.isArray(lines) && lines.length ? lines.map(String) : null; G.needSync = true; lastSig = ''; },   // 전광판 기본 문구 바꾸기(null = 원래대로)
     signLines: () => (G.signLines ? G.signLines.slice() : null),   // 지금 전광판 기본 문구(시험용)
     findPath: (ax, az, bx, bz) => (I ? findPath(I, ax, az, bx, bz).map(p => [p[0], p[1]]) : []),   // 길찾기 결과(시험용): 걷기가 밟을 점들
     hotspot: () => (HOT.cur ? HOT.cur.id : null),     // 지금 가까운 핫스폿 id
-    hotspots: () => (I ? I.hot.map(h => ({ id: h.id, x: h.x, z: h.z, r: h.r })) : []),
+    hotspots: which => { const c = which === 'room' ? R : I; return c ? c.hot.map(h => ({ id: h.id, x: h.x, z: h.z, r: h.r })) : []; },   // which = 'room' 이면 마이룸(12/4)
+    active: () => G.active,                           // 덧붙임(12/4): 지금 보이는 장면 'title' | 'room' | 'island'
+    roomPos: () => (R && R.me ? { x: R.me.x, z: R.me.z, y: R.me.y || 0, yaw: R.me.yaw, moving: !!(R.me.target || R.me.path) } : null),   // 덧붙임(12/4): 마이룸 내 자리
+    roomScene: () => (R ? R.scene : null),
     addHotspot: h => addHotspot(h),                   // { id, x, z, r?, y?, label, enabled? }
     removeHotspot: id => removeHotspot(id),
     addObstacle: o => addObstacle(o),                 // { x, z, r | rx, rz } 걷기 · 길찾기가 피한다
@@ -5215,12 +5221,13 @@ void main(void){
       stand: () => { playerStand(I); playerStand(R); },
       // 핫스폿(의자 포함)까지 걸어가서 쓴다. 클릭으로 걸어가 쓰는 것과 같은 길
       goUse: id => {
-        if (!I || G.active !== 'island' || !inputActive()) return false;
-        const h = I.hot.find(hh => hh.id === id), s = SEATS[id];
+        const c = ctlActive();   // 덧붙임(12/4): 마이룸에서도(포털 · 창문 · 선반)
+        if (!c || (G.active !== 'island' && G.active !== 'room') || !inputActive()) return false;
+        const h = c.hot.find(hh => hh.id === id), s = SEATS[id];
         if (!h || (s && s.occ)) return false;
-        const P = I.me;
-        if (I.camMode === 'focus') returnToFollow(I, 700);
-        if (P.seat) playerStand(I);
+        const P = c.me;
+        if (c.camMode === 'focus') returnToFollow(c, 700);
+        if (P.seat) playerStand(c);
         P.target = s ? { x: s.ax, z: s.az } : { x: h.x, z: h.z }; P.path = null; P.pendingUse = id;
         return true;
       },
@@ -5232,9 +5239,9 @@ void main(void){
         if (ctlActive() === pt.ctl) snapFollow(pt.ctl);
       },
       walkTo: (x, z) => playerWalkTo(x, z),            // 덧붙임: 아무 자리로 걷기(moba 우클릭)
-      stop: () => { if (I && I.me) { I.me.target = null; I.me.path = null; I.me.pendingUse = null; } },   // 덧붙임
+      stop: () => { const c = ctlActive() || I; if (c && c.me) { c.me.target = null; c.me.path = null; c.me.pendingUse = null; } },   // 덧붙임 (12/4: 지금 장면 — 마이룸도)
       place: (x, z, yaw) => playerPlace(x, z, yaw),     // 덧붙임: 바로 세우기
-      face: yaw => { if (I && I.me) I.me.yaw = yaw; },  // 덧붙임
+      face: yaw => { const c = ctlActive() || I; if (c && c.me) c.me.yaw = yaw; },  // 덧붙임 (12/4: 지금 장면)
       dash: (dx, dz, dist, ms, ease) => playerDash(dx, dz, dist, ms, ease),   // 덧붙임: 물살 돌진 · 구르기 → Promise<{ x, z, moved, blocked } | null(구르는 중)>
       act: kind => { const c = ctlActive() || I; return !!(c && c.me && actAvatar(c.me.av, kind)); },   // 덧붙임(기획/28 B): 모델 동작 한 번(basic · bubble · whirl · tide · hurt · dash · cheer · use)
       anim: () => { const c = ctlActive() || I; return c && c.me && c.me.av.M ? c.me.av.anim : null; }   // 덧붙임: 지금 동작 이름(시험용) — 찰흙이면 null
