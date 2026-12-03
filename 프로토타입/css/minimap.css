@@ -1,0 +1,20 @@
+/* minimap.css — 오른쪽 아래 작은 지도(minimap.js). 섬 HUD(.d-hud)와 토벌 HUD(.rd-hud) 둘 다. 하얀 테두리 말랑 판 · 파스텔.
+   크기는 --mm(섬) · --mm-raid(토벌) 하나로 정하고, 그 위에 앉는 것(한 달 뒤 단추 · 토벌 중 시연 단계 막대)도 같은 값을 쓴다. */
+:root { --mm: 200px; --mm-raid: 180px; }
+@media (max-width: 1100px) { :root { --mm: 172px; --mm-raid: 160px; } }
+@media (max-width: 900px) { :root { --mm: 140px; --mm-raid: 140px; } }
+@media (max-width: 700px) { :root { --mm: 118px; --mm-raid: 118px; } }
+
+.mm { position: absolute; right: 12px; bottom: 12px; width: var(--mm); aspect-ratio: 1; border-radius: 22px; overflow: hidden; background: #bfe4f7;
+  box-shadow: 0 0 0 3px #fff, 0 4px 0 3px rgba(74, 63, 92, .1), 0 10px 24px rgba(74, 63, 92, .14); pointer-events: auto; cursor: pointer; touch-action: none; transition: opacity .3s; }
+.mm-cv { display: block; width: 100%; height: 100%; }
+.mm-t { position: absolute; left: 8px; top: 7px; font: 11px/1.5 'Jua', 'Apple SD Gothic Neo', sans-serif; color: #4a3f5c; background: rgba(255, 252, 245, .9); padding: 0 8px; border-radius: 8px; pointer-events: none; }
+@media (max-width: 900px) { .mm { border-radius: 18px; } .mm-t { display: none; } }
+
+/* 섬: 한 달 뒤 단추는 지도 위로 · 마지막 장면(.final)에는 지도도 숨긴다 */
+.d-hud .d-month { bottom: calc(12px + var(--mm) + 16px); right: 12px; }
+.d-hud.final .mm { display: none; }
+
+/* 토벌: 지도 크기 · 오프닝 · 끝 장면에서는 다른 판처럼 숨긴다 */
+.rd .mm { width: var(--mm-raid); }
+.rd.intro .mm, .rd.ended .mm { opacity: 0; pointer-events: none; }

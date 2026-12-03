@@ -176,14 +176,7 @@
 
   /* ═════════ HUD ═════════ */
   var cds = { basic: 0, dash: 0, bubble: 0, whirl: 0, tide: 0 }, lastSkill = null;
-  var ICON = {
-    basic: '<path d="M6 20 L18 8 M14 6 l5 -1 -1 5" />',
-    dash: '<path d="M3 15 q4 -6 8 0 t8 0" /><path d="M14 6 l6 3 -6 3" />',
-    bubble: '<circle cx="12" cy="13" r="7" /><circle cx="9.5" cy="10.5" r="1.6" />',
-    whirl: '<path d="M12 12 m-1 0 a1 1 0 1 1 2 0 a3 3 0 1 1 -5 -2 a6 6 0 1 1 9 6" />',
-    tide: '<path d="M2 18 q5 -12 11 -6 q3 3 0 6 q6 0 9 -8" />'
-  };
-  function svg(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[id] + '</svg>'; }
+  var svg = DL.SkillIcons.svg;   // 스킬 그림은 skillbook.js 한 곳(섬 스킬 칸 · 새 스킬 카드 · 스킬북이 같이 쓴다)
   function lockText(id) {
     var t = (SK.coasterTasks || []).filter(function (x) { return x.unlock === id; })[0];
     return t ? '롤러코스터 과제' : '다른 기구 과제';
@@ -193,11 +186,12 @@
     IDS.forEach(function (id) {
       var s = M.skills[id], inf = info(id), lock = !(s.level > 0), tr = lock ? 0 : tierOf(s.level);
       html += '<div class="d-slot ' + (lock ? 'lock' : 't' + tr) + '" data-slot="' + id + '" style="--sc:' + inf.color + '">' +
-        '<div class="d-ic">' + (lock ? '<svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2" /><path d="M8.5 11 V8 a3.5 3.5 0 0 1 7 0 V11" /></svg>' : svg(id)) + '</div>' +
+        '<div class="d-ic">' + svg(lock ? 'lock' : id) + '</div>' +
         '<kbd>' + inf.key + '</kbd>' + (lock ? '' : '<b class="d-lv">Lv' + s.level + '</b>') +
         '<span class="d-sn">' + esc(lock ? lockText(id) : inf.name) + '</span>' +
         (lock ? '' : '<span class="d-sxp"><i style="width:' + Math.round(xpFrac(s) * 100) + '%"></i></span>') + '<i class="d-cd"></i></div>';
     });
+    if (DL.SkillBook) html += DL.SkillBook.buttonHTML();   // 스킬 칸 끝에 책 단추(K)
     $('[data-skills]').innerHTML = html;
   }
   function renderMe() {
@@ -322,6 +316,7 @@
     hub.cinematic(false); hub.clearAim(); hub.setInput(true); hub.pause(false);
     hud.hidden = false; $('[data-month]').hidden = true; $('[data-prompt]').hidden = true;
     confetti.stop();
+    if (DL.SkillBook) DL.SkillBook.close();   // 장면이 바뀌면 스킬북은 닫는다
     hint('');
   }
   function ensure(n) {
@@ -718,13 +713,49 @@
   $('[data-next]').onclick = function () { next(); };
   [].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { closePanel(); goStep(+b.getAttribute('data-go')); }; });
   // 스킬 칸을 누르면 그 키를 누른 것과 같다(겨누기 표시 → 섬을 클릭해 쓰기)
-  $('[data-skills]').addEventListener('click', function (e) { var s = e.target.closest('[data-slot]'); if (!s || !islandOn()) return; var id = s.getAttribute('data-slot'); if (id === 'basic') toast('물총 = 작은 이상 현상을 우클릭'); else hub.aim(id); });
+  $('[data-skills]').addEventListener('click', function (e) {
+    if (e.target.closest('[data-book]')) { if (DL.SkillBook) DL.SkillBook.toggle(); return; }
+    var s = e.target.closest('[data-slot]'); if (!s || !islandOn()) return; var id = s.getAttribute('data-slot'); if (id === 'basic') toast('물총 = 작은 이상 현상을 우클릭'); else hub.aim(id);
+  });
+
+  /* ═════════ 작은 지도(minimap.js) · 스킬북(skillbook.js) ═════════ */
+  // 스킬북: 섬과 토벌(시연 안) 모두 이 모델 M 을 읽는다(K · 책 단추). 덮개(미니게임 · 파티 · 결과)와 전광판 판이 떠 있으면 K 는 안 먹는다
+  if (DL.SkillBook) DL.SkillBook.bind({ skills: function () { return M.skills; }, personLevel: function () { return M.level; }, enabled: function () { return !S.panel && (islandOn() || !!S.raid); } });
+  // 지도 글자는 회사 섬 지도의 이름만 쓴다: 자료/도로랜드-섬-지도-2026-10-19.md — 롤러코스터 · 나무 터널(32행) · 관리동 · 정비동(63행) · 하모니아 · 관람차 · 회전목마 · 사파리.
+  // 전광판 · 점검대 · 보스 포털 · 마이룸 포털은 섬의 진짜 핫스폿 자리(demo-island.js places).
+  var LANDMARKS = ['하모니아', '관람차', '롤러코스터', '회전목마', '사파리', '관리동 · 정비동'];
+  var mapGeo = null;
+  function islandCam() { var sc = hub.ready() && DL.World.scene(); return sc ? sc.activeCamera : null; }
+  var mini = DL.Minimap ? DL.Minimap.mount(hud, {
+    title: '도로랜드', span: 100, home: { x: -6, z: 0 }, follow: true,   // 100m 한 변: 마이룸 포털(남) ~ 나무 터널(북)이 한눈에
+    shape: function () { if (!hub.ready()) return null; mapGeo = DL.World.mapGeometry(); return mapGeo && { outline: mapGeo.outline, paths: mapGeo.paths, plaza: mapGeo.plaza }; },
+    up: function () { var c = islandCam(); return c && c.alpha != null ? Math.atan2(-Math.cos(c.alpha), -Math.sin(c.alpha)) : 0; },   // 쿼터뷰 카메라가 보는 쪽이 지도 위
+    view: function () { if (hub.view) return hub.view(); var c = islandCam(); return c && c.target ? { x: c.target.x, z: c.target.z } : null; },
+    viewSize: function () { var c = islandCam(), r = (c && c.radius) || 25; return { w: r * 1.5, h: r * 1.05 }; },
+    points: function () {
+      if (!hub.ready()) return [];
+      var P = hub.places, out = [], me = hub.me();
+      if (P.zone) out.push({ kind: 'zone', x: P.zone.x, z: P.zone.z, r: P.zone.r, label: '나무 터널' });
+      ((mapGeo && mapGeo.places) || []).forEach(function (p) { if (LANDMARKS.indexOf(p.name) >= 0) out.push({ kind: 'landmark', x: p.x, z: p.z, label: p.name }); });
+      [['sign', 'place', '#ffb627'], ['coaster', 'place', '#ff7e9c'], ['gate', 'portal', '#9a7bff'], ['portal', 'portal', '#5fb8f0']].forEach(function (d) { var p = P[d[0]]; if (p) out.push({ kind: d[1], x: p.x, z: p.z, label: p.label, color: d[2] }); });
+      hub.mobs().forEach(function (m) { if (!m.dead) out.push({ kind: 'enemy', x: m.x, z: m.z }); });
+      BOTS.forEach(function (b, i) { var p = DL.World.bots.pos('demo-bot-' + i); if (p) out.push({ kind: 'ally', x: p.x, z: p.z, color: b.color }); });   // 봇 id = demo-island.js 가 붙인 이름
+      out.push({ kind: 'me', x: me.x, z: me.z, yaw: me.face });
+      return out;
+    },
+    onLook: function (x, z) { if (hub.look && islandOn()) hub.look(x, z); },
+    onMove: function (x, z) {
+      if (!islandOn() || S.panel) return;
+      sfx.unlock();
+      if (hub.walkTo) hub.walkTo(x, z); else { if (hub.controls) hub.controls.clear(); DL.World.player.walkTo(x, z); }
+    }
+  }) : null;
 
   // 크롬 시험 · 발표자 도구용
   DL.demoDebug = {
     hub: hub, model: function () { return M; }, step: function () { return S.step; }, phase: function () { return S.pi; },
     done: function () { return !!(S.seq && S.seq.done); }, next: next, go: goStep, temp: TEMP.slice(), rank: function () { return myRank().rank; },
-    raid: function () { return S.raid; },
+    raid: function () { return S.raid; }, minimap: function () { return mini; },
     resetCooldowns: function () { for (var k in cds) cds[k] = 0; return true; }   // 시험용: 섬 스킬 쿨타임을 0 으로(같은 입력 재기를 기다림 없이)
   };
   goStep(1);

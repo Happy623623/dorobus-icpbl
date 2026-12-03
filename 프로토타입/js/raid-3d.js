@@ -1305,6 +1305,39 @@
       else if (autoPaused) { e.preventDefault(); e.stopImmediatePropagation(); setPaused(false); }
     }, true);
 
+    /* ───────── 오른쪽 아래 작은 지도(minimap.js) · 스킬 칸 끝 책 단추 → 스킬북(skillbook.js). 둘 다 있을 때만 ─────────
+       경기장 = 롤러코스터 나무 터널 너머(자료/도로랜드-섬-지도-2026-10-19.md 32행) — 이름은 위 보스 막대에 있으니 지도엔 점만. 지도 위 = 카메라가 보는 쪽(YAW). */
+    var mini = null, unbindBook = null;
+    if (DL.Minimap) {
+      mini = DL.Minimap.mount(q('.rd-hud'), {
+        title: '토벌장', span: AR * 2 + 5,
+        shape: function () { return { circle: { x: 0, z: 0, r: AR } }; },
+        up: function () { return YAW; },
+        // 카메라 틀 · 옮기기는 카메라 쪽(camView · camLook)이 있을 때만. 없으면(카메라가 늘 싸움을 다 담음) 틀을 안 그리고 왼쪽 클릭은 무시
+        view: function () { return typeof camView === 'function' ? camView() : null; },
+        viewSize: function () { return { w: dist * 1.55, h: dist * 1.1 }; },
+        points: function () {
+          var out = boss.hp > 0 ? [{ kind: 'boss', x: boss.x, z: boss.z, r: R.CFG.bossR, yaw: boss.face }] : [];
+          st.minions.forEach(function (m) { out.push({ kind: 'enemy', x: m.x, z: m.z }); });
+          st.players.forEach(function (p) { out.push(p.me ? { kind: 'me', x: p.x, z: p.z, yaw: p.face } : { kind: 'ally', x: p.x, z: p.z, color: p.color }); });
+          return out;
+        },
+        onLook: function (x, z) { if (typeof camLook === 'function') camLook(x, z); },
+        onMove: function (x, z) {   // 우클릭 = 거기로 걷기(땅 우클릭과 같은 명령 — 공격 대상 · 겨누기는 끊는다)
+          if (st.phase !== 'fight' || paused || ended || me.down || intro) return;
+          ctl.clear(); if (R.order(st, 0, { type: 'move', x: x, z: z }) === 'ok') cursorKick = 1;
+        }
+      });
+      offs.push(function () { mini.destroy(); });
+    }
+    if (DL.SkillBook) {
+      // 시연(demo-flow)이 이미 스킬북을 묶었으면 그것(경험치까지 있는 모델)을 쓰고, 토벌 시험판(raid.html) 혼자면 이 판의 레벨로 묶는다
+      if (!DL.SkillBook.bound()) unbindBook = DL.SkillBook.bind({ skills: function () { return me.skills; }, personLevel: function () { return me.level; } });
+      q('.rd-skills').insertAdjacentHTML('beforeend', DL.SkillBook.buttonHTML());
+      q('.rd-skills [data-book]').onclick = function (e) { e.stopPropagation(); DL.SkillBook.toggle(); };
+      offs.push(function () { if (unbindBook) unbindBook(); });
+    }
+
     // 처음 쓸 때 멈칫하지 않게: 시작 화면 뒤에서 이펙트를 한 번씩 그려 둔다
     FX.warm(scene, new V3(camT.x, -0.5, camT.z));
     engine.runRenderLoop(frame);

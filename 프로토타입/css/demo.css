@@ -303,7 +303,9 @@ em { font-style: normal; color: var(--orange); }
 .d-x { position: absolute; top: 10px; right: 12px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .15); color: #fff; font: 22px var(--display); cursor: pointer; }
 
 @media (max-width: 900px) {
-  .d-steps { min-width: 0; max-width: calc(100% - 24px); top: auto; bottom: 110px; }
+  .d-steps { min-width: 0; max-width: calc(100% - 24px); top: auto; bottom: 124px; }   /* 스킬 칸(아래 14 + 높이 102) 바로 위 */
+  .d-hint { bottom: auto; top: 96px; }   /* 좁으면 왼쪽 아래가 스킬 칸 · 단계 막대와 겹친다 → 내 판 아래로 */
+  .d-skills .sb-btn { width: 40px; height: 40px; }
   .d-boss { display: none; }
   .d-title { grid-template-columns: 1fr; height: auto; } .d-room { height: 240px; }
   .d-cz-b { grid-template-columns: 1fr; }
@@ -314,7 +316,7 @@ em { font-style: normal; color: var(--orange); }
 
 /* 합치기(11/30): 진짜 레이드를 화면 가득 · 시연 단계 막대는 레이드 동안 오른쪽 아래로 비켜 앉아 보스 체력 막대를 가리지 않는다 */
 .d-raid.rd, .d-raid .rd { aspect-ratio: auto; width: 100%; height: 100%; max-height: none; min-height: 0; border-radius: 0; }
-body:has(.d-ov.raid) .d-steps { top: auto; bottom: 12px; left: auto; right: 12px; transform: scale(.82); transform-origin: right bottom; min-width: 0; max-width: none; }
+body:has(.d-ov.raid) .d-steps { top: auto; bottom: calc(12px + var(--mm-raid, 0px) + 14px); left: auto; right: 12px; transform: scale(.82); transform-origin: right bottom; min-width: 0; max-width: none; }   /* 오른쪽 아래 작은 지도(minimap.css --mm-raid) 바로 위 */
 body:has(.d-ov.raid) .d-steps ol span { display: none; }
 body:has(.d-ov.raid) .d-toast { top: auto; bottom: 156px; }   /* 토벌 위 보스 막대 · 공격 이름과 겹치지 않게 아래로 */
 body:has(.rd.intro) .d-steps { opacity: .2; transition: opacity .3s; }   /* 보스 등장 오프닝 동안엔 단계 막대를 흐리게(N 은 그대로 된다) */

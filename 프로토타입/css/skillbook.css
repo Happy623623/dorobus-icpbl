@@ -1,0 +1,98 @@
+/* skillbook.css — 스킬북(K) 판 + 스킬 칸 옆 책 단추. 섬(demo.css)과 토벌(raid.css) 어느 쪽에 얹혀도 같은 모양이게 변수는 .sb 안에 둔다.
+   판은 읽기만: 판 밖은 클릭이 그대로 뒤(섬 · 토벌)로 간다. 1280×720 에서 위 HUD(나 · 보스)와 아래 스킬 칸 사이에 들어간다. */
+.sb {
+  --ink: #4a3f5c; --muted: #8a7f9c; --card: rgba(255, 252, 245, .97); --line: rgba(74, 63, 92, .12);
+  --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; --body: 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif;
+  position: fixed; inset: 0; z-index: 44; display: grid; place-items: center; padding: 96px 16px 128px; pointer-events: none;
+  color: var(--ink); font: 14px/1.45 var(--body); word-break: keep-all;
+}
+.sb[hidden] { display: none !important; }
+.sb * { box-sizing: border-box; }
+.sb kbd { font: 12px var(--display); color: var(--ink); background: #fff; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 0 6px; }
+.sb-card { pointer-events: auto; width: min(780px, 100%); max-height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--card); border-radius: 24px;
+  box-shadow: 0 0 0 3px #fff, 0 6px 0 3px rgba(74, 63, 92, .1), 0 18px 40px rgba(74, 63, 92, .22); overflow: hidden; animation: sb-in .16s ease-out; }
+@keyframes sb-in { from { transform: translateY(8px) scale(.98); opacity: 0; } }
+
+.sb-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px 16px; border-bottom: 2px dashed var(--line); }
+.sb-hic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: #ffe9d6; }
+.sb-hic svg { width: 26px; height: 26px; fill: none; stroke: #ff8f5a; stroke-width: 2.2; stroke-linejoin: round; }
+.sb-ht h2 { margin: 0; font: 22px/1.1 var(--display); }
+.sb-ht small { font: 12px var(--display); color: var(--muted); }
+.sb-me { margin-left: auto; display: flex; gap: 6px; }
+.sb-me span { font: 13px var(--display); color: var(--muted); background: #fff; padding: 3px 10px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--line); }
+.sb-me b { font-weight: normal; color: #ff8f5a; }
+.sb-x { border: 0; cursor: pointer; background: #f1ecf6; color: var(--ink); font: 13px var(--display); padding: 6px 10px; border-radius: 12px; display: flex; gap: 6px; align-items: center; }
+.sb-x:focus-visible, .sb-row:focus-visible { outline: 3px solid #5fb8f0; outline-offset: 2px; }
+
+.sb-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; }
+.sb-list { display: grid; align-content: start; gap: 5px; padding: 10px; background: #faf6ff; border-right: 2px solid #f0eaf6; overflow: auto; }
+.sb-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; width: 100%; border: 0; cursor: pointer; text-align: left;
+  background: #fff; border-radius: 14px; padding: 6px 8px; box-shadow: inset 0 0 0 2px transparent; font: inherit; color: inherit; }
+.sb-row:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sc) 45%, #fff); }
+.sb-row.on { box-shadow: inset 0 0 0 3px var(--sc); background: color-mix(in srgb, var(--sc) 10%, #fff); }
+.sb-ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--sc) 22%, #fff); }
+.sb-ic svg { width: 24px; height: 24px; fill: none; stroke: var(--sc); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sb-row.t2 .sb-ic { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #a58bff; }
+.sb-row.t3 .sb-ic { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #ffb627, 0 0 10px #ffb627; }
+.sb-row.lock .sb-ic { background: #ece7f1; } .sb-row.lock .sb-ic svg { stroke: #b3a9c0; }
+.sb-rn { display: grid; gap: 3px; min-width: 0; }
+.sb-rn b { font: 15px/1.1 var(--display); font-weight: normal; white-space: nowrap; }
+.sb-rn small { font: 11px var(--display); color: var(--muted); }
+.sb-row.lock .sb-rn b, .sb-row.lock .sb-rn small { color: #ab9fbd; }
+.sb-mini { height: 5px; border-radius: 3px; background: #eef0f6; overflow: hidden; }
+.sb-mini i { display: block; height: 100%; background: var(--sc); }
+.sb-rl { font: 11px/1 var(--display); font-style: normal; color: #fff; background: var(--tc); padding: 3px 6px; border-radius: 8px; }
+.sb-row kbd { font-size: 11px; padding: 0 5px; }
+
+.sb-detail { padding: 12px 16px 14px; overflow: auto; display: grid; align-content: start; gap: 10px; }
+.sb-dh { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; align-items: center; }
+.sb-big { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(160deg, color-mix(in srgb, var(--sc) 70%, #fff), var(--sc)); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12), 0 0 0 3px #fff; }
+.sb-big svg { width: 36px; height: 36px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sb-dn { display: flex; align-items: center; gap: 8px; }
+.sb-dn b { font: 22px/1.1 var(--display); font-weight: normal; }
+.sb-tag { font: 12px/1 var(--display); font-style: normal; color: #fff; background: var(--tc); padding: 4px 8px; border-radius: 9px; }
+.sb-tag.lock { background: #c9c3d6; }
+.sb-desc { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.sb-blk { display: grid; gap: 6px; background: #fff; border-radius: 16px; padding: 9px 12px 10px; box-shadow: inset 0 0 0 2px #f2edf6; }
+.sb-lab { font: 14px var(--display); }
+.sb-lab small { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.sb-xp { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font: 13px var(--display); }
+.sb-xp b { font-weight: normal; color: #ff8f5a; font-size: 16px; }
+.sb-xp span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sb-bar { height: 10px; border-radius: 6px; background: #eef0f6; overflow: hidden; }
+.sb-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #7fd8ff, #4fb3e8); }
+.sb-tiers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sb-tiers li { display: grid; gap: 1px; padding: 5px 8px; border-radius: 12px; background: #f6f3f9; color: #ab9fbd; font: 12px var(--display); border-bottom: 4px solid #e8e2ee; }
+.sb-tiers li b { font-weight: normal; }
+.sb-tiers li span { font-size: 11px; }
+.sb-tiers li.past { color: var(--ink); border-bottom-color: color-mix(in srgb, var(--tc) 55%, #fff); }
+.sb-tiers li.on { background: color-mix(in srgb, var(--tc) 16%, #fff); color: var(--ink); border-bottom-color: var(--tc); box-shadow: inset 0 0 0 2px var(--tc); }
+.sb-lockp { margin: 0; font: 13px var(--display); color: #8b74c8; }
+.sb-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sb-nums div { display: grid; gap: 1px; background: #f8f5fb; border-radius: 12px; padding: 5px 8px; }
+.sb-nums span { font: 11px var(--display); color: var(--muted); }
+.sb-nums b { font: 16px/1.2 var(--display); font-weight: normal; white-space: nowrap; }
+.sb-from { margin: 0; font-size: 13px; }
+.sb-from b { font-family: var(--display); font-weight: normal; color: #2f8cff; }
+.sb-story { padding: 8px 16px 10px; font: 13px var(--display); color: #2f7fc0; background: linear-gradient(90deg, #e4f5ff, #f1ecff); }
+.sb-story b { font-weight: normal; color: #1e6aa8; }
+
+body:has(.rd:not(.intro)) .sb { padding-top: 146px; }   /* 토벌 중엔 위 보스 막대를 가리지 않게 */
+@media (max-width: 900px) {
+  .sb { padding: 70px 12px 120px; }
+  .sb-body { grid-template-columns: 190px minmax(0, 1fr); }
+  .sb-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sb-me span:last-child { display: none; }
+}
+@media (max-width: 640px) { .sb-body { grid-template-columns: 1fr; } .sb-list { grid-template-columns: repeat(3, 1fr); border-right: 0; } .sb-row kbd, .sb-row .sb-rl { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sb-card { animation: none; } }
+
+/* 스킬 칸 옆 책 단추: 섬(.d-skills 안) · 토벌(.rd-skills 안) */
+.sb-btn { position: relative; align-self: center; width: 46px; height: 46px; border: 0; border-radius: 15px; cursor: pointer; display: grid; place-items: center; background: #fff3e8; box-shadow: inset 0 0 0 3px #ffd9c2, 0 3px 0 rgba(74, 63, 92, .12); padding: 0; }
+.sb-btn svg { width: 26px; height: 26px; fill: none; stroke: #ff8f5a; stroke-width: 2.2; stroke-linejoin: round; }
+.sb-btn kbd { position: absolute; top: -8px; right: -8px; font: 11px/1 'Jua', sans-serif; color: #4a3f5c; background: #fff; border: 0; border-radius: 7px; padding: 3px 5px; box-shadow: 0 2px 0 rgba(74, 63, 92, .18); }
+.sb-btn:hover { background: #ffe9d6; }
+.sb-btn.on { background: #ff8f5a; box-shadow: inset 0 0 0 3px #ff8f5a, 0 3px 0 #e0703c; } .sb-btn.on svg { stroke: #fff; }
+.sb-btn:focus-visible { outline: 3px solid #5fb8f0; outline-offset: 2px; }
+.rd-skills .sb-btn { margin-bottom: 18px; pointer-events: auto; }   /* 토벌 HUD 는 클릭을 안 받는 층(.rd-hud) — 단추만 받는다 */
+@container (max-width: 1000px) { .rd-skills .sb-btn { width: 40px; height: 40px; margin-bottom: 4px; } .rd-skills .sb-btn svg { width: 22px; height: 22px; } }
