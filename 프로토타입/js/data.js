@@ -80,7 +80,7 @@
         ]
       },
       // 이달 월드 보스 — 섬 전체가 같이 깎는 HP (서버 없이 꾸민 숫자, 기획/27 3절). 값의 원본은 raid.boss(운영자 화면)
-      worldBoss: { month: b.month, boss: b.name, hpMax: b.hpMax, hpLeft: Math.min(b.hpLeft, b.hpMax), days: b.days, start: b.start, end: b.end, done: false, scale: 1 },
+      worldBoss: { month: b.month, boss: b.name, hpMax: b.hpMax, hpLeft: Math.min(b.hpLeft, b.hpMax), days: b.days, start: b.start, end: b.end, done: Math.min(b.hpLeft, b.hpMax) <= 0, scale: 1 },   // 완료 = 남은 HP 0 (운영자가 0 으로 둔 채 처음부터 해도 같다 — 검수 G #8)
       online: 23, channel: '가상의 섬 3채널'
     };
   }

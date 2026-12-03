@@ -99,6 +99,18 @@ t('물총 사거리는 고정 · 쓰기 경험치가 미니게임보다 크면 �
   assert.ok(!r.ok); assert.strictEqual(SK.XP_MINIGAME, 400);
 });
 
+t('미니게임 경험치 0 은 거절(스킬은 미니게임에서 자란다 — 검수 G #2) · 쓰기 경험치 0 은 된다', () => {
+  const r = O.setSkills({ xpMinigame: 0, xpUse: 0 });
+  assert.ok(!r.ok); assert.strictEqual(SK.XP_MINIGAME, 400);
+  assert.ok(O.setSkills({ xpMinigame: 400, xpUse: 0 }).ok); assert.strictEqual(SK.XP_USE, 0);
+});
+t('남은 HP 0 으로 저장한 채 처음부터 = 완료로 시작(처음 상태도 HP 에서 — 검수 G #8)', () => {
+  assert.ok(O.setBoss({ hpLeft: 0 }).ok);
+  assert.strictEqual(DL.data.initialState().worldBoss.done, true);
+  assert.ok(O.setBoss({ hpLeft: 5000 }).ok);
+  assert.strictEqual(DL.data.initialState().worldBoss.done, false);
+});
+
 console.log('\n[안전 쓰기]');
 t('쉬어 가기 분 · 보호자 · 선생님 보기', () => {
   assert.ok(O.setSafety({ nudgeMin: 1, parent: { reports: true }, teacher: { titles: true } }).ok);

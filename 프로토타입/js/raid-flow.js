@@ -332,7 +332,7 @@
     timers.push(t);
   }
   function clearStage() {
-    timers.forEach(clearTimeout); timers = [];
+    timers.forEach(clearTimeout); timers = []; S.month = false;
     if (S.seq) S.seq.stale = true;
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
     if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; }
@@ -391,9 +391,10 @@
     var scr = ST().screen;
     SND.music(scr === 'island' && S.on ? (S.step === 7 ? 'result' : 'island') : scr === 'island' ? 'island' : 'lobby');
   }
-  DL.on('state', function (p) { if (p && (p.path === 'screen' || p.path === '*')) bgm(); });
+  DL.on('state', function (p) { if (p && (p.path === 'screen' || p.path === '*')) { bgm(); flushPend(); } });
   // 운영자 화면(ops.js)이 이번 달 보스 · 보상 · 스킬 숫자를 바꾸면 섬 보스 판 · 3D 전광판 · 스킬 칸을 새 값으로
-  DL.on('ops', function () { if (S.on) { renderMe(); renderSkills(); } });
+  DL.on('ops', function () { syncMonth(); if (S.on) { renderMe(); renderSkills(); } });
+  DL.on('state', function (p) { if (p && (p.path === '*' || p.path === 'worldBoss')) syncMonth(); });   // 처음부터(resetState) · 운영자 보스 저장
   // 1단계에 앉혀 두기만(화면은 옮기지 않는다 — 화면을 옮기는 중에 불려도 엇갈리지 않게). N 이 그때 화면의 다음으로 간다
   function roomIdle() {
     if (S.seq) S.seq.stale = true;
@@ -472,6 +473,8 @@
       auto: false
     }];
   }
+  // 지금 스킬 상태에서 2단계 모양(Lv5)까지 남은 경험치
+  function xpToTier2(st) { var need = 0, lv = st.level, xp = st.xp || 0; while (tierOf(lv) < 2 && lv < 99) { need += Math.max(0, needOf(lv) - xp); xp = 0; lv++; } return Math.max(1, need); }
   function unlockCinematic(seq, before) {
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
     // 이번에 새로 열린 스킬(과제 해금) — 없으면(다시 깬 판) 물살 돌진에 경험치만
@@ -502,12 +505,16 @@
       .then(function () { fx(tierOf(st.level)); un.innerHTML = '과제 보너스 <b>스킬 경험치 +' + XP_MINIGAME() + '</b>'; return seq.wait(900); })
       .then(function () {
         // 과제마다 큰 경험치를 조금씩 부어 막대가 차오르는 것을 보여 준다
-        var total = XP_MINIGAME(), chunks = 24, per = total / chunks, i = 0, t0 = tierOf(st.level);
+        // 붓는 횟수는 정해져 있다(본 경험치 24번 + 첫 해금 보너스 최대 12번) — 운영자가 경험치를 0 으로 둬도 연출은 끝난다 (검수 G #2)
+        var total = XP_MINIGAME(), chunks = 24, per = total / chunks, i = 0, t0 = tierOf(st.level), BONUS = 12, bonus = 0, bper = 0;
         function pour() {
           if (seq.stale) return Promise.resolve();
           var lv0 = st.level;
           if (i < chunks) { addXp(st, per); i++; }
-          else if (tierOf(st.level) < 2) addXp(st, per);                  // 첫 해금 보너스: 2단계 모양까지는 꼭 보여 준다
+          else if (tierOf(st.level) < 2 && bonus < BONUS) {                // 첫 해금 보너스: 2단계 모양까지는 꼭 보여 준다(남은 만큼을 12번에 나눠)
+            if (!bper) bper = Math.max(per, Math.ceil(xpToTier2(st) / BONUS));
+            addXp(st, bper); bonus++;
+          }
           else return Promise.resolve();
           show(); sfx.tick();
           if (st.level > lv0) { sfx.lvl(); ulv.classList.remove('bump'); void ulv.offsetWidth; ulv.classList.add('bump'); }
@@ -624,7 +631,18 @@
         items: R.items.map(function (it) { return { id: it.id, name: it.name, n: it.n }; }), cells: 0, read: false, claimed: false, at: w.month + ' ' + (31 - w.days) + '일' });
     });
     out.title = checkTitles();
+    syncMonth();   // 이번 판으로 섬 전체 HP 가 0 이 되면 이달 토벌 완료 · 순위 정산(우편함)
     return out;
+  }
+  // 이달 상태 규칙 한 곳: 섬 전체 HP 0 = 완료, 완료면 한 번 정산(순위 보상 편지 · 칭호). 결과 적용 · 운영자 저장(ops 이벤트) · 처음부터(state '*') 모두 여기로 (검수 G #8)
+  var syncing = false;
+  function syncMonth() {
+    var w = ST().worldBoss; if (!w || syncing || S.month) return;
+    syncing = true;
+    try {
+      if (w.hpLeft <= 0 && !w.done) { w.hpLeft = 0; w.done = true; }
+      if (w.done && P().raid.monthDone !== w.month) finishMonth();
+    } finally { syncing = false; }
   }
   // 칭호 목표 수 = 보상표(DL.data.raid.titles)의 goal — 운영자 화면이 바꾸면 바로
   function goalOf(id) { var t = DL.data.raid.titles.filter(function (x) { return x.id === id; })[0]; return Math.max(1, (t && +t.goal) || 1); }
@@ -715,6 +733,7 @@
           '<div class="d-bar boss big"><i data-mhp style="width:' + (M.island.hpLeft / M.island.hpMax * 100) + '%"></i><span data-mhpt>' + fmt(M.island.hpLeft) + '</span></div>' + contHTML('순위 보상 보기') + '</div>');
         wireCont();
         hub.setInput(false);
+        S.month = true;
         var hp0 = M.island.hpLeft, d0 = M.island.days, s0 = M.scale;
         return seq.tween(1000, function (k) { $('[data-day]', ov).textContent = Math.round(13 + (31 - 13) * k); })
           .then(function () { return seq.tween(2200, function (k) {
@@ -723,7 +742,7 @@
             if (Math.random() < 0.3) renderMe();
           }); })
           .then(function () {
-            M.island.hpLeft = 0; M.island.days = 0; M.island.done = true; finishMonth(); renderMe(); changed();
+            M.island.hpLeft = 0; M.island.days = 0; M.island.done = true; S.month = false; finishMonth(); renderMe(); changed();
             var c = $('[data-mc]', ov); c.classList.add('done');
             $('[data-mt]', ov).innerHTML = '<b class="d-done">토벌 완료!</b><br>섬 전체 HP 0 — ' + esc(M.island.month) + '의 「' + esc(M.island.boss) + '」를 모두 함께 잡았어요';
             sfx.fan(); confetti.start(); hub.fireworks();
@@ -870,8 +889,11 @@
   /* ═════════ 앱과 잇기 (main.js 가 부른다) ═════════ */
   // 섬 화면이 열린 뒤: 섬 층을 얹고 · 카메라 쿼터뷰 · HUD · 단계(발표자가 고른 단계 또는 섬 단계)
   // 한 번 들어가면 같은 약속을 돌려준다(두 번 불려도 단계를 두 번 열지 않는다 — 검수 12/5 #2)
+  // 미뤄 둔 단계 열기 — 섬이 준비돼 있고 화면이 섬일 때만. 섬 위에 페이지(운영자 화면 등)가 떠 있던 동안 토벌이 끝나면
+  // 결과 단계(7)가 여기 기억돼 있다가 섬으로 돌아오는 순간 열린다 (검수 G #1)
+  function flushPend() { if (S.on && S.ready && onIsland() && S.pend) { var n = S.pend; S.pend = 0; goStep(n); } }
   function enter() {
-    if (S.on && S.entering) return S.entering;
+    if (S.on && S.entering) return S.entering.then(flushPend);
     var h = mountHub();
     S.on = true; S.ready = false; hud.hidden = false;
     P().tag = P().name + ' Lv' + M.level;

@@ -143,9 +143,9 @@
       if (!num(s.cd, 0.1, 120)) e.push(s.name + ' 쿨타임은 0.1 ~ 120초예요');
       if (!num(s.range, 1, 30)) e.push(s.name + ' 사거리는 1 ~ 30m 예요');
     });
-    if (!isInt(xpM, 0, 10000)) e.push('미니게임 경험치는 0 ~ 10,000 사이 정수예요');
+    if (!isInt(xpM, 1, 10000)) e.push('미니게임 경험치는 1 ~ 10,000 사이 정수예요(0 이면 미니게임으로 스킬이 안 자라요)');   // 스킬 레벨은 미니게임에서 크게(기획/27) — 검수 G #2
     if (!isInt(xpU, 0, 1000)) e.push('한 번 쓸 때 경험치는 0 ~ 1,000 사이 정수예요');
-    else if (isInt(xpM, 0, 10000) && xpU > xpM) e.push('쓰기 경험치가 미니게임보다 크면 미니게임을 할 까닭이 없어요');
+    else if (isInt(xpM, 1, 10000) && xpU > xpM) e.push('쓰기 경험치가 미니게임보다 크면 미니게임을 할 까닭이 없어요');
     if (e.length) return { ok: false, errors: e, value: cur };
     list.forEach(function (s) {
       var d = S.get(s.id); if (!d) return;
