@@ -1172,8 +1172,10 @@ void main(void){
       for (const side of [-1, 1]) {
         for (let k = 0; k < 8; k++) K.box(hw, 0.13, 0.97, x0 + side * hw / 2 * ca, yR - hw / 2 * sa, -3.4 + k * 0.97, k % 2 ? '#FFF6EA' : '#8ED6C0', { r: 0.05, rz: -side * pa });
         const ex = x0 + side * (hw * ca + 0.02), ey = yR - hw * sa - 0.13;
-        for (let k = 0; k < 11; k++) K.sph(0.56, ex, ey + 0.04, -3.5 + k * 0.7, k % 2 ? '#FFF6EA' : '#F29A84', 0.22, 0.5, 1.12);
-        for (let k = 0; k < 10; k++) Lk.sph(0.15, ex, ey - 0.25, -3.15 + k * 0.7, ['#FFE3A3', '#FFB8C8', '#BDEBFF'][k % 3]);
+        // 물결 처마: 처마 끝에 아래로 늘어진 반달 판(기획/28 B 3차 — 납작한 공이 위에서 접시처럼 보였다) + 처마 띠
+        K.box(0.1, 0.22, 7.8, ex, ey + 0.06, 0, PAL.gold, { r: 0.04 });
+        for (let k = 0; k < 11; k++) K.tab(0.72, 0.34, 0.06, ex + side * 0.02, ey - 0.03, -3.5 + k * 0.7, k % 2 ? '#FFF6EA' : '#F29A84', HALF);
+        for (let k = 0; k < 10; k++) Lk.sph(0.15, ex + side * 0.04, ey - 0.42, -3.15 + k * 0.7, ['#FFE3A3', '#FFB8C8', '#BDEBFF'][k % 3]);
       }
       K.cyl(0.26, 0.26, 7.9, x0, yR + 0.03, 0, PAL.gold, { tess: 12, rx: HALF });
       for (const sz of [-1, 1]) { K.sph(0.38, x0, yR + 0.25, sz * 3.95, PAL.gold); K.cyl(0.04, 0.04, 0.8, x0, yR + 0.6, sz * 3.95, '#5A6380', { tess: 6 }); }
@@ -1592,75 +1594,112 @@ void main(void){
     const scene = I.scene, SF = {};
     const [cx, cz] = L.safari, rx = L.safariRx, rz = L.safariRz, gap = 0.2;
     SF.cx = cx; SF.cz = cz;
-    const floor = MB.CreateDisc('sf-floor', { radius: 1, tessellation: 72 }, scene);
+    /* 기획/28 B 3차(찰흙 → 사바나): 섬 지도 '사파리' 줄(자료/도로랜드-섬-지도-2026-10-19.md L28) "초원과 물웅덩이, 아카시아 나무 사이로 … 전망대".
+       바닥 = 흙 얼룩 · 풀결 그림 + 울타리 밑 흙 둔덕 · 물웅덩이 · 마른 풀 포기 · 아카시아(우산 모양) · 나무 전망대 · 통나무 울타리 · 초가 지붕 문.
+       이야기 장치(관람차 3단계 → 마른 사파리가 푸르게)는 그대로: safariGrow 가 바닥 · 나무 머리 · 풀 색을 마른 빛 → 초록으로 */
+    const sav = canvasTex(scene, 'sf-savanna', 256, 256, (c) => {
+      const r = rng(23);
+      c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 90; i++) { const x = r() * 256, y = r() * 256, rr = 6 + r() * 22; const g = c.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, r() < 0.55 ? 'rgba(150,118,70,.22)' : 'rgba(255,250,235,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+      c.lineCap = 'round';
+      for (let i = 0; i < 1400; i++) { const x = r() * 256, y = r() * 256, v = 150 + Math.floor(r() * 70); c.strokeStyle = `rgba(${v - 30},${v},${v - 60},.35)`; c.lineWidth = 1 + r(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 3, y - 3 - r() * 4); c.stroke(); }
+    }, { wrap: true });
+    sav.uScale = rx / 3.2; sav.vScale = rz / 3.2;
+    const floor = MB.CreateDisc('sf-floor', { radius: 1, tessellation: 96 }, scene);
     floor.rotation.x = HALF; floor.scaling.set(rx - 0.2, rz - 0.2, 1); floor.position.set(cx, 0.03, cz);
-    SF.floorMat = mat(scene, 'sf-floor', '#BDB27B', { spec: 0, zOffset: -1, tex: I.grassTex });
+    SF.floorMat = mat(scene, 'sf-floor', '#D2BE84', { spec: 0, zOffset: -1, tex: sav });
     floor.material = SF.floorMat; floor.receiveShadows = true; floor.isPickable = true; floor.metadata = { walk: true };
     I.walkables.push(floor);
-    // 울타리
-    const mWood = mat(scene, 'sf-wood', PAL.wood, { spec: 0.05 });
-    const post = MB.CreateCylinder('sf-post', { diameter: 0.2, height: 1.3, tessellation: 6 }, scene);
-    post.material = mWood; post.isPickable = false;
+    // 울타리 밑 흙 둔덕(바닥이 잔디 위에 붙인 스티커처럼 보이지 않게)
+    {
+      const path = []; for (let k = 0; k <= 120; k++) { const a = k / 120 * TAU; path.push(new V3(cx + (rx - 0.15) * Math.cos(a), 0, cz + (rz - 0.15) * Math.sin(a))); }
+      const mound = MB.CreateTube('sf-mound', { path, radius: 0.55, tessellation: 10 }, scene); mound.scaling.y = 0.32;
+      mound.material = mat(scene, 'sf-mound', '#C7A574', { spec: 0, tex: I.grassTex }); stat(mound); mound.receiveShadows = true;
+    }
+    // 통나무 울타리: 둥근 머리 기둥(thin instance) + 기둥 사이 널 두 줄(thin instance)
+    const mWood = mat(scene, 'sf-wood', '#C49467', { spec: 0.12, power: 30 });
+    const postK = shapeKit(I, 'sf-post');
+    postK.cyl(0.24, 0.28, 1.35, 0, 0.67, 0, '#FFFFFF', { tess: 10, bevel: 0.06 }); postK.sph(0.3, 0, 1.38, 0, '#FFFFFF', 1, 0.6, 1);
+    const post = postK.done(null, mWood); post.isPickable = false;
     const nPosts = 60, pm = new Float32Array(nPosts * 16);
     SF.posts = [];
     for (let k = 0; k < nPosts; k++) {
       const a = gap + (TAU - 2 * gap) * k / (nPosts - 1);
       const px = cx + rx * Math.cos(a), pz = cz + rz * Math.sin(a);
-      composeTo(pm, k, 1, 1, 1, 0, 0, 0, px, 0.65, pz); SF.posts.push([px, pz]);
+      composeTo(pm, k, 1, 1, 1, 0, 0, 0, px, 0, pz); SF.posts.push([px, pz]);
     }
     setThin(post, pm); post.freezeWorldMatrix(); I.sg.addShadowCaster(post);
-    const railParts = [];
-    for (const y of [0.55, 1.05]) {
-      const path = [];
-      for (let k = 0; k <= 90; k++) { const a = gap + (TAU - 2 * gap) * k / 90; path.push(new V3(cx + rx * Math.cos(a), y, cz + rz * Math.sin(a))); }
-      railParts.push(MB.CreateTube('sf-rail', { path, radius: 0.06, tessellation: 5 }, scene));
+    const plank = roundBox(scene, 1, 0.16, 0.08, 0.035); plank.name = 'sf-plank'; plank.material = mWood; plank.isPickable = false;
+    const pl = new Float32Array((nPosts - 1) * 2 * 16);
+    for (let k = 0; k < nPosts - 1; k++) {
+      const [ax, az] = SF.posts[k], [bx, bz] = SF.posts[k + 1], len = Math.hypot(bx - ax, bz - az), yw = Math.atan2(bz - az, bx - ax);
+      [0.5, 1.0].forEach((y, j) => composeTo(pl, k * 2 + j, len + 0.1, 1, 1, 0, -yw, (j ? 0.03 : -0.03), (ax + bx) / 2, y, (az + bz) / 2));
     }
-    stat(merge(railParts, 'sf-rails', mWood));
-    // 문 기둥 · 아치 · 문짝
-    const gx = cx + rx * Math.cos(gap), gzA = cz - rz * Math.sin(gap), gzB = cz + rz * Math.sin(gap);
-    const gp = [];
-    for (const gz of [gzA, gzB]) { const p = MB.CreateCylinder('gpost', { diameter: 0.42, height: 3.6, tessellation: 10 }, scene); p.position.set(gx, 1.8, gz); gp.push(p); }
-    const board = MB.CreateBox('gboard', { width: 0.26, height: 0.95, depth: gzB - gzA + 0.9 }, scene); board.position.set(gx, 3.45, cz); gp.push(board);
-    const gate = merge(gp, 'sf-gate', mat(scene, 'sf-gate', PAL.woodDark, { spec: 0.05 })); stat(gate); I.sg.addShadowCaster(gate);
-    gate.metadata = { hs: 'safari-gate' };
+    setThin(plank, pl); plank.freezeWorldMatrix(); I.sg.addShadowCaster(plank);
+    // 문: 통나무 기둥 둘 · 가로대 · 초가 지붕(박공) · 간판 · 기둥 위 등 · 문짝(널 + 빗장 + 대각 버팀대)
+    const gx = cx + rx * Math.cos(gap), gzA = cz - rz * Math.sin(gap), gzB = cz + rz * Math.sin(gap), gw = gzB - gzA;
+    const gK = shapeKit(I, 'sf-gate'), gG = shapeKit(I, 'sf-gate-lit');
+    for (const gz of [gzA, gzB]) {
+      gK.cyl(0.62, 0.7, 0.3, gx, 0.15, gz, PAL.stoneDark, { tess: 12 });
+      gK.cyl(0.46, 0.52, 3.9, gx, 2.0, gz, '#9C6E48', { tess: 12, bevel: 0.08 });
+      for (const y of [1.0, 2.4]) gK.tor(0.52, 0.06, gx, y, gz, '#5E4632', { tess: 14 });
+      gK.cyl(0.14, 0.14, 0.5, gx + 0.32, 3.15, gz, '#3A3F4D', { rz: HALF, tess: 6 }); gK.box(0.3, 0.42, 0.3, gx + 0.58, 2.98, gz, '#3A3F4D', { r: 0.06 }); gG.box(0.22, 0.3, 0.22, gx + 0.58, 2.98, gz, '#FFE3B8', { r: 0.05 });
+    }
+    gK.box(0.42, 0.36, gw + 1.3, gx, 3.75, cz, '#8A6440', { r: 0.1 });
+    gable(gK, gw + 1.2, 1.5, 0.95, gx, 4.0, cz, '#D9B36A', { ry: HALF, ov: 0.35, trim: '#B98A5C', ridge: '#8A6440' });
+    for (let k = 0; k < 9; k++) gK.tab(0.42, 0.24, 0.05, gx + 1.12, 3.78, gzA - 0.3 + k * (gw + 0.6) / 8, k % 2 ? '#E9C980' : '#CFA35C', HALF);   // 초가 처마 끝 술
+    toyDone(I, gK, null, null, true).body.metadata = { hs: 'safari-gate' };
+    const ggm = gG.done(null, I.wideGlowMat || glowMat(scene, 'sf-lamp', '#FFE2A8', 0.85)); if (ggm) { freezeUnder(ggm); markGlow(ggm, 0.6); }
     const gtex = textTex(scene, 'sf-text', 512, 128, (c, w, h) => {
-      c.fillStyle = '#F5EEE3'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#5E7F3E'; c.font = `78px ${FONT_DISPLAY}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#5E4632'; c.beginPath(); c.roundRect ? c.roundRect(4, 4, w - 8, h - 8, 34) : c.rect(4, 4, w - 8, h - 8); c.fill();
+      c.fillStyle = '#F5EEE3'; c.beginPath(); c.roundRect ? c.roundRect(14, 14, w - 28, h - 28, 26) : c.rect(14, 14, w - 28, h - 28); c.fill();
+      c.fillStyle = '#5E7F3E'; c.font = `74px ${FONT_DISPLAY}`; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('사파리', w / 2, h / 2 + 4);
+      c.fillStyle = '#C98A4E'; for (const fx of [60, w - 60]) { c.beginPath(); c.arc(fx, h / 2, 14, 0, TAU); c.fill(); }   // 발자국 점
     });
-    const gface = MB.CreatePlane('sf-gface', { width: (gzB - gzA) + 0.6, height: 0.8 }, scene);
-    gface.position.set(gx + 0.14, 3.45, cz); gface.rotation.y = -HALF;
-    gface.material = mat(scene, 'sf-gface', '#FFFFFF', { tex: gtex, spec: 0 }); stat(gface);
+    const gface = MB.CreatePlane('sf-gface', { width: gw * 0.82, height: 0.62 }, scene);
+    gface.position.set(gx + 0.23, 3.75, cz); gface.rotation.y = -HALF;
+    gface.material = mat(scene, 'sf-gface', '#FFFFFF', { tex: gtex, spec: 0, emissive: '#2A2A2A' }); stat(gface);
     gface.metadata = { hs: 'safari-gate' };
     SF.doors = [];
-    const half = (gzB - gzA) / 2;
+    const half = gw / 2;
     for (const [gz, dir] of [[gzA, 1], [gzB, -1]]) {
       const pv = new B.TransformNode('door', scene); pv.position.set(gx, 0, gz);
-      const dp = [];
-      for (const y of [0.45, 1.25]) { const r = MB.CreateBox('dr', { width: 0.1, height: 0.16, depth: half - 0.1 }, scene); r.position.set(0, y, dir * half / 2); dp.push(r); }
-      for (let k = 0; k < 4; k++) { const s = MB.CreateBox('ds', { width: 0.08, height: 1.15, depth: 0.12 }, scene); s.position.set(0, 0.85, dir * (0.25 + k * (half - 0.4) / 3)); dp.push(s); }
-      const d = merge(dp, 'door', mWood, pv); d.metadata = { hs: 'safari-gate' };
+      const dK = shapeKit(I, 'door');
+      for (let k = 0; k < 5; k++) dK.box(0.1, 1.3 - (k % 2) * 0.08, (half - 0.3) / 5 - 0.03, 0, 0.95, dir * (0.3 + (k + 0.5) * (half - 0.3) / 5), '#C49467', { r: 0.03 });
+      for (const y of [0.55, 1.35]) dK.box(0.16, 0.14, half - 0.3, 0, y, dir * (0.3 + (half - 0.3) / 2), '#8A6440', { r: 0.04 });
+      dK.bar([0, 0.55, dir * 0.4], [0, 1.35, dir * (half - 0.15)], 0.1, '#8A6440');
+      dK.sph(0.12, 0.08, 0.95, dir * (half - 0.15), PAL.gold);
+      const d = dK.done(pv, toyMat(I)); d.metadata = { hs: 'safari-gate' }; I.sg.addShadowCaster(d, false);
       SF.doors.push({ pv, dir });
     }
     SF.gateX = gx; SF.gateZ = cz; SF.open = 0;
     // 나무 (자라기 전엔 작고 마른 색)
     const r = rng(41);
     SF.trees = [];
+    // 물웅덩이(섬 지도 L28 '물웅덩이'): 시냇물 서쪽, 둘레 돌 · 갈대
+    const hole = { x: cx - rx * 0.42, z: cz - rz * 0.18, rx: 2.9, rz: 2.0 };
     while (SF.trees.length < 10) {
       const a = r() * TAU, d = Math.sqrt(r()) * 0.78;
       const tx = cx + Math.cos(a) * rx * d, tz = cz + Math.sin(a) * rz * d;
       if (Math.abs(tx - (cx + 1)) < 2.4) continue;                 // 시냇물 비켜서
+      if (Math.hypot((tx - hole.x) / (hole.rx + 2), (tz - hole.z) / (hole.rz + 2)) < 1) continue;   // 물웅덩이 비켜서
+      if (Math.hypot(tx - (cx - rx * 0.7), tz - (cz + rz * 0.42)) < 3.6) continue;   // 전망대 비켜서
       if (SF.trees.some(t => Math.hypot(t[0] - tx, t[1] - tz) < 3.3)) continue;
       SF.trees.push([tx, tz, 0.85 + r() * 0.45, r() * TAU]);
     }
-    SF.trunk = MB.CreateCylinder('sf-trunk', { diameterTop: 0.32, diameterBottom: 0.5, height: 2.8, tessellation: 7 }, scene);
-    SF.trunk.material = mat(scene, 'sf-trunk', '#8A6A4E', { spec: 0 });
-    // 나무 머리: 공 하나 → 납작한 잎 덩어리 넷(사바나 나무처럼 넓게 퍼짐, 기획/28 B 2차). 말랐다 → 초록은 safariGrow 가 재질 색으로
-    const lobes = [[0, 0.1, 0, 1.45], [1.15, -0.15, 0.35, 1.0], [-1.05, -0.1, 0.5, 1.05], [0.1, -0.2, -1.1, 0.95]].map(([lx, ly, lz, r]) => {
-      const m = MB.CreateIcoSphere('k', { radius: r, subdivisions: 1, flat: true }, scene); m.scaling.y = 0.62; m.position.set(lx, ly, lz); return m;
-    });
-    SF.crown = B.Mesh.MergeMeshes(lobes, true, true); SF.crown.name = 'sf-crown';
-    SF.crownMat = mat(scene, 'sf-crown', '#B3A764', { spec: 0.02 });
+    // 아카시아(기획/28 B 3차): 굵은 밑동에서 셋으로 갈라지는 줄기 + 그 끝에 납작한 우산 잎(층 둘). 땅 = 0 기준으로 구워 두고 safariGrow 가 키를 늘린다
+    const tk = shapeKit(I, 'sf-trunk');
+    tk.cyl(0.36, 0.56, 1.7, 0, 0.85, 0, '#FFFFFF', { tess: 9, bevel: 0.05 });
+    tk.cyl(0.5, 0.75, 0.22, 0, 0.1, 0, '#FFFFFF', { tess: 9 });
+    tk.bar([0, 1.5, 0], [1.05, 2.75, 0.35], 0.24, '#FFFFFF'); tk.bar([0, 1.55, 0], [-0.95, 2.8, 0.25], 0.22, '#FFFFFF'); tk.bar([0, 1.6, 0], [0.1, 2.9, -0.9], 0.2, '#FFFFFF');
+    tk.bar([0.6, 2.2, 0.2], [1.5, 2.6, 0.9], 0.11, '#FFFFFF'); tk.bar([-0.5, 2.25, 0.1], [-1.4, 2.55, -0.6], 0.1, '#FFFFFF');
+    SF.trunk = tk.done(null, mat(scene, 'sf-trunk', '#8E6B4C', { spec: 0.06 }));
+    // 나무 머리: 매끈한 납작 잎 덩어리 다섯(위 · 아래 두 층) — 말랐다 → 초록은 safariGrow 가 재질 색으로
+    const ck = shapeKit(I, 'sf-crown');
+    [[0, 3.15, 0, 3.3, 2.7], [1.25, 2.9, 0.55, 2.0, 1.7], [-1.15, 2.95, 0.35, 2.1, 1.8], [0.2, 2.98, -1.0, 2.0, 1.6], [0.15, 3.42, 0.1, 2.1, 1.8]].forEach(([lx, ly, lz, dx, dz]) => ck.sph(1, lx, ly, lz, '#FFFFFF', dx, 0.5, dz));
+    SF.crown = ck.done(null, null); SF.crown.name = 'sf-crown';
+    SF.crownMat = mat(scene, 'sf-crown', '#B3A764', { spec: 0.08, power: 24 });
     SF.crown.material = SF.crownMat;
     for (const m of [SF.trunk, SF.crown]) { m.isPickable = false; m.alwaysSelectAsActiveMesh = true; I.sg.addShadowCaster(m); }
     SF.trunkBuf = new Float32Array(10 * 16); SF.crownBuf = new Float32Array(10 * 16);
@@ -1675,10 +1714,43 @@ void main(void){
     const water = ribbonStrip(scene, bpts, 1.7, 0.06, 2, 'sf-brook');
     SF.brookMat = waterMat(scene, 'sf-brook', { deep: '#6D8F8A', shallow: '#6D8F8A', scale: 2.4, sparkle: 0.0, zOffset: -3 });
     water.material = SF.brookMat; I.waterMats.push(SF.brookMat); stat(water);
-    // 바위 몇 개
-    const rocks = [];
-    for (let k = 0; k < 7; k++) { const a = r() * TAU, d = 0.4 + r() * 0.45; const rk = MB.CreateIcoSphere('rk', { radius: 0.35 + r() * 0.45, subdivisions: 1, flat: true }, scene); rk.scaling.y = 0.6; rk.position.set(cx + Math.cos(a) * rx * d, 0.12, cz + Math.sin(a) * rz * d); rocks.push(rk); }
-    stat(merge(rocks, 'sf-rocks', mat(scene, 'rock', '#B9AE9C', { spec: 0.03 })));
+    // 물웅덩이 · 둘레 돌 · 갈대 / 개미탑 · 바위 / 나무 전망대(섬 지도 L28 '전망대') — 한 메시
+    const wh = MB.CreateDisc('sf-hole', { radius: 1, tessellation: 40 }, scene); wh.rotation.x = HALF; wh.scaling.set(hole.rx, hole.rz, 1); wh.position.set(hole.x, 0.07, hole.z);
+    wh.material = SF.brookMat; stat(wh);
+    const sk = shapeKit(I, 'sf-deco');
+    around(14, 1, (dx, dz, a, k) => sk.sph(0.5 + (k % 3) * 0.14, hole.x + dx * (hole.rx + 0.2), 0.12, hole.z + dz * (hole.rz + 0.2), k % 2 ? '#C9BBA2' : '#B5A78E', 1.2, 0.55, 1));
+    for (let k = 0; k < 9; k++) { const a = -0.6 + k * 0.17, bx = hole.x + Math.cos(a) * (hole.rx + 0.7), bz = hole.z + Math.sin(a) * (hole.rz + 0.6); sk.cyl(0.03, 0.07, 1.1 + (k % 3) * 0.3, bx, 0.55, bz, '#9E9A5A', { tess: 5, rz: (k % 2 - 0.5) * 0.3 }); if (k % 2) sk.cyl(0.12, 0.12, 0.34, bx, 1.2 + (k % 3) * 0.3, bz, '#8A6440', { tess: 6 }); }
+    for (let k = 0; k < 6; k++) { const a = r() * TAU, d = 0.45 + r() * 0.4, rxp = cx + Math.cos(a) * rx * d, rzp = cz + Math.sin(a) * rz * d; if (Math.abs(rxp - (cx + 1)) < 2) continue; sk.sph(0.7 + r() * 0.7, rxp, 0.15, rzp, '#C2B49A', 1.25, 0.6, 1); sk.sph(0.4, rxp + 0.35, 0.3, rzp - 0.1, '#D2C6AE', 1, 0.7, 1); }
+    for (const [mx, mz, mh] of [[cx + rx * 0.45, cz - rz * 0.55, 1.5], [cx - rx * 0.15, cz + rz * 0.62, 1.1]]) { sk.cyl(0.25, 1.1, mh, mx, mh / 2, mz, '#C99B6B', { tess: 9, bevel: 0.1 }); sk.cyl(0.08, 0.35, mh * 0.55, mx + 0.35, mh * 0.27, mz + 0.1, '#C99B6B', { tess: 7 }); }
+    {
+      const ox = cx - rx * 0.7, oz = cz + rz * 0.42;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) sk.cyl(0.22, 0.28, 3.3, ox + sx * 1.0, 1.65, oz + sz * 1.0, '#9C6E48', { tess: 8, bevel: 0.05 });
+      for (const sx of [-1, 1]) { sk.bar([ox + sx * 1.0, 0.3, oz - 1.0], [ox + sx * 1.0, 2.8, oz + 1.0], 0.08, '#8A6440'); sk.bar([ox - 1.0, 0.3, oz + sx * 1.0], [ox + 1.0, 2.8, oz + sx * 1.0], 0.08, '#8A6440'); }
+      sk.box(2.7, 0.2, 2.7, ox, 3.3, oz, '#C49467', { r: 0.06 });
+      for (const sx of [-1, 1]) { sk.box(2.6, 0.12, 0.1, ox, 3.95, oz + sx * 1.28, '#8A6440', { r: 0.04 }); sk.box(0.1, 0.12, 2.6, ox + sx * 1.28, 3.95, oz, '#8A6440', { r: 0.04 }); }
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) sk.cyl(0.12, 0.12, 1.9, ox + sx * 1.22, 4.3, oz + sz * 1.22, '#8A6440', { tess: 6 });
+      sk.cone(4.0, 1.5, ox, 5.2, oz, '#D9B36A', { tess: 10 }); sk.cyl(0.14, 0.14, 0.6, ox, 6.95, oz, '#8A6440', { tess: 6 });
+      around(10, 1, (dx, dz, a, k) => sk.tab(1.22, 0.3, 0.05, ox + dx * 1.95, 5.2, oz + dz * 1.95, k % 2 ? '#E9C980' : '#CFA35C', HALF - a));
+      for (let k = 0; k < 7; k++) sk.box(0.7, 0.07, 0.14, ox + 1.38, 0.35 + k * 0.45, oz - 0.6, '#8A6440', { r: 0.02 });   // 사다리 디딤
+      for (const sz of [-0.95, -0.25]) sk.cyl(0.07, 0.07, 3.3, ox + 1.38, 1.65, oz + sz - 0.0, '#8A6440', { tess: 6 });
+      I.obstacles.push({ x: ox, z: oz, rx: 1.6, rz: 1.6 });
+    }
+    toyDone(I, sk, null, null, true);
+    // 마른 풀 포기(thin instance): 바닥 곳곳, 색은 safariGrow 가 나무 머리와 함께 바꾼다
+    const tuft = shapeKit(I, 'sf-tuft');
+    tuft.sph(0.62, 0, 0.12, 0, '#FFFFFF', 1, 0.45, 1);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; tuft.cone(0.36, 0.62 + (k % 2) * 0.2, Math.cos(a) * 0.14, 0.05, Math.sin(a) * 0.14, '#FFFFFF', { tess: 6, rx: Math.sin(a) * 0.32, rz: -Math.cos(a) * 0.32 }); }
+    SF.tuftMat = mat(scene, 'sf-tuft', '#C9B56A', { spec: 0.02 });
+    const tm = tuft.done(null, SF.tuftMat); tm.isPickable = false; tm.receiveShadows = true;
+    const tb = [];
+    for (let k = 0, tries = 0; tb.length < 46 && tries < 600; tries++) {
+      const a = r() * TAU, d = Math.sqrt(r()) * 0.92, x2 = cx + Math.cos(a) * rx * d, z2 = cz + Math.sin(a) * rz * d;
+      if (Math.abs(x2 - (cx + 1 + Math.sin((cz + rz * 0.86 - z2) / (rz * 1.72) * 5.2) * 1.4)) < 1.3) continue;
+      if (Math.hypot((x2 - hole.x) / (hole.rx + 0.5), (z2 - hole.z) / (hole.rz + 0.5)) < 1) continue;
+      tb.push([x2, z2, 0.8 + r() * 0.7, r() * TAU]); k++;
+    }
+    const tbuf = new Float32Array(tb.length * 16); tb.forEach(([x2, z2, s2, y2], k) => composeTo(tbuf, k, s2, s2, s2, 0, y2, 0, x2, 0.02, z2));
+    setThin(tm, tbuf); tm.freezeWorldMatrix();
     // 동물 (4단계에서만): 사슴 · 토끼 · 판다 — 원문 사파리 동물 [L80~148]
     SF.animals = buildAnimals(I, cx, cz);
     SF.animals.forEach(a => a.node.setEnabled(false));
@@ -1713,16 +1785,19 @@ void main(void){
     if (Math.abs(g - SF.grow) < 1e-4) return;
     SF.grow = g;
     SF.trees.forEach((t, k) => {
-      const s = lerp(0.42, 1.0, g) * t[2];
-      const hs = lerp(0.7, 1.15, g) * t[2];
-      composeTo(SF.trunkBuf, k, s, hs, s, 0, t[3], 0, t[0], 1.4 * hs, t[1]);
-      composeTo(SF.crownBuf, k, s * 1.05, s * lerp(0.8, 1.15, g), s * 1.05, 0, t[3], 0, t[0], 2.8 * hs + 1.2 * s, t[1]);
+      // 나무 꼴은 땅(0) 기준으로 구워 둠(기획/28 B 3차 아카시아): 마르면 작고 낮게 · 잎이 성기게, 자라면 키 · 우산 폭이 커진다
+      const s = lerp(0.55, 1.0, g) * t[2];
+      const hs = lerp(0.72, 1.1, g) * t[2];
+      composeTo(SF.trunkBuf, k, s, hs, s, 0, t[3], 0, t[0], 0, t[1]);
+      const cw = s * lerp(0.62, 1.05, g);
+      composeTo(SF.crownBuf, k, cw, hs * lerp(0.9, 1.05, g), cw, 0, t[3], 0, t[0], 0, t[1]);
     });
     SF.trunk.thinInstanceBufferUpdated('matrix'); SF.crown.thinInstanceBufferUpdated('matrix');
-    const dry = hex('#B3A764'), green = hex('#5FA756');
+    const dry = hex('#B9A962'), green = hex('#5FA756');
     C3.LerpToRef(dry, green, g, SF.crownMat.diffuseColor);
-    SF.crownMat.emissiveColor.set(0.04 * g, 0.1 * g, 0.03 * g);
-    C3.LerpToRef(hex('#BDB27B'), hex('#86B862'), g, SF.floorMat.diffuseColor);
+    SF.crownMat.emissiveColor.set(0.06 + 0.0 * g, 0.05 + 0.06 * g, 0.02 + 0.01 * g);
+    C3.LerpToRef(hex('#D2BE84'), hex('#9CC56E'), g, SF.floorMat.diffuseColor);
+    if (SF.tuftMat) C3.LerpToRef(hex('#C9B56A'), hex('#6FAF58'), g, SF.tuftMat.diffuseColor);
   }
   function buildAnimals(I, cx, cz) {
     const scene = I.scene;
@@ -1817,8 +1892,9 @@ void main(void){
     S.cyl(10.9, 11.1, 0.18, 0, 0.09, 0, PAL.stone, { tess: 56, bevel: 0.06 });
     // 노을빛 지붕: 줄무늬 원뿔 + 물결 처마 + 처마 전구 + 금빛 꼭지 · 깃발
     S.cyl(11.0, 11.2, 0.3, 0, 4.1, 0, '#E9876F', { tess: 48, bevel: 0.1 });
-    around(32, 5.5, (dx, dz, a, k) => S.sph(0.92, dx, 3.86, dz, k % 2 ? '#FFE2B8' : '#F29A84', 1, 0.5, 1));
-    around(32, 5.62, (dx, dz) => Sl.sph(0.2, dx, 4.3, dz, '#FFE3A8'), TAU / 64);
+    // 물결 처마: 지붕 둘레에 아래로 늘어진 반달 판(기획/28 B 3차 — 납작한 공이 접시처럼 보였다), 그 아래 꼬마전구
+    around(32, 5.58, (dx, dz, a, k) => S.tab(1.12, 0.5, 0.07, dx, 4.02, dz, k % 2 ? '#FFE2B8' : '#F29A84', HALF - a));
+    around(32, 5.66, (dx, dz) => Sl.sph(0.2, dx, 3.42, dz, '#FFE3A8'), TAU / 64);
     S.cyl(0.6, 0.7, 0.5, 0, 6.75, 0, PAL.gold, { tess: 16 }); S.sph(0.6, 0, 7.15, 0, PAL.gold); S.cyl(0.06, 0.06, 1.1, 0, 7.8, 0, '#5A6380', { tess: 6 });
     toyDone(I, S, Sl, root, true).body.name = 'car-base';
     const stripe = stripeTex(scene, 'car-st', '#F6A58C', '#FFE6C4', 16);
@@ -1882,25 +1958,77 @@ void main(void){
     I.K = K;
   }
 
+  /* 서커스 천막 — 섬 지도 '하모니아' 줄(자료/도로랜드-섬-지도-2026-10-19.md L29): "서커스 천막 위로 오선지 빛줄기가 흐릅니다".
+     기획/28 B 3차: 돌 받침 · 줄무늬 벽 · 두 단 줄무늬 지붕(가운데 작은 망루 지붕) · 지붕 둘레 물결 처마 · 앞 출입 차양(묶어 올린 휘장) · '서커스' 간판 ·
+     출입구 꼬마전구 · 지붕 끝에서 땅 말뚝까지 당긴 밧줄과 삼각 깃발 줄 · 꼭대기 전구(하모니아가 밝아질수록 또렷) · 펄럭이는 깃발 */
   function buildTent(I) {
     const scene = I.scene, TN = {};
     const [x, z] = L.tent;
     const root = new B.TransformNode('tent', scene); root.position.set(x, 0, z);
     root.rotation.y = yawOf(L.plaza[0] - x, L.plaza[1] - z);
-    const stripe = stripeTex(scene, 'tent-st', '#F2A38C', '#FFF4E6', 20);
-    const sm = mat(scene, 'tent', '#FFFFFF', { tex: stripe, spec: 0.04 });
-    const wall = MB.CreateCylinder('twall', { diameter: 10, height: 3.2, tessellation: 20 }, scene); wall.position.y = 1.6; wall.parent = root; wall.material = sm; stat(wall);
-    const roof = MB.CreateCylinder('troof', { diameterTop: 0.3, diameterBottom: 11.4, height: 4.6, tessellation: 20 }, scene); roof.position.y = 5.5; roof.parent = root; roof.material = sm; stat(roof);
-    I.sg.addShadowCaster(wall); I.sg.addShadowCaster(roof);
-    const door = MB.CreatePlane('tdoor', { width: 2.2, height: 2.6 }, scene); door.position.set(0, 1.3, 5.02); door.rotation.y = Math.PI; door.parent = root;
-    door.material = mat(scene, 'tdoor', '#3A2E3A', { spec: 0 }); stat(door);
-    const pole = MB.CreateCylinder('tpole', { diameter: 0.12, height: 1.6, tessellation: 6 }, scene); pole.position.y = 8.5; pole.parent = root; pole.material = mat(scene, 'tpole', PAL.gold); stat(pole);
+    const stripe = stripeTex(scene, 'tent-st', '#F2A38C', '#FFF4E6', 24);
+    const sm = mat(scene, 'tent', '#FFFFFF', { tex: stripe, spec: 0.1, power: 30 });
+    const wall = MB.CreateCylinder('twall', { diameter: 10, height: 3.2, tessellation: 48 }, scene); wall.position.y = 1.75; wall.parent = root; wall.material = sm; stat(wall);
+    // 지붕: 아래 단(넓고 완만) + 위 단(가파름) — 천막이 기둥에 매달려 처진 모양
+    const roof = MB.CreateCylinder('troof', { diameterTop: 4.2, diameterBottom: 11.6, height: 2.5, tessellation: 48 }, scene); roof.position.y = 4.6; roof.parent = root; roof.material = sm; stat(roof);
+    const roof2 = MB.CreateCylinder('troof2', { diameterTop: 0.3, diameterBottom: 4.3, height: 2.6, tessellation: 32 }, scene); roof2.position.y = 7.15; roof2.parent = root; roof2.material = sm; stat(roof2);
+    I.sg.addShadowCaster(wall); I.sg.addShadowCaster(roof); I.sg.addShadowCaster(roof2);
+    const K = shapeKit(I, 'tent-toy'), Lk = shapeKit(I, 'tent-toy-lit');
+    // 받침: 돌 고리 · 금테
+    K.cyl(11.0, 11.3, 0.3, 0, 0.15, 0, PAL.stone, { tess: 56, bevel: 0.1 });
+    K.tor(10.1, 0.18, 0, 0.36, 0, PAL.gold, { tess: 56 });
+    // 지붕 둘레 · 위 단 둘레 물결 처마 + 금빛 띠
+    around(30, 5.82, (dx, dz, a, k) => K.tab(1.24, 0.55, 0.07, dx, 3.4, dz, k % 2 ? '#FFF4E6' : '#E5534B', HALF - a));
+    K.tor(11.55, 0.16, 0, 3.38, 0, PAL.gold, { tess: 56 });
+    around(14, 2.18, (dx, dz, a, k) => K.tab(0.98, 0.36, 0.06, dx, 5.86, dz, k % 2 ? '#FFD98C' : '#9FDCC6', HALF - a));
+    K.tor(4.3, 0.12, 0, 5.86, 0, PAL.gold, { tess: 32 });
+    // 꼭대기: 금빛 깃대 · 공
+    K.cyl(0.14, 0.18, 1.9, 0, 9.3, 0, PAL.gold, { tess: 10 }); K.sph(0.36, 0, 8.55, 0, PAL.gold);
+    // 앞 출입 차양: 둥근 지붕(반 원기둥) · 기둥 둘 · 묶어 올린 휘장 · 간판 받침
+    const ent = 5.0;
+    const can = MB.CreateCylinder('k', { diameter: 3.2, height: 2.2, tessellation: 20, arc: 0.5, enclose: false }, scene); can.rotation.set(-HALF, 0, 0); can.position.set(0, 3.05, ent + 0.6);
+    K.add(can, '#E5534B');
+    for (let k = 0; k < 5; k++) K.tab(0.66, 0.3, 0.05, -1.32 + k * 0.66, 3.0, ent + 1.72, k % 2 ? '#FFF4E6' : '#FFD98C', 0);
+    for (const sx of [-1.5, 1.5]) {
+      K.cyl(0.18, 0.22, 3.05, sx, 1.55, ent + 1.6, PAL.gold, { tess: 10 }); K.sph(0.32, sx, 3.15, ent + 1.6, PAL.gold);
+      // 휘장: 위는 넓고 아래로 갈수록 기둥 쪽으로 모인 천(기운 원뿔 반쪽)
+      K.cyl(0.25, 0.95, 2.4, sx * 0.86, 1.75, ent + 1.2, '#F2A38C', { rz: -Math.sign(sx) * 0.22, tess: 10 });
+      K.tor(0.42, 0.06, sx * 1.12, 1.25, ent + 1.25, PAL.gold, { rx: HALF, tess: 12 });
+    }
+    // 출입구 안쪽은 어둡게(짙은 보라 막)
+    K.box(2.3, 2.6, 0.1, 0, 1.6, ent - 0.02, '#3A2E3A', { r: 0.04 });
+    for (let k = 0; k < 9; k++) Lk.sph(0.16, -1.6 + k * 0.4, 3.0 - Math.sin(k / 8 * Math.PI) * -0.25 + 0.02, ent + 1.85, ['#FFE3A3', '#FFB8C8', '#BDEBFF'][k % 3]);
+    // 밧줄 · 말뚝 · 삼각 깃발 줄: 지붕 둘레 여섯 곳에서 땅으로
+    const pen = ['#E5534B', '#FFD98C', '#9FD2F2', '#9FDCC6', '#C9BAEE'];
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * TAU + TAU / 12;
+      if (Math.abs(angDiff(a, HALF)) < 0.5) continue;                 // 출입구 앞은 비운다
+      const ca = Math.cos(a), sa = Math.sin(a), top = [ca * 5.7, 3.45, sa * 5.7], peg = [ca * 8.1, 0.15, sa * 8.1];
+      K.bar(top, peg, 0.05, '#8A6440');
+      K.cyl(0.16, 0.2, 0.5, peg[0], 0.2, peg[2], PAL.woodDark, { tess: 8 });
+      for (let j = 1; j < 6; j++) {
+        const u = j / 6, px = lerp(top[0], peg[0], u), py = lerp(top[1], peg[1], u) - 0.05, pz = lerp(top[2], peg[2], u);
+        K.cone(0.32, 0.36, px, py - 0.36, pz, pen[(j + k) % pen.length], { tess: 3, rx: Math.PI, ry: a });
+      }
+    }
+    // 오선지 빛줄기가 닿는 꼭대기 아래 음표 장식(금빛 원판 둘)
+    for (const sx of [-1, 1]) K.cyl(0.5, 0.5, 0.08, sx * 0.9, 6.1, 2.05, PAL.gold, { rx: HALF - 0.35, tess: 16 });
+    toyDone(I, K, Lk, root, true);
+    // 간판: 차양 위 '서커스'
+    const tx = textTex(scene, 'tent-sign', 384, 112, (c, w, h) => {
+      c.fillStyle = '#7A2E3A'; c.beginPath(); c.roundRect ? c.roundRect(4, 4, w - 8, h - 8, 40) : c.rect(4, 4, w - 8, h - 8); c.fill();
+      c.strokeStyle = '#E6BF72'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(12, 12, w - 24, h - 24, 32) : c.rect(12, 12, w - 24, h - 24); c.stroke();
+      c.fillStyle = '#FFE6A8'; c.font = `64px ${FONT_DISPLAY}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('서커스', w / 2, h / 2 + 4);
+    });
+    const sgm = new B.StandardMaterial('tent-sign', scene); sgm.diffuseColor = C3.Black(); sgm.specularColor = C3.Black(); sgm.emissiveTexture = tx; sgm.disableLighting = true;
+    const sign = MB.CreatePlane('tent-sign', { width: 2.4, height: 0.7 }, scene); sign.parent = root; sign.position.set(0, 4.95, ent + 1.32); sign.rotation.y = Math.PI; sign.material = sgm; freezeUnder(stat(sign));
     // 꼭대기 전구 [L431] — 하모니아가 밝아질수록 또렷
     TN.bulbMat = glowMat(scene, 'tent-bulb', PAL.bulb, 0.4);
-    TN.bulb = MB.CreateSphere('tbulb', { diameter: 0.55, segments: 12 }, scene); TN.bulb.position.y = 9.4; TN.bulb.parent = root; TN.bulb.material = TN.bulbMat; TN.bulb.isPickable = false;
+    TN.bulb = MB.CreateSphere('tbulb', { diameter: 0.55, segments: 12 }, scene); TN.bulb.position.y = 10.4; TN.bulb.parent = root; TN.bulb.material = TN.bulbMat; TN.bulb.isPickable = false;
     markGlow(TN.bulb);
-    const flag = MB.CreatePlane('tflag', { width: 0.9, height: 0.5, sideOrientation: B.Mesh.DOUBLESIDE }, scene); flag.position.set(0.5, 9.0, 0); flag.parent = root;
-    flag.material = mat(scene, 'tflag', PAL.mint, { twoSided: true }); stat(flag);
+    const flag = MB.CreatePlane('tflag', { width: 0.9, height: 0.5, sideOrientation: B.Mesh.DOUBLESIDE }, scene); flag.position.set(0.5, 9.85, 0); flag.parent = root;
+    flag.material = mat(scene, 'tflag', PAL.mint, { twoSided: true }); flag.isPickable = false;
+    I.toyAnim.push(t => { flag.rotation.y = Math.sin(t * 2.0) * 0.4; flag.scaling.x = 0.9 + Math.sin(t * 4.1) * 0.1; });
     I.obstacles.push({ x, z, rx: 5.8, rz: 5.8 });
     I.TN = TN;
   }
@@ -2310,6 +2438,7 @@ void main(void){
     }
     const put = (m, x, y, z, o) => { m.position.set(x, y, z); if (o) m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); return m; };
     return {
+      scene,
       // 상자 · 원기둥은 모서리를 둥글게(o.r · o.bevel 로 둥글기, 0 이면 각진 그대로)
       box: (w, h, d, x, y, z, c, o) => paint(put(roundBox(scene, w, h, d, o && o.r), x, y, z, o), c),
       cyl: (dt, db, h, x, y, z, c, o) => { o = o || {}; return paint(put(roundCyl(scene, dt, db, h, o.tess || 14, o.bevel), x, y, z, o), c); },
@@ -2324,6 +2453,15 @@ void main(void){
       tube: (pts, r, c, tess) => paint(MB.CreateTube('k', { path: pts.map(p => new V3(p[0], p[1], p[2])), radius: r, tessellation: tess || 6 }, scene), c),
       // 네모 지붕(사각뿔): 상자 위에 딱 맞게
       hip: (w, d, h, x, y, z, c) => { const m = put(MB.CreateCylinder('k', { diameterTop: 0, diameterBottom: Math.SQRT2, height: h, tessellation: 4 }, scene), x, y + h / 2, z, { ry: Math.PI / 4 }); m.scaling.set(w, 1, d); m.bakeCurrentTransformIntoVertices(); m.position.set(0, 0, 0); return paint(m, c); },
+      /* 물결 처마 한 장(기획/28 B 3차 · 위에서 보면 접시처럼 보이던 납작한 공 대신): 아래로 늘어진 반달 판.
+         (x, y, z) = 윗변 가운데, 폭 w · 늘어진 길이 h · 두께 th, ry = 판이 바라보는 쪽(0 = local +z) */
+      tab: (w, h, th, x, y, z, c, ry) => {
+        const m = MB.CreateCylinder('k', { diameter: 1, height: th, tessellation: 14, arc: 0.5, enclose: true }, scene);
+        m.scaling.set(w, 1, h * 2); m.rotation.set(HALF, ry || 0, 0); m.position.set(x, y, z);
+        return paint(m, c);
+      },
+      // 원뿔(뾰족 지붕 · 깔때기): 아래 지름 d · 높이 h · (x, y, z) = 바닥 가운데
+      cone: (d, h, x, y, z, c, o) => { o = o || {}; return paint(put(MB.CreateCylinder('k', { diameterTop: o.top || 0, diameterBottom: d, height: h, tessellation: o.tess || 16 }, scene), x, y + h / 2, z, o), c); },
       size: () => parts.length,
       done(parent, material) {
         if (!parts.length) return null;
@@ -2348,7 +2486,86 @@ void main(void){
   function toWorld(root, lx, lz) { const p = rotY(lx, lz, root.rotation.y); return [root.position.x + p[0], root.position.z + p[1]]; }
   function blockAt(I, root, lx, lz, r) { const [x, z] = toWorld(root, lx, lz); I.obstacles.push({ x, z, rx: r, rz: r }); }
 
+  /* ───────── 건물 꾸미기 도우미 (기획/28 B 3차 · 영균 12/4 밤 "전체 맵 퀄리티도, 도로버스 기존 결 살려서") ─────────
+     넓힌 섬 장소가 '색 칠한 상자 하나'로 보이던 까닭 = 처마 · 창틀 · 문 · 띠가 없음. 도로버스 마이룸(자료/화면 06~09)처럼 둥근 장난감 집으로.
+     좌표는 모두 장소 뿌리 기준(local), ry = 그 부품이 바라보는 쪽(0 = local +z) */
+  // 박공지붕: 등마루가 local x 를 따라(ry 로 돌림), 처마가 ov 만큼 벽 밖으로, 등마루 덮개 · 박공 벽(세모)까지. (x, y, z) = 벽 위 가운데
+  function gable(K, w, d, h, x, y, z, c, o) {
+    o = o || {};
+    // 지붕 면이 벽 위 모서리(z = ±d/2, 높이 y)와 등마루(z = 0, 높이 y + h)를 지난다
+    const ry = o.ry || 0, ov = o.ov == null ? 0.45 : o.ov, half = d / 2 + ov, a = Math.atan2(h, d / 2), ta = Math.tan(a), sl = half / Math.cos(a);
+    for (const s of [-1, 1]) {
+      const p = rotY(0, s * half / 2, ry);
+      K.box(w + ov * 2, 0.2, sl + 0.12, x + p[0], y + h - ta * half / 2 + 0.1, z + p[1], c, { r: 0.08, ry, rx: s * a });
+      const q = rotY(0, s * (half + 0.02), ry);   // 처마 끝 물받이 띠
+      K.box(w + ov * 2 + 0.05, 0.16, 0.16, x + q[0], y + h - ta * half + 0.04, z + q[1], o.trim || PAL.cream, { r: 0.06, ry });
+    }
+    K.cyl(0.24, 0.24, w + ov * 2 + 0.1, x, y + h + 0.12, z, o.ridge || o.trim || PAL.cream, { rz: HALF, ry, tess: 10 });
+    if (o.wall) {   // 박공 벽: 세모 기둥(3각 원기둥)을 눕혀 양쪽 끝에
+      for (const s of [-1, 1]) {
+        const m = MB.CreateCylinder('k', { diameter: 1, height: 0.2, tessellation: 3 }, K.scene);
+        m.scaling.set(h / 0.75, 1, d / 0.866); const p = rotY(s * (w / 2 - 0.1), 0, ry);
+        m.rotation.set(0, ry, HALF); m.position.set(x + p[0], y + h / 3, z + p[1]);
+        K.add(m, o.wall);
+      }
+    }
+  }
+  // 창: 틀 · 유리(lit 이면 G 로 따뜻한 불빛) · 가운데 살 · 창턱. (x, y, z) = 벽 바깥면 가운데
+  function win(K, G, w, h, x, y, z, ry, o) {
+    o = o || {};
+    const f = (d) => { const p = rotY(0, d, ry); return [x + p[0], z + p[1]]; };
+    let p = f(0.04); K.box(w + 0.2, h + 0.2, 0.1, p[0], y, p[1], o.frame || PAL.cream, { r: 0.05, ry });
+    p = f(0.08);
+    if (o.lit && G) G.box(w, h, 0.05, p[0], y, p[1], o.glass || '#FFE2A8', { r: 0.02, ry });
+    else K.box(w, h, 0.05, p[0], y, p[1], o.glass || '#A9D8EE', { r: 0.02, ry });
+    if (!o.plain) { p = f(0.12); K.box(0.07, h, 0.04, p[0], y, p[1], o.frame || PAL.cream, { r: 0, ry }); K.box(w, 0.07, 0.04, p[0], y, p[1], o.frame || PAL.cream, { r: 0, ry }); }
+    p = f(0.12); K.box(w + 0.34, 0.09, 0.24, p[0], y - h / 2 - 0.13, p[1], o.sill || o.frame || PAL.cream, { r: 0.04, ry });
+    if (o.shutter) for (const s of [-1, 1]) { const q = rotY(s * (w / 2 + 0.24), 0.06, ry); K.box(0.36, h + 0.1, 0.06, x + q[0], y, z + q[1], o.shutter, { r: 0.03, ry }); }
+  }
+  // 문: 틀 · 문짝 · 손잡이 · 디딤돌 (+ 작은 차양). (x, z) = 벽 바깥면 바닥 가운데
+  function door(K, w, h, x, y, z, ry, col, o) {
+    o = o || {};
+    const f = (lx, d) => { const p = rotY(lx, d, ry); return [x + p[0], z + p[1]]; };
+    let p = f(0, 0.05); K.box(w + 0.3, h + 0.18, 0.1, p[0], y + (h + 0.18) / 2, p[1], o.frame || PAL.cream, { r: 0.05, ry });
+    p = f(0, 0.1); K.box(w, h, 0.06, p[0], y + h / 2, p[1], col, { r: 0.04, ry });
+    for (let k = 1; k < 3; k++) { p = f(0, 0.14); K.box(w - 0.2, 0.05, 0.03, p[0], y + h * k / 3, p[1], C3.FromHexString(col).scale(0.82).toHexString(), { r: 0, ry }); }
+    p = f(w * 0.32, 0.15); K.sph(0.11, p[0], y + h * 0.48, p[1], PAL.gold);
+    p = f(0, 0.4); K.box(w + 0.5, 0.1, 0.7, p[0], y + 0.05, p[1], PAL.stoneDark, { r: 0.04, ry });
+    if (o.awning) { for (let k = 0; k < 4; k++) { p = f(-w / 2 - 0.05 + (k + 0.5) * (w + 0.1) / 4, 0.5); K.tab((w + 0.1) / 4, 0.22, 0.05, p[0], y + h + 0.3, p[1], k % 2 ? '#FFF6EA' : o.awning, ry); } p = f(0, 0.32); K.box(w + 0.4, 0.08, 0.6, p[0], y + h + 0.32, p[1], o.awning, { r: 0.03, ry, rx: 0.25 }); }
+  }
+  // 띠 무늬 벽: 위아래 굵은 띠(받침 · 처마 띠)를 상자 둘레에
+  function bands(K, w, h, d, x, y0, z, ry, lo, hi) {
+    K.box(w + 0.16, 0.32, d + 0.16, x, y0 + 0.16, z, lo || PAL.stoneDark, { r: 0.08, ry });
+    K.box(w + 0.2, 0.22, d + 0.2, x, y0 + h - 0.11, z, hi || PAL.cream, { r: 0.08, ry });
+  }
+  /* 키트 소품 자리: 모델(Kenney 키트 · thin instance)은 island-dress.js 가 섬을 다 만든 뒤 한꺼번에 놓는다(못 읽으면 없음 — 장소 몸은 그대로).
+     kit = 'town' | 'grave' | 'nature' | 'coaster' | 'holiday' (island-dress.js KITS), root 가 없으면 (lx, lz) = 세계 좌표 */
+  function prop(I, root, kit, name, lx, lz, o) {
+    o = o || {};
+    const [x, z] = root ? toWorld(root, lx, lz) : [lx, lz];
+    const y = (root && root.position.y) || groundY(x, z);
+    (I.dress.places = I.dress.places || []).push({ kit, name, x, y: y + (o.y || 0), z, yaw: (o.yaw || 0) + (root ? root.rotation.y : 0), s: o.s || 1, sx: o.sx, sy: o.sy, sz: o.sz, c: o.c, cast: o.cast !== false });
+  }
+
+  /* 장소마다 모양 — 근거 줄은 자료/도로랜드-섬-지도-2026-10-19.md (L = 줄 번호). 기획/28 B 3차: 상자 하나 → 처마 · 창 · 문 · 띠 · 소품이 있는 장난감 건물,
+     놀이기구는 움직이는 부분에 좌석 · 손잡이 · 물결 처마 · 꼬마전구. 흔한 소품(등 · 의자 · 생울타리 · 묘비 · 연잎 · 바위)은 prop() → island-dress.js 가 Kenney 키트로 */
+  const PEN = ['#E5534B', '#FFD98C', '#9FD2F2', '#9FDCC6', '#F6B2C5', '#C9BAEE'];   // 삼각 깃발 색
+  // 삼각 깃발 줄: pts = 줄 위 점들(local), 점마다 아래로 늘어진 세모 깃발
+  function pennants(K, pts, k0) { K.tube(pts, 0.035, '#5A6380', 4); for (let j = 1; j < pts.length - 1; j++) { const p = pts[j]; K.cone(0.42, 0.5, p[0], p[1] - 0.55, p[2], PEN[(j + (k0 || 0)) % PEN.length], { tess: 3, rx: Math.PI }); } }
+  function sagLine(a, b, n, sag) { const out = []; for (let j = 0; j <= n; j++) { const u = j / n; out.push([lerp(a[0], b[0], u), lerp(a[1], b[1], u) - Math.sin(u * Math.PI) * sag, lerp(a[2], b[2], u)]); } return out; }
+  // 둥근 파라솔: 기둥 · 줄무늬 지붕(조각 n) · 물결 처마 · 꼭지
+  function parasol(K, x, z, d, h, col, n) {
+    n = n || 8;
+    K.cyl(0.1, 0.1, h, x, h / 2, z, '#C9CFDD', { tess: 6 });
+    K.cone(d, d * 0.28, x, h - 0.05, z, col, { tess: n * 2 });
+    around(n * 2, d / 2 - 0.02, (dx, dz, a, k) => K.tab(d * 0.2, 0.2, 0.04, x + dx, h - 0.02, z + dz, k % 2 ? '#FFF6EA' : col, HALF - a));
+    K.sph(0.18, x, h + d * 0.28, z, PAL.gold);
+  }
+  // 줄 서는 울타리(Kenney 코스터 키트 queue-straight) — (lx, lz) 에서 ry 쪽으로 n 칸
+  function queue(I, root, lx, lz, ry, n) { for (let k = 0; k < n; k++) { const p = rotY(0, k * 2.4, ry); prop(I, root, 'coaster', 'queue-straight', lx + p[0], lz + p[1], { s: 2.4, yaw: ry }); } }
+
   const PLACE_BUILD = {
+    // L34 메인 스트리트: "츄러스 · 솜사탕 · 팝콘 · 도로치킨 노점이 늘어서 있고"
     'main-street'(I, c, K, G) {
       const foods = [['#F4A04A', '#D9A15A'], ['#F6B2C5', '#FFD0E0'], ['#FFD98C', '#FFF3C4'], ['#C9784A', '#E7A15E']];   // 츄러스 · 솜사탕 · 팝콘 · 도로치킨
       // 노점 열 채: 찰흙 노점은 따로 한 메시(pl-main-street-stalls) — island-dress.js 가 같은 자리에 Kenney 노점(코스터 키트 먹거리 · 음료, 판타지 마을 빨강 · 초록 차양)을 놓고 숨긴다
@@ -2368,259 +2585,569 @@ void main(void){
       }
       const stM = freezeUnder(St.done(null, I.vcMat));
       I.dress.stalls = { list: stalls, clay: [stM] };
-      // 거리 등과 꼬마전구 줄
+      // 거리 등(둥근 받침 · 금빛 고리 · 가로 팔 · 등 둘 · 지붕)과 길을 가로지르는 삼각 깃발 줄 · 등마다 깃발(Kenney)
       for (let k = 0; k < 6; k++) {
         const z = -50 - k * 9;
-        for (const sx of [-1, 1]) { K.cyl(0.12, 0.18, 4.4, sx * 12, 2.2, z, '#47506E', { tess: 6 }); G.sph(0.32, sx * 12, 4.5, z, '#FFE3B8'); I.obstacles.push({ x: sx * 12, z, rx: 0.3, rz: 0.3 }); }
-        for (let j = 1; j < 14; j++) { const u = j / 14; G.sph(0.16, -12 + u * 24, 4.3 - Math.sin(u * Math.PI) * 0.9, z, '#FFE3B8'); }
+        for (const sx of [-1, 1]) {
+          const x = sx * 12;
+          K.cyl(0.62, 0.72, 0.32, x, 0.16, z, '#47506E', { tess: 12 });
+          K.cyl(0.16, 0.24, 4.5, x, 2.45, z, '#47506E', { tess: 10 });
+          K.tor(0.36, 0.06, x, 1.0, z, PAL.gold, { tess: 12 }); K.tor(0.3, 0.05, x, 3.8, z, PAL.gold, { tess: 12 });
+          K.box(0.12, 0.12, 1.6, x, 4.62, z, '#47506E', { r: 0.04 }); K.sph(0.22, x, 4.85, z, PAL.gold);
+          for (const dz of [-0.72, 0.72]) {
+            K.cyl(0.05, 0.05, 0.2, x, 4.47, z + dz, '#47506E', { tess: 6 });
+            K.box(0.38, 0.46, 0.38, x, 4.12, z + dz, '#47506E', { r: 0.08 }); G.box(0.3, 0.36, 0.3, x, 4.12, z + dz, '#FFE3B8', { r: 0.06 });
+            K.cone(0.56, 0.26, x, 4.35, z + dz, '#47506E', { tess: 4, ry: Math.PI / 4 });
+          }
+          I.obstacles.push({ x, z, rx: 0.4, rz: 0.4 });
+          if (k % 2 === 0) prop(I, null, 'town', sx < 0 ? 'banner-red' : 'banner-green', x - sx * 0.22, z, { s: 2.2, y: 0.9 });
+        }
+        pennants(K, sagLine([-12, 4.62, z], [12, 4.62, z], 14, 0.9), k);
       }
+      // 길가 의자(Kenney 코스터 키트 — 섬 광장과 같은 의자)
+      for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) prop(I, null, 'coaster', 'bench', sx * 5.4, -53.5 - k * 11.5, { s: 2.6, yaw: sx < 0 ? HALF : -HALF });
     },
+    // L35 퍼레이드: "해님 수레, 하모니아 톱니 수레, 네이티 불꽃 수레, 보랏빛 성 수레가 차례로"
     parade(I, c, K, G, A) {
+      const ray = (f, cy, R, a, d, h, col) => { const rr = R + h / 2; f.cone(d, h, Math.cos(a) * rr, cy + Math.sin(a) * rr - h / 2, 0, col, { rz: a - HALF, tess: 8 }); };
       const floats = [
-        f => { f.sph(2.6, 0, 3.0, 0, '#FFD98C', 1, 1, 0.3); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; f.box(0.3, 1.0, 0.2, Math.cos(a) * 1.9, 3.0 + Math.sin(a) * 1.9, 0, '#F4A04A', { rz: a + HALF }); } },
-        f => { f.tor(2.4, 0.5, 0, 3.0, 0, PAL.gold, { rx: HALF }); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; f.box(0.45, 0.45, 0.4, Math.cos(a) * 1.45, 3.0 + Math.sin(a) * 1.45, 0, PAL.gold, { rz: a }); } f.cyl(0.6, 0.6, 0.5, 0, 3.0, 0, '#C9A24E', { rx: HALF }); },
-        f => { f.cyl(0, 1.6, 2.6, 0, 3.0, 0, '#9FD2F2'); f.sph(1.5, 0, 2.2, 0, '#E6F8FF'); },
-        f => { for (const [x, h] of [[-0.9, 2.2], [0, 3.0], [0.9, 2.2]]) { f.cyl(0.8, 0.8, h, x, 1.4 + h / 2, 0, '#C9BAEE'); f.cyl(0, 1.0, 0.9, x, 1.4 + h + 0.45, 0, '#8E7CC3'); } }
+        f => {   // 해님: 웃는 해 + 빛살 열둘
+          f.cyl(2.5, 2.5, 0.4, 0, 3.5, 0, '#FFD98C', { rx: HALF, tess: 32 }); f.tor(2.5, 0.22, 0, 3.5, 0, '#F4A04A', { rx: HALF, tess: 32 });
+          for (let k = 0; k < 12; k++) ray(f, 3.5, 1.32, k / 12 * TAU, 0.55, 0.75, k % 2 ? '#F4A04A' : '#FFC24B');
+          for (const s of [-1, 1]) { f.sph(0.22, s * 0.42, 3.75, 0.24, '#5E4632', 1, 1.3, 0.5); f.sph(0.36, s * 0.7, 3.25, 0.2, '#F6A58C', 1, 0.7, 0.4); }
+          f.dots([[-0.3, 3.22, 0.24], [-0.15, 3.12, 0.24], [0, 3.08, 0.24], [0.15, 3.12, 0.24], [0.3, 3.22, 0.24]], 0.1, '#5E4632');
+        },
+        f => {   // 하모니아 톱니 + 작은 톱니 둘 + 음표 둘
+          f.tor(2.4, 0.5, 0, 3.3, 0, PAL.gold, { rx: HALF }); for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; f.box(0.45, 0.5, 0.42, Math.cos(a) * 1.5, 3.3 + Math.sin(a) * 1.5, 0, PAL.gold, { rz: a }); }
+          f.cyl(0.7, 0.7, 0.55, 0, 3.3, 0, '#C9A24E', { rx: HALF });
+          for (const [gx, gy, r] of [[1.55, 1.95, 0.6], [-1.45, 2.05, 0.5]]) { f.tor(r * 1.7, 0.22, gx, gy, 0.35, '#E6BF72', { rx: HALF, tess: 16 }); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; f.box(0.2, 0.22, 0.2, gx + Math.cos(a) * r * 1.02, gy + Math.sin(a) * r * 1.02, 0.35, '#E6BF72', { rz: a }); } }
+          for (const [nx, ny] of [[-0.7, 5.1], [0.75, 5.5]]) { f.sph(0.4, nx, ny, 0, '#5FD0FF', 1.2, 0.9, 0.7); f.box(0.08, 0.95, 0.08, nx + 0.2, ny + 0.48, 0, '#5FD0FF', { r: 0 }); f.box(0.36, 0.1, 0.08, nx + 0.36, ny + 0.92, 0, '#5FD0FF', { r: 0, rz: -0.4 }); }
+        },
+        f => {   // 네이티 불꽃: 하늘빛 → 흰빛으로 층진 불꽃 몸 · 눈 · 떠다니는 불씨
+          f.sph(1.9, 0, 2.7, 0, '#9FD2F2'); f.cone(1.75, 2.0, 0, 3.0, 0, '#9FD2F2', { tess: 16 }); f.sph(1.3, 0, 2.85, 0.28, '#CFEFFF', 1, 1.05, 0.9);
+          f.cone(1.1, 1.6, 0.12, 3.25, 0.25, '#CFEFFF', { tess: 14, rz: -0.18 }); f.sph(0.72, 0, 2.85, 0.55, '#FFFFFF', 1, 1.1, 0.8);
+          for (const s of [-1, 1]) f.sph(0.22, s * 0.28, 3.05, 0.92, '#2B3A5A', 0.8, 1.25, 0.5);
+          for (const [ex, ey] of [[-1.25, 4.3], [1.05, 4.7], [0.2, 5.5]]) f.sph(0.3, ex, ey, 0, '#BFE6FF');
+        },
+        f => {   // 보랏빛 성: 탑 셋 · 뾰족 지붕 · 깃발 · 성가퀴 · 성문
+          for (const [x, h] of [[-1.0, 2.0], [0, 2.9], [1.0, 2.0]]) {
+            f.cyl(0.85, 0.9, h, x, 1.4 + h / 2, 0, '#C9BAEE', { tess: 14 });
+            for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; f.box(0.2, 0.22, 0.2, x + Math.cos(a) * 0.4, 1.5 + h, Math.sin(a) * 0.4, '#D9CCF5', { r: 0.03, ry: -a }); }
+            f.cone(1.15, 1.1, x, 1.55 + h, 0, '#8E7CC3', { tess: 14 }); f.cyl(0.04, 0.04, 0.5, x, 1.55 + h + 1.35, 0, '#5A6380', { tess: 5 }); f.box(0.36, 0.22, 0.03, x + 0.2, 1.55 + h + 1.48, 0, '#FFD98C', { r: 0 });
+          }
+          f.box(0.6, 0.85, 0.1, 0, 1.85, 0.46, '#5E4632', { r: 0.1 }); f.box(0.9, 0.24, 0.12, 0, 2.45, 0.45, '#E6BF72', { r: 0.05 });
+        }
       ];
+      const skirt = ['#F4A04A', '#C9A24E', '#5FA0D8', '#8E7CC3'], deck = ['#FFF6EA', '#FFF6EA', '#E6F8FF', '#F3EEFF'];
       floats.forEach((top, k) => {
         const node = new B.TransformNode('float' + k, I.scene); node.position.set(0, 0, -60);
         const f = shapeKit(I, 'float' + k);
-        f.box(2.6, 0.9, 4.2, 0, 0.85, 0, ['#FFF6EA', '#FFF6EA', '#E6F8FF', '#F3EEFF'][k]);
-        f.box(2.8, 0.3, 4.4, 0, 0.35, 0, ['#F4A04A', '#C9A24E', '#5FA0D8', '#8E7CC3'][k]);
-        for (const sx of [-1.2, 1.2]) for (const sz of [-1.5, 1.5]) f.cyl(0.6, 0.6, 0.25, sx, 0.3, sz, '#3A3F4D', { rz: HALF, tess: 10 });
+        // 수레 몸: 둥근 갑판 · 금테 · 둘레 물결 치마 · 바퀴(금빛 바퀴통) · 꽃 장식
+        f.box(2.6, 0.8, 4.2, 0, 1.0, 0, deck[k], { r: 0.2 });
+        f.box(2.85, 0.24, 4.45, 0, 1.42, 0, PAL.gold, { r: 0.1 });
+        for (let j = 0; j < 7; j++) for (const sx of [-1, 1]) f.tab(0.64, 0.42, 0.05, sx * 1.36, 0.96, -1.92 + j * 0.64, j % 2 ? '#FFF6EA' : skirt[k], HALF);
+        for (let j = 0; j < 4; j++) for (const sz of [-1, 1]) f.tab(0.64, 0.42, 0.05, -0.96 + j * 0.64, 0.96, sz * 2.16, j % 2 ? '#FFF6EA' : skirt[k], 0);
+        for (const sx of [-1.25, 1.25]) for (const sz of [-1.5, 1.5]) { f.cyl(0.66, 0.66, 0.24, sx, 0.33, sz, '#3A3F4D', { rz: HALF, tess: 14 }); f.cyl(0.3, 0.3, 0.28, sx, 0.33, sz, PAL.gold, { rz: HALF, tess: 10 }); }
+        for (let j = 0; j < 12; j++) f.sph(0.28, (j % 2 ? 1 : -1) * 1.3, 1.6, -1.9 + Math.floor(j / 2) * 0.76, ['#F6B2C5', '#FFFFFF', '#FFD98C'][j % 3]);
         top(f);
-        f.done(node);
+        const fm = f.done(node, toyMat(I)); fm.receiveShadows = true;
         const ph = k * 0.33;
         A.push(t => {
           const u = (t * 0.012 + ph) % 2, s = u < 1 ? u : 2 - u;              // 정문 ↔ 분수 광장을 천천히 왕복
           node.position.z = -54 - EASE.sine(s) * 40;
           node.rotation.y = u < 1 ? Math.PI : 0;
+          node.position.y = Math.abs(Math.sin(t * 3.2 + k)) * 0.05;          // 덜컹덜컹
         });
       });
     },
+    // L20 도로랜드 정문: "함께 볼 것: 매표소, 안내소, DOROLAND 포토존, 보이드 동상"
     gate(I, c, K, G) {
       const root = placeRoot(I, c, { yaw: 0 });
-      for (const sx of [-7, 7]) { K.box(1.7, 8.4, 1.7, sx, 4.2, 0, PAL.coral); K.box(2.2, 0.6, 2.2, sx, 8.6, 0, PAL.cream); K.sph(1.0, sx, 9.4, 0, PAL.gold); blockAt(I, root, sx, 0, 1.3); }
-      K.box(16, 1.2, 1.5, 0, 8.2, 0, PAL.cream);
-      K.box(10.5, 2.2, 0.5, 0, 9.9, 0, PAL.navy);
-      for (const sx of [-12, 12]) { K.box(2.4, 2.6, 2.4, sx, 1.3, -5, '#F6B2C5'); K.hip(2.8, 2.8, 1.4, sx, 2.6, -5, PAL.coral); }
+      for (const sx of [-7, 7]) {
+        K.box(2.5, 0.6, 2.5, sx, 0.3, 0, PAL.stoneDark, { r: 0.14 });
+        K.box(1.7, 7.4, 1.7, sx, 4.3, 0, PAL.coral, { r: 0.22 });
+        for (const y of [1.5, 3.3, 5.1]) K.box(1.88, 0.26, 1.88, sx, y, 0, PAL.cream, { r: 0.1 });
+        K.box(2.3, 0.5, 2.3, sx, 8.25, 0, PAL.cream, { r: 0.16 }); K.box(2.0, 0.32, 2.0, sx, 8.65, 0, PAL.gold, { r: 0.12 });
+        K.sph(1.1, sx, 9.35, 0, PAL.gold); K.cyl(0.06, 0.06, 0.9, sx, 10.2, 0, '#5A6380', { tess: 6 }); G.sph(0.5, sx, 10.75, 0, '#FFE3B8');
+        blockAt(I, root, sx, 0, 1.3);
+      }
+      K.box(12.6, 1.1, 1.4, 0, 7.75, 0, PAL.cream, { r: 0.24 });
+      K.box(12.8, 0.22, 1.6, 0, 7.15, 0, PAL.gold, { r: 0.08 });
+      for (const sz of [-0.74, 0.74]) for (let k = 0; k < 17; k++) K.tab(0.74, 0.38, 0.06, -5.92 + k * 0.74, 7.06, sz, k % 2 ? '#FFF6EA' : PAL.coral, 0);
+      K.box(11.2, 2.7, 0.36, 0, 9.85, 0, PAL.gold, { r: 0.26 }); K.box(10.5, 2.2, 0.5, 0, 9.85, 0, PAL.navy, { r: 0.2 });
+      for (let k = 0; k < 11; k++) G.sph(0.26, -5.2 + k * 1.04, 11.3, 0, '#FFE3B8');
       const sign = MB.CreatePlane('gate-sign', { width: 9.6, height: 1.8, sideOrientation: B.Mesh.DOUBLESIDE }, I.scene);
       const tx = textTex(I.scene, 'gate-sign', 512, 96, (g, w, h) => { g.fillStyle = '#1B2340'; g.fillRect(0, 0, w, h); g.fillStyle = '#FFD98C'; g.font = `64px ${FONT_DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DOROLAND', w / 2, h / 2 + 4); });
       const sm = mat(I.scene, 'gate-sign', '#FFFFFF', { tex: tx, emissive: '#3A3A44', twoSided: true }); sign.material = sm;
-      sign.parent = root; sign.position.set(0, 9.9, -0.27); sign.isPickable = false;
+      sign.parent = root; sign.position.set(0, 9.85, -0.27); sign.isPickable = false;
       const sign2 = sign.clone('gate-sign2'); sign2.position.z = 0.27; sign2.rotation.y = Math.PI;
-      for (const sx of [-6, -2, 2, 6]) G.sph(0.35, sx, 8.2, -0.8, '#FFE3B8');
+      // 매표소 둘(정문 밖 양옆): 둥근 몸 · 받침 · 처마 띠 · 불 켜진 창구 · 줄무늬 차양 · 뾰족 지붕 · 금빛 꼭지
+      for (const sx of [-12, 12]) {
+        K.box(2.6, 2.8, 2.6, sx, 1.4, -5, '#F6B2C5', { r: 0.22 }); bands(K, 2.6, 2.8, 2.6, sx, 0, -5, 0, PAL.stoneDark, PAL.cream);
+        win(K, G, 1.4, 0.85, sx, 1.7, -6.3, Math.PI, { lit: true, plain: true });
+        for (let k = 0; k < 4; k++) K.tab(0.75, 0.3, 0.05, sx - 1.12 + k * 0.75, 2.66, -6.62, k % 2 ? '#FFF6EA' : PAL.coral, 0);
+        K.box(3.0, 0.08, 0.7, sx, 2.7, -6.3, PAL.coral, { r: 0.03, rx: -0.25 });
+        K.cone(4.0, 1.7, sx, 2.8, -5, PAL.coral, { tess: 4, ry: Math.PI / 4 }); K.sph(0.4, sx, 4.6, -5, PAL.gold);
+      }
+      // 보이드 동상(L20 · 인물 L73 "하얀 로봇 … 겁먹으면 공처럼 몸을 맒"): 돌 받침 위 웅크린 하얀 로봇, 정문으로 오는 사람을 본다
+      const vx = 6.5, vz = -8.5;
+      K.cyl(2.3, 2.6, 0.9, vx, 0.45, vz, PAL.stone, { tess: 28 }); K.cyl(2.1, 2.1, 0.14, vx, 0.96, vz, PAL.gold, { tess: 28 });
+      K.sph(1.75, vx, 1.95, vz, '#F7F7F2'); K.tor(1.66, 0.1, vx, 1.95, vz, '#C9CFDD', { tess: 28 });
+      K.box(0.95, 0.4, 0.24, vx, 2.25, vz - 0.76, '#2B3A5A', { r: 0.14 }); G.sph(0.17, vx - 0.2, 2.26, vz - 0.86, '#7FD0FF'); G.sph(0.17, vx + 0.2, 2.26, vz - 0.86, '#7FD0FF');
+      K.cyl(0.05, 0.05, 0.5, vx, 3.0, vz, '#C9CFDD', { tess: 6 }); K.sph(0.2, vx, 3.3, vz, PAL.coral);
+      blockAt(I, root, vx, vz, 1.4);
+      // DOROLAND 포토존(L20): 둥근 액자 틀 + 하트 · 별 장식
+      const px = -6.5, pz = -8.5;
+      K.box(3.6, 0.3, 1.0, px, 0.15, pz, PAL.stoneDark, { r: 0.1 });
+      for (const s of [-1, 1]) K.box(0.36, 3.2, 0.36, px + s * 1.55, 1.9, pz, PAL.mint, { r: 0.14 });
+      K.box(3.5, 0.4, 0.4, px, 3.5, pz, PAL.mint, { r: 0.16 }); K.box(3.5, 0.3, 0.3, px, 0.45, pz, PAL.mint, { r: 0.12 });
+      K.sph(0.7, px - 0.3, 3.95, pz, PAL.coral, 1, 0.9, 0.4); K.sph(0.7, px + 0.3, 3.95, pz, PAL.coral, 1, 0.9, 0.4); K.cone(1.3, 0.75, px, 3.55, pz, PAL.coral, { tess: 4, rx: Math.PI, ry: Math.PI / 4 });
+      for (const s of [-1, 1]) K.sph(0.5, px + s * 1.55, 3.7, pz, PAL.gold);
+      blockAt(I, root, px, pz, 1.2);
+      // 정문 둘레 깃발 등 · 꽃 화분(Kenney)
+      for (const sx of [-1, 1]) { prop(I, root, 'town', 'lantern', sx * 9.3, -2.2, { s: 1.7 }); prop(I, root, 'town', 'lantern', sx * 9.3, 2.2, { s: 1.7 }); }
       return root;
     },
+    // L37 포시즌스 가든: "정문을 지나면 펼쳐지는 줄무늬 꽃밭 … 가운데 토피어리 토끼가 손님을 맞습니다"
     'seasons-garden'(I, c, K, G, A, F) {
       for (const sx of [-1, 1]) {
         const cx = sx * 15, cz = -93;
-        K.box(9.4, 0.4, 6.4, cx, 0.2, cz, PAL.woodDark);
-        K.box(9.0, 0.3, 6.0, cx, 0.3, cz, '#7A5A3E');
+        K.box(9.8, 0.5, 6.8, cx, 0.25, cz, PAL.stoneDark, { r: 0.22 });   // 둥근 돌 테
+        K.box(9.1, 0.36, 6.1, cx, 0.36, cz, '#8A6440', { r: 0.14 });       // 흙
         const rows = ['#F6B2C5', '#FFD98C', '#FFFFFF', '#F7A58C', '#C9BAEE', '#9FD2F2'];
         rows.forEach((col, r) => { for (let k = 0; k < 15; k++) F.push([cx - 4 + k * 0.57, 0.55, cz - 2.5 + r * 1.0, col]); });
-        I.obstacles.push({ x: cx, z: cz, rx: 4.8, rz: 3.3 });
+        I.obstacles.push({ x: cx, z: cz, rx: 4.9, rz: 3.4 });
+        // 모서리 원뿔 토피어리(화분) · 바깥 생울타리(Kenney)
+        for (const ex of [-4.4, 4.4]) for (const ez of [-2.9, 2.9]) { K.cyl(0.8, 0.65, 0.6, cx + ex, 0.8, cz + ez, PAL.coral, { tess: 12 }); K.cone(1.0, 1.7, cx + ex, 1.05, cz + ez, '#4F8A4A', { tess: 12 }); K.sph(0.24, cx + ex, 2.8, cz + ez, PAL.gold); }
+        for (let k = 0; k < 3; k++) prop(I, null, 'town', 'hedge-large', cx + sx * 5.6, cz - 2.2 + k * 2.2, { s: 2.2, yaw: sx > 0 ? 0 : Math.PI });
       }
-      // 가운데 토피어리 토끼
-      const g = '#4F8A4A';
-      K.box(1.6, 0.6, 1.6, -15, 0.7, -93, PAL.stone);
-      K.sph(1.6, -15, 1.9, -93, g, 1, 1.05, 1.2); K.sph(1.0, -15, 3.0, -92.3, g); K.sph(0.45, -14.75, 3.85, -92.3, g, 0.6, 2, 0.6); K.sph(0.45, -15.25, 3.85, -92.3, g, 0.6, 2, 0.6); K.sph(0.5, -15, 1.7, -94.1, '#6FA35E');
+      // 토피어리 토끼(왼쪽 꽃밭 가운데 둥근 화단): 정문 쪽(-z)을 보고 손님을 맞는다
+      const g = '#4F8A4A', g2 = '#6FA35E', bx = -15, bz = -93;
+      K.cyl(2.3, 2.5, 0.7, bx, 0.6, bz, PAL.stone, { tess: 24 }); K.cyl(2.1, 2.1, 0.12, bx, 0.98, bz, '#7A5A3E', { tess: 24 });
+      K.sph(1.8, bx, 1.95, bz + 0.1, g, 1, 1.0, 1.25); K.sph(1.2, bx, 3.05, bz - 0.55, g2);
+      for (const s of [-1, 1]) { K.sph(0.5, bx + s * 0.24, 4.05, bz - 0.45, g, 0.55, 2.0, 0.45); K.sph(0.42, bx + s * 0.45, 1.25, bz - 0.85, g2, 1, 0.8, 1.2); K.sph(0.13, bx + s * 0.3, 3.2, bz - 1.1, '#2B2019'); }
+      K.sph(0.62, bx, 1.75, bz + 1.15, '#EEF4E6');
     },
+    // L47 키즈 라군: "범퍼보트가 떠다니는 작은 물놀이장과 미끄럼틀 놀이터"
     'kids-lagoon'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.tor(12.6, 0.6, 0, 0.2, 0, '#F2F6FA', { tess: 40 });
-      waterDisc(I, root, 0, 0, 6.1, 6.1, 0.08);
-      K.box(2.2, 0.3, 2.2, 5.6, 2.7, -3, '#FFD98C'); for (const sx of [4.6, 6.6]) for (const sz of [-4, -2]) K.cyl(0.16, 0.16, 2.7, sx, 1.35, sz, '#9FD2F2', { tess: 6 });
-      K.box(1.2, 0.18, 5.0, 4.0, 1.4, -0.4, '#F4A04A', { rx: -0.55, ry: -0.5 });
+      around(40, 6.35, (dx, dz, a, k) => K.box(1.06, 0.5, 0.72, dx, 0.25, dz, k % 2 ? '#F2F6FA' : '#9FD2F2', { r: 0.16, ry: HALF - a }));   // 둥근 타일 테
+      waterDisc(I, root, 0, 0, 6.1, 6.1, 0.12);
+      // 미끄럼틀 탑: 기둥 넷 · 발판 · 난간 · 뾰족 지붕 · 사다리 · 물로 떨어지는 굽은 관 미끄럼
+      const tx = 7.6, tz = -3.6;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.cyl(0.24, 0.24, 4.4, tx + sx * 0.95, 2.2, tz + sz * 0.95, '#9FD2F2', { tess: 10 });
+      K.box(2.3, 0.26, 2.3, tx, 2.75, tz, '#FFD98C', { r: 0.1 });
+      for (const s of [-1, 1]) { K.box(2.2, 0.12, 0.1, tx, 3.5, tz + s * 1.05, '#F4A04A', { r: 0.04 }); K.box(0.1, 0.12, 2.2, tx + 1.05, 3.5, tz, '#F4A04A', { r: 0.04 }); }
+      K.cone(3.1, 1.5, tx, 4.4, tz, '#F6B2C5', { tess: 4, ry: Math.PI / 4 }); K.sph(0.36, tx, 6.0, tz, PAL.gold);
+      for (let k = 0; k < 6; k++) K.box(0.9, 0.08, 0.14, tx + 0.45, 0.35 + k * 0.42, tz + 1.25, '#F4A04A', { r: 0.03 });
+      for (const s of [-1, 1]) K.cyl(0.08, 0.08, 2.8, tx + 0.45 + s * 0.45, 1.4, tz + 1.25, '#9FD2F2', { tess: 6 });
+      const sl = []; for (let k = 0; k <= 12; k++) { const u = k / 12, a = -0.4 - u * 1.6; sl.push([tx - 1.3 + Math.cos(a) * 2.6 - 2.4 * u, 2.7 - u * 2.35 + Math.sin(u * Math.PI) * 0.2, tz + Math.sin(a) * 2.6 + 1.0 + u * 1.5]); }
+      K.tube(sl, 0.42, '#F4A04A', 12);
+      blockAt(I, root, tx, tz, 1.6);
+      // 물가 파라솔 둘 · 물 뿜는 버섯 둘(빛)
+      parasol(K, -7.6, -3.4, 2.6, 2.6, '#9FDCC6'); parasol(K, -6.2, 4.8, 2.4, 2.5, '#F6B2C5');
+      for (const [mx, mz, col] of [[-2.6, -2.2, '#F6B2C5'], [2.2, 2.8, '#FFD98C']]) { K.cyl(0.24, 0.3, 0.9, mx, 0.55, mz, '#FFF6EA', { tess: 10 }); K.sph(1.2, mx, 1.05, mz, col, 1, 0.55, 1); G.sph(0.4, mx, 1.4, mz, '#E6F8FF'); }
+      // 범퍼보트: 고무 테 · 속 의자 · 운전대 · 작은 깃발 — 물 위에서 천천히 돈다
       const spin = new B.TransformNode('lagoon-spin', I.scene); spin.parent = root; spin.position.y = 0.25;
       const b = shapeKit(I, 'lagoon-boats');
-      for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; b.tor(1.5, 0.55, Math.cos(a) * 3, 0.25, Math.sin(a) * 3, PAL.gondola[k], { tess: 16 }); b.cyl(0.5, 0.6, 0.5, Math.cos(a) * 3, 0.45, Math.sin(a) * 3, '#FFFFFF', { tess: 10 }); }
-      b.done(spin);
-      A.push((t, dt) => { spin.rotation.y += dt / 1000 * 0.25; });
-      I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 6.6, rz: 6.6 });
+      for (let k = 0; k < 4; k++) {
+        const a = k / 4 * TAU, x = Math.cos(a) * 3, z = Math.sin(a) * 3;
+        b.tor(1.55, 0.55, x, 0.22, z, PAL.gondola[k], { tess: 20 }); b.cyl(1.2, 1.2, 0.3, x, 0.2, z, '#FFFFFF', { tess: 16 });
+        b.cyl(0.6, 0.66, 0.4, x, 0.5, z, '#3A3F4D', { tess: 12 }); b.cyl(0.06, 0.06, 0.4, x + 0.3, 0.65, z, '#C9CFDD', { tess: 6, rz: 0.6 }); b.tor(0.36, 0.05, x + 0.45, 0.85, z, '#3A3F4D', { rz: 0.6, tess: 12 });
+        b.cyl(0.03, 0.03, 0.9, x - 0.4, 0.85, z, '#5A6380', { tess: 4 }); b.box(0.3, 0.2, 0.02, x - 0.25, 1.2, z, PEN[k], { r: 0 });
+      }
+      b.done(spin, toyMat(I));
+      A.push((t, dt) => { spin.rotation.y += dt / 1000 * 0.25; spin.position.y = 0.25 + Math.sin(t * 1.6) * 0.04; });
+      I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 6.7, rz: 6.7 });
       return root;
     },
+    // L42 범퍼 아레나: "줄무늬 지붕 아래에서 알록달록한 범퍼카가 서로 부딪히며 달립니다"
     'bumper-arena'(I, c, K, G, A) {
       const root = placeRoot(I, c, { yaw: 0 });
-      K.box(15, 0.2, 10, 0, 0.1, 0, '#4A5068');
-      for (const [w, d, x, z] of [[15, 0.4, 0, 5], [15, 0.4, 0, -5], [0.4, 10, 7.5, 0], [0.4, 10, -7.5, 0]]) K.box(w, 0.7, d, x, 0.45, z, '#FFD24B');
-      for (const sx of [-7.2, 7.2]) for (const sz of [-4.7, 4.7]) K.cyl(0.3, 0.3, 5.2, sx, 2.6, sz, '#C9CFDD', { tess: 8 });
-      for (let k = 0; k < 8; k++) K.box(2.0, 0.4, 11, -7 + k * 2, 5.4, 0, k % 2 ? '#FFF4E6' : '#E5534B');
-      const spin = new B.TransformNode('arena-spin', I.scene); spin.parent = root; spin.position.y = 0.2;
+      K.box(15.4, 0.3, 10.4, 0, 0.15, 0, PAL.stoneDark, { r: 0.12 });
+      K.box(15, 0.2, 10, 0, 0.3, 0, '#4A5068', { r: 0.06 });
+      for (let k = 0; k < 7; k++) K.box(0.12, 0.02, 9.2, -6 + k * 2, 0.41, 0, '#5A6380', { r: 0 });
+      for (const [w, d, x, z] of [[15, 0.5, 0, 5], [15, 0.5, 0, -5], [0.5, 10, 7.5, 0], [0.5, 10, -7.5, 0]]) { K.box(w, 0.7, d, x, 0.6, z, '#FFD24B', { r: 0.2 }); K.box(w + 0.1, 0.16, d + 0.1, x, 0.92, z, '#3A3F4D', { r: 0.06 }); }
+      for (const sx of [-7.2, 7.2]) for (const sz of [-4.7, 4.7]) { K.cyl(0.34, 0.4, 5.2, sx, 2.9, sz, '#C9CFDD', { tess: 10 }); K.sph(0.5, sx, 5.55, sz, PAL.gold); }
+      // 줄무늬 지붕: 가운데가 솟은 두 면(빨강 · 흰 줄) · 둘레 물결 처마 · 가운데 깃대 · 처마 꼬마전구
+      for (let k = 0; k < 8; k++) for (const s of [-1, 1]) K.box(2.0, 0.18, 5.9, -7 + k * 2, 6.0, s * 2.85, k % 2 ? '#FFF4E6' : '#E5534B', { r: 0.06, rx: s * 0.2 });
+      K.cyl(0.24, 0.24, 16.4, 0, 6.65, 0, PAL.gold, { rz: HALF, tess: 10 });
+      for (const sz of [-1, 1]) for (let k = 0; k < 22; k++) K.tab(0.74, 0.42, 0.06, -7.77 + k * 0.74, 5.42, sz * 5.65, k % 2 ? '#FFF4E6' : '#E5534B', 0);
+      for (const sx of [-1, 1]) for (let k = 0; k < 15; k++) K.tab(0.76, 0.42, 0.06, sx * 8.05, 5.42, -5.3 + k * 0.76, k % 2 ? '#FFF4E6' : '#E5534B', HALF);
+      for (const sz of [-1, 1]) for (let k = 0; k < 16; k++) G.sph(0.18, -7.5 + k * 1.0, 5.1, sz * 5.7, '#FFE3B8');
+      K.cyl(0.08, 0.08, 1.6, 0, 7.5, 0, '#5A6380', { tess: 6 }); K.box(0.9, 0.5, 0.03, 0.45, 8.0, 0, PAL.mint, { r: 0 });
+      // 범퍼카: 둥근 몸 · 고무 범퍼 · 의자 · 운전대 · 뒤 기둥 끝 불꽃
+      const spin = new B.TransformNode('arena-spin', I.scene); spin.parent = root; spin.position.y = 0.42;
       const b = shapeKit(I, 'arena-cars');
-      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU, x = Math.cos(a) * 4.2, z = Math.sin(a) * 2.6; b.box(1.3, 0.55, 1.8, x, 0.45, z, PAL.gondola[k], { ry: a }); b.tor(2.0, 0.3, x, 0.25, z, '#2B2F3A', { tess: 16 }); b.cyl(0.06, 0.06, 4.6, x, 2.7, z, '#8A93AB', { tess: 4 }); }
-      b.done(spin);
+      for (let k = 0; k < 5; k++) {
+        const a = k / 5 * TAU, x = Math.cos(a) * 4.2, z = Math.sin(a) * 2.6, ry = a;
+        const at = (lx, lz) => { const p = rotY(lx, lz, ry); return [x + p[0], z + p[1]]; };
+        b.box(1.4, 0.55, 1.9, x, 0.5, z, PAL.gondola[k], { r: 0.24, ry }); b.tor(2.1, 0.3, x, 0.28, z, '#2B2F3A', { tess: 20 });
+        let p = at(0, -0.35); b.box(0.9, 0.55, 0.24, p[0], 0.95, p[1], '#FFF6EA', { r: 0.1, ry });
+        p = at(0, 0.45); b.cyl(0.08, 0.08, 0.3, p[0], 0.9, p[1], '#3A3F4D', { tess: 6 }); b.tor(0.42, 0.06, p[0], 1.05, p[1], '#3A3F4D', { tess: 12 });
+        p = at(0, -0.8); b.cyl(0.06, 0.06, 4.2, p[0], 2.95, p[1], '#8A93AB', { tess: 4 }); b.sph(0.22, p[0], 5.05, p[1], '#FFE3A8');
+      }
+      b.done(spin, toyMat(I));
       A.push((t, dt) => { spin.rotation.y -= dt / 1000 * 0.35; });
+      prop(I, root, 'coaster', 'ride-entrance', 0, -6.8, { s: 2.3, yaw: Math.PI });
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 7.9, rz: 5.4 });
       return root;
     },
+    // L33 바이킹: "용머리를 단 거대한 배 … [특징: 용머리 · 방패 장식 · 최대 각도 약 55°]"
     viking(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      for (const sx of [-3.4, 3.4]) { K.bar([sx, 0, -4.4], [sx, 11.2, 0], 0.55, '#8A93AB'); K.bar([sx, 0, 4.4], [sx, 11.2, 0], 0.55, '#8A93AB'); }
+      K.box(9.4, 0.4, 11.4, 0, 0.2, 0, PAL.stoneDark, { r: 0.14 }); K.box(9, 0.2, 11, 0, 0.45, 0, PAL.stone, { r: 0.08 });
+      for (const sx of [-3.4, 3.4]) {
+        K.bar([sx, 0.4, -4.4], [sx, 11.2, 0], 0.6, '#8A93AB'); K.bar([sx, 0.4, 4.4], [sx, 11.2, 0], 0.6, '#8A93AB');
+        K.bar([sx, 3.6, -2.95], [sx, 3.6, 2.95], 0.34, '#A3ABBF'); K.bar([sx, 7.2, -1.45], [sx, 7.2, 1.45], 0.3, '#A3ABBF');
+        for (const sz of [-4.4, 4.4]) K.cyl(1.0, 1.1, 0.4, sx, 0.6, sz, '#5B6378', { tess: 12 });
+        K.cyl(1.3, 1.3, 0.6, sx * 1.12, 11.2, 0, PAL.gold, { rz: HALF, tess: 16 });
+      }
       K.bar([-3.8, 11.2, 0], [3.8, 11.2, 0], 0.7, '#5B6378');
-      K.box(9, 0.3, 11, 0, 0.15, 0, PAL.stone);
+      for (let k = 0; k < 4; k++) K.box(2.2, 0.22, 0.6, 4.6 + k * 0.0, 0.25 + k * 0.22, -5.8 + k * 0.6, PAL.stone, { r: 0.05 });   // 계단
       const pivot = new B.TransformNode('viking-pivot', I.scene); pivot.parent = root; pivot.position.y = 11.2;
       const s = shapeKit(I, 'viking-ship');
       for (const sx of [-1.1, 1.1]) for (const sz of [-3.2, 3.2]) s.bar([sx * 2.6, 0, 0], [sx, -7.4, sz], 0.3, '#5B6378');
-      s.sph(3.0, 0, -8.2, 0, '#B9733F', 1, 0.55, 3.3);
-      s.box(2.5, 0.25, 8.2, 0, -7.55, 0, PAL.wood);
-      for (let k = 0; k < 6; k++) for (const sx of [-1, 1]) s.cyl(0.75, 0.75, 0.12, sx * 1.42, -7.9, -3 + k * 1.2, k % 2 ? '#E5534B' : '#FFD98C', { rz: HALF, tess: 12 });
-      s.bar([0, -7.6, 4.6], [0, -5.4, 5.6], 0.5, '#4F8A4A'); s.sph(0.9, 0, -5.1, 5.85, '#4F8A4A', 1, 0.8, 1.4); s.sph(0.2, 0.25, -4.9, 6.3, '#FFD98C'); s.sph(0.2, -0.25, -4.9, 6.3, '#FFD98C');
-      s.tor(1.2, 0.3, 0, -6.4, -4.9, '#4F8A4A', { ry: HALF });
-      s.done(pivot);
+      // 배: 둥근 몸통(위로 휜 뱃머리 · 꼬리) · 줄무늬 띠 · 좌석 줄 · 방패 · 용머리 · 꼬리 말림
+      s.sph(3.0, 0, -8.2, 0, '#B9733F', 1, 0.58, 3.3); s.box(2.7, 0.3, 8.4, 0, -7.45, 0, '#8A6440', { r: 0.12 });
+      for (const sx of [-1, 1]) { s.box(0.1, 0.2, 5.0, sx * 1.45, -8.0, 0, PAL.gold, { r: 0.04 }); s.box(0.1, 0.16, 4.2, sx * 1.36, -8.5, 0, '#E5534B', { r: 0.04 }); }
+      for (let k = 0; k < 6; k++) { s.box(2.3, 0.28, 0.35, 0, -7.2, -2.9 + k * 1.16, '#E5534B', { r: 0.1 }); s.box(2.3, 0.55, 0.1, 0, -6.95, -3.05 + k * 1.16, '#F5EEE3', { r: 0.04 }); }
+      for (let k = 0; k < 6; k++) for (const sx of [-1, 1]) { s.cyl(0.78, 0.78, 0.12, sx * 1.44, -7.85, -3 + k * 1.2, k % 2 ? '#E5534B' : '#FFD98C', { rz: HALF, tess: 14 }); s.sph(0.2, sx * 1.52, -7.85, -3 + k * 1.2, PAL.gold); }
+      s.bar([0, -7.6, 4.4], [0, -5.2, 5.6], 0.55, '#4F8A4A'); s.sph(1.0, 0, -4.95, 5.85, '#4F8A4A', 1, 0.8, 1.4);
+      s.sph(0.24, 0.3, -4.75, 6.25, '#FFD98C'); s.sph(0.24, -0.3, -4.75, 6.25, '#FFD98C'); s.sph(0.1, 0.32, -4.72, 6.36, '#2B2019'); s.sph(0.1, -0.32, -4.72, 6.36, '#2B2019');
+      for (const sx of [-1, 1]) s.cone(0.22, 0.6, sx * 0.3, -4.55, 5.6, '#FFD98C', { tess: 6, rx: -0.6 });
+      for (let k = 0; k < 4; k++) s.cone(0.3, 0.42, 0, -5.2 + k * 0.32, 5.2 - k * 0.32, '#FFD98C', { tess: 6, rx: -0.9 });   // 등지느러미
+      s.tor(1.2, 0.3, 0, -6.4, -4.9, '#4F8A4A', { ry: HALF }); s.sph(0.4, 0, -5.85, -4.9, '#4F8A4A');
+      s.done(pivot, toyMat(I));
       A.push(t => { pivot.rotation.x = Math.sin(t * 0.95) * 0.95; });
+      queue(I, root, -5.6, -4.6, 0, 4);
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 7, rz: 7 });
       return root;
     },
+    // L46 미스터리 메이즈: "키 높은 생울타리로 만든 미로 정원. 가운데 황금 구슬까지"
     'mystery-maze'(I, c, K, G) {
       const root = placeRoot(I, c, { yaw: 0 });
-      const hedge = '#3F7A45', wall = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0); K.box(len + 0.9, 1.9, 0.9, (x0 + x1) / 2, 0.95, (z0 + z1) / 2, hedge, { ry: Math.atan2(-(z1 - z0), x1 - x0) }); };
+      K.box(21.6, 0.08, 21.6, 0, 0.04, 0, '#E7DCC6', { r: 0.04 });   // 자갈길 바닥
+      const hedge = '#3F7A45', top = '#4E8F50', wall = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; K.box(len + 0.9, 1.75, 0.9, mx, 0.88, mz, hedge, { r: 0.36, ry }); K.box(len + 0.7, 0.3, 0.8, mx, 1.82, mz, top, { r: 0.15, ry }); };
       // 바깥 · 가운데 · 안쪽 고리 (문은 어긋나게) + 몇 개의 칸막이
       [[-10, -10, -1.2, -10], [1.2, -10, 10, -10], [10, -10, 10, 10], [10, 10, -10, 10], [-10, 10, -10, -10],
         [-6.5, -6.5, 6.5, -6.5], [6.5, -6.5, 6.5, 6.5], [6.5, 6.5, -1.2, 6.5], [-3.6, 6.5, -6.5, 6.5], [-6.5, 6.5, -6.5, -6.5],
         [-3, -3, 3, -3], [3, -3, 3, 3], [3, 3, -3, 3], [-3, 3, -3, 0.8],
         [-10, 0, -6.5, 0], [6.5, 2, 10, 2], [0, 6.5, 0, 10], [-2, -10, -2, -6.5], [4, -3, 4, -6.5]].forEach(w => wall(w[0], w[1], w[2], w[3]));
-      K.cyl(1.2, 1.5, 0.9, 0, 0.45, 0, PAL.stone); K.sph(1.0, 0, 1.45, 0, PAL.gold);
-      G.sph(0.35, 0, 2.3, 0, '#FFE3B8');
+      // 입구 아치(생울타리 고리) · 간판 · 가운데 받침과 황금 구슬(빛)
+      K.tor(3.2, 0.5, 0, 1.9, -10, hedge, { rx: HALF, tess: 24 }); K.box(2.6, 0.55, 0.16, 0, 3.75, -10.5, '#5E4632', { r: 0.1 }); K.box(2.3, 0.35, 0.05, 0, 3.75, -10.6, '#FFD98C', { r: 0.06 });
+      K.cyl(1.4, 1.7, 0.5, 0, 0.25, 0, PAL.stone, { tess: 20 }); K.cyl(1.0, 1.2, 0.8, 0, 0.9, 0, PAL.stone, { tess: 20 }); K.tor(1.1, 0.1, 0, 1.3, 0, PAL.gold, { tess: 20 });
+      G.sph(1.1, 0, 1.95, 0, '#FFD98C');
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) prop(I, root, 'town', 'lantern', sx * 10.9, sz * 10.9, { s: 1.6 });
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 10.6, rz: 10.6 });
       return root;
     },
+    // L21 항구: "부두와 정비 창고가 있습니다"
     harbor(I, c, K, G, A) {
       const root = placeRoot(I, c, { outward: true });
-      K.box(4, 0.3, 24, 0, 0.6, 12, PAL.wood);
-      for (let k = 0; k < 9; k++) for (const sx of [-1.8, 1.8]) K.cyl(0.32, 0.32, 3.4, sx, -1.0, 1 + k * 2.9, PAL.woodDark, { tess: 6 });
-      for (const sz of [6, 14, 22]) K.cyl(0.4, 0.5, 0.6, 1.7, 1.0, sz, '#3A3F4D', { tess: 8 });
-      K.box(10, 4.8, 7, 0, 2.4, -9, '#C9B699'); K.hip(10.6, 7.6, 2.2, 0, 4.8, -9, '#8A6440'); K.box(3.4, 3.0, 0.2, 0, 1.5, -5.4, '#5E4632');
-      for (const [x, z, s] of [[-3, -3.6, 1.1], [-1.6, -3.4, 0.8], [3.5, -3.6, 1.0]]) K.box(s, s, s, x, s / 2, z, '#B98A5C');
+      for (let k = 0; k < 20; k++) K.box(4.2, 0.22, 1.12, 0, 0.62, 0.6 + k * 1.2, k % 2 ? '#B98A5C' : '#C49467', { r: 0.05 });   // 널빤지 부두
+      for (const sx of [-2.0, 2.0]) K.box(0.22, 0.26, 24, sx, 0.75, 12, '#8A6440', { r: 0.06 });
+      for (let k = 0; k < 9; k++) for (const sx of [-1.8, 1.8]) { K.cyl(0.34, 0.34, 3.4, sx, -1.0, 1 + k * 2.9, PAL.woodDark, { tess: 8 }); K.sph(0.36, sx, 0.75, 1 + k * 2.9, '#8A6440', 1, 0.5, 1); }
+      for (const sz of [6, 14, 22]) { K.cyl(0.4, 0.5, 0.6, 1.7, 1.0, sz, '#3A3F4D', { tess: 10 }); K.sph(0.5, 1.7, 1.35, sz, '#3A3F4D', 1, 0.5, 1); }
+      K.tube(sagLine([1.7, 1.3, 14], [4.6, 0.9, 14.8], 8, 0.25), 0.05, '#E8DAC3', 5);
+      // 정비 창고: 받침 · 판자 벽 · 박공지붕 · 큰 미닫이문(줄무늬) · 창 · 구명 튜브 · 간판
+      K.box(10, 4.8, 7, 0, 2.4, -9, '#C9B699', { r: 0.18 }); bands(K, 10, 4.8, 7, 0, 0, -9, 0, PAL.stoneDark, '#E8DAC3');
+      for (let k = 0; k < 9; k++) K.box(0.08, 4.3, 0.05, -4.4 + k * 1.1, 2.5, -5.48, '#B6A285', { r: 0 });
+      gable(K, 10, 7, 2.4, 0, 4.8, -9, '#8A6440', { ry: 0, wall: '#C9B699', trim: '#F5EEE3' });
+      K.box(3.6, 3.2, 0.16, 0, 1.6, -5.42, '#5E4632', { r: 0.08 }); for (let k = 0; k < 5; k++) K.box(3.4, 0.08, 0.06, 0, 0.5 + k * 0.6, -5.32, '#7A5A3E', { r: 0 });
+      for (const sx of [-3.4, 3.4]) win(K, G, 1.2, 1.0, sx, 3.0, -5.5, 0, { lit: true });
+      K.tor(1.0, 0.22, 3.2, 1.4, -5.38, '#FFFFFF', { rx: HALF, tess: 16 }); for (let k = 0; k < 4; k++) K.box(0.24, 0.26, 0.5, 3.2 + Math.cos(k * HALF) * 0.5, 1.4 + Math.sin(k * HALF) * 0.5, -5.38, '#E5534B', { r: 0.08, rz: k * HALF });
+      K.box(3.2, 0.7, 0.14, 0, 4.25, -5.4, PAL.navy, { r: 0.12 }); K.box(2.8, 0.36, 0.05, 0, 4.25, -5.32, '#FFD98C', { r: 0.06 });
+      // 짐: 나무 상자(띠) · 통
+      for (const [x, z, s] of [[-3, -3.6, 1.1], [-1.6, -3.4, 0.8], [-2.3, -3.5, 0.7]]) { K.box(s, s, s, x, s / 2 + (s < 0.75 ? 1.1 : 0), z, '#B98A5C', { r: 0.06 }); K.box(s + 0.04, 0.1, s + 0.04, x, s * 0.7 + (s < 0.75 ? 1.1 : 0), z, '#7A5A3E', { r: 0.02 }); }
+      for (const [x, z] of [[3.5, -3.6], [4.3, -3.2]]) { K.cyl(0.8, 0.8, 1.1, x, 0.55, z, '#9C6E48', { tess: 14, bevel: 0.1 }); for (const y of [0.25, 0.85]) K.tor(0.82, 0.05, x, y, z, '#5A6380', { tess: 14 }); }
+      // 배: 둥근 몸통 · 띠 · 선실(창) · 돛대 · 돛 · 깃발 — 물결에 출렁
       const boatN = new B.TransformNode('harbor-boat', I.scene); boatN.parent = root; boatN.position.set(5.2, 0, 15);
       const b = shapeKit(I, 'harbor-boat');
-      b.sph(1.7, 0, 0.2, 0, '#F5F1EA', 1, 0.6, 3.2); b.box(1.2, 0.9, 1.6, 0, 1.0, -0.6, '#5FA0D8'); b.cyl(0.12, 0.12, 4.8, 0, 2.8, 0.6, PAL.woodDark, { tess: 6 }); b.box(0.06, 3.0, 1.9, 0, 3.0, 1.5, '#FFF6EA');
-      b.done(boatN);
+      b.sph(1.8, 0, 0.2, 0, '#F5F1EA', 1, 0.62, 3.2); b.tor(1.75, 0.08, 0, 0.42, 0, '#5FA0D8', { tess: 24 }); b.box(1.5, 0.12, 5.0, 0, 0.62, 0, '#C49467', { r: 0.05 });
+      b.box(1.25, 0.95, 1.7, 0, 1.1, -0.6, '#5FA0D8', { r: 0.14 }); b.box(1.4, 0.14, 1.85, 0, 1.62, -0.6, '#FFF6EA', { r: 0.06 }); for (const sx of [-0.64, 0.64]) b.box(0.05, 0.36, 0.5, sx, 1.15, -0.6, '#BFE6F5', { r: 0.02 });
+      b.cyl(0.12, 0.12, 4.8, 0, 2.9, 0.7, PAL.woodDark, { tess: 6 }); b.box(0.06, 3.0, 1.9, 0, 3.1, 1.6, '#FFF6EA', { r: 0.03 }); b.box(0.04, 0.3, 0.6, 0, 5.2, 1.0, '#E5534B', { r: 0 });
+      b.done(boatN, toyMat(I));
       A.push(t => { boatN.position.y = Math.sin(t * 1.1) * 0.12; boatN.rotation.z = Math.sin(t * 0.8) * 0.04; });
+      prop(I, root, 'town', 'lantern', -1.8, 23.6, { s: 1.6 }); prop(I, root, 'town', 'cart-high', -4.2, -2.6, { s: 2.2, yaw: 0.4 });
       blockAt(I, root, 0, -9, 6);
       return root;
     },
+    // L51 그랜드 스테이지: "LED 월과 조명 트러스를 갖춘 야외 원형 공연장. 아홉 줄 객석 … [LED 월 · 조명 트러스 · 스피커 · 객석 9단]"
     'grand-stage'(I, c, K, G) {
       const root = placeRoot(I, c);
-      K.box(12, 1.2, 6.5, 0, 0.6, -3.5, '#3A3F4D');
-      K.box(11, 5.2, 0.3, 0, 3.8, -6.6, '#2B2F3A');
-      for (const sx of [-6.3, 6.3]) { K.bar([sx, 0, -6.5], [sx, 9.4, -6.5], 0.35, '#8A93AB'); K.bar([sx, 0, -0.6], [sx, 9.4, -0.6], 0.35, '#8A93AB'); K.box(1.3, 2.6, 1.1, sx * 1.12, 1.3, -1.2, '#1E2230'); }
-      K.bar([-6.3, 9.4, -6.5], [6.3, 9.4, -6.5], 0.35, '#8A93AB'); K.bar([-6.3, 9.4, -0.6], [6.3, 9.4, -0.6], 0.35, '#8A93AB');
+      K.box(12, 1.2, 6.5, 0, 0.6, -3.5, '#3A3F4D', { r: 0.12 }); K.box(12.2, 0.16, 6.7, 0, 1.22, -3.5, '#5B6378', { r: 0.05 });
+      for (let k = 0; k < 4; k++) K.box(3, 0.3, 0.5, 0, 0.15 + k * 0.3, -0.05 + (3 - k) * 0.5 + 0.2, PAL.stone, { r: 0.06 });   // 계단
+      K.box(11.4, 5.4, 0.34, 0, 3.9, -6.6, '#2B2F3A', { r: 0.1 });
+      // 조명 트러스: 네모 기둥 넷 · 위 가로 둘 — 지그재그 살
+      const truss = (a, b2) => { const d = [b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]], n = Math.max(2, Math.round(Math.hypot(d[0], d[1], d[2]) / 0.9)); K.bar(a, b2, 0.16, '#C3CADB'); const o = d[1] > 1 ? [0.36, 0, 0] : [0, 0.36, 0]; K.bar([a[0] + o[0], a[1] + o[1], a[2] + o[2]], [b2[0] + o[0], b2[1] + o[1], b2[2] + o[2]], 0.16, '#C3CADB'); for (let j = 0; j < n; j++) { const u0 = j / n, u1 = (j + 1) / n; K.bar([a[0] + d[0] * u0, a[1] + d[1] * u0, a[2] + d[2] * u0], [a[0] + d[0] * u1 + o[0], a[1] + d[1] * u1 + o[1], a[2] + d[2] * u1 + o[2]], 0.07, '#C3CADB'); } };
+      for (const sx of [-6.3, 6.3]) { truss([sx, 0, -6.5], [sx, 9.4, -6.5]); truss([sx, 0, -0.6], [sx, 9.4, -0.6]); }
+      truss([-6.3, 9.4, -6.5], [6.3, 9.4, -6.5]); truss([-6.3, 9.4, -0.6], [6.3, 9.4, -0.6]);
+      // 스피커 탑(양옆): 몸 · 울림판 둘
+      for (const sx of [-1, 1]) for (let j = 0; j < 2; j++) { const x = sx * 7.2, y = 1.3 + j * 1.35; K.box(1.4, 1.3, 1.1, x, y, -1.2, '#1E2230', { r: 0.12 }); K.cyl(0.8, 0.8, 0.06, x, y + 0.1, -0.64, '#5B6378', { rx: HALF, tess: 16 }); K.cyl(0.36, 0.36, 0.08, x, y + 0.1, -0.6, '#2B2F3A', { rx: HALF, tess: 12 }); }
+      // 객석 9단
       for (let i = 0; i < 9; i++) {
         const rr = 9.5 + i * 1.35, h = 0.35 + i * 0.22;
-        for (let k = 0; k < 11; k++) { const a = -0.95 + k * 0.19; K.box(rr * 0.19, h, 0.9, Math.sin(a) * rr, h / 2, -3.5 + Math.cos(a) * rr, i % 2 ? '#F2A38C' : '#EE9C88', { ry: a }); }
+        for (let k = 0; k < 11; k++) { const a = -0.95 + k * 0.19; K.box(rr * 0.185, h, 0.9, Math.sin(a) * rr, h / 2, -3.5 + Math.cos(a) * rr, i % 2 ? '#F2A38C' : '#EE9C88', { r: 0.1, ry: a }); }
       }
-      // LED 월 · 조명
-      const led = shapeKit(I, 'stage-led'); led.box(10.6, 4.8, 0.1, 0, 3.8, -6.42, '#FFFFFF'); led.done(root, I.ledMat);
-      for (let k = 0; k < 7; k++) G.sph(0.4, -5.4 + k * 1.8, 9.0, -0.6, '#FFE3B8');
+      // LED 월 · 무대 앞 전구 · 트러스 조명(빛 원통)
+      const led = shapeKit(I, 'stage-led'); led.box(10.6, 4.8, 0.1, 0, 3.9, -6.42, '#FFFFFF'); led.done(root, I.ledMat);
+      for (let k = 0; k < 13; k++) G.sph(0.2, -5.7 + k * 0.95, 1.3, -0.25, '#FFE3B8');
+      for (let k = 0; k < 7; k++) { const x = -5.4 + k * 1.8; K.cyl(0.42, 0.5, 0.6, x, 8.95, -0.8, '#2B2F3A', { tess: 10, rx: 0.5 }); G.cyl(0.36, 0.36, 0.05, x, 8.7, -0.65, PEN[k % PEN.length], { tess: 10, rx: 0.5 }); }
       blockAt(I, root, 0, -3.5, 7);
       return root;
     },
+    // L59 운전면허 시험장: "카메라를 단 도로 카로 … 흙길과 횡단보도, 동물 횡단 STOP, 초원, 주차 구역, 나무 터널을 지나 체크무늬 결승선"
     'driving-course'(I, c, K, G, A) {
       const root = placeRoot(I, c, { yaw: 0 });
       const loop = []; for (let k = 0; k <= 64; k++) { const a = k / 64 * TAU; loop.push([Math.cos(a) * 13, 0, Math.sin(a) * 8]); }
       const dirt = ribbonStrip(I.scene, loop.map(p => new V3(c.at[0] + p[0], 0, c.at[1] + p[2])), 3.4, 0.04, 2.4, 'drive-track');
       dirt.material = I.dirtMat; freezeUnder(dirt); dirt.isPickable = false; dirt.receiveShadows = true;
-      for (let k = 0; k < 6; k++) for (let j = 0; j < 2; j++) K.box(0.56, 0.06, 0.56, 13 + (k - 2.5) * 0.56, 0.08, (j - 0.5) * 0.56, (k + j) % 2 ? '#1E2230' : '#FFFFFF');
-      for (let k = 0; k < 5; k++) K.box(0.5, 0.05, 3, -13, 0.08, -1.4 + k * 0.7, '#FFFFFF', { ry: HALF });
-      K.cyl(0.1, 0.1, 2.4, -10.5, 1.2, 4.5, '#C9CFDD', { tess: 6 }); K.cyl(1.0, 1.0, 0.1, -10.5, 2.6, 4.5, '#E5534B', { rx: HALF, tess: 8 });
-      for (let k = 0; k < 5; k++) { const x = -4 + k * 2; K.bar([x, 0, -9.5], [x, 3.6, -8], 0.25, PAL.woodDark); K.bar([x, 0, -6.5], [x, 3.6, -8], 0.25, PAL.woodDark); K.ico(1.3, x, 3.9, -8, PAL.leaf[k % 3], 1, 0.6, 1.4); }
-      for (let k = 0; k < 4; k++) K.box(0.12, 0.05, 3, -4 + k * 2.6, 0.06, 0, '#FFFFFF');
+      // 체크무늬 결승선 · 결승 아치(체크 깃발 띠)
+      for (let k = 0; k < 6; k++) for (let j = 0; j < 2; j++) K.box(0.56, 0.06, 0.56, 13 + (k - 2.5) * 0.56, 0.08, (j - 0.5) * 0.56, (k + j) % 2 ? '#1E2230' : '#FFFFFF', { r: 0 });
+      for (const s of [-1, 1]) { K.cyl(0.24, 0.28, 3.6, 13 + s * 2.1, 1.8, 0, '#E5534B', { tess: 10 }); K.sph(0.36, 13 + s * 2.1, 3.7, 0, PAL.gold); }
+      for (let k = 0; k < 8; k++) for (let j = 0; j < 2; j++) K.box(0.5, 0.36, 0.12, 13 - 1.75 + k * 0.5, 3.2 + j * 0.36, 0, (k + j) % 2 ? '#1E2230' : '#FFFFFF', { r: 0, ry: HALF });
+      // 횡단보도 · 동물 횡단 STOP 표지(팔각) · 노란 마름모 동물 주의 표지 · 고깔
+      for (let k = 0; k < 5; k++) K.box(0.5, 0.05, 3, -13, 0.08, -1.4 + k * 0.7, '#FFFFFF', { ry: HALF, r: 0 });
+      K.cyl(0.1, 0.1, 2.4, -10.5, 1.2, 4.5, '#C9CFDD', { tess: 6 }); K.cyl(1.1, 1.1, 0.12, -10.5, 2.7, 4.5, '#FFFFFF', { rx: HALF, tess: 8 }); K.cyl(0.95, 0.95, 0.16, -10.5, 2.7, 4.5, '#E5534B', { rx: HALF, tess: 8 });
+      K.box(0.6, 0.16, 0.18, -10.5, 2.7, 4.42, '#FFFFFF', { r: 0.02 });
+      K.cyl(0.1, 0.1, 2.2, -10.5, 1.1, -4.6, '#C9CFDD', { tess: 6 }); K.box(1.0, 1.0, 0.1, -10.5, 2.3, -4.6, '#FFD24B', { r: 0.08, rz: Math.PI / 4 }); K.sph(0.36, -10.5, 2.3, -4.67, '#2B2F3A', 1.3, 0.7, 0.3);
+      for (const [x, z] of [[-7, 3.6], [-5, 3.6], [-3, 3.6], [6, -3.5], [8, -3.5]]) { K.cone(0.5, 0.75, x, 0.05, z, '#F4A04A', { tess: 10 }); K.cyl(0.36, 0.3, 0.12, x, 0.42, z, '#FFFFFF', { tess: 10 }); K.box(0.6, 0.06, 0.6, x, 0.03, z, '#F4A04A', { r: 0.02 }); }
+      // 나무 터널: 줄기 둘이 위에서 만나는 아치 다섯 + 둥근 잎 덩어리
+      for (let k = 0; k < 5; k++) { const x = -4 + k * 2; K.bar([x, 0, -9.5], [x, 3.6, -8], 0.3, PAL.woodDark); K.bar([x, 0, -6.5], [x, 3.6, -8], 0.3, PAL.woodDark); K.sph(2.3, x, 3.9, -8, PAL.leaf[k % 3], 1, 0.6, 1.4); K.sph(1.2, x + 0.4, 4.3, -7.2, PAL.leaf[(k + 1) % 3], 1, 0.8, 1); }
+      // 주차 구역
+      for (let k = 0; k < 4; k++) K.box(0.12, 0.05, 3, -4 + k * 2.6, 0.06, 0, '#FFFFFF', { r: 0 });
+      K.box(0.9, 0.9, 0.1, -6, 1.5, 1.4, '#5FA0D8', { r: 0.1 }); K.cyl(0.08, 0.08, 1.2, -6, 0.6, 1.4, '#C9CFDD', { tess: 6 });
+      // 도로 카(웹툰 CH.1 · 섬 지도 L28 "카메라를 단 호랑이 무늬 도로 카"): 황토색 몸 · 호랑이 줄무늬 · 지붕 위 카메라 · 둥근 바퀴
       const car = new B.TransformNode('drive-car', I.scene); car.parent = root;
       const b = shapeKit(I, 'drive-car');
-      b.box(1.4, 0.6, 2.2, 0, 0.6, 0, '#F4A04A'); for (const z of [-0.6, 0, 0.6]) b.box(1.42, 0.62, 0.16, 0, 0.6, z, '#2B2019');
-      b.box(0.3, 0.3, 0.4, 0, 1.05, 0.5, '#1E2230'); for (const sx of [-0.7, 0.7]) for (const sz of [-0.7, 0.7]) b.cyl(0.5, 0.5, 0.2, sx, 0.3, sz, '#1E2230', { rz: HALF, tess: 10 });
-      b.done(car);
-      A.push(t => { const a = t * 0.32; car.position.set(Math.cos(a) * 13, 0, Math.sin(a) * 8); car.rotation.y = yawOf(-Math.sin(a) * 13, Math.cos(a) * 8); });
+      b.box(1.5, 0.62, 2.3, 0, 0.62, 0, '#D9A15A', { r: 0.24 }); b.box(1.2, 0.46, 1.1, 0, 1.12, -0.2, '#E6B572', { r: 0.18 });
+      for (const z of [-0.75, -0.2, 0.35, 0.8]) b.box(1.53, 0.14, 0.12, 0, 0.78, z, '#2B2019', { r: 0.04 });
+      for (const z of [-0.45, 0.05]) b.box(1.22, 0.12, 0.1, 0, 1.3, z, '#2B2019', { r: 0.03 });
+      b.box(1.0, 0.3, 0.06, 0, 1.15, 0.36, '#BFE6F5', { r: 0.04 });
+      b.cyl(0.1, 0.1, 0.36, 0, 1.52, -0.2, '#3A3F4D', { tess: 8 }); b.box(0.4, 0.3, 0.36, 0, 1.78, -0.2, '#3A3F4D', { r: 0.08 }); b.cyl(0.18, 0.2, 0.1, 0, 1.78, 0.02, '#7FD0FF', { rx: HALF, tess: 10 });
+      for (const sx of [-0.72, 0.72]) for (const sz of [-0.75, 0.75]) { b.cyl(0.56, 0.56, 0.24, sx, 0.3, sz, '#1E2230', { rz: HALF, tess: 14 }); b.cyl(0.26, 0.26, 0.26, sx, 0.3, sz, '#E6BF72', { rz: HALF, tess: 10 }); }
+      for (const sx of [-0.45, 0.45]) b.sph(0.22, sx, 0.72, 1.16, '#FFF1CF', 1, 1, 0.5);
+      b.done(car, toyMat(I));
+      A.push(t => { const a = t * 0.32; car.position.set(Math.cos(a) * 13, Math.abs(Math.sin(t * 7)) * 0.03, Math.sin(a) * 8); car.rotation.y = yawOf(-Math.sin(a) * 13, Math.cos(a) * 8); });
       I.clearZones.push({ x: c.at[0], z: c.at[1], r: 15 });
       return root;
     },
+    // L53 4D 시네마 돔: "돔 스크린에서 도로랜드의 옛 이야기를 바람과 물보라까지 느끼며 보는 영상관"
     'cinema-dome'(I, c, K, G) {
       const root = placeRoot(I, c);
-      K.sph(13, 0, 0, 0, '#C9C4E6', 1, 0.82, 1); K.tor(13, 0.5, 0, 0.3, 0, '#8E7CC3', { tess: 40 });
-      K.box(4.6, 0.3, 2.6, 0, 3.1, 6.6, PAL.cream); K.box(2.6, 2.9, 0.4, 0, 1.45, 6.2, '#2B2F3A'); K.box(4.2, 0.9, 0.2, 0, 3.75, 7.8, PAL.gold);
-      for (const sx of [-2, 2]) K.cyl(0.18, 0.18, 3.0, sx, 1.5, 7.7, PAL.cream, { tess: 6 });
-      for (let k = 0; k < 5; k++) G.sph(0.25, -1.6 + k * 0.8, 4.3, 7.85, '#FFE3B8');
+      K.cyl(13.6, 13.9, 0.5, 0, 0.25, 0, PAL.stoneDark, { tess: 48 });
+      K.sph(13, 0, 0.3, 0, '#C9C4E6', 1, 0.82, 1); K.tor(13, 0.55, 0, 0.6, 0, '#8E7CC3', { tess: 48 });
+      // 돔 갈빗살(위로 모이는 금빛 띠) · 꼭대기 둥근 창
+      for (let k = 0; k < 8; k++) { const ry = k / 8 * Math.PI; const m = MB.CreateTorus('k', { diameter: 13.05, thickness: 0.16, tessellation: 48 }, I.scene); m.scaling.set(1, 1, 0.82); m.rotation.set(HALF, ry, 0); m.position.set(0, 0.3, 0); K.add(m, PAL.gold); }
+      K.cyl(2.2, 2.4, 0.5, 0, 5.55, 0, PAL.gold, { tess: 24 }); K.sph(1.8, 0, 5.8, 0, '#BFE6F5', 1, 0.6, 1);
+      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; if (Math.abs(angDiff(a, HALF)) < 0.5) continue; K.cyl(0.9, 0.9, 0.16, Math.cos(a) * 5.9, 2.4, Math.sin(a) * 5.9, '#2B2F3A', { rx: HALF, ry: HALF - a, tess: 14 }); G.cyl(0.66, 0.66, 0.06, Math.cos(a) * 6.0, 2.4, Math.sin(a) * 6.0, '#BFE6FF', { rx: HALF, ry: HALF - a, tess: 14 }); }
+      // 입구: 앞으로 나온 상자 · 차양 · 전구 테 간판 '4D' · 포스터 둘 · 매표 창
+      K.box(5.4, 3.6, 3.0, 0, 1.8, 6.3, '#E8E2F5', { r: 0.22 }); bands(K, 5.4, 3.6, 3.0, 0, 0, 6.3, 0, PAL.stoneDark, '#8E7CC3');
+      K.box(2.6, 2.8, 0.2, 0, 1.4, 7.82, '#2B2F3A', { r: 0.12 });
+      for (let k = 0; k < 7; k++) K.tab(0.8, 0.38, 0.06, -2.4 + k * 0.8, 3.55, 7.98, k % 2 ? '#FFF6EA' : '#8E7CC3', 0);
+      K.box(5.8, 0.12, 0.9, 0, 3.6, 7.6, '#8E7CC3', { r: 0.04, rx: -0.2 });
+      K.box(3.6, 1.3, 0.3, 0, 4.55, 7.65, PAL.navy, { r: 0.2 }); K.box(1.6, 0.8, 0.05, 0, 4.55, 7.82, '#FFD98C', { r: 0.1 });
+      for (let k = 0; k < 10; k++) G.sph(0.2, -1.6 + k * 0.36, 5.3, 7.75, '#FFE3B8'); for (let k = 0; k < 10; k++) G.sph(0.2, -1.6 + k * 0.36, 3.8, 7.75, '#FFE3B8');
+      for (const sx of [-1, 1]) { K.box(1.0, 1.5, 0.12, sx * 2.0, 1.75, 7.84, PAL.gold, { r: 0.06 }); K.box(0.82, 1.3, 0.06, sx * 2.0, 1.75, 7.92, sx < 0 ? '#5FA0D8' : '#F6B2C5', { r: 0.04 }); }
+      prop(I, root, 'coaster', 'stall-information', 4.6, 9.4, { s: 2.0, yaw: Math.PI });
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 6.9, rz: 6.9 });
       return root;
     },
+    // L45 클라우드 타워: "둥근 유리 전망실이 천천히 돌며 90m 높이까지 올라가는 타워"
     'cloud-tower'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.cyl(7, 7.6, 4, 0, 2, 0, PAL.cream, { tess: 24 }); K.cyl(2.4, 2.6, 72, 0, 38, 0, '#F2F4F8', { tess: 16 });
-      for (let k = 1; k < 9; k++) K.tor(2.7, 0.3, 0, 4 + k * 8, 0, k % 2 ? '#9FD2F2' : '#C9BAEE', { tess: 16 });
-      K.cyl(0, 3.6, 4, 0, 76, 0, '#9FD2F2', { tess: 16 }); G.sph(0.6, 0, 78.4, 0, '#FF8CC6');
+      K.cyl(7.4, 7.9, 0.4, 0, 0.2, 0, PAL.stoneDark, { tess: 32 });
+      K.cyl(7, 7.4, 4, 0, 2.3, 0, PAL.cream, { tess: 32 }); K.cyl(7.6, 7.6, 0.4, 0, 4.4, 0, '#9FD2F2', { tess: 32 });
+      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; if (Math.abs(angDiff(a, HALF)) < 0.3) continue; win(K, G, 1.0, 1.6, Math.cos(a) * 3.62, 2.4, Math.sin(a) * 3.62, HALF - a, { lit: k % 3 === 0, plain: true }); }
+      door(K, 1.6, 2.6, 0, 0.3, 3.62, 0, '#5FA0D8', { awning: '#9FD2F2' });
+      K.cyl(2.4, 2.6, 72, 0, 40.4, 0, '#F2F4F8', { tess: 20 });
+      for (let k = 1; k < 9; k++) { K.tor(2.75, 0.32, 0, 4.4 + k * 8, 0, k % 2 ? '#9FD2F2' : '#C9BAEE', { tess: 20 }); K.tor(2.62, 0.12, 0, 4.4 + k * 8 + 0.6, 0, '#FFFFFF', { tess: 20 }); }
+      K.cyl(3.8, 3.4, 1.0, 0, 76.6, 0, '#C9BAEE', { tess: 20 }); K.cone(3.6, 3.6, 0, 77.1, 0, '#9FD2F2', { tess: 20 }); K.cyl(0.1, 0.1, 3, 0, 82.0, 0, '#5A6380', { tess: 6 });
+      G.sph(0.7, 0, 83.6, 0, '#FF8CC6');
+      // 돌아 오르는 유리 전망실: 바닥판 · 지붕판 · 유리 띠 · 기둥 살 열둘 · 둘레 전구
       const cab = new B.TransformNode('tower-cabin', I.scene); cab.parent = root;
-      const b = shapeKit(I, 'tower-cabin'); b.cyl(6.4, 6.4, 2.4, 0, 0, 0, '#BFE6F5', { tess: 24 }); b.tor(6.6, 0.35, 0, 1.25, 0, PAL.cream, { tess: 24 }); b.tor(6.6, 0.35, 0, -1.25, 0, PAL.cream, { tess: 24 }); b.done(cab);
-      A.push(t => { const u = (t * 0.016) % 2, s = u < 1 ? u : 2 - u; cab.position.y = 5.5 + EASE.sine(s) * 60; cab.rotation.y = t * 0.08; });
+      const b = shapeKit(I, 'tower-cabin');
+      b.cyl(6.8, 6.6, 0.4, 0, -1.3, 0, PAL.cream, { tess: 32 }); b.cyl(6.8, 6.8, 0.4, 0, 1.3, 0, PAL.cream, { tess: 32 }); b.cone(6.4, 0.8, 0, 1.5, 0, '#9FD2F2', { tess: 32, top: 2.8 });
+      b.cyl(6.3, 6.3, 2.2, 0, 0, 0, '#BFE6F5', { tess: 32 });
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; b.box(0.16, 2.3, 0.16, Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2, PAL.cream, { r: 0.05 }); b.sph(0.18, Math.cos(a + 0.26) * 3.42, -1.3, Math.sin(a + 0.26) * 3.42, '#FFE3A8'); }
+      b.done(cab, toyMat(I));
+      A.push(t => { const u = (t * 0.016) % 2, s = u < 1 ? u : 2 - u; cab.position.y = 6.2 + EASE.sine(s) * 60; cab.rotation.y = t * 0.08; });
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 3.9, rz: 3.9 });
       return root;
     },
-    maintenance(I, c, K) {
+    // L63 관리동 · 정비동: "롤러코스터 차량을 손보는 정비동과 관리동, 작업실이 모인 구역"
+    maintenance(I, c, K, G) {
       const root = placeRoot(I, c);
-      K.box(8, 5, 6, -5.2, 2.5, 0, '#D9DCE3'); K.box(8.4, 0.4, 6.4, -5.2, 5.2, 0, '#8A93AB'); K.box(2.6, 0.6, 0.2, -5.2, 4, 3.1, PAL.gold);
-      for (let k = 0; k < 3; k++) K.box(1.2, 1, 0.12, -7.6 + k * 2.4, 2.8, 3.05, '#9FD2F2');
-      K.box(9, 6, 8, 5.4, 3, -1, '#B8C4D6'); K.hip(9.6, 8.6, 2.4, 5.4, 6, -1, '#5B6378'); K.box(4.6, 4.2, 0.2, 5.4, 2.1, 3.05, '#5E6A80');
-      for (const sx of [3.6, 7.2]) K.bar([sx, 0.3, 4], [sx, 0.3, 10], 0.14, PAL.mint);
-      K.box(1.6, 0.9, 2.2, 5.4, 0.85, 7, PAL.mint); K.box(1.4, 0.3, 1.8, 5.4, 1.45, 7, PAL.cream);
+      // 관리동(왼쪽): 받침 · 띠 · 창 셋 · 문(차양) · 박공지붕 · 간판
+      K.box(8, 5, 6, -5.2, 2.5, 0, '#D9DCE3', { r: 0.2 }); bands(K, 8, 5, 6, -5.2, 0, 0, 0, PAL.stoneDark, '#8A93AB');
+      for (let k = 0; k < 3; k++) win(K, G, 1.1, 1.0, -7.6 + k * 2.4, 3.2, 3.0, 0, { lit: k === 1, shutter: '#8A93AB' });
+      door(K, 1.2, 2.2, -2.9, 0.32, 3.0, 0, '#5FA0D8', { awning: PAL.mint });
+      gable(K, 8, 6, 1.8, -5.2, 5.0, 0, '#8A93AB', { wall: '#D9DCE3' });
+      K.box(2.6, 0.6, 0.14, -5.2, 4.25, 3.08, PAL.navy, { r: 0.1 }); K.box(2.2, 0.3, 0.05, -5.2, 4.25, 3.16, PAL.gold, { r: 0.05 });
+      // 정비동(오른쪽): 큰 차고 · 줄무늬 셔터 반쯤 열림 · 노랑 · 검정 안전 띠 · 박공지붕 · 지붕 환풍기 · 안으로 들어가는 레일
+      K.box(9, 6, 8, 5.4, 3, -1, '#B8C4D6', { r: 0.2 }); bands(K, 9, 6, 8, 5.4, 0, -1, 0, PAL.stoneDark, '#5B6378');
+      gable(K, 9, 8, 2.4, 5.4, 6, -1, '#5B6378', { wall: '#B8C4D6' });
+      K.box(4.9, 4.5, 0.16, 5.4, 2.25, 3.02, '#3A3F4D', { r: 0.1 });
+      for (let k = 0; k < 6; k++) K.box(4.6, 0.3, 0.08, 5.4, 2.5 + k * 0.35, 3.08, k % 2 ? '#8A93AB' : '#A3ABBF', { r: 0.02 });
+      for (let k = 0; k < 9; k++) K.box(0.52, 0.32, 0.06, 3.3 + k * 0.52, 4.62, 3.12, k % 2 ? '#2B2F3A' : '#FFD24B', { r: 0, rz: 0.5 });
+      for (const sx of [3.4, 7.4]) { K.cyl(0.7, 0.7, 0.6, sx, 6.9, -1.5, '#C9CFDD', { tess: 12 }); K.cone(0.9, 0.3, sx, 7.2, -1.5, '#8A93AB', { tess: 12 }); }
+      for (const sx of [4.5, 6.3]) K.bar([sx, 0.15, 1], [sx, 0.15, 10], 0.14, PAL.mint);
+      for (let k = 0; k < 7; k++) K.box(2.4, 0.08, 0.3, 5.4, 0.08, 1.5 + k * 1.2, PAL.woodDark, { r: 0.02 });
+      // 공구함 · 타이어 더미
+      K.box(1.2, 0.9, 0.6, 1.4, 0.45, 3.6, '#E5534B', { r: 0.1 }); K.box(1.0, 0.1, 0.4, 1.4, 0.95, 3.6, '#3A3F4D', { r: 0.03 });
+      for (let k = 0; k < 3; k++) K.tor(0.9, 0.28, 9.6, 0.15 + k * 0.28, 3.8, '#2B2F3A', { tess: 14 });
+      // 정비 중인 롤러코스터 차량(Kenney 코스터 키트 — 섬 롤러코스터 · 토벌 경기장과 같은 차량)
+      prop(I, root, 'coaster', 'coaster-train', 5.4, 6.2, { s: 1.35 });
       blockAt(I, root, -5.2, 0, 4.4); blockAt(I, root, 5.4, -1, 5.6);
       return root;
     },
+    // L55 츄러스 하우스: "지붕 위 거대한 츄러스가 눈에 띄는 간식 가게"
     churros(I, c, K) {
       const root = placeRoot(I, c);
-      K.box(3, 2.6, 3, 0, 1.3, 0, '#FFF4E6'); K.box(3.6, 0.3, 3.6, 0, 2.75, 0, '#E5534B'); K.box(2.4, 0.9, 0.2, 0, 1.6, 1.55, '#5E4632');
-      K.cyl(0.95, 0.95, 5.4, 0.3, 5.2, 0, '#D9A15A', { tess: 8, rz: 0.42 });
-      for (let k = 0; k < 6; k++) K.tor(1.0, 0.12, 0.3 - Math.sin(0.42) * (-2 + k * 0.8), 5.2 + Math.cos(0.42) * (-2 + k * 0.8), 0, '#B97C3A', { rz: 0.42, tess: 8 });
+      K.box(3.2, 2.6, 3.2, 0, 1.3, 0, '#FFF4E6', { r: 0.2 });
+      for (let k = 0; k < 8; k++) for (const s of [-1, 1]) { K.box(0.2, 2.3, 0.06, -1.4 + k * 0.4, 1.35, s * 1.61, '#F6B2C5', { r: 0.02 }); K.box(0.06, 2.3, 0.2, s * 1.61, 1.35, -1.4 + k * 0.4, '#F6B2C5', { r: 0.02 }); }
+      K.box(3.8, 0.3, 3.8, 0, 2.75, 0, '#E5534B', { r: 0.12 });
+      around(16, 1, (dx, dz, a, k) => { const m = Math.max(Math.abs(dx), Math.abs(dz)); K.tab(0.55, 0.3, 0.05, dx / m * 1.92, 2.6, dz / m * 1.92, k % 2 ? '#FFF4E6' : '#E5534B', Math.abs(dx) > Math.abs(dz) ? HALF : 0); }, TAU / 32);
+      K.box(2.4, 1.0, 0.16, 0, 1.6, 1.6, '#5E4632', { r: 0.1 }); K.box(2.6, 0.14, 0.5, 0, 1.08, 1.75, '#D9A15A', { r: 0.05 });
+      // 거대한 츄러스: 별 모양 단면(톱니 골 여덟) · 설탕 알갱이 · 기울어 꽂힘
+      const L2 = 5.4, rz = 0.42, cx = 0.3, cy = 5.2;
+      K.cyl(0.95, 0.95, L2, cx, cy, 0, '#D9A15A', { tess: 16, rz });
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; const p = [Math.cos(a) * 0.47, Math.sin(a) * 0.47]; const ox = p[0] * Math.cos(rz), oy = p[0] * Math.sin(rz); K.box(0.16, L2 - 0.2, 0.16, cx + ox, cy + oy, p[1], '#B97C3A', { r: 0.06, rz }); }
+      for (let k = 0; k < 14; k++) { const u = -2.2 + (k / 13) * 4.4, a = k * 2.3; K.sph(0.1, cx - Math.sin(rz) * u + Math.cos(a) * 0.5 * Math.cos(rz), cy + Math.cos(rz) * u + Math.cos(a) * 0.5 * Math.sin(rz), Math.sin(a) * 0.5, '#FFF6EA'); }
+      K.box(2.6, 0.7, 0.12, 0, 3.4, 1.85, PAL.navy, { r: 0.12 }); K.box(2.2, 0.32, 0.05, 0, 3.4, 1.93, '#FFD98C', { r: 0.05 });
+      prop(I, root, 'town', 'stall-bench', 2.6, 2.4, { s: 2.6 }); prop(I, root, 'town', 'stall-stool', -2.4, 2.6, { s: 2.6 });
       blockAt(I, root, 0, 0, 2.6);
       return root;
     },
+    // L57 캐노피 어드벤처: "나무 위 전망대 일곱 개를 출렁다리와 그물로 이어 건너는 공중 로프 코스 … 짚라인을 타고 착지 데크까지"
     canopy(I, c, K, G) {
       const root = placeRoot(I, c, { yaw: 0 });
       const pts = []; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + 0.3; pts.push([Math.cos(a) * 9, 7.5 + (k % 3) * 1.6, Math.sin(a) * 9]); }
       pts.forEach(([x, y, z], k) => {
-        K.cyl(1.1, 1.5, y + 4, x, (y + 4) / 2, z, '#80624A', { tess: 8 }); K.ico(3.2, x, y + 5.4, z, PAL.leaf[k % PAL.leaf.length], 1, 0.8, 1);
-        K.cyl(3.4, 3.4, 0.3, x, y, z, PAL.wood, { tess: 16 }); K.tor(3.4, 0.12, x, y + 1.0, z, '#C9A77A', { tess: 16 });
+        K.cyl(1.1, 1.6, y + 4, x, (y + 4) / 2, z, '#80624A', { tess: 10, bevel: 0.1 });
+        for (const [dx, dy, dz, r] of [[0, y + 5.0, 0, 3.4], [1.3, y + 4.1, 0.5, 2.2], [-1.1, y + 4.4, -0.7, 2.3], [0.3, y + 6.1, 0.2, 2.2]]) K.sph(r, x + dx, dy, z + dz, PAL.leaf[(k + (dx > 0 ? 1 : 0)) % 3], 1, 0.82, 1);
+        // 둥근 전망대: 판 · 난간 기둥 · 밧줄 테
+        K.cyl(3.4, 3.4, 0.3, x, y, z, PAL.wood, { tess: 18, bevel: 0.08 });
+        around(10, 1.6, (dx, dz) => K.cyl(0.1, 0.1, 1.0, x + dx, y + 0.6, z + dz, PAL.woodDark, { tess: 6 }));
+        K.tor(3.3, 0.08, x, y + 1.05, z, '#C9A77A', { tess: 18 }); K.tor(3.3, 0.06, x, y + 0.6, z, '#C9A77A', { tess: 18 });
         blockAt(I, root, x, z, 1.0);
-        const [nx, ny, nz] = pts[(k + 1) % 7];
-        for (const off of [-0.6, 0.6]) K.bar([x, y + 1.0 + off * 0, z + off], [nx, ny + 1.0, nz + off], 0.08, '#C9A77A');
-        K.bar([x, y + 0.1, z], [nx, ny + 0.1, nz], 0.9, k === 2 ? '#4F8A4A' : PAL.wood);
+        // 출렁다리: 처진 디딤판 줄 + 양옆 밧줄 손잡이 (둘째 다리는 그물 다리)
+        const [nx, ny, nz] = pts[(k + 1) % 7], a = [x, y + 0.12, z], b2 = [nx, ny + 0.12, nz], L2 = Math.hypot(nx - x, nz - z), n = Math.round(L2 / 0.7), ry = Math.atan2(nx - x, nz - z);
+        if (k === 2) { K.bar(a, b2, 0.9, '#4F8A4A'); for (let j = 1; j < n; j += 2) { const u = j / n; K.box(1.1, 0.06, 0.06, lerp(x, nx, u), lerp(y, ny, u) + 0.4, lerp(z, nz, u), '#E8DAC3', { r: 0, ry }); } }
+        else for (let j = 1; j < n; j++) { const u = j / n, p = [lerp(x, nx, u), lerp(y, ny, u) + 0.12 - Math.sin(u * Math.PI) * 0.7, lerp(z, nz, u)]; K.box(1.15, 0.1, 0.42, p[0], p[1], p[2], j % 2 ? PAL.wood : '#C9A77A', { r: 0.03, ry }); }
+        for (const off of [-0.65, 0.65]) { const o = rotY(off, 0, ry); K.tube(sagLine([x + o[0], y + 1.05, z + o[1]], [nx + o[0], ny + 1.05, nz + o[1]], 8, 0.55), 0.05, '#C9A77A', 4); }
       });
-      K.bar([pts[0][0], pts[0][1] + 2.4, pts[0][2]], [16, 2.0, 6], 0.06, '#3A3F4D'); K.box(4, 0.4, 3, 16, 0.4, 6, PAL.wood);
+      // 짚라인: 첫 전망대에서 착지 데크까지 줄 + 손잡이 · 착지 데크 · 안전모 걸이
+      const zl = [pts[0][0], pts[0][1] + 2.4, pts[0][2]];
+      K.tube(sagLine(zl, [16, 2.2, 6], 12, 0.8), 0.05, '#3A3F4D', 5); K.box(0.4, 0.5, 0.2, 13, 2.4, 5.4, '#F4A04A', { r: 0.08 });
+      K.box(4.2, 0.4, 3.2, 16, 0.4, 6, PAL.wood, { r: 0.1 }); for (const s of [-1, 1]) K.cyl(0.24, 0.24, 2.6, 16 + s * 1.8, 1.3, 7.3, PAL.woodDark, { tess: 8 });
+      K.box(3.8, 0.18, 0.18, 16, 2.5, 7.3, PAL.woodDark, { r: 0.05 }); for (let k = 0; k < 4; k++) K.sph(0.42, 14.7 + k * 0.85, 2.1, 7.4, PEN[k], 1, 0.7, 1);
       I.clearZones.push({ x: c.at[0], z: c.at[1], r: 13 });
       return root;
     },
-    'phantom-house'(I, c, K, G) {
+    // L23 팬텀 하우스: "철문 너머 묘비와 앙상한 나무 사이에 선 낡은 저택. 창문이 깜빡이고 유령과 박쥐가 맴돕니다"
+    'phantom-house'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.box(10, 7, 7.5, 0, 3.5, 0, '#5E5470'); K.box(8, 3, 6, 0, 8.5, -0.4, '#6B6080'); K.hip(9, 7, 3.6, 0, 10, -0.4, '#3A3448');
-      K.cyl(3.2, 3.2, 13, 4.6, 6.5, 2.4, '#544A66', { tess: 10 }); K.cyl(0, 4.2, 4.2, 4.6, 15.1, 2.4, '#3A3448', { tess: 10 });
-      K.box(3, 0.3, 2.2, -1.6, 3.2, 4.3, '#3A3448'); K.box(1.6, 2.6, 0.2, -1.6, 1.3, 3.8, '#2B2019');
-      for (const [x, y] of [[-3.8, 2.4], [1.4, 2.4], [-3.8, 5.4], [-1.2, 5.4], [1.4, 5.4], [-2, 9], [2, 9], [4.6, 11.2]]) G.box(0.9, 1.2, 0.1, x, y, x > 4 ? 4.05 : 3.82, '#E8F59A');
-      for (let k = 0; k <= 16; k++) { const x = -8 + k; K.bar([x, 0, 7.5], [x, 1.7, 7.5], 0.08, '#2B2F3A'); }
-      K.bar([-8, 1.5, 7.5], [8, 1.5, 7.5], 0.1, '#2B2F3A');
-      for (let k = 0; k < 6; k++) K.box(0.8, 1.0 + (k % 2) * 0.3, 0.25, -6 + k * 2.4, 0.5, 5.6 + (k % 3) * 0.4, '#9AA0AE', { ry: (k - 3) * 0.08 });
-      for (const [x, z] of [[-9, 2], [9.5, -1], [-8, -5]]) { K.bar([x, 0, z], [x, 6, z], 0.5, '#4A3C30'); K.bar([x, 4, z], [x + 1.6, 6.2, z + 0.6], 0.25, '#4A3C30'); K.bar([x, 4.6, z], [x - 1.4, 6.4, z - 0.4], 0.22, '#4A3C30'); }
+      const wall = '#5E5470', wall2 = '#6B6080', roof = '#3A3448', trim = '#9A8FB0';
+      K.box(10, 7, 7.5, 0, 3.5, 0, wall, { r: 0.2 }); bands(K, 10, 7, 7.5, 0, 0, 0, 0, '#4A4258', trim);
+      for (let k = 0; k < 9; k++) K.box(0.08, 6.3, 0.05, -4.4 + k * 1.1, 3.6, 3.77, '#544A66', { r: 0 });   // 판자 벽 줄
+      K.box(8, 3, 6, 0, 8.5, -0.4, wall2, { r: 0.18 });
+      gable(K, 8.0, 6.0, 2.6, 0, 10.0, -0.4, roof, { wall: wall2, trim: trim, ov: 0.6 });
+      gable(K, 10.2, 7.5, 1.0, 0, 7.0, 0, roof, { trim: trim, ov: 0.5 });
+      // 둥근 탑 · 뾰족 지붕 · 풍향계 / 기운 굴뚝
+      K.cyl(3.2, 3.4, 13, 4.6, 6.5, 2.4, '#544A66', { tess: 16 }); for (const y of [4.2, 8.6]) K.tor(3.3, 0.14, 4.6, y, 2.4, trim, { tess: 16 });
+      K.tor(3.5, 0.18, 4.6, 13.0, 2.4, trim, { tess: 16 }); K.cone(4.4, 4.6, 4.6, 13.0, 2.4, roof, { tess: 16 }); K.cyl(0.06, 0.06, 1.3, 4.6, 18.2, 2.4, '#2B2F3A', { tess: 5 }); K.box(0.9, 0.06, 0.06, 4.6, 18.5, 2.4, '#2B2F3A', { r: 0 }); K.cone(0.3, 0.4, 5.05, 18.3, 2.4, '#2B2F3A', { tess: 3, rz: -HALF });
+      K.box(1.0, 2.6, 1.0, -2.6, 12.1, -1.2, '#7A6E8A', { r: 0.1, rz: 0.1 }); K.box(1.2, 0.3, 1.2, -2.75, 13.45, -1.2, trim, { r: 0.08, rz: 0.1 });
+      // 현관: 기둥 둘 · 작은 지붕 · 문 · 계단
+      for (const s of [-1, 1]) K.cyl(0.24, 0.28, 3.0, -1.6 + s * 1.3, 1.5, 4.9, trim, { tess: 10 });
+      K.box(3.4, 0.3, 2.4, -1.6, 3.15, 4.4, roof, { r: 0.1 }); K.box(3.0, 0.12, 0.12, -1.6, 3.0, 5.6, trim, { r: 0.04 });
+      door(K, 1.5, 2.6, -1.6, 0.0, 3.77, 0, '#2B2019', { frame: trim });
+      for (let k = 0; k < 3; k++) K.box(3.0 - k * 0.3, 0.2, 0.5, -1.6, 0.1 + k * 0.2, 5.6 - k * 0.4, '#7E7690', { r: 0.05 });
+      // 깜빡이는 창(따로 재질 — 하나씩 켜졌다 꺼짐) · 창틀
+      const Wk = shapeKit(I, 'ph-win'), wins = [[-3.8, 2.4], [1.4, 2.4], [-3.8, 5.4], [-1.2, 5.4], [1.4, 5.4], [-2, 9], [2, 9]];
+      wins.forEach(([x, y]) => { K.box(1.15, 1.45, 0.12, x, y, 3.8, trim, { r: 0.06 }); K.box(1.3, 0.12, 0.3, x, y - 0.8, 3.88, trim, { r: 0.04 }); K.box(0.06, 1.2, 0.06, x, y, 3.92, '#2B2F3A', { r: 0 }); Wk.box(0.92, 1.2, 0.05, x, y, 3.86, '#E8F59A', { r: 0.03 }); });
+      for (const y of [5.6, 9.6]) Wk.box(0.8, 1.1, 0.05, 4.6, y, 4.12, '#E8F59A', { r: 0.03 });
+      const wm = glowMat(I.scene, 'ph-win', '#E8F59A', 0.85), wmesh = Wk.done(root, wm); freezeUnder(wmesh); markGlow(wmesh, 0.6);
+      const wc = hex('#E8F59A');
+      A.push(t => { const f = 0.55 + 0.45 * Math.max(0, Math.sin(t * 1.3) * Math.sin(t * 7.1 + 1.2)) + (Math.sin(t * 0.37) > 0.92 ? -0.5 : 0); wm.emissiveColor.set(wc.r * f, wc.g * f, wc.b * f); });
+      // 철문 · 쇠 울타리 · 묘비 · 호박 · 촛불 등(Kenney 공동묘지 키트) — 앞마당
+      for (let k = -4; k <= 4; k++) { if (k === 0) { prop(I, root, 'grave', 'iron-fence-border-gate', 0, 7.6, { s: 2.3 }); continue; } prop(I, root, 'grave', 'iron-fence', k * 2.3, 7.6, { s: 2.3 }); }
+      [[-6, 5.6, 'gravestone-round'], [-4.2, 6.0, 'gravestone-cross'], [3.6, 5.8, 'gravestone-bevel'], [5.6, 6.1, 'gravestone-round'], [7.2, 5.5, 'gravestone-cross'], [-7.6, 5.9, 'gravestone-bevel']].forEach(([x, z, n], k) => prop(I, root, 'grave', n, x, z, { s: 2.2, yaw: (k % 3 - 1) * 0.15, c: [0.86, 0.82, 0.98] }));
+      [[-2.9, 5.2], [-0.3, 5.2], [2.2, 6.6], [-5.2, 6.8]].forEach(([x, z], k) => prop(I, root, 'grave', 'pumpkin-carved', x, z, { s: 2.2, yaw: k * 0.7 }));
+      prop(I, root, 'grave', 'lantern-candle', -3.0, 4.6, { s: 2.4 }); prop(I, root, 'grave', 'lantern-candle', -0.2, 4.6, { s: 2.4 });
+      // 앙상한 나무(가지 셋)
+      for (const [x, z] of [[-9, 2], [9.5, -1], [-8, -5]]) { K.bar([x, 0, z], [x, 6, z], 0.55, '#4A3C30'); K.bar([x, 4, z], [x + 1.6, 6.2, z + 0.6], 0.28, '#4A3C30'); K.bar([x, 4.6, z], [x - 1.4, 6.4, z - 0.4], 0.24, '#4A3C30'); K.bar([x + 1.0, 5.5, z + 0.4], [x + 1.4, 6.9, z + 1.2], 0.14, '#4A3C30'); }
+      // 유령 둘(둥실둥실 저택을 돈다) · 박쥐 셋(탑 둘레를 퍼덕이며)
+      const ghosts = [0, 1].map(k => {
+        const node = new B.TransformNode('ph-ghost' + k, I.scene); node.parent = root;
+        const g = shapeKit(I, 'ph-ghost' + k);
+        g.sph(1.2, 0, 1.2, 0, '#F4F2FF'); g.cyl(1.2, 1.5, 1.1, 0, 0.55, 0, '#F4F2FF', { tess: 16 });
+        around(8, 0.72, (dx, dz, a, j) => g.tab(0.58, 0.28, 0.06, dx, 0.02, dz, '#F4F2FF', HALF - a));
+        for (const s of [-1, 1]) { g.sph(0.2, s * 0.22, 1.35, 0.52, '#2B2F3A', 0.8, 1.3, 0.5); g.sph(0.3, s * 0.68, 0.8, 0.1, '#F4F2FF', 1, 0.6, 0.6); }
+        g.sph(0.2, 0, 1.0, 0.56, '#2B2F3A', 1, 1.2, 0.4);
+        g.done(node, mat(I.scene, 'ph-ghost', '#FFFFFF', { spec: 0.1, emissive: '#5A5868' }));
+        return { node, ph: k * Math.PI };
+      });
+      const bats = [0, 1, 2].map(k => {
+        const node = new B.TransformNode('ph-bat' + k, I.scene); node.parent = root;
+        const g = shapeKit(I, 'ph-bat' + k);
+        g.sph(0.4, 0, 0, 0, '#2B2440'); for (const s of [-1, 1]) { g.cone(0.6, 0.8, s * 0.5, -0.4, 0, '#3A3448', { tess: 3, rz: -s * HALF }); g.cone(0.14, 0.24, s * 0.12, 0.18, 0, '#2B2440', { tess: 4 }); }
+        g.done(node, toyMat(I));
+        return { node, ph: k * 2.1 };
+      });
+      A.push(t => {
+        for (const q of ghosts) { const a = t * 0.35 + q.ph; q.node.position.set(Math.cos(a) * 7.2, 2.2 + Math.sin(t * 1.4 + q.ph) * 0.5, Math.sin(a) * 6.2); q.node.rotation.y = yawOf(-Math.sin(a), Math.cos(a)); }
+        for (const q of bats) { const a = t * 1.1 + q.ph; q.node.position.set(4.6 + Math.cos(a) * 3.4, 15.5 + Math.sin(t * 2.3 + q.ph) * 0.8, 2.4 + Math.sin(a) * 3.4); q.node.rotation.y = yawOf(-Math.sin(a), Math.cos(a)); q.node.rotation.z = Math.sin(t * 14 + q.ph) * 0.4; }
+      });
       blockAt(I, root, 0, 0, 7.2);
       return root;
     },
+    // L48 트리하우스 빌리지: "숲 속 큰 나무 위에 지은 집들을 줄다리로 이은 마을. 발밑에는 빛나는 버섯"
     treehouse(I, c, K, G) {
       const root = placeRoot(I, c, { yaw: 0 });
       const trees = [[0, 0], [8, 3], [3, 9], [-6, 6]];
       trees.forEach(([x, z], k) => {
-        K.cyl(1.4, 1.9, 10, x, 5, z, '#7A5A3E', { tess: 8 }); K.ico(4.2, x, 11.5, z, PAL.leaf[(k + 4) % PAL.leaf.length], 1, 0.75, 1);
-        K.cyl(4.6, 4.6, 0.35, x, 4.8, z, PAL.wood, { tess: 14 }); K.box(3, 2.4, 3, x, 6.2, z, PAL.gondola[k], { ry: k * 0.4 }); K.hip(3.6, 3.6, 1.6, x, 7.4, z, PAL.woodDark);
+        K.cyl(1.4, 2.0, 10, x, 5, z, '#7A5A3E', { tess: 10, bevel: 0.1 });
+        for (const r of [[0, 0], [0.9, 0.4], [-0.8, -0.3]]) K.cyl(0.5, 0.9, 1.2, x + r[0], 0.45, z + r[1], '#6B4E36', { tess: 8, rz: r[0] * 0.5 });   // 뿌리
+        for (const [dx, dy, dz, r] of [[0, 11.6, 0, 4.4], [1.6, 10.8, 0.6, 2.8], [-1.4, 11.0, -0.8, 2.9], [0.2, 12.9, 0.3, 2.8]]) K.sph(r, x + dx, dy, z + dz, PAL.leaf[(k + 4 + (dx > 0 ? 1 : 0)) % PAL.leaf.length], 1, 0.8, 1);
+        // 나무 위 집: 둥근 발판 · 난간 · 벽 · 박공지붕 · 창 · 문 · 사다리
+        K.cyl(4.8, 4.8, 0.35, x, 4.8, z, PAL.wood, { tess: 16, bevel: 0.08 });
+        around(12, 2.25, (dx, dz) => K.cyl(0.09, 0.09, 0.8, x + dx, 5.35, z + dz, PAL.woodDark, { tess: 6 })); K.tor(4.5, 0.07, x, 5.75, z, '#C9A77A', { tess: 16 });
+        const ry = k * 0.4;
+        K.box(2.8, 2.2, 2.6, x, 6.1, z, PAL.gondola[k], { r: 0.16, ry });
+        gable(K, 2.8, 2.6, 1.2, x, 7.2, z, PAL.woodDark, { ry, wall: PAL.gondola[k], ov: 0.35 });
+        let p = rotY(0, 1.3, ry); door(K, 0.8, 1.4, x + p[0], 5.0, z + p[1], ry, '#7A5A3E');
+        p = rotY(1.4, 0, ry); win(K, G, 0.6, 0.6, x + p[0], 6.3, z + p[1], ry + HALF, { lit: true });
+        for (let j = 0; j < 9; j++) { const q = rotY(-0.9 - 0.0, 2.45, ry + 0.9); K.box(0.7, 0.07, 0.12, x + q[0], 0.4 + j * 0.5, z + q[1], '#8A6440', { r: 0.02, ry: ry + 0.9 }); }
         blockAt(I, root, x, z, 1.4);
       });
-      for (let k = 0; k < trees.length; k++) { const a = trees[k], b = trees[(k + 1) % trees.length]; K.bar([a[0], 5.1, a[1]], [b[0], 5.1, b[1]], 0.7, '#C9A77A'); }
-      const r = rng(77); for (let k = 0; k < 14; k++) { const a = r() * TAU, rr = 3 + r() * 9; G.sph(0.3 + r() * 0.2, Math.cos(a) * rr + 1, 0.25, Math.sin(a) * rr + 4, '#7FE3D2'); }
+      // 줄다리: 처진 널빤지 + 밧줄 손잡이
+      for (let k = 0; k < trees.length; k++) {
+        const a = trees[k], b2 = trees[(k + 1) % trees.length], L2 = Math.hypot(b2[0] - a[0], b2[1] - a[1]), n = Math.round(L2 / 0.65), ry = Math.atan2(b2[0] - a[0], b2[1] - a[1]);
+        for (let j = 2; j < n - 1; j++) { const u = j / n; K.box(1.0, 0.08, 0.38, lerp(a[0], b2[0], u), 5.0 - Math.sin(u * Math.PI) * 0.6, lerp(a[1], b2[1], u), '#C9A77A', { r: 0.03, ry }); }
+        for (const off of [-0.55, 0.55]) { const o = rotY(off, 0, ry); K.tube(sagLine([a[0] + o[0], 5.9, a[1] + o[1]], [b2[0] + o[0], 5.9, b2[1] + o[1]], 8, 0.5), 0.05, '#C9A77A', 4); }
+      }
+      // 빛 버섯: 줄기 + 빛나는 갓(G) — 발밑 곳곳, 그 둘레 Kenney 빨간 버섯 무더기
+      const r = rng(77);
+      for (let k = 0; k < 16; k++) { const a = r() * TAU, rr = 3 + r() * 9, mx = Math.cos(a) * rr + 1, mz = Math.sin(a) * rr + 4, h = 0.3 + r() * 0.4; K.cyl(0.12, 0.16, h, mx, h / 2, mz, '#F5EEE3', { tess: 6 }); G.sph(0.5 + r() * 0.3, mx, h, mz, '#7FE3D2', 1, 0.55, 1); }
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3; prop(I, root, 'nature', k % 2 ? 'mushroom_redGroup' : 'mushroom_red', 1 + Math.cos(a) * 6.5, 4 + Math.sin(a) * 6.5, { s: 4.5, yaw: a }); }
       I.clearZones.push({ x: c.at[0] + 1, z: c.at[1] + 4, r: 11 });
       return root;
     },
+    // L54 하모니 파운틴: "하모니아의 노래에 맞춰 물줄기 열두 개가 춤추는 3단 분수 정원. 꼭대기에서는 황동 톱니가 천천히 돕니다"
     'harmony-fountain'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.cyl(9.2, 9.6, 0.7, 0, 0.35, 0, PAL.stone, { tess: 32 }); waterDisc(I, root, 0, 0, 4.2, 4.2, 0.72);
-      K.cyl(1.0, 1.2, 2.5, 0, 1.6, 0, PAL.stone, { tess: 12 }); K.cyl(5.0, 2.4, 0.8, 0, 2.4, 0, PAL.stone, { tess: 24 }); waterDisc(I, root, 0, 0, 2.3, 2.3, 2.82);
-      K.cyl(0.6, 0.7, 1.6, 0, 3.6, 0, PAL.stone, { tess: 10 }); K.cyl(2.8, 1.2, 0.5, 0, 4.3, 0, PAL.stone, { tess: 18 }); waterDisc(I, root, 0, 0, 1.25, 1.25, 4.56);
-      const gear = new B.TransformNode('fountain-gear', I.scene); gear.parent = root; gear.position.y = 5.3;
-      const g = shapeKit(I, 'fountain-gear'); g.tor(1.4, 0.3, 0, 0, 0, PAL.gold, { tess: 16 }); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; g.box(0.3, 0.3, 0.28, Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85, PAL.gold, { ry: -a }); } g.done(gear);
+      K.cyl(10.4, 10.6, 0.25, 0, 0.12, 0, PAL.stoneDark, { tess: 40 });
+      K.cyl(9.2, 9.6, 0.7, 0, 0.45, 0, PAL.stone, { tess: 40 }); K.tor(9.2, 0.22, 0, 0.82, 0, PAL.gold, { tess: 48 }); waterDisc(I, root, 0, 0, 4.25, 4.25, 0.72);
+      around(24, 4.75, (dx, dz, a, k) => K.tab(1.2, 0.36, 0.06, dx, 0.75, dz, k % 2 ? PAL.stone : '#F5EEE3', HALF - a));
+      K.cyl(1.0, 1.3, 2.5, 0, 1.6, 0, PAL.stone, { tess: 14 }); for (const y of [1.0, 2.2]) K.tor(1.2, 0.1, 0, y, 0, PAL.gold, { tess: 16 });
+      K.cyl(5.0, 2.4, 0.8, 0, 2.6, 0, PAL.stone, { tess: 28 }); K.tor(5.0, 0.16, 0, 3.0, 0, PAL.gold, { tess: 32 }); waterDisc(I, root, 0, 0, 2.3, 2.3, 3.02);
+      around(14, 2.55, (dx, dz, a, k) => K.tab(1.1, 0.3, 0.05, dx, 2.95, dz, k % 2 ? PAL.stone : '#F5EEE3', HALF - a));
+      K.cyl(0.6, 0.8, 1.6, 0, 3.8, 0, PAL.stone, { tess: 12 }); K.cyl(2.8, 1.2, 0.5, 0, 4.5, 0, PAL.stone, { tess: 20 }); K.tor(2.8, 0.12, 0, 4.75, 0, PAL.gold, { tess: 24 }); waterDisc(I, root, 0, 0, 1.25, 1.25, 4.76);
+      const gear = new B.TransformNode('fountain-gear', I.scene); gear.parent = root; gear.position.y = 5.5;
+      const g = shapeKit(I, 'fountain-gear'); g.tor(1.4, 0.3, 0, 0, 0, PAL.gold, { tess: 20 }); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; g.box(0.3, 0.3, 0.28, Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85, PAL.gold, { ry: -a }); } g.cyl(0.36, 0.36, 0.4, 0, 0, 0, '#C9A24E', { tess: 12 }); for (let k = 0; k < 4; k++) g.box(0.1, 0.12, 1.3, 0, 0, 0, '#C9A24E', { r: 0, ry: k * Math.PI / 4 });
+      g.done(gear, toyMat(I));
       // 물줄기 열두 개가 노래에 맞춰
       const jet = MB.CreateCylinder('fountain-jet', { diameterTop: 0.08, diameterBottom: 0.18, height: 1, tessellation: 6 }, I.scene);
       jet.material = I.jetMat; jet.isPickable = false; jet.parent = root; jet.alwaysSelectAsActiveMesh = true;
@@ -2630,129 +3157,238 @@ void main(void){
         for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, h = 1.2 + 1.6 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 0.9)); composeTo(buf, k, 1, h, 1, 0, 0, 0, Math.cos(a) * 3.6, 0.7 + h / 2, Math.sin(a) * 3.6); }
         jet.thinInstanceBufferUpdated('matrix');
       });
+      // 정원: 둘레 의자 · 화분 등(Kenney)
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.26; prop(I, root, 'coaster', 'bench', Math.cos(a) * 7.0, Math.sin(a) * 7.0, { s: 2.5, yaw: HALF - a + Math.PI }); if (k % 2) prop(I, root, 'town', 'lantern', Math.cos(a + 0.26) * 7.2, Math.sin(a + 0.26) * 7.2, { s: 1.6 }); }
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 4.8, rz: 4.8 });
       return root;
     },
-    auditorium(I, c, K) {
+    // L61 대강당: "하모니아 사건 브리핑과 입사식이 열리는 대강당"
+    auditorium(I, c, K, G) {
       const root = placeRoot(I, c);
-      K.box(14, 7, 10, 0, 3.5, 0, '#E8DAC3'); K.box(15, 0.7, 11, 0, 7.3, 0, '#C9B699'); K.hip(13, 9, 2.0, 0, 7.6, 0, '#B8693F');
-      for (let k = 0; k < 6; k++) K.cyl(0.8, 0.9, 6, -5 + k * 2, 3.3, 5.8, PAL.cream, { tess: 10 });
-      K.box(13, 0.7, 2.2, 0, 6.6, 5.8, PAL.cream);
-      for (let k = 0; k < 3; k++) K.box(12 - k, 0.25, 1.0, 0, 0.12 + k * 0.25, 7.4 - k * 0.6, PAL.stone);
-      K.box(2.4, 3.6, 0.2, 0, 1.8, 5.05, '#7A5A3E');
+      K.box(14, 7, 10, 0, 3.5, 0, '#E8DAC3', { r: 0.22 }); bands(K, 14, 7, 10, 0, 0, 0, 0, PAL.stoneDark, '#C9B699');
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) win(K, G, 1.4, 2.4, sx * 7.0, 3.6, -3 + k * 3, sx * HALF, { lit: k === 1 });
+      // 지붕: 앞뒤로 기운 박공(앞 박공 = 삼각 지붕벽) · 앞 열주 위 삼각 박공(페디먼트)
+      gable(K, 10, 14, 2.4, 0, 7.0, 0, '#B8693F', { ry: HALF, wall: '#E8DAC3', trim: PAL.cream, ov: 0.5 });
+      K.box(13.6, 0.7, 2.6, 0, 7.05, 5.9, PAL.cream, { r: 0.12 });
+      { const m = MB.CreateCylinder('k', { diameter: 1, height: 2.4, tessellation: 3 }, I.scene); m.scaling.set(1.8 / 0.75, 1, 13.4 / 0.866); m.rotation.set(0, HALF, HALF); m.position.set(0, 7.4 + 0.6, 5.9); K.add(m, '#F2E8D8'); }
+      K.sph(0.9, 0, 8.3, 7.15, PAL.gold, 1, 1, 0.3);
+      for (let k = 0; k < 6; k++) { const x = -5 + k * 2; K.cyl(1.0, 1.0, 0.36, x, 0.48, 5.9, PAL.stoneDark, { tess: 12 }); K.cyl(0.74, 0.86, 5.6, x, 3.5, 5.9, PAL.cream, { tess: 14 }); K.box(1.1, 0.4, 1.1, x, 6.45, 5.9, PAL.stoneDark, { r: 0.08 }); }
+      for (let k = 0; k < 3; k++) K.box(13 - k, 0.25, 1.1, 0, 0.12 + k * 0.25, 7.6 - k * 0.6, PAL.stone, { r: 0.06 });
+      door(K, 2.4, 3.6, 0, 0.0, 5.0, 0, '#7A5A3E');
+      for (const s of [-1, 1]) { win(K, G, 1.2, 2.0, s * 3.4, 3.2, 5.0, 0, { lit: true }); K.cyl(0.08, 0.08, 9, s * 8.2, 4.5, 6.6, '#C9CFDD', { tess: 6 }); K.box(1.4, 2.2, 0.04, s * 8.2 + s * 0.75, 7.6, 6.6, s < 0 ? '#5FA0D8' : PAL.coral, { r: 0 }); K.sph(0.24, s * 8.2, 9.1, 6.6, PAL.gold); }
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 7.6, rz: 7.0 });
       return root;
     },
+    // L24 스카이 드롭: "초록 기둥을 따라 천천히 올라갔다 단숨에 떨어지는 놀이기구"
     'sky-drop'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.cyl(6, 6.6, 1.2, 0, 0.6, 0, PAL.cream, { tess: 20 }); K.cyl(2.6, 2.8, 60, 0, 30.6, 0, '#5FB86A', { tess: 14 });
-      for (let k = 1; k < 6; k++) K.tor(2.9, 0.3, 0, k * 10, 0, '#F2F4F8', { tess: 14 });
-      K.cyl(4.2, 4.2, 2, 0, 61.6, 0, '#4F8A4A', { tess: 14 }); K.cyl(0, 3.6, 2.6, 0, 63.9, 0, '#F2F4F8', { tess: 14 }); G.sph(0.6, 0, 65.4, 0, '#FFE3B8');
+      K.cyl(7.6, 7.9, 0.4, 0, 0.2, 0, PAL.stoneDark, { tess: 28 }); K.cyl(6, 6.6, 1.2, 0, 0.8, 0, PAL.cream, { tess: 24 }); K.tor(6.3, 0.16, 0, 1.4, 0, PAL.gold, { tess: 28 });
+      around(12, 3.6, (dx, dz) => K.cyl(0.1, 0.1, 1.1, dx, 0.95, dz, '#C9CFDD', { tess: 6 })); K.tor(7.2, 0.07, 0, 1.45, 0, '#C9CFDD', { tess: 28 });
+      K.cyl(2.6, 2.8, 60, 0, 31.2, 0, '#5FB86A', { tess: 16 });
+      for (let k = 1; k < 6; k++) { K.tor(2.95, 0.32, 0, k * 10 + 1.4, 0, '#F2F4F8', { tess: 16 }); K.tor(2.8, 0.12, 0, k * 10 + 2.1, 0, PAL.gold, { tess: 16 }); }
+      for (const a of [0, Math.PI]) K.box(0.3, 58, 0.24, Math.cos(a) * 1.38, 31, Math.sin(a) * 1.38, '#3F8A4A', { r: 0.06 });
+      K.cyl(4.4, 4.2, 2, 0, 62.2, 0, '#4F8A4A', { tess: 16 }); K.tor(4.5, 0.2, 0, 63.2, 0, PAL.gold, { tess: 20 }); K.cone(3.8, 2.6, 0, 63.2, 0, '#F2F4F8', { tess: 16 }); G.sph(0.7, 0, 66.2, 0, '#FFE3B8');
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; G.sph(0.3, Math.cos(a) * 2.25, 61.3, Math.sin(a) * 2.25, '#FFE3B8'); }
+      // 떨어지는 고리: 몸 · 의자 여덟(등받이 · 어깨 손잡이)
       const ring = new B.TransformNode('drop-ring', I.scene); ring.parent = root;
-      const b = shapeKit(I, 'drop-ring'); b.tor(5.2, 0.8, 0, 0, 0, '#F4A04A', { tess: 24 }); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; b.box(0.7, 0.9, 0.6, Math.cos(a) * 2.9, -0.2, Math.sin(a) * 2.9, PAL.gondola[k % 6], { ry: -a }); } b.done(ring);
+      const b = shapeKit(I, 'drop-ring'); b.tor(5.2, 0.8, 0, 0, 0, '#F4A04A', { tess: 28 }); b.tor(5.2, 0.2, 0, 0.42, 0, PAL.gold, { tess: 28 });
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, ca = Math.cos(a), sa = Math.sin(a); b.box(0.75, 0.25, 0.7, ca * 3.05, -0.3, sa * 3.05, PAL.gondola[k % 6], { ry: HALF - a, r: 0.08 }); b.box(0.75, 0.9, 0.2, ca * 2.75, 0.15, sa * 2.75, PAL.gondola[k % 6], { ry: HALF - a, r: 0.08 }); b.tor(0.5, 0.06, ca * 3.15, 0.4, sa * 3.15, '#3A3F4D', { rx: HALF, ry: HALF - a, tess: 10 }); }
+      b.done(ring, toyMat(I));
       A.push(t => {
         const T = 17, u = (t % T) / T;
         let y;
-        if (u < 0.62) y = 2 + EASE.sine(u / 0.62) * 54; else if (u < 0.7) y = 56; else if (u < 0.75) y = 56 - EASE.in((u - 0.7) / 0.05) * 52; else y = 4 - EASE.out((u - 0.75) / 0.25) * 2;
+        if (u < 0.62) y = 2.4 + EASE.sine(u / 0.62) * 54; else if (u < 0.7) y = 56.4; else if (u < 0.75) y = 56.4 - EASE.in((u - 0.7) / 0.05) * 52; else y = 4.4 - EASE.out((u - 0.75) / 0.25) * 2;
         ring.position.y = y;
       });
-      I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 3.4, rz: 3.4 });
+      queue(I, root, -4.6, 5.0, HALF, 3);
+      I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 3.6, rz: 3.6 });
       return root;
     },
-    'sweet-scoop'(I, c, K) {
+    // L25 스위트 스쿱: "통나무로 지은 아이스크림 가게"
+    'sweet-scoop'(I, c, K, G) {
       const root = placeRoot(I, c);
-      K.box(6, 3.2, 5, 0, 1.6, 0, '#B98A5C'); for (let k = 0; k < 6; k++) K.box(6.05, 0.12, 5.05, 0, 0.3 + k * 0.5, 0, '#8A6440');
-      K.hip(6.8, 5.8, 1.8, 0, 3.2, 0, '#8A6440'); K.box(2.6, 1.2, 0.2, 0, 1.6, 2.55, '#FFF6EA');
-      K.cyl(1.8, 0.2, 2.6, 0, 6.1, 0, '#D9A15A', { tess: 10 }); K.sph(1.9, 0, 7.6, 0, '#F6B2C5'); K.sph(1.5, 0, 8.6, 0, '#9FDCC6'); K.sph(1.1, 0, 9.4, 0, '#FFF6EA');
-      for (const sx of [-2.2, 2.2]) { K.cyl(1.2, 1.2, 0.1, sx, 0.75, 4.2, PAL.cream, { tess: 12 }); K.cyl(0.12, 0.12, 0.75, sx, 0.37, 4.2, '#8A93AB', { tess: 6 }); }
+      K.box(6.4, 0.3, 5.4, 0, 0.15, 0, PAL.stoneDark, { r: 0.1 });
+      for (let k = 0; k < 7; k++) { const y = 0.5 + k * 0.42; K.cyl(0.46, 0.46, 6.5, 0, y, 2.5, k % 2 ? '#B98A5C' : '#A9794D', { rz: HALF, tess: 10 }); K.cyl(0.46, 0.46, 6.5, 0, y, -2.5, k % 2 ? '#B98A5C' : '#A9794D', { rz: HALF, tess: 10 }); K.cyl(0.46, 0.46, 5.4, 3.0, y + 0.21, 0, k % 2 ? '#A9794D' : '#B98A5C', { rx: HALF, tess: 10 }); K.cyl(0.46, 0.46, 5.4, -3.0, y + 0.21, 0, k % 2 ? '#A9794D' : '#B98A5C', { rx: HALF, tess: 10 }); }
+      for (const sx of [-3.25, 3.25]) for (const sz of [-2.5, 2.5]) for (let k = 0; k < 7; k++) K.cyl(0.4, 0.4, 0.06, sx, 0.5 + k * 0.42, sz, '#E2C49A', { rz: HALF, tess: 10 });
+      gable(K, 6.4, 5.0, 1.8, 0, 3.4, 0, '#8A6440', { wall: '#B98A5C', trim: '#F6B2C5' });
+      // 앞 창구 · 줄무늬 차양 · 간판
+      K.box(2.8, 1.3, 0.2, 0, 1.75, 2.62, '#FFF6EA', { r: 0.1 }); K.box(3.0, 0.16, 0.6, 0, 1.05, 2.85, '#D9A15A', { r: 0.05 });
+      for (let k = 0; k < 5; k++) K.tab(0.7, 0.3, 0.05, -1.4 + k * 0.7, 2.62, 3.32, k % 2 ? '#FFF6EA' : '#9FDCC6', 0); K.box(3.6, 0.08, 0.9, 0, 2.66, 2.95, '#9FDCC6', { r: 0.03, rx: -0.25 });
+      for (let k = 0; k < 3; k++) K.sph(0.36, -0.7 + k * 0.7, 1.35, 2.75, ['#F6B2C5', '#9FDCC6', '#FFF6EA'][k]);
+      K.box(2.8, 0.6, 0.12, 0, 4.0, 2.72, '#F6B2C5', { r: 0.12 }); K.box(2.4, 0.3, 0.05, 0, 4.0, 2.8, '#FFF6EA', { r: 0.05 });
+      // 지붕 위 큰 아이스크림: 와플 콘(격자) · 세 덩이 · 흘러내린 방울 · 체리
+      K.cyl(1.8, 0.2, 2.6, 0, 6.3, 0, '#D9A15A', { tess: 14 }); for (let k = 0; k < 4; k++) K.tor(1.62 - k * 0.38, 0.05, 0, 7.4 - k * 0.6, 0, '#B97C3A', { tess: 14 });
+      K.sph(1.95, 0, 7.75, 0, '#F6B2C5'); K.sph(1.55, 0, 8.8, 0, '#9FDCC6'); K.sph(1.15, 0, 9.65, 0, '#FFF6EA'); K.sph(0.4, 0, 10.3, 0, '#E5534B');
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; K.sph(0.34, Math.cos(a) * 0.85, 7.25, Math.sin(a) * 0.85, '#F6B2C5', 1, 1.5, 1); }
+      // 파라솔 탁자 둘 · 의자
+      for (const sx of [-2.6, 2.6]) { parasol(K, sx, 5.0, 2.4, 2.5, sx < 0 ? '#F6B2C5' : '#9FDCC6'); K.cyl(1.1, 1.1, 0.1, sx, 0.8, 5.0, PAL.cream, { tess: 14 }); for (const s of [-1, 1]) prop(I, root, 'town', 'stall-stool', sx + s * 0.95, 5.0, { s: 2.6 }); }
       blockAt(I, root, 0, 0, 3.4);
       return root;
     },
-    'staff-lodge'(I, c, K) {
+    // L36 직원 숙소: "코티지와 2층 본관, 식당이 모여 있습니다"
+    'staff-lodge'(I, c, K, G) {
       const root = placeRoot(I, c);
-      K.box(11, 6, 7, 0, 3, 0, '#E9E2D6'); K.hip(11.8, 7.8, 2.6, 0, 6, 0, '#B8693F'); K.box(2, 2.6, 0.2, 0, 1.3, 3.55, '#7A5A3E');
-      for (const [x, y] of [[-3.5, 2], [3.5, 2], [-3.5, 4.4], [0, 4.4], [3.5, 4.4]]) K.box(1.2, 1.0, 0.1, x, y, 3.56, '#9FD2F2');
+      // 2층 본관: 받침 · 층 띠 · 창 두 줄(덧문) · 차양 문 · 박공지붕 · 굴뚝 · 간판
+      K.box(11, 6, 7, 0, 3, 0, '#E9E2D6', { r: 0.2 }); bands(K, 11, 6, 7, 0, 0, 0, 0, PAL.stoneDark, PAL.cream); K.box(11.2, 0.2, 7.2, 0, 3.05, 0, '#B8693F', { r: 0.06 });
+      for (const [x, y] of [[-3.5, 1.8], [3.5, 1.8], [-3.5, 4.5], [0, 4.5], [3.5, 4.5]]) win(K, G, 1.2, 1.1, x, y, 3.5, 0, { lit: y < 3, shutter: '#7FB5A0' });
+      door(K, 1.6, 2.4, 0, 0.3, 3.5, 0, '#7A5A3E', { awning: PAL.coral });
+      gable(K, 11, 7, 2.6, 0, 6, 0, '#B8693F', { wall: '#E9E2D6' });
+      K.box(1.0, 2.0, 1.0, 3.2, 7.8, -1.4, '#C9784A', { r: 0.1 }); K.box(1.2, 0.24, 1.2, 3.2, 8.85, -1.4, PAL.stoneDark, { r: 0.06 });
       blockAt(I, root, 0, 0, 6.2);
-      [[-11, 2, '#F6B2C5'], [11, 3, '#9FDCC6'], [-10, -8, '#FFD98C'], [9, -8, '#C9BAEE']].forEach(([x, z, col]) => { K.box(4, 3, 4, x, 1.5, z, col); K.hip(4.6, 4.6, 1.8, x, 3, z, PAL.woodDark); K.box(1.1, 1.8, 0.1, x, 0.9, z + 2.02, '#7A5A3E'); blockAt(I, root, x, z, 2.9); });
+      // 코티지 넷: 색 벽 · 박공지붕 · 문 · 창 · 작은 굴뚝 · 앞 화분
+      [[-11, 2, '#F6B2C5'], [11, 3, '#9FDCC6'], [-10, -8, '#FFD98C'], [9, -8, '#C9BAEE']].forEach(([x, z, col], k) => {
+        K.box(4, 3, 4, x, 1.5, z, col, { r: 0.18 }); bands(K, 4, 3, 4, x, 0, z, 0, PAL.stoneDark, PAL.cream);
+        gable(K, 4, 4, 1.6, x, 3, z, PAL.woodDark, { wall: col, ov: 0.35, ry: k % 2 ? HALF : 0 });
+        door(K, 1.0, 1.8, x, 0.3, z + 2.0, 0, '#7A5A3E');
+        win(K, G, 0.8, 0.8, x + 2.0, 1.8, z, HALF, { lit: k % 2 === 0 }); win(K, G, 0.8, 0.8, x - 2.0, 1.8, z, -HALF, {});
+        K.box(0.6, 1.2, 0.6, x - 1.0, 4.1, z - 0.8, '#C9784A', { r: 0.08 });
+        prop(I, root, 'nature', 'plant_bushLarge', x + 1.4, z + 2.6, { s: 3.2 });
+        blockAt(I, root, x, z, 2.9);
+      });
+      for (const [x, z] of [[-6, 6], [6, 6], [0, -8]]) prop(I, root, 'town', 'lantern', x, z, { s: 1.6 });
       I.clearZones.push({ x: c.at[0], z: c.at[1], r: 15 });
       return root;
     },
-    'food-court'(I, c, K) {
+    // L43 푸드코트: "파라솔 아래에서 도로치킨과 츄러스를 먹으며 쉬어 갈 수 있습니다"
+    'food-court'(I, c, K, G) {
       const root = placeRoot(I, c);
       paveDisc(I, c.at[0], c.at[1], 8.5);
-      K.box(6, 3, 2.6, 0, 1.5, -7, '#FFF4E6'); K.box(6.6, 0.3, 3.2, 0, 3.15, -7, '#F4A04A'); K.box(4.4, 0.7, 0.15, 0, 3.7, -5.7, PAL.gold);
+      // 매점: 몸 · 띠 · 창구(불빛) · 물결 차양 · 메뉴판(빛) · 지붕 간판
+      K.box(6, 3, 2.6, 0, 1.5, -7, '#FFF4E6', { r: 0.18 }); bands(K, 6, 3, 2.6, 0, 0, -7, 0, PAL.stoneDark, '#F4A04A');
+      K.box(6.6, 0.3, 3.2, 0, 3.15, -7, '#F4A04A', { r: 0.1 });
+      win(K, G, 3.8, 1.1, 0, 1.75, -5.7, 0, { lit: true, plain: true });
+      for (let k = 0; k < 8; k++) K.tab(0.78, 0.36, 0.05, -2.73 + k * 0.78, 2.95, -5.35, k % 2 ? '#FFF4E6' : '#F4A04A', 0);
+      K.box(4.4, 0.8, 0.15, 0, 3.75, -5.75, PAL.navy, { r: 0.12 }); K.box(4.0, 0.42, 0.05, 0, 3.75, -5.65, PAL.gold, { r: 0.06 });
+      for (const s of [-1, 1]) { K.box(1.1, 1.3, 0.1, s * 3.6, 1.6, -5.8, '#3A3F4D', { r: 0.06 }); G.box(0.9, 1.1, 0.04, s * 3.6, 1.6, -5.74, '#FFE8C8', { r: 0.04 }); K.cyl(0.08, 0.08, 1.0, s * 3.6, 0.5, -5.8, '#3A3F4D', { tess: 6 }); }
       blockAt(I, root, 0, -7, 3.2);
+      // 파라솔 탁자 여섯: 둥근 탁자 · 물결 파라솔 · 통나무 의자
       for (let k = 0; k < 6; k++) {
         const a = k / 6 * TAU + 0.3, x = Math.cos(a) * 4.6, z = Math.sin(a) * 4.6 + 0.6;
-        K.cyl(1.4, 1.4, 0.1, x, 0.8, z, PAL.cream, { tess: 12 }); K.cyl(0.1, 0.1, 2.8, x, 1.4, z, '#C9CFDD', { tess: 6 }); K.cyl(0, 3.6, 0.9, x, 2.9, z, PAL.gondola[k], { tess: 8 });
-        for (const s of [-1, 1]) K.cyl(0.6, 0.6, 0.5, x + s * 1.1, 0.25, z, '#C9A77A', { tess: 8 });
+        K.cyl(1.4, 1.4, 0.1, x, 0.8, z, PAL.cream, { tess: 16 }); K.cyl(0.3, 0.5, 0.75, x, 0.38, z, '#C9CFDD', { tess: 10 });
+        parasol(K, x, z, 3.4, 2.9, PAL.gondola[k], 8);
+        for (const s of [-1, 1]) K.cyl(0.6, 0.6, 0.5, x + s * 1.1, 0.25, z, '#C9A77A', { tess: 10 });
         I.obstacles.push({ x: c.at[0] + rotY(x, z, root.rotation.y)[0], z: c.at[1] + rotY(x, z, root.rotation.y)[1], rx: 0.9, rz: 0.9 });
       }
+      prop(I, root, 'coaster', 'trash', 6.8, -4.2, { s: 2.2 }); prop(I, root, 'coaster', 'trash', -6.8, -4.2, { s: 2.2 });
       return root;
     },
+    // L41 라이트 레볼루션: "파란 줄무늬 지붕 아래 그네 의자가 하늘로 펼쳐지며 도는 회전그네"
     'light-revolution'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.cyl(8.4, 8.8, 0.5, 0, 0.25, 0, PAL.cream, { tess: 24 }); K.cyl(0.9, 1.1, 9, 0, 4.7, 0, '#7FB5E8', { tess: 12 });
-      const spin = new B.TransformNode('lr-spin', I.scene); spin.parent = root; spin.position.y = 9.2;
+      K.cyl(8.8, 9.2, 0.3, 0, 0.15, 0, PAL.stoneDark, { tess: 32 }); K.cyl(8.4, 8.8, 0.5, 0, 0.45, 0, PAL.cream, { tess: 32 }); K.tor(8.5, 0.14, 0, 0.72, 0, '#6C9EE0', { tess: 32 });
+      K.cyl(0.95, 1.15, 9, 0, 4.9, 0, '#7FB5E8', { tess: 14 }); for (let k = 0; k < 4; k++) K.tor(1.15, 0.12, 0, 1.6 + k * 2, 0, k % 2 ? '#FFF6EA' : PAL.gold, { tess: 14 });
+      const spin = new B.TransformNode('lr-spin', I.scene); spin.parent = root; spin.position.y = 9.4;
       const s = shapeKit(I, 'lr-spin');
-      s.cyl(0.4, 7.6, 1.8, 0, 0.9, 0, '#6C9EE0', { tess: 24 }); s.tor(7.6, 0.25, 0, 0, 0, '#FFF6EA', { tess: 24 });
-      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, ca = Math.cos(a), sa = Math.sin(a); s.bar([ca * 3.4, -0.1, sa * 3.4], [ca * 4.6, -5.4, sa * 4.6], 0.05, '#C9CFDD'); s.box(0.6, 0.12, 0.6, ca * 4.7, -5.6, sa * 4.7, PAL.gondola[k % 6], { ry: -a }); }
-      s.done(spin);
-      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; G.sph(0.24, Math.cos(a) * 3.8, 9.3, Math.sin(a) * 3.8, '#FFE3B8'); }
+      // 파란 줄무늬 지붕: 조각 열여섯(파랑 · 흰) · 물결 처마 · 꼭대기 왕관 · 그네 줄 · 의자(등받이 · 발판)
+      for (let k = 0; k < 16; k++) { const a = (k + 0.5) / 16 * TAU; s.box(1.55, 0.14, 3.9, Math.cos(a) * 1.95, 0.95, Math.sin(a) * 1.95, k % 2 ? '#FFF6EA' : '#6C9EE0', { r: 0.05, ry: HALF - a, rx: 0.42 }); }
+      s.cyl(0.9, 1.1, 0.5, 0, 1.85, 0, PAL.gold, { tess: 14 }); s.sph(0.6, 0, 2.25, 0, PAL.gold); s.cyl(0.05, 0.05, 0.9, 0, 2.9, 0, '#5A6380', { tess: 5 });
+      s.tor(7.6, 0.25, 0, 0.0, 0, '#FFF6EA', { tess: 32 });
+      around(28, 3.85, (dx, dz, a, k) => s.tab(0.88, 0.42, 0.06, dx, -0.05, dz, k % 2 ? '#FFF6EA' : '#6C9EE0', HALF - a));
+      for (let k = 0; k < 12; k++) {
+        const a = k / 12 * TAU, ca = Math.cos(a), sa = Math.sin(a), ry = HALF - a;
+        s.bar([ca * 3.4, -0.1, sa * 3.4], [ca * 4.6, -5.3, sa * 4.6], 0.05, '#C9CFDD'); s.bar([ca * 3.4 - sa * 0.3, -0.1, sa * 3.4 + ca * 0.3], [ca * 4.6 - sa * 0.3, -5.3, sa * 4.6 + ca * 0.3], 0.05, '#C9CFDD');
+        s.box(0.7, 0.14, 0.62, ca * 4.7, -5.6, sa * 4.7, PAL.gondola[k % 6], { ry, r: 0.05 }); s.box(0.7, 0.62, 0.12, ca * 4.42, -5.3, sa * 4.42, PAL.gondola[k % 6], { ry, r: 0.05 }); s.box(0.5, 0.06, 0.2, ca * 5.05, -5.9, sa * 5.05, '#3A3F4D', { ry, r: 0 });
+      }
+      s.done(spin, toyMat(I));
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; G.sph(0.26, Math.cos(a) * 3.8, 9.35, Math.sin(a) * 3.8, '#FFE3B8'); }
       A.push((t, dt) => { spin.rotation.y += dt / 1000 * 0.75; });
+      queue(I, root, 5.0, 2.0, 0, 3);
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 4.4, rz: 4.4 });
       return root;
     },
+    // L56 갤럭시 스윙: "거대한 추처럼 흔들리며 원판이 빙글빙글 도는 스릴 놀이기구"
     'galaxy-swing'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      for (const sx of [-3.2, 3.2]) { K.bar([sx, 0, -3.8], [sx, 14.2, 0], 0.6, '#5B6378'); K.bar([sx, 0, 3.8], [sx, 14.2, 0], 0.6, '#5B6378'); }
-      K.bar([-3.6, 14.2, 0], [3.6, 14.2, 0], 0.9, '#3A3F4D'); K.box(8, 0.3, 10, 0, 0.15, 0, PAL.stone);
+      K.box(8.4, 0.4, 10.4, 0, 0.2, 0, PAL.stoneDark, { r: 0.14 }); K.box(8, 0.2, 10, 0, 0.45, 0, PAL.stone, { r: 0.08 });
+      for (const sx of [-3.2, 3.2]) {
+        K.bar([sx, 0.4, -3.8], [sx, 14.2, 0], 0.65, '#5B6378'); K.bar([sx, 0.4, 3.8], [sx, 14.2, 0], 0.65, '#5B6378');
+        K.bar([sx, 4.5, -2.5], [sx, 4.5, 2.5], 0.32, '#8E7CC3'); K.bar([sx, 9.0, -1.2], [sx, 9.0, 1.2], 0.3, '#8E7CC3');
+        for (const sz of [-3.8, 3.8]) K.cyl(1.1, 1.2, 0.4, sx, 0.6, sz, '#3A3F4D', { tess: 12 });
+        K.cyl(1.4, 1.4, 0.7, sx * 1.12, 14.2, 0, PAL.gold, { rz: HALF, tess: 16 });
+      }
+      K.bar([-3.6, 14.2, 0], [3.6, 14.2, 0], 0.9, '#3A3F4D');
+      // 위 가로대 위 별 셋(은하)
+      for (const [x, s] of [[-1.8, 0.9], [0, 1.3], [1.8, 0.9]]) { for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + HALF; K.cone(0.42 * s, 0.7 * s, x + Math.cos(a) * 0.3 * s, 15.3 + Math.sin(a) * 0.3 * s - 0.35 * s, 0, '#FFD98C', { rz: a - HALF, tess: 4 }); } K.sph(0.5 * s, x, 15.3, 0, '#FFD98C', 1, 1, 0.5); }
       const arm = new B.TransformNode('gs-arm', I.scene); arm.parent = root; arm.position.y = 14.2;
       const disc = new B.TransformNode('gs-disc', I.scene); disc.parent = arm; disc.position.y = -10.8;
-      const a1 = shapeKit(I, 'gs-arm'); a1.bar([0, 0, 0], [0, -10.4, 0], 0.9, '#8E7CC3'); a1.done(arm);
-      const d1 = shapeKit(I, 'gs-disc'); d1.cyl(5, 5, 0.4, 0, 0, 0, '#C9BAEE', { tess: 24 }); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; d1.box(0.7, 0.8, 0.6, Math.cos(a) * 2.2, 0.55, Math.sin(a) * 2.2, PAL.gondola[k % 6], { ry: -a }); } d1.done(disc);
+      const a1 = shapeKit(I, 'gs-arm'); a1.bar([0, 0, 0], [0, -10.4, 0], 0.9, '#8E7CC3'); for (let k = 0; k < 7; k++) { a1.sph(0.24, 0.48, -1.2 - k * 1.3, 0, '#FFE3A8'); a1.sph(0.24, -0.48, -1.2 - k * 1.3, 0, '#FFE3A8'); }
+      a1.cyl(1.6, 1.6, 0.6, 0, 0, 0, PAL.gold, { rz: HALF, tess: 16 });
+      a1.done(arm, toyMat(I));
+      const d1 = shapeKit(I, 'gs-disc');
+      d1.cyl(5.2, 5.0, 0.45, 0, 0, 0, '#C9BAEE', { tess: 28 }); d1.tor(5.2, 0.16, 0, 0.22, 0, PAL.gold, { tess: 28 }); d1.cone(2.2, 0.9, 0, 0.2, 0, '#8E7CC3', { tess: 16 });
+      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, ry = HALF - a; d1.box(0.72, 0.3, 0.62, Math.cos(a) * 2.2, 0.38, Math.sin(a) * 2.2, PAL.gondola[k % 6], { ry, r: 0.08 }); d1.box(0.72, 0.8, 0.18, Math.cos(a) * 2.5, 0.75, Math.sin(a) * 2.5, PAL.gondola[k % 6], { ry, r: 0.08 }); d1.tor(0.46, 0.06, Math.cos(a) * 2.15, 0.85, Math.sin(a) * 2.15, '#3A3F4D', { rx: HALF, ry, tess: 10 }); }
+      d1.done(disc, toyMat(I));
       A.push((t, dt) => { arm.rotation.x = Math.sin(t * 0.62) * 1.05; disc.rotation.y += dt / 1000 * 1.1; });
+      queue(I, root, -5.2, -3.6, 0, 3);
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 5.2, rz: 5.2 });
       return root;
     },
+    // L40 매직 티컵: "파스텔 커피잔이 빙글빙글 도는 회전 놀이기구"
     'magic-teacup'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.cyl(12.6, 12.8, 0.4, 0, 0.2, 0, '#F6E7F0', { tess: 32 }); K.tor(12.6, 0.35, 0, 0.4, 0, PAL.coral, { tess: 40 });
-      const disc = new B.TransformNode('tc-disc', I.scene); disc.parent = root; disc.position.y = 0.4;
-      const pot = shapeKit(I, 'tc-pot'); pot.sph(2.4, 0, 1.3, 0, '#9FD2F2'); pot.sph(0.9, 0, 2.6, 0, '#FFF6EA'); pot.bar([0.9, 1.2, 0], [1.9, 2.0, 0], 0.35, '#9FD2F2'); pot.done(disc);
+      K.cyl(13.2, 13.4, 0.3, 0, 0.15, 0, PAL.stoneDark, { tess: 40 }); K.cyl(12.6, 12.8, 0.4, 0, 0.4, 0, '#F6E7F0', { tess: 40 }); K.tor(12.6, 0.35, 0, 0.6, 0, PAL.coral, { tess: 48 });
+      around(36, 6.5, (dx, dz, a, k) => K.tab(1.16, 0.36, 0.06, dx, 0.42, dz, k % 2 ? '#FFF6EA' : '#F6B2C5', HALF - a));
+      for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; G.sph(0.2, Math.cos(a) * 6.2, 0.72, Math.sin(a) * 6.2, '#FFE3B8'); }
+      const disc = new B.TransformNode('tc-disc', I.scene); disc.parent = root; disc.position.y = 0.6;
+      // 가운데 찻주전자: 몸 · 뚜껑 · 꼭지 · 굽은 주둥이 · 손잡이 · 물방울 무늬
+      const pot = shapeKit(I, 'tc-pot');
+      pot.cyl(2.4, 2.6, 0.3, 0, 0.15, 0, '#E6F4FA', { tess: 24 }); pot.sph(2.6, 0, 1.4, 0, '#9FD2F2', 1, 0.85, 1); pot.cyl(1.2, 1.5, 0.3, 0, 2.45, 0, '#FFF6EA', { tess: 18 }); pot.sph(0.9, 0, 2.7, 0, '#FFF6EA', 1, 0.6, 1); pot.sph(0.34, 0, 3.05, 0, PAL.gold);
+      pot.tube([[1.0, 1.0, 0], [1.6, 1.4, 0], [1.9, 2.0, 0], [2.2, 2.3, 0]], 0.2, '#9FD2F2', 10); pot.tor(1.3, 0.16, -1.25, 1.45, 0, '#9FD2F2', { rx: HALF, tess: 14 });
+      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; pot.sph(0.24, Math.cos(a) * 1.22, 1.3 + (k % 2) * 0.4, Math.sin(a) * 1.22, '#FFF6EA', 1, 1, 0.5); }
+      pot.done(disc, toyMat(I));
       const cups = [];
       for (let k = 0; k < 6; k++) {
         const a = k / 6 * TAU, cup = new B.TransformNode('tc-cup' + k, I.scene); cup.parent = disc; cup.position.set(Math.cos(a) * 3.9, 0, Math.sin(a) * 3.9);
-        const s = shapeKit(I, 'tc-cup' + k);
-        s.cyl(2.4, 2.4, 0.12, 0, 0.06, 0, '#FFF6EA', { tess: 18 }); s.cyl(2.1, 1.3, 1.2, 0, 0.75, 0, PAL.gondola[k], { tess: 18 }); s.tor(2.1, 0.14, 0, 1.35, 0, '#FFF6EA', { tess: 18 }); s.tor(0.7, 0.14, 1.15, 0.8, 0, PAL.gondola[k], { rx: HALF, tess: 10 });
-        s.done(cup); cups.push({ cup, d: k % 2 ? 1 : -1 });
+        const s = shapeKit(I, 'tc-cup' + k), col = PAL.gondola[k];
+        s.cyl(2.5, 2.5, 0.14, 0, 0.07, 0, '#FFF6EA', { tess: 22 }); s.tor(2.5, 0.08, 0, 0.14, 0, PAL.gold, { tess: 22 });
+        s.cyl(2.15, 1.35, 1.25, 0, 0.78, 0, col, { tess: 22 }); s.tor(2.15, 0.15, 0, 1.4, 0, '#FFF6EA', { tess: 22 }); s.cyl(1.9, 1.9, 0.05, 0, 1.15, 0, C3.FromHexString(col).scale(0.75).toHexString(), { tess: 22 });
+        s.tor(0.75, 0.15, 1.18, 0.85, 0, col, { rx: HALF, tess: 12 });
+        for (let j = 0; j < 8; j++) { const b2 = j / 8 * TAU; s.sph(0.2, Math.cos(b2) * 0.86, 0.8, Math.sin(b2) * 0.86, '#FFFFFF', 1, 1, 0.5); }
+        s.cyl(0.12, 0.16, 0.6, 0, 1.3, 0, '#C9CFDD', { tess: 8 }); s.tor(0.6, 0.07, 0, 1.6, 0, '#3A3F4D', { tess: 14 });
+        s.done(cup, toyMat(I)); cups.push({ cup, d: k % 2 ? 1 : -1 });
       }
       A.push((t, dt) => { disc.rotation.y += dt / 1000 * 0.22; for (const q of cups) q.cup.rotation.y += q.d * dt / 1000 * 1.1; });
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 6.6, rz: 6.6 });
       return root;
     },
+    // L52 스카이 플라이어: "작은 비행기들이 오르내리며 빙글빙글 도는 어린이 인기 놀이기구"
     'sky-flyer'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.cyl(3.2, 3.6, 0.6, 0, 0.3, 0, PAL.cream, { tess: 16 }); K.cyl(0.9, 1.1, 6.6, 0, 3.6, 0, PAL.gold, { tess: 12 }); K.sph(1.4, 0, 7.1, 0, '#E5534B');
-      const spin = new B.TransformNode('sf-spin', I.scene); spin.parent = root; spin.position.y = 6.3;
+      K.cyl(4.2, 4.6, 0.3, 0, 0.15, 0, PAL.stoneDark, { tess: 24 }); K.cyl(3.4, 3.8, 0.6, 0, 0.55, 0, PAL.cream, { tess: 20 }); K.tor(3.6, 0.12, 0, 0.88, 0, PAL.gold, { tess: 24 });
+      K.cyl(0.95, 1.15, 6.6, 0, 4.1, 0, PAL.gold, { tess: 14 }); for (let k = 0; k < 3; k++) K.tor(1.18, 0.12, 0, 2.0 + k * 1.8, 0, '#E5534B', { tess: 14 });
+      const spin = new B.TransformNode('sf-spin', I.scene); spin.parent = root; spin.position.y = 6.6;
       const s = shapeKit(I, 'sf-spin');
+      // 위 우산 지붕: 원뿔 · 물결 처마 · 꼭지 공
+      s.cone(4.2, 1.3, 0, 0.1, 0, '#E5534B', { tess: 16 }); around(16, 2.05, (dx, dz, a, k) => s.tab(0.82, 0.32, 0.05, dx, 0.12, dz, k % 2 ? '#FFF6EA' : '#E5534B', HALF - a)); s.sph(0.6, 0, 1.55, 0, PAL.gold);
       for (let k = 0; k < 8; k++) {
-        const a = k / 8 * TAU, ca = Math.cos(a), sa = Math.sin(a), px = ca * 5.6, pz = sa * 5.6, ry = -a;
+        const a = k / 8 * TAU, ca = Math.cos(a), sa = Math.sin(a), px = ca * 5.6, pz = sa * 5.6, ry = -a, col = PAL.gondola[k % 6];
         s.bar([0, 0, 0], [px, -2.8, pz], 0.12, '#C9CFDD');
-        s.box(0.7, 0.6, 1.8, px, -3.2, pz, PAL.gondola[k % 6], { ry: ry + HALF }); s.box(2.3, 0.08, 0.6, px, -3.0, pz, '#FFF6EA', { ry: ry + HALF });
+        // 비행기: 둥근 몸통(앞이 도는 방향) · 날개 · 꼬리 날개 · 수직 꼬리 · 프로펠러 · 조종석
+        const at = (lx, ly, lz) => { const p = rotY(lx, lz, ry + HALF); return [px + p[0], -3.2 + ly, pz + p[1]]; };
+        let p = at(0, 0, 0); s.sph(0.8, p[0], p[1], p[2], col, 1, 0.85, 2.3);
+        p = at(0, 0.05, 0.1); s.box(2.5, 0.08, 0.55, p[0], p[1], p[2], '#FFF6EA', { ry: ry + HALF, r: 0.03 });
+        p = at(0, 0.1, -0.8); s.box(1.0, 0.06, 0.3, p[0], p[1], p[2], '#FFF6EA', { ry: ry + HALF, r: 0.02 }); p = at(0, 0.32, -0.82); s.box(0.06, 0.42, 0.3, p[0], p[1], p[2], col, { ry: ry + HALF, r: 0.02 });
+        p = at(0, 0, 0.95); s.box(0.9, 0.1, 0.05, p[0], p[1], p[2], '#3A3F4D', { ry: ry + HALF, r: 0, rz: k }); p = at(0, 0.32, 0.1); s.sph(0.42, p[0], p[1], p[2], '#BFE6F5', 1, 0.6, 1.1);
       }
-      s.done(spin);
-      A.push((t, dt) => { spin.rotation.y += dt / 1000 * 0.8; spin.position.y = 6.3 + Math.sin(t * 0.9) * 0.6; });
+      s.done(spin, toyMat(I));
+      A.push((t, dt) => { spin.rotation.y += dt / 1000 * 0.8; spin.position.y = 6.6 + Math.sin(t * 0.9) * 0.6; });
+      queue(I, root, 4.4, -5.0, HALF, 3);
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 6.6, rz: 6.6 });
       return root;
     },
+    // L44 스카이 크루즈: "중앙 광장에서 관람차 언덕 꼭대기까지 섬을 가로지르는 케이블카"
     'sky-cruise'(I, c, K, G, A) {
       const a = c.at, b = c.to || [a[0] + 40, a[1] + 40], H = 28;
       const dir = [b[0] - a[0], b[1] - a[1]], len = Math.hypot(dir[0], dir[1]), ux = dir[0] / len, uz = dir[1] / len, px = -uz, pz = ux;
       for (const [sx, sz] of [a, b]) {
-        K.box(5, 3.2, 4, sx - ux * 2.4, 1.6, sz - uz * 2.4, PAL.cream, { ry: yawOf(ux, uz) }); K.box(5.6, 0.35, 4.6, sx - ux * 2.4, 3.3, sz - uz * 2.4, PAL.mint, { ry: yawOf(ux, uz) });
+        const ry = yawOf(ux, uz), cx = sx - ux * 2.4, cz = sz - uz * 2.4;
+        // 승강장: 받침 · 띠 · 창 · 박공지붕 · 간판 / 철탑: 굵은 다리 넷 + 가로 · 대각 버팀대
+        K.box(5, 3.2, 4, cx, 1.6, cz, PAL.cream, { ry, r: 0.18 }); bands(K, 5, 3.2, 4, cx, 0, cz, ry, PAL.stoneDark, PAL.mint);
+        gable(K, 5, 4, 1.2, cx, 3.2, cz, PAL.mint, { ry, wall: PAL.cream, ov: 0.4 });
+        for (const s of [-1, 1]) { const p = rotY(s * 2.5, 0, ry); win(K, G, 1.6, 1.0, cx + p[0], 1.9, cz + p[1], ry + s * HALF, { lit: s > 0 }); }
         for (const [ox, oz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) K.bar([sx + ox * 1.3, 0, sz + oz * 1.3], [sx + ox * 0.5, H, sz + oz * 0.5], 0.62, '#C3CADB');   // 철탑 다리: 가늘면 테두리 선 둘이 붙어 검은 줄 → 굵고 밝게(기획/28 B 2차)
-        K.box(1.6, 0.4, 1.6, sx, H, sz, '#5B6378'); K.tor(2.2, 0.2, sx, H + 0.6, sz, '#6B7390', { rx: HALF, ry: yawOf(ux, uz) });
+        for (const y of [H * 0.3, H * 0.62]) { const w = 1.3 - (y / H) * 0.8; for (const [p0, p1] of [[[w, w], [w, -w]], [[-w, w], [-w, -w]], [[w, w], [-w, w]], [[w, -w], [-w, -w]]]) K.bar([sx + p0[0], y, sz + p0[1]], [sx + p1[0], y, sz + p1[1]], 0.3, '#A3ABBF'); }
+        K.box(1.8, 0.5, 1.8, sx, H, sz, '#5B6378', { r: 0.12 }); K.tor(2.2, 0.22, sx, H + 0.6, sz, '#6B7390', { rx: HALF, ry: yawOf(ux, uz) }); G.sph(0.4, sx, H + 1.4, sz, '#FF8CC6');
         I.obstacles.push({ x: sx - ux * 1.2, z: sz - uz * 1.2, rx: 3.4, rz: 3.4 });
       }
       const cableAt = (u, side) => { const sag = Math.sin(u * Math.PI) * 4; return [a[0] + dir[0] * u + px * side * 0.9, H + 0.4 - sag, a[1] + dir[1] * u + pz * side * 0.9]; };
@@ -2761,85 +3397,165 @@ void main(void){
       for (const side of [-1, 1]) { const pts = []; for (let k = 0; k <= 24; k++) pts.push(cableAt(k / 24, side)); cab.tube(pts, 0.07, '#FFFFFF', 6); }
       const cm = new B.StandardMaterial('sky-cable', I.scene); cm.disableLighting = true; cm.diffuseColor = C3.Black(); cm.specularColor = C3.Black(); cm.emissiveColor = hex('#9AA3BA');
       freezeUnder(cab.done(null, cm));
+      // 곤돌라: 둥근 몸 · 창 띠 · 흰 지붕 · 매단 팔 · 바퀴
       const cabs = [];
       for (let k = 0; k < 6; k++) {
-        const node = new B.TransformNode('cruise-cab' + k, I.scene), s = shapeKit(I, 'cruise-cab' + k);
-        s.box(1.7, 1.5, 1.7, 0, -2.6, 0, PAL.gondola[k % 6]); s.box(1.9, 0.25, 1.9, 0, -1.75, 0, '#FFF6EA'); s.box(1.72, 0.6, 1.2, 0, -2.4, 0, '#BFE6F5'); s.bar([0, -1.6, 0], [0, 0, 0], 0.1, '#5B6378');
-        s.done(node); cabs.push({ node, side: k % 2 ? 1 : -1, ph: Math.floor(k / 2) / 3 });
+        const node = new B.TransformNode('cruise-cab' + k, I.scene), s = shapeKit(I, 'cruise-cab' + k), col = PAL.gondola[k % 6];
+        s.box(1.8, 1.6, 1.8, 0, -2.65, 0, col, { r: 0.32 }); s.box(1.84, 0.55, 1.4, 0, -2.4, 0, '#BFE6F5', { r: 0.1 }); s.box(1.4, 0.55, 1.84, 0, -2.4, 0, '#BFE6F5', { r: 0.1 });
+        s.box(2.0, 0.28, 2.0, 0, -1.78, 0, '#FFF6EA', { r: 0.12 }); s.sph(0.3, 0, -1.55, 0, PAL.gold);
+        s.bar([0, -1.6, 0], [0, -0.2, 0], 0.12, '#5B6378'); s.box(0.7, 0.3, 0.3, 0, -0.1, 0, '#5B6378', { r: 0.08 });
+        s.done(node, toyMat(I)); cabs.push({ node, side: k % 2 ? 1 : -1, ph: Math.floor(k / 2) / 3 });
       }
       A.push(t => {
         for (const q of cabs) {
           let u = (t * 0.008 + q.ph) % 1; if (q.side < 0) u = 1 - u;
-          const p = cableAt(u, q.side); q.node.position.set(p[0], p[1], p[2]); q.node.rotation.y = yawOf(ux, uz);
+          const p = cableAt(u, q.side); q.node.position.set(p[0], p[1], p[2]); q.node.rotation.y = yawOf(ux, uz); q.node.rotation.z = Math.sin(t * 1.3 + q.ph * 9) * 0.03;
         }
       });
       return null;
     },
+    // L22 등대: "섬 동쪽 끝을 지키는 빨강 · 하양 등대. 밤이 되면 바다 위로 빛줄기를 돌리며"
     lighthouse(I, c, K, G, A) {
       const root = placeRoot(I, c, { outward: true }), gy = Math.max(groundY(c.at[0], c.at[1]), -0.3);
       root.position.y = gy;
-      for (const [x, z, r] of [[0, 0, 3.4], [2.6, 1.6, 1.8], [-2.2, 2.2, 1.6], [1.2, -2.6, 1.5]]) K.ico(r, x, 0.2, z, '#9A9284', 1, 0.6, 1);
-      for (let k = 0; k < 8; k++) { const d0 = 3.8 - k * 0.16; K.cyl(d0 - 0.16, d0, 2, 0, 1.6 + k * 2, 0, k % 2 ? '#F5F1EA' : '#D8574A', { tess: 16 }); }
-      K.tor(3.4, 0.25, 0, 17.6, 0, '#3A3F4D', { tess: 20 }); K.cyl(3.2, 3.2, 0.3, 0, 17.6, 0, '#3A3F4D', { tess: 20 });
-      G.cyl(2.0, 2.0, 1.6, 0, 18.6, 0, '#FFE8B0'); K.cyl(0, 2.8, 1.6, 0, 20.2, 0, '#D8574A', { tess: 16 });
+      for (const [x, z, r] of [[0, 0, 3.4], [2.6, 1.6, 1.8], [-2.2, 2.2, 1.6], [1.2, -2.6, 1.5]]) K.sph(r * 2, x, 0.2, z, '#9A9284', 1, 0.5, 1);
+      K.cyl(4.4, 4.6, 0.6, 0, 0.9, 0, PAL.stone, { tess: 24 });
+      for (let k = 0; k < 8; k++) { const d0 = 3.8 - k * 0.16; K.cyl(d0 - 0.16, d0, 2, 0, 2.2 + k * 2, 0, k % 2 ? '#F5F1EA' : '#D8574A', { tess: 24 }); }
+      door(K, 1.0, 1.9, 0, 1.2, 1.9, 0, '#5E4632', { frame: PAL.cream });
+      for (const [y, a] of [[6.2, 0.6], [10.2, -0.5], [14.2, 0.4]]) { const r = 1.75 - (y - 2) * 0.08; win(K, G, 0.5, 0.75, Math.sin(a) * r, y, Math.cos(a) * r, a, { lit: true, plain: true }); }
+      // 전망 난간 · 등불 방(유리 · 살) · 둥근 지붕 · 풍향 공
+      K.cyl(3.6, 3.4, 0.36, 0, 17.4, 0, '#3A3F4D', { tess: 24 }); K.tor(3.5, 0.08, 0, 18.4, 0, '#3A3F4D', { tess: 28 });
+      around(16, 1.74, (dx, dz) => K.cyl(0.06, 0.06, 1.0, dx, 17.9, dz, '#3A3F4D', { tess: 5 }));
+      G.cyl(2.0, 2.0, 1.6, 0, 18.6, 0, '#FFE8B0', { tess: 16 });
+      around(8, 1.02, (dx, dz) => K.box(0.12, 1.7, 0.12, dx, 18.6, dz, '#3A3F4D', { r: 0.03 }));
+      K.cyl(2.6, 2.4, 0.26, 0, 19.5, 0, '#3A3F4D', { tess: 16 }); K.cone(2.8, 1.5, 0, 19.6, 0, '#D8574A', { tess: 16 }); K.sph(0.4, 0, 21.2, 0, '#3A3F4D'); K.cyl(0.05, 0.05, 0.9, 0, 21.7, 0, '#3A3F4D', { tess: 5 });
       const beamN = new B.TransformNode('lh-beam', I.scene); beamN.parent = root; beamN.position.y = 18.6;
       const bm = MB.CreateCylinder('lh-beam', { diameterTop: 0.6, diameterBottom: 5, height: 30, tessellation: 12 }, I.scene);
       bm.rotation.x = HALF; bm.position.z = 15.5; bm.parent = beamN; bm.material = I.beamMat; bm.isPickable = false;
       A.push(t => { beamN.rotation.y = t * 0.55; });
+      for (const [x, z, n, s] of [[3.6, -1.8, 'rock_tallA', 3.0], [-3.4, -1.4, 'rock_largeC', 4.2], [2.4, 3.4, 'rock_largeA', 4.0]]) prop(I, root, 'nature', n, x, z, { s, yaw: x });
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 3.6, rz: 3.6 });
       return root;
     },
+    // L38 미러 레이크: "아치 다리로 정자 섬에 건너가고, 백조 보트와 오리가 연잎 사이를 떠다닙니다. 남쪽 낚시 데크와 버드나무"
     'mirror-lake'(I, c, K, G, A, F) {
       const root = placeRoot(I, c, { yaw: 0 }), RX = 15, RZ = 11;
       waterDisc(I, root, 0, 0, RX, RZ, 0.05);
-      const rim = []; for (let k = 0; k <= 64; k++) { const a = k / 64 * TAU; rim.push([Math.cos(a) * RX, 0.15, Math.sin(a) * RZ]); } K.tube(rim, 0.4, PAL.stone, 6);
+      const rim = []; for (let k = 0; k <= 64; k++) { const a = k / 64 * TAU; rim.push([Math.cos(a) * RX, 0.15, Math.sin(a) * RZ]); } K.tube(rim, 0.42, PAL.stone, 8);
+      for (let k = 0; k < 40; k++) { const a = k / 40 * TAU; K.sph(0.62, Math.cos(a) * (RX + 0.35), 0.18, Math.sin(a) * (RZ + 0.35), k % 3 ? '#D8CDB8' : '#C9BBA2', 1.3, 0.5, 1); }
+      // 정자 섬: 풀 언덕 · 붉은 기둥 여섯 · 난간 · 육각 지붕(처마 끝이 살짝 들림) · 꼭지
       const ix = 5, iz = 2;
-      K.ico(3.4, ix, -0.6, iz, '#7EA862', 1, 0.3, 1);
-      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; K.cyl(0.25, 0.25, 2.6, ix + Math.cos(a) * 1.7, 1.6, iz + Math.sin(a) * 1.7, '#B8693F', { tess: 6 }); }
-      K.cyl(3.8, 3.8, 0.3, ix, 0.35, iz, PAL.wood, { tess: 6 }); K.cyl(0.3, 4.8, 1.5, ix, 3.6, iz, '#B8693F', { tess: 6 });
-      for (let k = 0; k <= 8; k++) { const u = k / 8, x = lerp(1, ix - 0.6, u), z = lerp(-RZ + 0.2, iz - 3.0, u), y = 0.3 + Math.sin(u * Math.PI) * 1.4; K.box(2.2, 0.2, 1.4, x, y, z, PAL.cream, { rx: -Math.cos(u * Math.PI) * 0.45 }); }
-      for (const off of [-1.1, 1.1]) { const pts = []; for (let k = 0; k <= 8; k++) { const u = k / 8; pts.push([lerp(1, ix - 0.6, u) + off, 1.2 + Math.sin(u * Math.PI) * 1.4, lerp(-RZ + 0.2, iz - 3.0, u)]); } K.tube(pts, 0.08, '#E6BF72', 4); }
-      K.box(4, 0.3, 3, -7, 0.35, -RZ + 0.6, PAL.wood);
-      K.cyl(0.9, 1.2, 4, -RX + 1, 2, -6, '#80624A', { tess: 8 }); K.ico(3.0, -RX + 1, 4.8, -6, '#9DBF63', 1, 1.3, 1);
+      K.sph(7.0, ix, -0.8, iz, '#7EA862', 1, 0.3, 1);
+      K.cyl(3.9, 3.9, 0.3, ix, 0.4, iz, PAL.wood, { tess: 6 });
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; K.cyl(0.28, 0.3, 2.6, ix + Math.cos(a) * 1.7, 1.75, iz + Math.sin(a) * 1.7, '#B8693F', { tess: 8 }); if (k !== 4) K.box(1.6, 0.1, 0.1, ix + Math.cos(a + TAU / 12) * 1.5, 1.0, iz + Math.sin(a + TAU / 12) * 1.5, '#B8693F', { r: 0.03, ry: HALF - a - TAU / 12 }); }
+      K.cyl(4.6, 4.6, 0.24, ix, 3.08, iz, '#8A4E30', { tess: 6 }); K.cone(5.0, 1.7, ix, 3.15, iz, '#B8693F', { tess: 6 });
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; K.cone(0.3, 0.5, ix + Math.cos(a) * 2.45, 3.05, iz + Math.sin(a) * 2.45, '#E6BF72', { tess: 6, rz: -0.6 * Math.cos(a), rx: 0.6 * Math.sin(a) }); }
+      K.sph(0.5, ix, 5.0, iz, PAL.gold); G.sph(0.4, ix, 2.6, iz, '#FFE3B8');
+      // 아치 다리: 디딤판 · 난간 기둥 · 금빛 손잡이
+      for (let k = 0; k <= 8; k++) { const u = k / 8, x = lerp(1, ix - 0.6, u), z = lerp(-RZ + 0.2, iz - 3.0, u), y = 0.3 + Math.sin(u * Math.PI) * 1.4; K.box(2.2, 0.2, 1.4, x, y, z, PAL.cream, { rx: -Math.cos(u * Math.PI) * 0.45, r: 0.06 }); for (const off of [-1.1, 1.1]) K.cyl(0.08, 0.08, 0.9, x + off, y + 0.5, z, '#E6BF72', { tess: 6 }); }
+      for (const off of [-1.1, 1.1]) { const pts = []; for (let k = 0; k <= 8; k++) { const u = k / 8; pts.push([lerp(1, ix - 0.6, u) + off, 1.2 + Math.sin(u * Math.PI) * 1.4, lerp(-RZ + 0.2, iz - 3.0, u)]); } K.tube(pts, 0.09, '#E6BF72', 6); }
+      // 남쪽 낚시 데크: 기둥 · 널 · 난간
+      for (let k = 0; k < 5; k++) K.box(4.2, 0.14, 0.62, -7, 0.4, -RZ + 0.2 + k * 0.66, k % 2 ? PAL.wood : '#C49467', { r: 0.04 });
+      for (const sx of [-2, 2]) for (const sz of [0, 2.6]) K.cyl(0.18, 0.18, 1.6, -7 + sx, 0.4, -RZ + 0.2 + sz, PAL.woodDark, { tess: 8 });
+      K.box(4.2, 0.1, 0.1, -7, 1.2, -RZ + 3.0, PAL.woodDark, { r: 0.03 });
+      // 버드나무: 굵은 줄기 · 둥근 머리 · 늘어진 가지
+      const wx = -RX + 1, wz = -6;
+      K.cyl(0.9, 1.3, 4, wx, 2, wz, '#80624A', { tess: 10, bevel: 0.1 }); K.sph(5.2, wx, 5.0, wz, '#9DBF63', 1, 0.7, 1);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, r0 = 2.2; K.bar([wx + Math.cos(a) * r0, 4.6, wz + Math.sin(a) * r0], [wx + Math.cos(a) * (r0 + 0.5), 1.6 + (k % 3) * 0.4, wz + Math.sin(a) * (r0 + 0.5)], 0.22, k % 2 ? '#A9C96E' : '#8DB257'); }
+      // 백조 보트 둘(날개 · 굽은 목 · 부리) · 오리 넷
       const swans = [];
       for (let k = 0; k < 2; k++) {
         const node = new B.TransformNode('swan' + k, I.scene); node.parent = root;
-        const s = shapeKit(I, 'swan' + k); s.sph(1.4, 0, 0.45, 0, '#FFFFFF', 1, 0.7, 1.5); s.bar([0, 0.6, 0.5], [0, 1.7, 0.9], 0.3, '#FFFFFF'); s.sph(0.45, 0, 1.85, 1.05, '#FFFFFF'); s.box(0.15, 0.12, 0.35, 0, 1.8, 1.4, '#F4A04A'); s.done(node);
-        swans.push({ node, ph: k * Math.PI });
+        const s = shapeKit(I, 'swan' + k);
+        s.sph(1.5, 0, 0.45, 0, '#FFFFFF', 1, 0.62, 1.55); for (const sx of [-1, 1]) s.sph(0.9, sx * 0.55, 0.75, -0.2, '#F4F2FF', 0.5, 0.6, 1.3);
+        s.tube([[0, 0.6, 0.6], [0, 1.2, 0.95], [0, 1.75, 0.85], [0, 2.0, 1.05]], 0.16, '#FFFFFF', 8); s.sph(0.48, 0, 2.05, 1.15, '#FFFFFF'); s.cone(0.18, 0.36, 0, 1.95, 1.5, '#F4A04A', { tess: 8, rx: HALF });
+        for (const sx of [-1, 1]) s.sph(0.08, sx * 0.18, 2.12, 1.32, '#2B2019');
+        s.cyl(0.7, 0.7, 0.12, 0, 0.62, -0.2, '#9FD2F2', { tess: 14 });
+        s.done(node, toyMat(I)); swans.push({ node, ph: k * Math.PI });
       }
-      A.push(t => { for (const q of swans) { const a = t * 0.09 + q.ph; q.node.position.set(-5 + Math.cos(a) * 5, 0.05, -1 + Math.sin(a) * 4.5); q.node.rotation.y = yawOf(-Math.sin(a), Math.cos(a)); } });
-      for (let k = 0; k < 30; k++) { const a = k / 30 * TAU; if (Math.abs(angDiff(a, -HALF)) < 0.35) continue; F.push([c.at[0] + Math.cos(a) * (RX + 1.4), 0.3, c.at[1] + Math.sin(a) * (RZ + 1.4), ['#F6B2C5', '#FFFFFF', '#C9BAEE'][k % 3]]); }
+      const ducks = shapeKit(I, 'ducks'), duckN = new B.TransformNode('ducks', I.scene); duckN.parent = root;
+      for (let k = 0; k < 4; k++) { const dx = -2 + k * 0.9, dz = 6 + (k % 2) * 0.6; ducks.sph(0.5, dx, 0.18, dz, '#FFD98C', 1, 0.7, 1.3); ducks.sph(0.3, dx, 0.42, dz + 0.22, '#FFD98C'); ducks.cone(0.12, 0.16, dx, 0.36, dz + 0.42, '#F4A04A', { tess: 6, rx: HALF }); }
+      ducks.done(duckN, toyMat(I));
+      A.push(t => { for (const q of swans) { const a = t * 0.09 + q.ph; q.node.position.set(-5 + Math.cos(a) * 5, 0.05 + Math.sin(t * 1.3 + q.ph) * 0.04, -1 + Math.sin(a) * 4.5); q.node.rotation.y = yawOf(-Math.sin(a), Math.cos(a)); } duckN.position.x = Math.sin(t * 0.15) * 3; duckN.position.y = Math.sin(t * 2.1) * 0.03; });
+      // 연잎(Kenney 자연 키트) — 물 위 곳곳
+      const lr = rng(61);
+      for (let k = 0; k < 22; k++) { const a = lr() * TAU, d = 0.35 + lr() * 0.55, lx = Math.cos(a) * RX * d, lz = Math.sin(a) * RZ * d; if (Math.hypot(lx - ix, lz - iz) < 4.2 || (lx > -1 && lx < 6 && lz < -3)) continue; prop(I, root, 'nature', k % 3 ? 'lily_large' : 'lily_small', lx, lz, { s: 4 + lr() * 2, yaw: lr() * TAU, y: -0.26, cast: false }); }
+      for (let k = 0; k < 30; k++) { const a = k / 30 * TAU; if (Math.abs(angDiff(a, -HALF)) < 0.35) continue; F.push([c.at[0] + Math.cos(a) * (RX + 1.6), 0.3, c.at[1] + Math.sin(a) * (RZ + 1.6), ['#F6B2C5', '#FFFFFF', '#C9BAEE'][k % 3]]); }
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: RX + 0.2, rz: RZ + 0.2, fence: false });
       return root;
     },
+    // L39 스플래시 리버: "통나무 배가 물길을 따라 느긋하게 돌다가 리프트로 바위산을 오르고, 한 번의 가파른 급강하로 물보라 연못에"
     'splash-river'(I, c, K, G, A) {
       const root = placeRoot(I, c);
-      K.ico(6, 0, 1.5, -1, '#9C8B6C', 1, 0.75, 1); K.ico(4.4, 0.6, 6, -1.4, '#A89A82', 1, 0.8, 1); K.ico(2.8, 0.2, 10, -1.2, '#B4A890', 1, 0.9, 1);
-      for (const [x, z] of [[-3, 2], [3.5, 1.2], [-1, -4]]) K.ico(1.6, x, 6.8, z, PAL.leaf[0], 1, 0.7, 1);
+      // 바위산: 층진 둥근 바위 · 꼭대기 나무 · 폭포(빛 띠)
+      K.sph(12, 0, 1.0, -1, '#9C8B6C', 1, 0.5, 1); K.sph(9, 0.6, 4.6, -1.4, '#A89A82', 1, 0.55, 1); K.sph(6, 0.2, 8.2, -1.2, '#B4A890', 1, 0.6, 1); K.sph(3.4, -0.3, 10.6, -1.0, '#C2B7A0', 1, 0.6, 1);
+      for (const [x, y, z, r] of [[-3.5, 3.0, 2.2, 2.2], [3.8, 2.4, 1.4, 1.8], [-1.5, 6.2, -3.5, 1.6], [2.6, 7.0, 1.2, 1.4]]) K.sph(r * 2, x, y, z, '#8F806A', 1.2, 0.6, 1);
+      for (const [x, z] of [[-3, 2], [3.5, 1.2], [-1, -4]]) { K.cyl(0.35, 0.45, 1.6, x, 7.0, z, '#80624A', { tess: 8 }); K.sph(2.4, x, 8.4, z, PAL.leaf[0], 1, 0.75, 1); }
+      // 물길: 고리 · 돌 테 · 리프트(레일 · 사슬 칸) · 급강하 미끄럼 · 물보라 연못
       const loopPts = []; for (let k = 0; k <= 72; k++) { const a = k / 72 * TAU; loopPts.push([Math.cos(a) * 11, 0, Math.sin(a) * 7.5]); }
       const wpts = loopPts.map(p => { const w = toWorld(root, p[0], p[2]); return new V3(w[0], 0, w[1]); });
       const water = ribbonStrip(I.scene, wpts, 2.2, 0.32, 2, 'splash-water'); water.material = I.wideWater; freezeUnder(water); water.isPickable = false;
-      for (const off of [-1.3, 1.3]) K.tube(loopPts.map(p => { const l = Math.hypot(p[0], p[2]) || 1; return [p[0] + p[0] / l * off, 0.4, p[2] + p[2] / l * off]; }), 0.22, '#B8AA95', 4);
-      K.box(2.0, 0.25, 9, 0, 4.6, 6.2, '#7FC6D9', { rx: 0.95 }); for (const sx of [-1.1, 1.1]) K.box(0.25, 0.8, 9, sx, 4.9, 6.2, '#9C8B6C', { rx: 0.95 });
+      for (const off of [-1.3, 1.3]) K.tube(loopPts.map(p => { const l = Math.hypot(p[0], p[2]) || 1; return [p[0] + p[0] / l * off, 0.42, p[2] + p[2] / l * off]; }), 0.26, '#B8AA95', 6);
+      K.box(2.2, 0.3, 9, 0, 4.6, 6.2, '#7FC6D9', { rx: 0.95, r: 0.1 }); for (const sx of [-1.15, 1.15]) K.box(0.3, 0.8, 9, sx, 4.9, 6.2, '#9C8B6C', { rx: 0.95, r: 0.12 });
+      G.box(1.6, 0.06, 8.6, 0, 4.82, 6.2, '#DFF6FF', { rx: 0.95, r: 0.02 });
+      for (let k = 0; k < 7; k++) K.box(1.6, 0.12, 0.2, 0, 1.0 + k * 1.15, 3.4 + k * 0.78, '#5A6380', { rx: 0.95, r: 0.03 });
+      K.cyl(4.2, 4.6, 0.6, 0, 0.3, 10.8, PAL.stone, { tess: 24 }); waterDisc(I, root, 0, 10.8, 1.9, 1.9, 0.64);
+      // 물보라 다리(L39 "물보라 다리 위에 서면 흠뻑")
+      K.box(1.6, 0.22, 5.2, 4.2, 1.6, 9.2, PAL.wood, { r: 0.06, ry: 0.5 }); for (const s of [-1, 1]) K.box(0.1, 0.6, 5.2, 4.2 + s * 0.75 * Math.cos(0.5), 2.0, 9.2 - s * 0.75 * Math.sin(0.5), '#E8DAC3', { r: 0.03, ry: 0.5 });
+      const spray = shapeKit(I, 'splash-spray'), sprayN = new B.TransformNode('splash-spray', I.scene); sprayN.parent = root; sprayN.position.set(0, 0.6, 10.8);
+      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; spray.sph(0.5 + (k % 3) * 0.2, Math.cos(a) * 1.4, 0.4 + (k % 2) * 0.5, Math.sin(a) * 1.4, '#FFFFFF'); }
+      spray.done(sprayN, mat(I.scene, 'splash-spray', '#FFFFFF', { alpha: 0.75, emissive: '#9AD8EE' }));
+      // 통나무 배: 속이 빈 통나무 · 앞 코 · 의자 둘
       const logs = [];
-      for (let k = 0; k < 3; k++) { const node = new B.TransformNode('log' + k, I.scene); node.parent = root; const s = shapeKit(I, 'log' + k); s.cyl(1.1, 1.1, 2.6, 0, 0.55, 0, '#8A6440', { rx: HALF, tess: 8 }); s.box(0.8, 0.3, 1.8, 0, 1.0, 0, '#B98A5C'); s.done(node); logs.push({ node, ph: k / 3 }); }
-      A.push(t => { for (const q of logs) { const a = (t * 0.05 + q.ph) * TAU; q.node.position.set(Math.cos(a) * 11, 0.1, Math.sin(a) * 7.5); q.node.rotation.y = yawOf(-Math.sin(a) * 11, Math.cos(a) * 7.5); } });
+      for (let k = 0; k < 3; k++) {
+        const node = new B.TransformNode('log' + k, I.scene); node.parent = root; const s = shapeKit(I, 'log' + k);
+        s.cyl(1.2, 1.2, 2.6, 0, 0.55, 0, '#8A6440', { rx: HALF, tess: 12 }); s.cyl(0.9, 0.9, 2.62, 0, 0.62, 0, '#C49467', { rx: HALF, tess: 12 }); s.sph(1.2, 0, 0.55, 1.3, '#7A5A3E', 1, 1, 0.5);
+        s.box(0.9, 0.55, 0.9, 0, 0.98, 0.1, '#B98A5C', { r: 0.12 }); for (const z of [-0.6, 0.6]) s.box(0.82, 0.3, 0.2, 0, 1.15, z, '#E5534B', { r: 0.06 });
+        s.done(node, toyMat(I)); logs.push({ node, ph: k / 3 });
+      }
+      A.push(t => { for (const q of logs) { const a = (t * 0.05 + q.ph) * TAU; q.node.position.set(Math.cos(a) * 11, 0.12 + Math.sin(t * 2 + q.ph * 6) * 0.05, Math.sin(a) * 7.5); q.node.rotation.y = yawOf(-Math.sin(a) * 11, Math.cos(a) * 7.5); } sprayN.scaling.setAll(0.85 + 0.25 * Math.abs(Math.sin(t * 2.4))); sprayN.rotation.y = t * 0.4; });
+      for (const [x, z, n, s] of [[-7.2, -6.8, 'rock_tallA', 3.2], [7.6, -6.2, 'rock_largeC', 4.4], [-9.6, 3.2, 'rock_largeA', 4.0]]) prop(I, root, 'nature', n, x, z, { s, yaw: x });
       I.obstacles.push({ x: c.at[0], z: c.at[1], rx: 12.4, rz: 12.4 });
       return root;
     },
-    'forest-camp'(I, c, K, G) {
+    // L58 포레스트 캠프: "통나무 울타리 안에 벨 텐트와 오두막 … 가운데 돌 화덕을 의자가 둘러싸고, 밤이면 기둥 사이 전구 줄이 켜집니다. [벨 텐트 4 · 오두막 2 · 화덕 · 리셉션]"
+    'forest-camp'(I, c, K, G, A) {
       const root = placeRoot(I, c);
+      // 벨 텐트 넷: 낮은 벽 · 종 모양 지붕 · 열린 문(어두운 세모 · 걷어 올린 천) · 꼭지 깃발 · 말뚝 밧줄
       for (let k = 0; k < 4; k++) {
-        const a = k / 4 * TAU + 0.6, x = Math.cos(a) * 6.4, z = Math.sin(a) * 6.4;
-        K.cyl(4.2, 4.4, 0.9, x, 0.45, z, PAL.cream, { tess: 16 }); K.cyl(0.3, 4.4, 3.4, x, 2.6, z, '#F5EEE3', { tess: 16 }); K.cyl(0.1, 0.1, 1.0, x, 4.6, z, PAL.woodDark, { tess: 6 });
+        const a = k / 4 * TAU + 0.6, x = Math.cos(a) * 6.4, z = Math.sin(a) * 6.4, ry = yawOf(-x, -z), f = rotY(0, 2.1, ry);
+        K.cyl(4.2, 4.4, 1.0, x, 0.5, z, PAL.cream, { tess: 20 }); K.cone(4.5, 3.4, x, 0.95, z, '#F5EEE3', { tess: 20 }); K.tor(4.25, 0.1, x, 1.0, z, '#C9A77A', { tess: 20 });
+        K.cone(1.3, 1.5, x + f[0] * 0.98, 0.05, z + f[1] * 0.98, '#5E4632', { tess: 3, ry: ry + Math.PI });
+        for (const s of [-1, 1]) { const q = rotY(s * 0.75, 2.05, ry); K.cone(0.5, 1.4, x + q[0], 0.2, z + q[1], '#E8DAC3', { tess: 6, rz: -s * 0.25, ry }); }
+        K.cyl(0.08, 0.08, 1.1, x, 4.75, z, PAL.woodDark, { tess: 6 }); K.box(0.5, 0.3, 0.02, x + 0.25, 5.1, z, PEN[k], { r: 0 });
+        for (let j = 0; j < 4; j++) { const b2 = j / 4 * TAU + 0.4; K.bar([x + Math.cos(b2) * 1.6, 2.2, z + Math.sin(b2) * 1.6], [x + Math.cos(b2) * 3.0, 0.05, z + Math.sin(b2) * 3.0], 0.04, '#8A6440'); }
         blockAt(I, root, x, z, 2.3);
       }
-      for (const [x, z] of [[-10, -6], [10, -6]]) { K.box(4, 2.8, 3.4, x, 1.4, z, '#B98A5C'); K.hip(4.6, 4.0, 1.6, x, 2.8, z, '#7A5A3E'); blockAt(I, root, x, z, 2.6); }
-      K.tor(2.2, 0.5, 0, 0.2, 0, '#8E8579', { tess: 16 }); G.sph(0.9, 0, 0.35, 0, '#FF9A4A');
-      for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; K.cyl(0.5, 0.5, 1.8, Math.cos(a) * 2.6, 0.25, Math.sin(a) * 2.6, '#C9A77A', { rx: HALF, ry: -a, tess: 8 }); }
-      const poles = []; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; poles.push([Math.cos(a) * 9, Math.sin(a) * 9]); K.cyl(0.14, 0.14, 3.2, poles[k][0], 1.6, poles[k][1], PAL.woodDark, { tess: 6 }); }
-      for (let k = 0; k < 6; k++) { const p = poles[k], q = poles[(k + 1) % 6]; for (let j = 1; j < 8; j++) { const u = j / 8; G.sph(0.16, lerp(p[0], q[0], u), 3.1 - Math.sin(u * Math.PI) * 0.6, lerp(p[1], q[1], u), '#FFE3B8'); } }
-      for (let k = 0; k < 28; k++) { const a = k / 28 * TAU; if (Math.abs(angDiff(a, HALF)) < 0.25) continue; K.cyl(0.18, 0.18, 1.0, Math.cos(a) * 11.5, 0.5, Math.sin(a) * 11.5, '#8A6440', { tess: 5 }); }
+      // 오두막 둘: 통나무 벽 · 박공지붕 · 문 · 창 · 굴뚝 · 장작더미
+      for (const [x, z] of [[-10, -6], [10, -6]]) {
+        for (let k = 0; k < 6; k++) { K.cyl(0.46, 0.46, 4.1, x, 0.25 + k * 0.45, z + 1.7, '#B98A5C', { rz: HALF, tess: 8 }); K.cyl(0.46, 0.46, 4.1, x, 0.25 + k * 0.45, z - 1.7, '#A9794D', { rz: HALF, tess: 8 }); K.cyl(0.46, 0.46, 3.4, x + 2.0, 0.47 + k * 0.45, z, '#A9794D', { rx: HALF, tess: 8 }); K.cyl(0.46, 0.46, 3.4, x - 2.0, 0.47 + k * 0.45, z, '#B98A5C', { rx: HALF, tess: 8 }); }
+        gable(K, 4.2, 3.6, 1.5, x, 2.85, z, '#7A5A3E', { wall: '#B98A5C', ov: 0.35, trim: '#C9A77A' });
+        door(K, 0.9, 1.7, x - 0.8, 0.05, z + 1.95, 0, '#7A5A3E'); win(K, G, 0.8, 0.7, x + 0.9, 1.5, z + 1.95, 0, { lit: true });
+        K.box(0.6, 1.4, 0.6, x + 1.2, 4.0, z - 0.6, PAL.stoneDark, { r: 0.08 });
+        prop(I, root, 'nature', 'log_stack', x + (x < 0 ? -2.8 : 2.8), z + 1.0, { s: 3.2, yaw: HALF });
+        blockAt(I, root, x, z, 2.6);
+      }
+      // 돌 화덕 · 불꽃(흔들림) · 통나무 의자 넷(Kenney 통나무)
+      K.tor(2.2, 0.5, 0, 0.2, 0, '#8E8579', { tess: 18 }); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; K.cyl(0.24, 0.24, 1.3, Math.cos(a) * 0.35, 0.35, Math.sin(a) * 0.35, '#6B4E36', { rz: HALF, ry: -a, tess: 6 }); }
+      const fl = shapeKit(I, 'camp-fire'), flN = new B.TransformNode('camp-fire', I.scene); flN.parent = root; flN.position.y = 0.3;
+      fl.cone(0.95, 1.3, 0, 0, 0, '#FF9A4A', { tess: 10 }); fl.cone(0.6, 0.95, 0.12, 0, 0.1, '#FFD98C', { tess: 8 }); fl.sph(0.7, 0, 0.25, 0, '#FF9A4A');
+      const fm = glowMat(I.scene, 'camp-fire', '#FFB060', 0.95), fmesh = fl.done(flN, fm); markGlow(fmesh, 0.9);
+      A.push(t => { flN.scaling.set(1 + Math.sin(t * 9) * 0.08, 0.9 + Math.abs(Math.sin(t * 6.3)) * 0.25, 1 + Math.cos(t * 8) * 0.08); flN.rotation.y = t * 0.8; });
+      for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + TAU / 8; prop(I, root, 'nature', 'log', Math.cos(a) * 2.7, Math.sin(a) * 2.7, { s: 3.2, yaw: -a }); }
+      // 리셉션: 작은 오두막 · 간판 · 차양
+      K.box(3.2, 2.6, 2.4, 0, 1.3, -9.6, '#D9B36A', { r: 0.16 }); gable(K, 3.2, 2.4, 1.0, 0, 2.6, -9.6, '#7A5A3E', { wall: '#D9B36A', ov: 0.3 });
+      win(K, G, 1.6, 0.8, 0, 1.6, -8.4, 0, { lit: true, plain: true }); for (let k = 0; k < 4; k++) K.tab(0.6, 0.26, 0.05, -0.9 + k * 0.6, 2.25, -8.05, k % 2 ? '#FFF6EA' : '#7FB5A0', 0);
+      blockAt(I, root, 0, -9.6, 1.8);
+      // 기둥 사이 전구 줄 · 통나무 울타리
+      const poles = []; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; poles.push([Math.cos(a) * 9, Math.sin(a) * 9]); K.cyl(0.16, 0.18, 3.2, poles[k][0], 1.6, poles[k][1], PAL.woodDark, { tess: 8 }); K.sph(0.24, poles[k][0], 3.25, poles[k][1], PAL.gold); }
+      for (let k = 0; k < 6; k++) { const p = poles[k], q = poles[(k + 1) % 6]; K.tube(sagLine([p[0], 3.1, p[1]], [q[0], 3.1, q[1]], 8, 0.6), 0.03, '#5A6380', 4); for (let j = 1; j < 8; j++) { const u = j / 8; G.sph(0.18, lerp(p[0], q[0], u), 3.05 - Math.sin(u * Math.PI) * 0.6, lerp(p[1], q[1], u), '#FFE3B8'); } }
+      for (let k = 0; k < 28; k++) { const a = k / 28 * TAU; if (Math.abs(angDiff(a, HALF)) < 0.25) continue; K.cyl(0.22, 0.24, 1.0, Math.cos(a) * 11.5, 0.5, Math.sin(a) * 11.5, '#8A6440', { tess: 7 }); K.box(2.5, 0.16, 0.12, Math.cos(a + TAU / 56) * 11.45, 0.75, Math.sin(a + TAU / 56) * 11.45, '#9C6E48', { r: 0.04, ry: HALF - a - TAU / 56 }); }
+      prop(I, root, 'nature', 'canoe', 9.5, 3.4, { s: 3.2, yaw: 0.6 });
       I.clearZones.push({ x: c.at[0], z: c.at[1], r: 12.5 });
       return root;
     }
@@ -2897,7 +3613,7 @@ void main(void){
       // 장소마다 한 덩어리: 정적 도형은 장소 뿌리에 붙여 합치고, 움직이는 것은 따로
       const k = shapeKit(I, 'pl-' + c.id), g = shapeKit(I, 'plg-' + c.id);
       const root = PLACE_BUILD[c.id](I, c, k, g, I.wideAnim, F);
-      freezeUnder(k.done(root));
+      freezeUnder(k.done(root, toyMat(I)));
       const gm = g.done(root, I.wideGlowMat); if (gm) { freezeUnder(gm); markGlow(gm, 0.6); }
       if (c.r) I.clearZones.push({ x: c.at[0], z: c.at[1], r: c.r + 1.5 });
       if (root) root.getChildMeshes().forEach(m => { if (!m.isWorldMatrixFrozen && !(m.parent && m.parent !== root)) freezeUnder(m); });
@@ -4522,7 +5238,7 @@ void main(void){
     buildNav(ctl);
     trimGlowOccluders(ctl);
     CAM_BLOCK.length = 0;
-    CAM_BLOCK.push([L.harm[0], L.harm[1], 6.6, -1, 15.5], [L.tent[0], L.tent[1], 5.6, -1, 9.5], [L.carousel[0], L.carousel[1], 5.8, -1, 7.2],
+    CAM_BLOCK.push([L.harm[0], L.harm[1], 6.6, -1, 15.5], [L.tent[0], L.tent[1], 5.6, -1, 10.5], [L.carousel[0], L.carousel[1], 5.8, -1, 7.2],
       [L.tree[0], L.tree[1], 3.8, 4.6, 11.5], [L.coaster[0], L.coaster[1], 0.1, 0, 0]);
     for (const sz of [-1, 1]) for (const sx of [-1, 1]) { const p = wheelLocal(sx * 8.6, sz * 3.7); CAM_BLOCK.push([p[0], p[1], 1.6, -1, 8]); }
     // 핫스폿

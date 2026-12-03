@@ -29,17 +29,24 @@ export const KAY_ANIMS = ['Idle', 'Running_A', 'Walking_A', '1H_Ranged_Shoot', '
 //    coaster = 토벌 경기장 + 섬 롤러코스터 · 나무 · 꽃 · 의자 / town · graveyard · holiday = 섬 소품(기획/28 B — 같은 Kenney 새 키트 계열이라 한 그림체)
 export const KEN_MODELS = ['coaster-wood-track', 'coaster-wood-straight', 'coaster-wood-segment', 'coaster-wood-looping', 'support-small', 'support-small-bottom',
   'coaster-train-front', 'coaster-train', 'station-fence', 'tree', 'tree-large', 'flowers', 'grass', 'bench', 'trash',
-  'stall-food', 'stall-drinks', 'stall-information'];
+  'stall-food', 'stall-drinks', 'stall-information',
+  'queue-straight', 'ride-entrance'];   // 섬 3차(기획/28 B): 넓힌 섬 놀이기구 앞 줄 서는 울타리 · 입구 문
 export const KEN_PACKS = {
   'kenney-coaster': { file: 'coaster-kit.glb', name: 'Kenney Coaster Kit', models: KEN_MODELS },
   // Fantasy Town Kit: 바닷가 바위 · 풍선 수레 · 정문 거리 먹거리 노점(빨강 · 초록 차양, 기획/28 B 2차)
-  'kenney-town': { file: 'town-kit.glb', name: 'Kenney Fantasy Town Kit', models: ['rock-large', 'rock-small', 'rock-wide', 'cart', 'stall-red', 'stall-green'] },
+  //   + 섬 3차(넓힌 섬 장소 소품): 등불 · 깃발 · 생울타리 · 나무 울타리 · 노점 의자 · 짐수레 · 돌기둥
+  'kenney-town': { file: 'town-kit.glb', name: 'Kenney Fantasy Town Kit', models: ['rock-large', 'rock-small', 'rock-wide', 'cart', 'stall-red', 'stall-green',
+    'lantern', 'banner-red', 'banner-green', 'hedge', 'hedge-large', 'fence', 'stall-bench', 'stall-stool', 'cart-high', 'pillar-stone'] },
   // Graveyard Kit: 층층 소나무(가을빛 포함) · 가로등 · 나무 그루터기 · 부서진 울타리 · 쇠 울타리 · 바위 — 나무 터널(이상 현상) 구역의 쓰러진 나무 · 부서진 것들
-  'kenney-graveyard': { file: 'graveyard-kit.glb', name: 'Kenney Graveyard Kit', models: ['pine', 'pine-fall', 'pine-fall-crooked', 'lightpost-single', 'lightpost-double', 'trunk', 'debris-wood', 'fence-damaged', 'rocks-tall'] },
+  //   + 섬 3차: 팬텀 하우스(섬 지도 '팬텀 하우스' — 철문 · 묘비 · 앙상한 나무)의 묘비 · 쇠 울타리 · 호박 · 촛불 등
+  'kenney-graveyard': { file: 'graveyard-kit.glb', name: 'Kenney Graveyard Kit', models: ['pine', 'pine-fall', 'pine-fall-crooked', 'lightpost-single', 'lightpost-double', 'trunk', 'debris-wood', 'fence-damaged', 'rocks-tall',
+    'gravestone-round', 'gravestone-cross', 'gravestone-bevel', 'iron-fence', 'iron-fence-border-gate', 'pumpkin-carved', 'lantern-candle', 'pine-crooked'] },
   // Holiday Kit: 광장 둘레 꼬마전구 줄
   'kenney-holiday': { file: 'holiday-kit.glb', name: 'Kenney Holiday Kit', models: ['lights-colored'] },
   // Nature Kit(기획/28 B 2차 — 꽃밭이 모두 같은 파란 꽃이던 것): 보라 · 빨강 · 노랑 꽃 두 종씩 · 덤불 · 버섯 무더기. Furniture 처럼 재질 색만 쓰는 옛 키트라 꼭짓점 색으로 굽는다
-  'kenney-nature': { file: 'nature-kit.glb', name: 'Kenney Nature Kit', colors: true, dir: 'GLTF format', models: ['flower_purpleA', 'flower_purpleC', 'flower_redA', 'flower_redC', 'flower_yellowA', 'flower_yellowC', 'plant_bush', 'mushroom_tanGroup'] },
+  //   + 섬 3차: 연잎(미러 레이크) · 통나무 · 장작더미 · 모닥불 돌(포레스트 캠프) · 카누 · 빨간 버섯(트리하우스 빛 버섯) · 큰 바위(등대 · 스플래시 리버) · 그루터기
+  'kenney-nature': { file: 'nature-kit.glb', name: 'Kenney Nature Kit', colors: true, dir: 'GLTF format', models: ['flower_purpleA', 'flower_purpleC', 'flower_redA', 'flower_redC', 'flower_yellowA', 'flower_yellowC', 'plant_bush', 'mushroom_tanGroup',
+    'lily_large', 'lily_small', 'log', 'log_stack', 'campfire_stones', 'canoe', 'mushroom_red', 'mushroom_redGroup', 'rock_largeA', 'rock_largeC', 'rock_tallA', 'stump_round', 'plant_bushLarge'] },
   // Furniture Kit(마이룸): 그림 없이 재질 색만 쓰는 옛 키트 → 재질 색을 꼭짓점 색(COLOR_0)으로 구워 재질 하나로. 받은 폴더는 'GLTF format'(안은 glb)
   'kenney-furniture': { file: 'furniture-kit.glb', name: 'Kenney Furniture Kit', colors: true, dir: 'GLTF format', models: ['bedSingle', 'desk', 'chair', 'lampRoundTable', 'pottedPlant', 'plantSmall2', 'books', 'bear'] }
 };

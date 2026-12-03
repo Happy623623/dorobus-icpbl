@@ -259,6 +259,24 @@
     return { segs: segs.length, sups: sups.length };
   }
 
+  /* ───────── 넓힌 섬 장소 소품 (기획/28 B 3차) ─────────
+     world.js PLACE_BUILD 가 prop() 으로 적어 둔 자리(I.dress.places = [{ kit, name, x, y, z, yaw, s, c, cast }])에 키트 모델을 thin instance 로.
+     모델은 경계 상자 가운데(x, z)를 그 자리에 맞추고 바닥(최소 y)을 땅에 붙인다(자연 키트는 바닥이 -0.2). 같은 모델은 섬 전체에서 그리기 한 번 */
+  function placeProps(I, h, K) {
+    var list = I.dress.places || [], by = {}, out = {};
+    list.forEach(function (p) { var k = p.kit + '|' + p.name + '|' + (p.cast ? 1 : 0); (by[k] = by[k] || []).push(p); });
+    Object.keys(by).forEach(function (key) {
+      var a = by[key], kit = K[a[0].kit], name = a[0].name, sz = kit && kit.size(name); if (!sz) return;
+      var cx = (sz.min.x + sz.max.x) / 2, cz = (sz.min.z + sz.max.z) / 2, lift = -sz.min.y, tint = a.some(function (p) { return !!p.c; });
+      var L = a.map(function (p) {
+        var sx = p.sx || p.s, sy = p.sy || p.s, sz2 = p.sz || p.s, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), ox = cx * sx, oz = cz * sz2;
+        return { x: p.x - (ox * c + oz * sn), y: p.y + lift * sy, z: p.z - (-ox * sn + oz * c), yaw: p.yaw, sx: sx, sy: sy, sz: sz2, c: tint ? (p.c || [1, 1, 1]) : null };
+      });
+      if (thin(I, kit, name, L, { cast: a[0].cast, tint: tint, low: !a[0].cast })) out[name] = (out[name] || 0) + L.length;
+    });
+    return out;
+  }
+
   /* ───────── 나무 터널 이상 현상 구역 (demo-island.js 가 만든 'boss-zone') ─────────
      시든 나무 = 같은 층층 소나무가 잿빛 보라로 시들고 기울어짐 · 부서진 레일 = 같은 코스터 나무 레일 토막 · 쓰러진 울타리 · 그루터기 · 잔해.
      구역은 섬이 준비된 뒤 생기므로 장면을 지켜보다가 생기면 한 번 입힌다(이름: boss-zone · zone-tree · zone-rail). 없으면 아무것도 안 함 */
@@ -359,6 +377,7 @@
       if (K.coaster && K.grave && K.town) Object.assign(res, nature(I, h, K));
       if (K.coaster && K.grave && K.town && K.holiday) Object.assign(res, props(I, h, K));
       if (K.coaster) res.coaster = coaster(I, h, K);
+      if (I.dress.places) { res.placeProps = placeProps(I, h, K); res.placePropCount = Object.keys(res.placeProps).reduce(function (n, k) { return n + res.placeProps[k]; }, 0); }
       if (K.coaster && K.grave) watchZone(I, h, K, res);
       res.bridge = bridgeSkillAnims(I);
       res.meshes = I.dressMeshes.length;
