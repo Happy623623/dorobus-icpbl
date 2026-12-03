@@ -1,7 +1,7 @@
 /* raid-core.js — 월드 보스 「롤롤이」 토벌 규칙(그림 없음, node 에서도 돈다). 그리기 · 소리 · 입력은 raid-3d.js.
    기획/27: 귀여운 폭주 코스터 괴물 · 바닥 공격 범위를 보고 피하기 · QWER 물 스킬 · 2단계에 약점 → 기절 · 3분 안 · 게임 오버 없음.
    좌표: 바닥 x · z (아레나 가운데 0,0 · 반지름 CFG.arenaR). 각도 a 의 앞 = (sin a, cos a) — 바빌론 rotation.y 와 같다.
-   DL.RaidCore = { CFG, PATTERNS, create(opts), start(st), step(st, dt), order(st, who, cmd), skip(st), result(st), runHp(members),
+   DL.RaidCore = { CFG, PATTERNS, create(opts), start(st), step(st, dt), order(st, who, cmd), toBot(st, who), skip(st), result(st), runHp(members),
                    hitTest(tele, x, z, pad), inLine, inCircle, inCone, inDonut, weakPos(boss), estDps(member) }
    st.events 는 step 마다 새로 찬다: cast · hit · tele · slam · cancel · hurt · down · revive · dodge · stagger · recover · phase2 · enrage ·
    pattern · minion · minionHit · minionDie · say · end · skip */
@@ -104,7 +104,8 @@
     SK.LIST.forEach(function (s) { sk[s.id] = lvOf(src, s.id); });
     var a = CFG.startAng + [0, -0.62, 0.62, 1.24][i % 4], hpMax = SK.hp(m.level);
     return {
-      i: i, name: m.name || (me ? '나' : '친구'), color: m.color || '#ff9f43', level: Math.max(1, +m.level || 1), me: !!me, bot: !me || !!m.bot,
+      // human = 다른 브라우저의 진짜 친구(진짜 파티, raid-net.js) — 봇이 몰지 않고 그 아이의 명령(order)만 받는다
+      i: i, name: m.name || (me ? '나' : '친구'), color: m.color || '#ff9f43', level: Math.max(1, +m.level || 1), me: !!me, human: !me && !!m.human, bot: me ? !!m.bot : !m.human,
       x: Math.sin(a) * 9, z: Math.cos(a) * 9, face: 0, hp: hpMax, hpMax: hpMax,
       down: false, downT: 0, invulnT: 0, lock: 0, moveTo: null, dodge: null, dodgeCd: 0, dash: null, revive: null,
       cds: { basic: 0, dash: 0, bubble: 0, whirl: 0, tide: 0 }, skills: sk, damage: 0, hits: 0, skillUse: {},
@@ -131,11 +132,11 @@
   function ev(st, type, o) { o = o || {}; o.type = type; st.events.push(o); return o; }
   function alive(st) { return st.players.filter(function (p) { return !p.down; }); }
   function say(st, p, text, force) {
-    if (!force && (p.sayCd > 0 || p.me)) return;
+    if (!force && (p.sayCd > 0 || p.me || p.human)) return;   // 사람(나 · 진짜 친구) 머리 위엔 봇 말을 띄우지 않는다
     p.say = text; p.sayT = 1.8; p.sayCd = 2.6 + st.rnd() * 1.5; ev(st, 'say', { who: p.i, text: text });
   }
   function someBot(st, fn) {
-    var bots = st.players.filter(function (p) { return !p.me && !p.down && p.sayCd <= 0; });
+    var bots = st.players.filter(function (p) { return !p.me && !p.human && !p.down && p.sayCd <= 0; });
     if (bots.length) fn(bots[Math.floor(st.rnd() * bots.length)]);
   }
   function inArena(x, z, m) { var r = CFG.arenaR - (m || 0.6), d = hyp(x, z); return d <= r ? { x: x, z: z } : { x: x / d * r, z: z / d * r }; }
@@ -144,7 +145,15 @@
   // 겨눈 자리 = 섬과 같은 식(skills.js aimAt): 사거리 안이면 커서 자리, 밖이면 사거리 끝, 발밑이면 바라보는 쪽 1칸
   function aimFrom(p, x, z, id) { return SK.aimAt(id, p.x, p.z, p.face, x, z); }
   function busy(p) { return p.down || !!p.dodge || !!p.dash; }
+  // 걸음 밖(입력 · 진짜 파티 친구 명령)에서 들어온 명령이 낸 사건(cast · dodge)은 다음 걸음의 사건으로 넘긴다.
+  // 전에는 다음 step 이 st.events 를 비워 '내' 스킬 그림 · 소리가 안 나왔다(봇 것은 걸음 안이라 나옴) — 12/4 진짜 파티 만들다 찾음
   function order(st, who, cmd) {
+    if (st.inStep) return order1(st, who, cmd);
+    var n0 = st.events ? st.events.length : 0, r = order1(st, who, cmd);
+    if (st.events && st.events.length > n0) st.carry = (st.carry || []).concat(st.events.splice(n0));
+    return r;
+  }
+  function order1(st, who, cmd) {
     var p = typeof who === 'number' ? st.players[who] : who;
     if (!p || st.phase !== 'fight' || !cmd) return 'off';
     if (cmd.type === 'move') { if (p.down) return 'down'; p.moveTo = inArena(cmd.x, cmd.z); return 'ok'; }
@@ -362,7 +371,7 @@
     if (p.hp <= 0) {
       p.hp = 0; p.down = true; p.downT = CFG.downTime; p.moveTo = null; p.dodge = null; p.dash = null; p.revive = null;
       ev(st, 'down', { who: p.i });
-      if (p.me) someBot(st, function (q) { say(st, q, '내가 일으켜 줄게!'); });
+      if (p.me || p.human) someBot(st, function (q) { say(st, q, '내가 일으켜 줄게!'); });
     } else if (dmg >= 400 && !p.me && st.rnd() < 0.4) say(st, p, '아야!');
   }
   function reviveP(st, p, by) {
@@ -394,11 +403,11 @@
   function botThink(st, p) {
     var b = st.boss;
     p.ai.think = 0.12 + st.rnd() * 0.1;
-    // 0) 내가 쓰러졌으면 가까운 봇 하나가 일으키러 간다
-    var me = st.players[0];
+    // 0) 사람(나 · 진짜 친구)이 쓰러졌으면 가까운 봇 하나가 일으키러 간다 (나 먼저)
+    var me = st.players.filter(function (q) { return q.down && (q.me || q.human); })[0] || st.players[0];
     if (!p.me && me.down && !p.down) {
       var rescuer = null, rd = 1e9;
-      st.players.forEach(function (q) { if (!q.me && !q.down) { var d = hyp(q.x - me.x, q.z - me.z); if (d < rd) { rd = d; rescuer = q; } } });
+      st.players.forEach(function (q) { if (!q.me && !q.human && !q.down) { var d = hyp(q.x - me.x, q.z - me.z); if (d < rd) { rd = d; rescuer = q; } } });
       if (rescuer === p && threats(st, p).every(function (t) { return !hitTest(t, me.x, me.z, 0.6); })) {
         if (hyp(p.x - me.x, p.z - me.z) > 1.1) { p.moveTo = { x: me.x, z: me.z }; p.revive = null; }
         else { p.moveTo = null; if (!p.revive) p.revive = { t: 0, of: me.i }; }
@@ -459,8 +468,13 @@
     return d <= sp * dt;
   }
   function step(st, dt) {
-    st.events = [];
+    st.events = st.carry || []; st.carry = [];
     if (st.phase !== 'fight') return st;
+    st.inStep = true;
+    try { step1(st, dt); } finally { st.inStep = false; }
+    return st;
+  }
+  function step1(st, dt) {
     st.t += dt;
     var b = st.boss;
     // 맞힘 · 범위 · 늦게 생기는 범위
@@ -573,6 +587,13 @@
     return true;
   }
 
+  /* ───────── 진짜 파티: 친구가 나가면 그 자리는 봇이 이어 받는다 (이름 · 체력 · 딜은 그대로) ───────── */
+  function toBot(st, who) {
+    var p = st.players[who];
+    if (!p || p.me) return false;
+    p.human = false; p.bot = true; p.moveTo = null; p.ai.think = 0;
+    return true;
+  }
   function result(st) {
     var ranking = st.players.map(function (p) { return { name: p.name, color: p.color, level: p.level, damage: Math.round(p.damage), me: p.me }; })
       .sort(function (a, c) { return c.damage - a.damage; });
@@ -584,7 +605,7 @@
   }
 
   DL.RaidCore = {
-    CFG: CFG, PATTERNS: PATTERNS, create: create, start: start, step: step, order: order, skip: skip, result: result, runHp: runHp, estDps: estDps,
+    CFG: CFG, PATTERNS: PATTERNS, create: create, start: start, step: step, order: order, toBot: toBot, skip: skip, result: result, runHp: runHp, estDps: estDps,
     hitTest: hitTest, inLine: inLine, inCircle: inCircle, inCone: inCone, inDonut: inDonut, weakPos: weakPos, shapeTouches: shapeTouches, impactPoint: impactPoint
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DL.RaidCore;

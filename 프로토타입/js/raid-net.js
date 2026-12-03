@@ -1,0 +1,505 @@
+/* raid-net.js — 월드 보스 토벌 '진짜 파티' (기획/28 D · 영균 12/4 "파티는 진짜 사람도 되게, 기본은 봇").
+   방 규칙은 server/party.mjs. 여기는 화면 쪽: 서버에 붙기 · 파티 방(만들기 · 코드로 들어가기 · 빠른 매칭) · 토벌 중계 어댑터 · 작은 방 화면.
+
+   파티장 중계(host-relay):
+     파티장 화면 = 토벌 규칙(raid-core)의 주인. 자기 판을 돌리고, 친구 명령(raid:order)을 R.order(st, 자리, 명령)로 넣고,
+                   1초에 15번 짧은 상태(raid:snap)를 보낸다. 빈자리 · 나간 친구 자리는 그 판의 봇.
+     친구 화면   = 판을 돌리지 않는다. 받은 상태를 '거울 판'(같은 모양의 st)에 덮어 그리고(0.1초 늦게 사이를 메워 부드럽게),
+                   내 명령은 파티장에게 보낸다. 거울 판에서 나 = 0번 자리(그리는 쪽 raid-3d 는 늘 0번을 '나'로 본다) — 자리 번호를 바꿔 낀다.
+   raid-3d 는 거의 그대로: DL.Raid.mount(box, { …, net }) 이면 규칙 R 을 net.core(R) 로 감싼 것을 쓴다(파티장 = 진짜 규칙 + 보내기,
+   친구 = 거울 판). net 이 없으면(혼자 · 봇 파티) 지금과 똑같다.
+
+   DL.RaidNet = {
+     connect() → Promise<{ ok, me }>   서버에 붙기 (앱의 net.js 가 이미 붙었으면 그 소켓)
+     create(open?) · join(code) · quick() · leave() · start() · finish() · setOpen(open) → Promise<서버 답>
+     state = { party, me, seat } · seats() · isLeader() · on(ev, fn) → off   ev = update · start · ended · left · offline
+     profile(fn)             파티에 보낼 내 정보 { level, skills } (기본 = DL.Raid.DEMO.player)
+     adapter(startMsg, hooks) → net   DL.Raid.mount 의 opts.net
+     play(box, startMsg, mountOpts) → { game(), net(), destroy() }   파티 판 하나 띄우기(다시 도전 = 파티장이 다시 시작하면 모두 새 판)
+     lobby(el, opts) → { destroy, refresh }   작은 방 화면 (raid.html?net=1 · 섬 파티 찾기에 끼움)
+   }
+   사건(서버 → 화면): party:update(방) · party:start({ code, run, seed, leader, roster }) · party:ended({ why:'host-left' }) · raid:left({ seat, run })
+                      raid:order({ run, seat, o }) → 파티장 · raid:snap(상태) → 친구
+   보내는 것(화면 → 서버): party:create · join · quick · open · leave · start · finish(답 있음) · raid:order · raid:snap(답 없음, 따로 센 한도 1초 40) */
+(function () {
+  'use strict';
+  var DL = (globalThis.DL = globalThis.DL || {});
+  var HZ = 15, SNAP_DT = 1 / HZ;
+  var DELAY = 0.1;           // 친구 · 롤롤이 · 정령을 이만큼 늦게 그린다(받은 두 상태 사이를 메움) — 1초 15번이면 한 칸 반
+  var DELAY_ME = 0.05;       // 나는 덜 늦게 (내 명령의 반응이 빨리 보이게)
+  var PEND = 0.6;            // 보낸 스킬 · 구르기는 이 동안 파티장 답이 늦어도 쿨타임을 0 으로 되돌리지 않는다(같은 명령을 두 번 안 보내게)
+  var NAMES = ['지안', '민서', '하준', '서윤', '도윤', '예린', '지호', '유나', '시우', '하린'];
+  var COSMETIC = { cast: 1, hit: 1, hurt: 1, say: 1, dodge: 1, pattern: 1, minionHit: 1, minionBite: 1 };   // 많이 밀렸을 때 건너뛰는 그림용 사건
+
+  var RN = DL.RaidNet = { state: { party: null, me: null, seat: -1, online: false } };
+  var subs = [];
+  RN.on = function (ev, fn) { var o = { ev: ev, fn: fn }; subs.push(o); return function () { var i = subs.indexOf(o); if (i >= 0) subs.splice(i, 1); }; };
+  function fire(ev, p) { subs.slice().forEach(function (o) { if (o.ev === ev) { try { o.fn(p); } catch (e) { console.error('[RaidNet] ' + ev, e); } } }); }
+
+  function q(k) { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } }
+  function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { /* 개인정보 보호 창 */ } return v; }
+  function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function rnum(v) { return typeof v === 'number' ? r2(v) : Array.isArray(v) ? v.map(rnum) : v; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function lerpAng(a, b, k) { var d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; }
+  function now() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }
+
+  /* ───────── 서버에 붙기 ───────── */
+  var sock = null, conn = null;
+  var profileFn = function () { var p = DL.Raid && DL.Raid.DEMO && DL.Raid.DEMO.player; return p ? { level: p.level, skills: p.skills } : { level: 1, skills: {} }; };
+  RN.profile = function (fn) { if (typeof fn === 'function') profileFn = fn; return profileFn(); };
+  function bind(s) {
+    sock = RN.sock = s;
+    s.on('party:update', function (p) {
+      var me = RN.state.me;
+      RN.state.party = p; RN.state.seat = p && me ? p.seats.map(function (x) { return x && x.id; }).indexOf(me.id) : -1;
+      if (RN.state.seat < 0) RN.state.party = null;   // 내가 없는 방 소식(나간 뒤 늦게 온 것)은 버린다
+      fire('update', RN.state.party);
+    });
+    s.on('party:start', function (m) { fire('start', m); });
+    s.on('party:ended', function (m) { RN.state.party = null; RN.state.seat = -1; fire('ended', m); fire('update', null); });
+    s.on('raid:left', function (m) { fire('left', m); });
+    s.on('disconnect', function () { RN.state.online = false; RN.state.party = null; RN.state.seat = -1; fire('offline', {}); fire('update', null); });
+  }
+  function ownSocket() {
+    return loadScript('/socket.io/socket.io.js').then(function () {
+      return new Promise(function (res) {
+        var token = store('dl-token') || store('dl-token', 'k' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36));
+        var name = q('name') || store('dl-name') || store('dl-name', NAMES[Math.floor(Math.random() * NAMES.length)]);
+        if (q('name')) store('dl-name', q('name'));
+        var s = window.io({ transports: ['websocket', 'polling'] }), done = false;
+        bind(s);
+        s.on('connect', function () {
+          s.emit('hello', { token: token, name: name, color: q('color') ? '#' + q('color') : undefined }, function (r) {
+            if (!r || !r.ok) { if (!done) { done = true; res({ ok: false }); } return; }
+            store('dl-token', r.token);
+            RN.state.me = r.me; RN.state.online = true;
+            if (!done) { done = true; res({ ok: true, me: r.me }); }
+          });
+        });
+        setTimeout(function () { if (!done) { done = true; res({ ok: false }); } }, 6000);
+      });
+    }).catch(function () { return { ok: false }; });
+  }
+  // 우리 서버로 열렸을 때만 (file:// 시안 · 다른 곳에 올린 한 파일은 혼자 = 봇 파티)
+  function reachable() { return typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && q('online') !== '0'; }
+  RN.connect = function () {
+    if (conn) return conn;
+    if (!reachable()) return (conn = Promise.resolve({ ok: false }));
+    var viaApp = DL.Net && DL.Net.ready ? DL.Net.ready.then(function (ok) { return ok && DL.Net.sock && DL.Net.me ? DL.Net : null; }) : Promise.resolve(null);
+    conn = viaApp.then(function (N) {
+      if (!N) return ownSocket();
+      bind(N.sock); RN.state.me = N.me; RN.state.online = true;
+      return { ok: true, me: N.me };
+    });
+    return conn;
+  };
+  function call(ev, payload) {
+    return new Promise(function (res) {
+      if (!sock || !RN.state.online) { res({ ok: false, why: 'offline' }); return; }
+      var done = false, t = setTimeout(function () { if (!done) { done = true; res({ ok: false, why: 'timeout' }); } }, 8000);
+      sock.emit(ev, payload || {}, function (r) { if (done) return; done = true; clearTimeout(t); res(r || { ok: true }); });
+    });
+  }
+  function took(r) { if (r && r.ok && r.party) { RN.state.party = r.party; RN.state.seat = r.seat; fire('update', r.party); } return r; }
+  RN.create = function (open) { return call('party:create', { open: !!open, profile: profileFn() }).then(took); };
+  RN.join = function (code) { return call('party:join', { code: String(code || '').trim().toUpperCase(), profile: profileFn() }).then(took); };
+  RN.quick = function () { return call('party:quick', { profile: profileFn() }).then(took); };
+  RN.setOpen = function (open) { return call('party:open', { open: !!open }); };
+  RN.leave = function () { return call('party:leave', {}).then(function (r) { RN.state.party = null; RN.state.seat = -1; fire('update', null); return r; }); };
+  RN.start = function (bots) { return call('party:start', { bots: bots || defaultBots() }); };
+  RN.finish = function () { return call('party:finish', {}); };
+  RN.seats = function () { return RN.state.party ? RN.state.party.seats.slice() : []; };
+  RN.isLeader = function () { return !!(RN.state.party && RN.state.me && RN.state.party.leader === RN.state.me.id); };
+  // 빈자리 봇: 시연 기본 친구들(DL.Raid.DEMO.party) — 파티에 같은 이름의 진짜 친구가 있으면 그 봇은 건너뛴다
+  var SPARE = [{ name: '서윤', color: '#ffb547', level: 8 }, { name: '예린', color: '#b48cff', level: 7 }, { name: '시우', color: '#4fc3c8', level: 10 }];
+  function defaultBots() {
+    var taken = RN.seats().filter(Boolean).map(function (x) { return x.name; });
+    return ((DL.Raid && DL.Raid.DEMO && DL.Raid.DEMO.party) || []).concat(SPARE)
+      .filter(function (b) { return taken.indexOf(b.name) < 0; })
+      .map(function (b) { return { name: b.name, color: b.color, level: b.level }; });
+  }
+
+  /* ───────── 토벌 어댑터: DL.Raid.mount(box, { net }) ─────────
+     startMsg.roster = 자리 순서(0 = 파티장) [{ id?, name, color, level, skills?, bot }] — 모든 화면이 같은 것을 받는다. */
+  function profileOfSeat(r) {
+    var o = { name: r.name, color: r.color, level: r.level };
+    if (!r.bot) { o.skills = r.skills; o.human = true; }
+    return o;
+  }
+  RN.adapter = function (msg, hooks) {
+    hooks = hooks || {};
+    var meId = RN.state.me && RN.state.me.id;
+    var seat = -1;
+    msg.roster.forEach(function (r, i) { if (r.id && r.id === meId) seat = i; });
+    if (seat < 0) seat = 0;
+    var role = seat === 0 ? 'host' : 'member';
+    var offs = [], keep = [];   // offs = 판(core) 하나가 거는 듣개 · keep = 어댑터가 사는 동안 듣개
+    function listen(ev, fn, list) { if (!sock) return; sock.on(ev, fn); (list || offs).push(function () { sock.off(ev, fn); }); }
+    function detach() { offs.forEach(function (f) { f(); }); offs.length = 0; }
+    var stats = { snaps: 0, bytes: 0, orders: 0, maxBytes: 0, events: 0 };
+    var net = {
+      role: role, seat: seat, run: msg.run, roster: msg.roster, stats: stats,
+      core: function (R) { detach(); return role === 'host' ? hostCore(R) : memberCore(R); },
+      again: function () { if (role !== 'host') return; RN.finish().then(function () { return RN.start(msg.roster.filter(function (r) { return r.bot; }).map(function (r) { return { name: r.name, color: r.color, level: r.level }; })); }); },
+      destroy: function () { detach(); keep.forEach(function (f) { f(); }); keep.length = 0; },
+      state: null
+    };
+    // 친구가 나감 → 파티장: 그 자리를 봇으로 · 친구들: 거울 판 자리에 봇 표시
+    function leftName(s) { var r = msg.roster[s]; return r ? r.name : '친구'; }
+    listen('party:ended', function (m) { if (net.state) net.state.phase = 'over'; if (hooks.onEnded) hooks.onEnded(m); }, keep);
+
+    /* 파티장: 진짜 규칙 + 친구 명령 넣기 + 상태 보내기 */
+    function hostCore(R) {
+      var W = Object.create(R), st = null, out = [], lastSend = -1, seq = 0;
+      W.create = function (o) {
+        var opts = Object.assign({}, o, {
+          seed: msg.seed,
+          player: Object.assign({}, o.player || {}, { name: msg.roster[0].name, color: msg.roster[0].color, level: msg.roster[0].level, skills: msg.roster[0].skills || (o.player && o.player.skills) }),
+          party: msg.roster.slice(1).map(profileOfSeat)
+        });
+        st = net.state = R.create(opts);
+        listen('raid:order', function (m) {
+          if (!m || m.run !== msg.run || !st) return;
+          var p = st.players[m.seat];
+          if (!p || !p.human || !m.o) return;
+          stats.orders += 1;
+          R.order(st, m.seat, m.o);
+        });
+        listen('raid:left', function (m) {
+          if (!m || m.run !== msg.run || !st) return;
+          R.toBot(st, m.seat);
+          out.push({ type: 'left', who: m.seat });
+          if (hooks.onLeft) hooks.onLeft(leftName(m.seat));
+        });
+        return st;
+      };
+      function send(force) {
+        var t = now();
+        if (!force && lastSend >= 0 && t - lastSend < SNAP_DT - 0.004) return;
+        lastSend = t;
+        var s = encode(st, out);
+        out = [];
+        var json = JSON.stringify(s);
+        stats.snaps += 1; stats.bytes += json.length; stats.maxBytes = Math.max(stats.maxBytes, json.length); stats.events += s.e.length;
+        if (sock) sock.emit('raid:snap', s);
+      }
+      function encode(st, evs) {
+        var b = st.boss;
+        seq += 1;
+        return {
+          r: msg.run, n: seq, t: Math.round(st.t * 1000) / 1000, ph: st.phase,
+          b: [r2(b.x), r2(b.z), r2(b.face), Math.round(b.hp), b.hpMax, b.phase, b.enraged ? 1 : 0, r2(b.dizzyT), r2(b.stagger), b.weak ? 1 : 0, b.move ? 1 : 0, b.target],
+          p: st.players.map(function (p) {
+            var c = p.cds;
+            return [r2(p.x), r2(p.z), r2(p.face), Math.round(p.hp), p.hpMax, p.down ? 1 : 0, r2(p.invulnT), r2(p.downT), Math.round(p.damage),
+              p.dodge ? r2(p.dodge.t) : -1, p.dodge ? r2(p.dodge.dur) : 0, p.dash ? 1 : 0, p.revive ? p.revive.of : -1, p.revive ? r2(p.revive.t) : 0, p.bot ? 1 : 0,
+              r2(c.basic), r2(c.dash), r2(c.bubble), r2(c.whirl), r2(c.tide), r2(p.dodgeCd), r2(p.lock)];
+          }),
+          m: st.minions.map(function (m) { return [m.uid, r2(m.x), r2(m.z), m.target, Math.round(m.hp), Math.round(m.hpMax)]; }),
+          te: st.teles.map(function (t) { return t.id; }),
+          e: evs
+        };
+      }
+      function grab(st) { st.events.forEach(function (e) { out.push(wire(e)); }); }
+      W.step = function (st2, dt) {
+        R.step(st2, dt);
+        grab(st2);
+        send(st2.events.some(function (e) { return e.type === 'end'; }));
+        return st2;
+      };
+      W.start = function (st2) { R.start(st2); send(true); };
+      W.skip = function (st2) { var r = R.skip(st2); if (r) { grab(st2); send(true); } return r; };
+      return W;
+    }
+
+    /* 친구: 거울 판 */
+    function memberCore(R) {
+      var W = Object.create(R), SK = DL.Skills, st = null, buf = [], rt = null, teleById = {}, pend = {}, lastMove = null;
+      // 파티장 자리 h → 내 화면 자리 (나 = 0, 나머지는 순서 그대로)
+      function L(h) { return h == null || h < 0 ? h : h === seat ? 0 : h < seat ? h + 1 : h; }
+      var order = msg.roster.map(function (r, h) { return h; }).sort(function (a, b) { return L(a) - L(b); });   // 내 자리 k → 파티장 자리
+      W.create = function (o) {
+        var mine = msg.roster[seat];
+        st = net.state = R.create({
+          seed: msg.seed, world: o.world,
+          player: Object.assign({}, o.player || {}, { name: mine.name, color: mine.color, level: mine.level, skills: mine.skills || (o.player && o.player.skills) }),
+          party: order.slice(1).map(function (h) { return profileOfSeat(msg.roster[h]); })
+        });
+        // 처음 선 자리 · 바라보는 쪽은 파티장 판과 같게(자리 번호가 달라 R.create 가 다른 자리에 세운다) — 카메라가 처음부터 나를 본다
+        var ref = R.create({ seed: msg.seed, world: o.world, player: profileOfSeat(msg.roster[0]), party: msg.roster.slice(1).map(profileOfSeat) });
+        st.players.forEach(function (p) { var h = order[p.i], q = ref.players[h]; p.bot = !!msg.roster[h].bot; p.x = q.x; p.z = q.z; p.face = q.face; });
+        listen('raid:snap', function (s) {
+          if (!s || s.r !== msg.run) return;
+          var json = stats.snaps < 400 ? JSON.stringify(s).length : 0;   // 크기는 처음 400개만 잰다(시험 · 보고용)
+          stats.snaps += 1; if (json) { stats.bytes += json; stats.maxBytes = Math.max(stats.maxBytes, json); }
+          stats.lastAt = now();
+          buf.push({ t: s.t, s: s, done: false });
+          if (buf.length > 120) buf.splice(0, buf.length - 120);
+        });
+        listen('raid:left', function (m) {
+          if (!m || m.run !== msg.run || !st) return;
+          var p = st.players[L(m.seat)]; if (p) { p.bot = true; p.human = false; }
+          if (hooks.onLeft) hooks.onLeft(leftName(m.seat));
+        });
+        return st;
+      };
+      W.start = function (st2) { if (st2.phase === 'ready') st2.phase = 'fight'; };
+      W.skip = function () { return false; };   // 넘기기는 파티장만
+      W.toBot = function () { return false; };
+      function sendOrder(o) { stats.orders += 1; if (sock) sock.emit('raid:order', o); }
+      W.order = function (st2, who, cmd) {
+        if (st2.phase !== 'fight' || !cmd) return 'off';
+        var me = st2.players[0], o = { type: cmd.type };
+        if (cmd.x != null) o.x = r2(cmd.x); if (cmd.z != null) o.z = r2(cmd.z);
+        var t = now();
+        if (cmd.type === 'move') {
+          if (me.down) return 'down';
+          if (lastMove && lastMove.x === o.x && lastMove.z === o.z && t - lastMove.t < 0.05) return 'ok';
+          lastMove = { x: o.x, z: o.z, t: t };
+          sendOrder(o); return 'ok';
+        }
+        if (cmd.type === 'stop') { lastMove = null; sendOrder(o); return 'ok'; }
+        if (me.down || me.dodge || me.dash) return 'busy';
+        if (cmd.type === 'dodge') {
+          if (me.dodgeCd > 0) return 'cd';
+          me.dodgeCd = R.CFG.dodgeCd; pend.dodge = t + PEND; lastMove = null;
+          sendOrder(o); return 'ok';
+        }
+        if (cmd.type === 'basic' || cmd.type === 'cast') {
+          var id = cmd.type === 'basic' ? 'basic' : cmd.id, S = SK.get(id);
+          if (!S) return 'none';
+          if (id !== 'basic' && !(me.skills[id] > 0)) return 'locked';
+          if (me.cds[id] > 0) return 'cd';
+          if (id !== 'basic' && me.lock > 0) return 'busy';
+          if (id !== 'basic') o.id = id;
+          me.cds[id] = S.cd; pend[id] = t + PEND; if (id !== 'basic') lastMove = null;
+          sendOrder(o); return 'ok';
+        }
+        return 'none';
+      };
+      // 받은 사건 → 내 화면 자리로 바꿔 끼우고, 범위(tele)는 거울 판의 같은 물건으로
+      function localEvent(e) {
+        var o = {}; for (var k in e) o[k] = e[k];
+        if (o.who != null) o.who = L(o.who);
+        if (o.by != null) o.by = L(o.by);
+        if (o.hit) o.hit = o.hit.map(L);
+        if (o.m) { o.m = Object.assign({}, o.m); o.m.target = L(o.m.target); }
+        if (o.tele) {
+          var tt = teleById[o.tele.id];
+          if (!tt) { tt = teleById[o.tele.id] = Object.assign({ react: {} }, o.tele); }
+          if (o.type === 'slam' || o.type === 'cancel') tt.done = true;
+          o.tele = tt;
+        }
+        return o;
+      }
+      // 상태 한 묶음의 '바로 바뀌는 것'(체력 · 쓰러짐 · 쿨타임 · 단계 · 범위 목록 · 정령 목록)
+      function applyDiscrete(s, t) {
+        var b = st.boss, B = s.b;
+        b.hp = B[3]; b.hpMax = B[4]; b.phase = B[5]; b.enraged = !!B[6]; b.dizzyT = B[7]; b.stagger = B[8]; b.weak = !!B[9]; b.move = B[10] ? {} : null; b.target = L(B[11]);
+        s.p.forEach(function (P, h) {
+          var p = st.players[L(h)]; if (!p) return;
+          p.hp = P[3]; p.hpMax = P[4]; p.down = !!P[5]; p.invulnT = P[6]; p.downT = P[7]; p.damage = P[8];
+          p.dodge = P[9] >= 0 ? { t: P[9], dur: P[10] } : null; p.dash = P[11] ? {} : null;
+          p.revive = P[12] >= 0 ? { of: L(P[12]), t: P[13] } : null;
+          if (!p.me) p.bot = !!P[14];
+          var cd = { basic: P[15], dash: P[16], bubble: P[17], whirl: P[18], tide: P[19] };
+          Object.keys(cd).forEach(function (k) { if (!(p.me && pend[k] > t && cd[k] < p.cds[k])) p.cds[k] = cd[k]; });
+          if (!(p.me && pend.dodge > t && P[20] < p.dodgeCd)) p.dodgeCd = P[20];
+          p.lock = P[21];
+        });
+        var seen = {};
+        st.minions = s.m.map(function (M) {
+          seen[M[0]] = 1;
+          var m = st.minions.filter(function (x) { return x.uid === M[0]; })[0] || { uid: M[0], x: M[1], z: M[2], hitCd: 0, hitT: 0, t: 0 };
+          m.target = L(M[3]); m.hp = M[4]; m.hpMax = M[5];
+          m.nx = M[1]; m.nz = M[2];
+          return m;
+        });
+        st.teles = s.te.map(function (id) { return teleById[id]; }).filter(Boolean);
+        Object.keys(teleById).forEach(function (id) { if (s.te.indexOf(+id) < 0) { teleById[id].done = true; delete teleById[id]; } });
+        if (st.phase !== 'ready' && st.phase !== 'over') {
+          if ((s.ph === 'won' || s.ph === 'timeup') && st.phase === 'fight') st.endT = s.t;
+          st.phase = s.ph;
+        }
+      }
+      // 두 상태 사이를 메워 움직이는 것(자리 · 바라보는 쪽)
+      function pose(a, bq, k, rtMe) {
+        a.s.p.forEach(function (P, h) {
+          var p = st.players[L(h)]; if (!p) return;
+          var A = P, Bp = bq ? bq.s.p[h] : P, kk = k;
+          if (p.me && rtMe != null) { var w = bracket(rtMe); A = w.a.s.p[h]; Bp = w.b ? w.b.s.p[h] : A; kk = w.k; }
+          p.x = lerp(A[0], Bp[0], kk); p.z = lerp(A[1], Bp[1], kk); p.face = lerpAng(A[2], Bp[2], kk);
+        });
+        var A2 = a.s.b, B2 = bq ? bq.s.b : A2;
+        st.boss.x = lerp(A2[0], B2[0], k); st.boss.z = lerp(A2[1], B2[1], k); st.boss.face = lerpAng(A2[2], B2[2], k);
+        var from = {}, to = {};
+        a.s.m.forEach(function (M) { from[M[0]] = M; });
+        (bq ? bq.s.m : a.s.m).forEach(function (M) { to[M[0]] = M; });
+        st.minions.forEach(function (m) {
+          var F = from[m.uid] || to[m.uid], T = to[m.uid] || F;
+          if (F) { m.x = lerp(F[1], T[1], k); m.z = lerp(F[2], T[2], k); }
+        });
+      }
+      function bracket(t) {
+        var a = buf[0], b = null;
+        for (var i = 0; i < buf.length; i++) { if (buf[i].t <= t) a = buf[i]; else { b = buf[i]; break; } }
+        var k = b && b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 0;
+        if (a.t > t) k = 0;
+        return { a: a, b: b, k: k };
+      }
+      W.step = function (st2, dt) {
+        st2.events = [];
+        if (!buf.length || st2.phase === 'over') return st2;
+        var newest = buf[buf.length - 1], target = newest.t - DELAY;
+        if (rt == null) rt = target;
+        rt += dt;
+        if (target - rt > 0.3) rt = target;                                   // 많이 밀렸으면 따라잡는다
+        else if (rt > target) rt -= Math.min(rt - target, dt * 0.25);         // 앞서 가면 살짝 늦춘다
+        if (rt > newest.t) rt = newest.t;
+        // 차례가 된 상태 묶음: 바로 바뀌는 것 + 사건 (많이 밀렸으면 그림용 사건은 건너뜀)
+        var t = now();
+        for (var i = 0; i < buf.length; i++) {
+          var x = buf[i];
+          if (x.done) continue;
+          if (x.t > rt + SNAP_DT) break;
+          x.done = true;
+          var late = rt - x.t > 0.5;
+          x.s.e.forEach(function (e) {
+            if (late && COSMETIC[e.type]) return;
+            if (e.type === 'left') return;
+            var le = localEvent(e);
+            if (le.type === 'cast' && le.who === 0) { var me = st2.players[0]; me.skillUse[le.id] = (me.skillUse[le.id] || 0) + 1; }
+            st2.events.push(le);
+          });
+          applyDiscrete(x.s, t);
+        }
+        var w = bracket(rt);
+        pose(w.a, w.b, w.k, Math.min(newest.t, rt + (DELAY - DELAY_ME)));
+        st2.t = Math.max(st2.t, rt);
+        // 받은 사이엔 시계로 흘러가는 것(구르기 · 쓰러짐 · 쿨타임 · 기절)을 여기서 흘린다 — 1초 15번 계단이 안 보이게
+        st2.players.forEach(function (p) {
+          if (p.dodge) p.dodge.t = Math.min(p.dodge.dur, p.dodge.t + dt);
+          if (p.revive) p.revive.t += dt;
+          p.invulnT = Math.max(0, p.invulnT - dt); p.downT = Math.max(0, p.downT - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt); p.lock = Math.max(0, p.lock - dt);
+          Object.keys(p.cds).forEach(function (k) { p.cds[k] = Math.max(0, p.cds[k] - dt); });
+        });
+        if (st2.boss.dizzyT > 0) st2.boss.dizzyT = Math.max(0, st2.boss.dizzyT - dt);
+        // 지난 것은 버린다(사이를 메울 앞 한 개는 남김)
+        while (buf.length > 2 && buf[1].t <= rt - 0.2 && buf[0].done && buf[1].done) buf.shift();
+        return st2;
+      };
+      return W;
+    }
+    return net;
+  };
+
+  // 사건을 보낼 모양으로: 범위 · 정령은 필요한 것만(봇 반응 시간 react 는 빼고), 숫자는 소수 둘째 자리
+  function wire(e) {
+    var o = {};
+    for (var k in e) {
+      if (k === 'me') continue;
+      var v = e[k];
+      if ((k === 'tele' || k === 'm') && v && typeof v === 'object') { var c = {}; for (var j in v) if (j !== 'react') c[j] = rnum(v[j]); v = c; }
+      else v = rnum(v);
+      o[k] = v;
+    }
+    return o;
+  }
+  RN._wire = wire;
+
+  /* ───────── 파티 판 하나 띄우기 ─────────
+     mountOpts = DL.Raid.mount 의 opts(player · party · world · intro · onEnd(result, net) · onQuit() …). 파티장이 '다시 도전'하면 모두 새 판. */
+  RN.play = function (box, msg, mountOpts) {
+    var mo = mountOpts || {}, cur = null, net = null, stopped = false;
+    function toast(text) {
+      var el = document.createElement('div'); el.className = 'rn-toast'; el.textContent = text;
+      box.appendChild(el); setTimeout(function () { el.remove(); }, 2600);
+    }
+    function ended() {
+      var el = document.createElement('div'); el.className = 'rn-over';
+      el.innerHTML = '<div class="rn-card"><b>파티장이 나갔어요</b><p>이번 토벌은 여기까지예요. 파티 화면으로 돌아가요.</p><button type="button" class="rn-btn main" data-back>파티로</button></div>';
+      box.appendChild(el);
+      el.querySelector('[data-back]').onclick = quit;
+    }
+    function mountRun(m) {
+      if (cur) cur.destroy(); if (net) net.destroy();
+      net = RN.adapter(m, { onEnded: ended, onLeft: function (name) { toast(name + ' 나갔어요 — 그 자리는 봇이 이어 싸워요'); } });
+      cur = DL.Raid.mount(box, Object.assign({}, mo, {
+        net: net, autostart: true, seed: m.seed, quitLabel: mo.quitLabel || '파티로', onQuit: quit,
+        onEnd: function (r) { if (net && net.role === 'host') RN.finish(); if (mo.onEnd) mo.onEnd(r, net); }
+      }));
+      DL.raidDebug = { game: function () { return cur; }, net: function () { return net; } };   // 크롬 시험용
+    }
+    var off = RN.on('start', function (m) { if (!stopped && m.code === msg.code) mountRun(m); });
+    function stop() { if (stopped) return; stopped = true; off(); if (cur) cur.destroy(); if (net) net.destroy(); cur = net = null; }
+    // 싸우는 중에 나가면 파티에서도 나간다(친구 자리 → 파티장 판의 봇 · 파티장 → 모두 끝). 결과 화면에서 나가면 파티에 남는다(다시 할 수 있게)
+    function quit() {
+      var ph = cur && net && net.state ? net.state.phase : 'over';
+      stop();
+      if (ph === 'fight' || ph === 'ready') RN.leave();
+      if (mo.onQuit) mo.onQuit();
+    }
+    mountRun(msg);
+    return { game: function () { return cur; }, net: function () { return net; }, destroy: stop };
+  };
+
+  /* ───────── 작은 방 화면 ─────────
+     opts = { onStart(startMsg) — 판을 띄우는 쪽(없으면 아무것도 안 함), onSolo() — 서버가 없을 때 · '혼자(봇 셋)로' 단추, title } */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var WHY = { 'bad-code': '코드는 글자 4개예요', none: '그런 파티가 없어요', full: '파티가 꽉 찼어요(4명)', started: '그 파티는 지금 싸우는 중이에요', 'not-leader': '파티장만 시작할 수 있어요', offline: '서버에 안 붙었어요', timeout: '서버가 답이 없어요', busy: '지금은 파티를 못 만들어요', 'too-fast': '조금 천천히 눌러 주세요' };
+  RN.lobby = function (el, opts) {
+    opts = opts || {};
+    var offs = [], msg = '';
+    el.classList.add('rn');
+    function say(t) { msg = t || ''; var m = el.querySelector('[data-msg]'); if (m) m.textContent = msg; }
+    function render() {
+      var S = RN.state, p = S.party, me = S.me, lead = RN.isLeader();
+      var head = '<div class="rn-head"><b>' + esc(opts.title || '토벌 파티') + '</b>' + (p ? '<span class="rn-code" title="친구에게 이 코드를 알려 주세요">코드 <kbd data-code>' + esc(p.code) + '</kbd></span>' : '') + '</div>';
+      if (!S.online) {
+        el.innerHTML = head + '<p class="rn-note">' + (conn ? '서버에 안 붙었어요 — 이 화면은 혼자 할 수 있어요. 빈자리는 봇 친구가 채워요.' : '서버에 붙는 중…') + '</p>' +
+          (opts.onSolo ? '<div class="rn-row"><button type="button" class="rn-btn main" data-solo>혼자(봇 셋)로 시작</button></div>' : '') + '<p class="rn-msg" role="status" data-msg>' + esc(msg) + '</p>';
+      } else if (!p) {
+        el.innerHTML = head + '<p class="rn-note">친구랑 같이 해요. 빈자리는 봇 친구가 채워요.</p>' +
+          '<div class="rn-row"><button type="button" class="rn-btn main" data-create>파티 만들기</button><button type="button" class="rn-btn" data-quick>빠른 매칭</button></div>' +
+          '<form class="rn-join" data-joinf><input data-codein maxlength="4" autocomplete="off" spellcheck="false" placeholder="코드 4글자" aria-label="파티 코드"><button type="submit" class="rn-btn">들어가기</button></form>' +
+          (opts.onSolo ? '<div class="rn-row"><button type="button" class="rn-btn ghost" data-solo>혼자(봇 셋)로 시작</button></div>' : '') +
+          '<p class="rn-msg" role="status" data-msg>' + esc(msg) + '</p>';
+      } else {
+        var seats = p.seats.map(function (x, i) {
+          if (!x) return '<li class="rn-seat empty"><span class="av"></span><span class="nm">빈자리 <small>봇이 채워요</small></span></li>';
+          return '<li class="rn-seat' + (me && x.id === me.id ? ' me' : '') + '" style="--pc:' + esc(x.color) + '"><span class="av"></span><span class="nm">' + esc(x.name) + (me && x.id === me.id ? ' <small>(나)</small>' : '') + ' <small>Lv' + esc(x.level) + '</small></span>' + (i === 0 ? '<em>파티장</em>' : '') + '</li>';
+        }).join('');
+        el.innerHTML = head + '<ol class="rn-seats" data-seats>' + seats + '</ol>' +
+          (p.started ? '<p class="rn-note">싸우는 중이에요…</p>' : lead
+            ? '<label class="rn-open"><input type="checkbox" data-open' + (p.open ? ' checked' : '') + '> 빠른 매칭으로 아무나 들어와도 돼요</label><div class="rn-row"><button type="button" class="rn-btn main" data-start>토벌 시작!</button><button type="button" class="rn-btn ghost" data-leave>나가기</button></div>'
+            : '<p class="rn-note">파티장이 시작하길 기다려요.</p><div class="rn-row"><button type="button" class="rn-btn ghost" data-leave>나가기</button></div>') +
+          '<p class="rn-msg" role="status" data-msg>' + esc(msg) + '</p>';
+      }
+      wire1('[data-solo]', function () { if (opts.onSolo) opts.onSolo(); });
+      wire1('[data-create]', function () { act(RN.create(false)); });
+      wire1('[data-quick]', function () { act(RN.quick()); });
+      wire1('[data-leave]', function () { act(RN.leave()); });
+      wire1('[data-start]', function () { act(RN.start()); });
+      var f = el.querySelector('[data-joinf]'); if (f) f.onsubmit = function (e) { e.preventDefault(); act(RN.join(el.querySelector('[data-codein]').value)); };
+      var ci = el.querySelector('[data-codein]'); if (ci) ci.oninput = function () { ci.value = ci.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      var op = el.querySelector('[data-open]'); if (op) op.onchange = function () { act(RN.setOpen(op.checked)); };
+    }
+    function wire1(sel, fn) { var b = el.querySelector(sel); if (b) b.onclick = fn; }
+    function act(pr) {
+      el.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      return pr.then(function (r) { if (r && !r.ok) say(WHY[r.why] || '안 됐어요'); else say(''); render(); return r; });
+    }
+    offs.push(RN.on('update', function () { render(); }));
+    offs.push(RN.on('offline', function () { say('서버와 끊겼어요'); render(); }));
+    offs.push(RN.on('ended', function (m) { say(m && m.why === 'host-left' ? '파티장이 나갔어요' : '파티가 끝났어요'); render(); }));
+    offs.push(RN.on('start', function (m) { if (opts.onStart) opts.onStart(m); }));
+    render();
+    RN.connect().then(function () { render(); });
+    return {
+      refresh: render,
+      destroy: function () { offs.forEach(function (f) { f(); }); offs = []; el.innerHTML = ''; el.classList.remove('rn'); }
+    };
+  };
+})();
