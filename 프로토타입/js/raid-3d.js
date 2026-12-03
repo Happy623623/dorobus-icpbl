@@ -33,6 +33,9 @@
     world: { bossName: '롤롤이', hpMax: 10000000, hpLeft: 6200000 }
   };
   var YAW = Math.PI / 4, PITCH = 0.92, DIST = 19.5;   // 쿼터뷰: 45° 비스듬히 · 약 52° 내려다봄
+  // 그림 비교판(?gfx=hi | toon, js/gfx.js) — 안 붙이면 null(예전 그대로). &cam=low 면 더 낮게 · 좁은 화각으로
+  var GFX = DL.Gfx && DL.Gfx.mode ? DL.Gfx : null, FOV = 0.78;
+  if (GFX && GFX.camLow) { PITCH = GFX.CAM_LOW.raid.pitch; DIST = GFX.CAM_LOW.raid.dist; FOV = GFX.CAM_LOW.raid.fov; }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
@@ -210,7 +213,7 @@
     var fogC = C3.FromHexString(PAL.fog);
     scene.clearColor = new B.Color4(fogC.r, fogC.g, fogC.b, 1);
     scene.fogMode = B.Scene.FOGMODE_LINEAR; scene.fogColor = fogC; scene.fogStart = 34; scene.fogEnd = 78;
-    var cam = new B.FreeCamera('cam', new V3(-12, 18, -12), scene); cam.minZ = 0.5; cam.maxZ = 300; cam.fov = 0.78;
+    var cam = new B.FreeCamera('cam', new V3(-12, 18, -12), scene); cam.minZ = 0.5; cam.maxZ = 300; cam.fov = FOV;
     var hemi = new B.HemisphericLight('h', new V3(0.2, 1, -0.3), scene); hemi.intensity = 0.66; hemi.diffuse = C3.FromHexString('#fff8f0'); hemi.groundColor = C3.FromHexString('#b8a8d8').scale(0.55);
     var sun = new B.DirectionalLight('sun', new V3(0.35, -1, 0.55), scene); sun.intensity = 0.72; sun.diffuse = C3.FromHexString('#fff1dc'); sun.position = new V3(-14, 30, -20);
     var shadows = new B.ShadowGenerator(2048, sun); shadows.usePercentageCloserFiltering = true; shadows.filteringQuality = B.ShadowGenerator.QUALITY_MEDIUM; shadows.bias = 0.0045; shadows.darkness = 0.42;
@@ -224,6 +227,8 @@
       pipe.imageProcessing.vignetteEnabled = true; pipe.imageProcessing.vignetteWeight = 1.2; pipe.imageProcessing.vignetteColor = new B.Color4(0.4, 0.25, 0.4, 0);
       pipe.chromaticAberrationEnabled = true; pipe.chromaticAberration.aberrationAmount = 0;
     } catch (e) { pipe = null; /* 효과가 안 되는 컴퓨터면 그냥 그린다 */ }
+    if (GFX) GFX.apply(scene, { kind: 'raid', sun: sun, hemi: hemi, sg: shadows, cameras: [cam] });   // 그림 비교판일 때만
+    var GLOWK = GFX ? GFX.TUNE.raid.glowK : 1;   // 그림 비교판: 재질이 스스로 빛나는 기운을 줄여 빛 · 그림자가 모양을 그리게
 
     var mats = {};
     function mat(hex, glowK, alpha, opt) {
@@ -231,7 +236,7 @@
       if (mats[k]) return mats[k];
       var m = new B.StandardMaterial('m' + k, scene);
       m.diffuseColor = C3.FromHexString(hex); m.specularColor = new C3(0.06, 0.06, 0.06);
-      m.emissiveColor = C3.FromHexString(hex).scale(glowK || 0.08);
+      m.emissiveColor = C3.FromHexString(hex).scale((glowK || 0.08) * GLOWK);
       if (alpha) m.alpha = alpha;
       if (opt === 'soft') {
         m.emissiveFresnelParameters = new B.FresnelParameters(); m.emissiveFresnelParameters.leftColor = new C3(0.36, 0.34, 0.32);

@@ -104,6 +104,9 @@
     quarter: { beta: 0.9, radius: 25, lift: 1.2, fov: 0.78, alpha: -HALF - 0.55, betaMin: 0.72, betaMax: 1.08 },
     close: { beta: 1.18, radius: 12.5, lift: 1.6, fov: 0.8, betaMin: 0.72, betaMax: 1.3 }
   };
+  // 그림 비교판(?gfx=hi | toon, js/gfx.js) — 안 붙이면 null. &cam=low 면 쿼터뷰를 더 낮게 · 좁은 화각으로
+  const GFX = DL.Gfx && DL.Gfx.mode ? DL.Gfx : null;
+  if (GFX && GFX.camLow) Object.assign(CAM_PRESETS.quarter, GFX.CAM_LOW.island);
   const WHEEL_FRONT = (() => { const x = -0.57, z = -0.82, l = Math.hypot(x, z); return [x / l, z / l]; })();
   const WHEEL_YAW = Math.atan2(-WHEEL_FRONT[0], -WHEEL_FRONT[1]);
   const wheelLocal = (lx, lz) => { const r = rotY(lx, lz, WHEEL_YAW); return [L.wheel[0] + r[0], L.wheel[1] + r[1]]; };
@@ -3522,9 +3525,9 @@ void main(void){
     I.sunDir = sunDirFor(lerp(21, 11, d));
     I.sun.direction.copyFrom(I.sunDir).scaleInPlace(-1);
     I.sun.position.copyFrom(I.sunDir).scaleInPlace(170);
-    I.sun.intensity = lerp(2.7, 2.25, d);
+    I.sun.intensity = lerp(2.7, 2.25, d) * (I.gfx ? I.gfx.sunK : 1);    // 그림 비교판(js/gfx.js)이면 해를 조금 더
     C3.LerpToRef(hex('#FFB37C'), hex('#FF9B6C'), d, I.sun.diffuse);
-    I.hemi.intensity = lerp(0.95, 0.82, d);
+    I.hemi.intensity = lerp(0.95, 0.82, d) * (I.gfx ? I.gfx.hemiK : 1);
     C3.LerpToRef(hex('#A9B0D2'), hex('#8890C2'), d, I.hemi.diffuse);
     C3.LerpToRef(hex('#D8977F'), hex('#A88089'), d, I.scene.fogColor);
     const hz = new C3(); C3.LerpToRef(hex('#D9967F'), hex('#9A7C8C'), d, hz);
@@ -4011,6 +4014,8 @@ void main(void){
     ip.exposure = 1.12; ip.contrast = 1.1;
     ip.vignetteEnabled = true; ip.vignetteWeight = 0.7; ip.vignetteStretch = 0.2; ip.vignetteColor = new C4(0.1, 0.07, 0.14, 0);
     ctl.pipe = pipe;
+    // 그림 비교판(?gfx=hi | toon, js/gfx.js): 붙였을 때만 빛 · 그림자 · 림 · 셀 셰이딩 · 테두리를 바꾼다. 안 붙이면 아무것도 안 함
+    if (GFX) { const gx = DL.Gfx.apply(scene, { kind: 'island', sun, hemi, sg, cameras: [follow, cineCam] }); if (gx && gx.sg) ctl.sg = gx.sg; ctl.gfx = gx; }
     // 세계
     buildSky(ctl); buildSea(ctl); buildGround(ctl); buildPlazaAndPaths(ctl);
     buildWheel(ctl); buildCoaster(ctl); buildHarmonia(ctl); buildSign(ctl); buildSafari(ctl);
@@ -4379,6 +4384,7 @@ void main(void){
           PERF.level = 2;
           I.pipe.bloomEnabled = false; I.glow.blurKernelSize = 24;
           I.sg.getShadowMap().refreshRate = 2;
+          if (I.gfx) I.gfx.degrade();                                    // 그림 비교판이면 테두리 선부터 끈다
           engine.setHardwareScalingLevel(1.25);
         }
       }
