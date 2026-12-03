@@ -291,28 +291,39 @@
       var g = MB.CreateDisc('grass', { radius: 90, tessellation: 64 }, scene); g.rotation.x = Math.PI / 2; g.position.y = -0.62; g.material = mat(PAL.grass, 0.2); g.receiveShadows = true;
       var pth = MB.CreateTorus('walk', { diameter: 46, thickness: 4.5, tessellation: 80 }, scene); pth.scaling.y = 0.02; pth.position.y = -0.6; pth.material = mat(PAL.path, 0.2); pth.receiveShadows = true;
     })();
+    /* 찰흙 소품(코드로 만든 울타리 · 레일 · 나무 · 관객 · 부서진 레일)은 모아 둔다: CC0 모델(models.js)이 오면 치우고 모델로 바꾼다.
+       모델을 못 읽으면(로더 없음 · 오류) 그대로 남아 대역이 된다. 아래 modelUp() */
+    var clay = [];
+    function recording(fn) {
+      var a = scene.onNewMeshAddedObservable.add(function (m) { clay.push(m); }), b = scene.onNewTransformNodeAddedObservable.add(function (n) { clay.push(n); });
+      try { return fn(); } finally { scene.onNewMeshAddedObservable.remove(a); scene.onNewTransformNodeAddedObservable.remove(b); }
+    }
     // 모양 원본
-    proto('post', MB.CreateCylinder('po', { height: 1.0, diameter: 0.16, tessellation: 8 }, scene), mat(PAL.post, 0.3), true);
-    proto('cap', MB.CreateSphere('pc', { diameter: 0.26, segments: 8 }, scene), mat(PAL.fence, 0.3));
     PAL.balloons.forEach(function (c, i) { var bm = MB.CreateSphere('bl', { diameter: 0.85, segments: 12 }, scene); bm.scaling.y = 1.15; bm.bakeCurrentTransformIntoVertices(); proto('balloon' + i, bm, mat(c, 0.3, 1, 'soft'), true); });
     proto('string', MB.CreateCylinder('bs', { height: 1.6, diameter: 0.025 }, scene), mat('#ffffff', 0.5));
-    proto('tie', MB.CreateBox('tie', { width: 1.1, height: 0.1, depth: 0.22 }, scene), mat(PAL.tie), true);
-    proto('support', MB.CreateCylinder('sp', { height: 1, diameter: 0.16, tessellation: 8 }, scene), mat('#ffffff', 0.25), true);
-    proto('trunk', MB.CreateCylinder('tk', { height: 1.2, diameterTop: 0.35, diameterBottom: 0.5, tessellation: 10 }, scene), mat(PAL.trunk), true);
-    proto('crownA', MB.CreateSphere('ca', { diameter: 2.2, segments: 12 }, scene), mat(PAL.leafA, 0.12, 1, 'soft'), true);
-    proto('crownB', MB.CreateSphere('cb', { diameter: 1.5, segments: 12 }, scene), mat(PAL.leafB, 0.12, 1, 'soft'), true);
-    PAL.crowd.forEach(function (c, i) { var cb = MB.CreateSphere('cr', { diameter: 1, segments: 12 }, scene); cb.scaling.set(0.85, 1.05, 0.85); cb.bakeCurrentTransformIntoVertices(); proto('crowd' + i, cb, mat(c, 0.2, 1, 'soft'), true); });
-    proto('dot', MB.CreateSphere('dt', { diameter: 0.12, segments: 6 }, scene), mat(PAL.ink, 0.1));
-    proto('flower0', MB.CreateSphere('f0', { diameter: 0.3, segments: 6 }, scene), mat('#ff9ad5', 0.35));
-    proto('flower1', MB.CreateSphere('f1', { diameter: 0.3, segments: 6 }, scene), mat('#ffd166', 0.35));
-    proto('flower2', MB.CreateSphere('f2', { diameter: 0.3, segments: 6 }, scene), mat('#ffffff', 0.35));
+    recording(function () {
+      proto('post', MB.CreateCylinder('po', { height: 1.0, diameter: 0.16, tessellation: 8 }, scene), mat(PAL.post, 0.3), true);
+      proto('cap', MB.CreateSphere('pc', { diameter: 0.26, segments: 8 }, scene), mat(PAL.fence, 0.3));
+      proto('tie', MB.CreateBox('tie', { width: 1.1, height: 0.1, depth: 0.22 }, scene), mat(PAL.tie), true);
+      proto('support', MB.CreateCylinder('sp', { height: 1, diameter: 0.16, tessellation: 8 }, scene), mat('#ffffff', 0.25), true);
+      proto('trunk', MB.CreateCylinder('tk', { height: 1.2, diameterTop: 0.35, diameterBottom: 0.5, tessellation: 10 }, scene), mat(PAL.trunk), true);
+      proto('crownA', MB.CreateSphere('ca', { diameter: 2.2, segments: 12 }, scene), mat(PAL.leafA, 0.12, 1, 'soft'), true);
+      proto('crownB', MB.CreateSphere('cb', { diameter: 1.5, segments: 12 }, scene), mat(PAL.leafB, 0.12, 1, 'soft'), true);
+      PAL.crowd.forEach(function (c, i) { var cb = MB.CreateSphere('cr', { diameter: 1, segments: 12 }, scene); cb.scaling.set(0.85, 1.05, 0.85); cb.bakeCurrentTransformIntoVertices(); proto('crowd' + i, cb, mat(c, 0.2, 1, 'soft'), true); });
+      proto('dot', MB.CreateSphere('dt', { diameter: 0.12, segments: 6 }, scene), mat(PAL.ink, 0.1));
+      proto('flower0', MB.CreateSphere('f0', { diameter: 0.3, segments: 6 }, scene), mat('#ff9ad5', 0.35));
+      proto('flower1', MB.CreateSphere('f1', { diameter: 0.3, segments: 6 }, scene), mat('#ffd166', 0.35));
+      proto('flower2', MB.CreateSphere('f2', { diameter: 0.3, segments: 6 }, scene), mat('#ffffff', 0.35));
+    });
 
     // 하얀 울타리 + 풍선 묶음
     var balloons = [];
     (function fence() {
       var r = AR + 0.55, n = 56;
-      for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; inst('post', Math.sin(a) * r, 0.5, Math.cos(a) * r); inst('cap', Math.sin(a) * r, 1.02, Math.cos(a) * r); }
-      [0.4, 0.8].forEach(function (y) { var bar = MB.CreateTorus('bar', { diameter: r * 2, thickness: 0.08, tessellation: 96 }, scene); bar.position.y = y; bar.material = mat(PAL.fence, 0.3); bar.isPickable = false; });
+      recording(function () {
+        for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; inst('post', Math.sin(a) * r, 0.5, Math.cos(a) * r); inst('cap', Math.sin(a) * r, 1.02, Math.cos(a) * r); }
+        [0.4, 0.8].forEach(function (y) { var bar = MB.CreateTorus('bar', { diameter: r * 2, thickness: 0.08, tessellation: 96 }, scene); bar.position.y = y; bar.material = mat(PAL.fence, 0.3); bar.isPickable = false; });
+      });
       for (var k = 0; k < 10; k++) {
         var a2 = (k + 0.5) / 10 * Math.PI * 2, n2 = new B.TransformNode('bal', scene);
         n2.position.set(Math.sin(a2) * r, 1.0, Math.cos(a2) * r);
@@ -326,8 +337,9 @@
     // 가장자리를 휘감는 나무 레일(출렁출렁 높이가 바뀌는 코스터 길) + 작은 열차
     var railPath = [], RR = AR + 3.2;
     function railAt(a) { return new V3(Math.sin(a) * RR, 1.6 + 1.1 * Math.sin(a * 3) + 0.5 * Math.sin(a * 7), Math.cos(a) * RR); }
-    (function rails() {
-      for (var i = 0; i <= 180; i++) railPath.push(railAt(i / 180 * Math.PI * 2));
+    for (var ri = 0; ri <= 180; ri++) railPath.push(railAt(ri / 180 * Math.PI * 2));
+    var LOOP_A = Math.PI * 0.35;   // 레일이 한 바퀴 크게 도는 곳(장식)
+    recording(function rails() {
       [-0.36, 0.36].forEach(function (off) {
         var p = railPath.map(function (v) { var d = Math.hypot(v.x, v.z); return new V3(v.x / d * (d + off), v.y + 0.2, v.z / d * (d + off)); });
         var tb = MB.CreateTube('rail', { path: p, radius: 0.09, tessellation: 8 }, scene); tb.material = mat(PAL.rail, 0.25, 1, 'soft'); tb.isPickable = false; caster(tb);
@@ -337,21 +349,22 @@
         if (j % 5 === 0) { var s = inst('support', v.x, v.y / 2, v.z); s.scaling.y = v.y; }
       }
       // 레일이 한 바퀴 크게 도는 곳(장식)
-      var loop = MB.CreateTorus('loop', { diameter: 5.2, thickness: 0.18, tessellation: 48 }, scene); var la = Math.PI * 0.35, lv = railAt(la);
+      var loop = MB.CreateTorus('loop', { diameter: 5.2, thickness: 0.18, tessellation: 48 }, scene); var la = LOOP_A, lv = railAt(la);
       loop.position.set(lv.x * 1.08, lv.y + 2.6, lv.z * 1.08); loop.rotation.set(Math.PI / 2, la, 0); loop.material = mat(PAL.rail, 0.25, 1, 'soft'); caster(loop);
-    })();
-    var train = [];
+    });
+    var train = [], trainGap = 0.075;   // 열차 칸 사이(레일 위 각도) — 모델 칸이 길면 modelUp 이 늘린다
     (function miniTrain() {
       for (var i = 0; i < 3; i++) {
         var n = new B.TransformNode('tr', scene), body = MB.CreateCapsule('tb', { height: 1.3, radius: 0.42, tessellation: 12 }, scene);
         body.parent = n; body.rotation.x = Math.PI / 2; body.position.y = 0.55; body.scaling.set(1, 0.8, 1); body.material = mat(PAL.cars[i % 3], 0.15, 1, 'soft'); caster(body);
         var hd = sph('rider', 0.4, PAL.skin, 0.2); hd.parent = n; hd.position.y = 1.0;
+        clay.push(body, hd);   // 칸 노드(n)는 남기고 몸만 모델로 바꾼다
         train.push(n);
       }
     })();
     // 관객: 동글동글한 사람들이 울타리 밖에서 통통 뛰며 응원
     var crowd = [], cheer = 0;
-    (function people() {
+    recording(function people() {
       for (var i = 0; i < 64; i++) {
         var a = (i + hash(i, 3) * 0.6) / 64 * Math.PI * 2, r = AR + 5.6 + hash(i, 9) * 3.2;
         if (Math.abs(Math.sin(a - Math.PI * 0.35)) < 0.08) continue;
@@ -360,15 +373,19 @@
         inst('crowd' + (i % 6), 0, 0.55, 0, n); inst('dot', 0.15, 0.75, 0.38, n); inst('dot', -0.15, 0.75, 0.38, n);
         crowd.push({ n: n, ph: hash(i, 11) * 6, y0: -0.6, sp: 6 + hash(i, 13) * 4 });
       }
-    })();
-    // 바깥 나무 · 꽃 · 먼 관람차
+    });
+    // 바깥 나무 · 꽃 · 먼 관람차 (나무 · 꽃 자리는 모델로 바꿔도 같은 자리: treeAt · flowerAt)
+    function treeAt(i) { var a = hash(i, 21) * Math.PI * 2, r = 27 + hash(i, 23) * 26; return { x: Math.sin(a) * r, z: Math.cos(a) * r, s: 0.8 + hash(i, 25) * 0.8 }; }
+    function flowerAt(j) { var a2 = hash(j, 31) * Math.PI * 2, r2 = 24 + hash(j, 33) * 20; return { x: Math.sin(a2) * r2, z: Math.cos(a2) * r2 }; }
     (function outside() {
-      for (var i = 0; i < 70; i++) {
-        var a = hash(i, 21) * Math.PI * 2, r = 27 + hash(i, 23) * 26, n = new B.TransformNode('tree', scene);
-        n.position.set(Math.sin(a) * r, -0.6, Math.cos(a) * r); var s = 0.8 + hash(i, 25) * 0.8; n.scaling.setAll(s);
-        inst('trunk', 0, 0.6, 0, n); inst('crownA', 0, 2.0, 0, n); inst('crownB', 0.3, 3.0, -0.1, n);
-      }
-      for (var j = 0; j < 90; j++) { var a2 = hash(j, 31) * Math.PI * 2, r2 = 24 + hash(j, 33) * 20; inst('flower' + (j % 3), Math.sin(a2) * r2, -0.5, Math.cos(a2) * r2); }
+      recording(function () {
+        for (var i = 0; i < 70; i++) {
+          var tp = treeAt(i), n = new B.TransformNode('tree', scene);
+          n.position.set(tp.x, -0.6, tp.z); n.scaling.setAll(tp.s);
+          inst('trunk', 0, 0.6, 0, n); inst('crownA', 0, 2.0, 0, n); inst('crownB', 0.3, 3.0, -0.1, n);
+        }
+        for (var j = 0; j < 90; j++) { var fp = flowerAt(j); inst('flower' + (j % 3), fp.x, -0.5, fp.z); }
+      });
       var wheel = new B.TransformNode('wheel', scene); wheel.position.set(30, 11, 34); wheel.rotation.y = -Math.PI / 4;
       var rimW = MB.CreateTorus('wrim', { diameter: 20, thickness: 0.6, tessellation: 48 }, scene); rimW.parent = wheel; rimW.rotation.x = Math.PI / 2; rimW.material = mat('#ffb3c7', 0.35);
       for (var s2 = 0; s2 < 10; s2++) { var an = s2 * Math.PI / 5, cab = sph('cab', 1.8, PAL.balloons[s2 % 6], 0.3, null, 10); cab.parent = wheel; cab.position.set(Math.sin(an) * 10, Math.cos(an) * 10, 0); }
@@ -396,14 +413,14 @@
     })();
     // 부서진 레일: 롤롤이가 정비동에서 뛰쳐나오며 끊고 온 자리(경기장 북동쪽 레일). 휘어 떨어진 레일 토막 · 흩어진 침목 · 튀는 불꽃은 오프닝 두 번째 장면
     var BROKE_A = Math.PI * 0.28, broken = new B.TransformNode('broken', scene);
-    (function brokenRails() {
-      var c = railAt(BROKE_A); broken.position.set(c.x, 0, c.z); broken.rotation.y = BROKE_A + Math.PI / 2;
+    var brokeC = railAt(BROKE_A); broken.position.set(brokeC.x, 0, brokeC.z); broken.rotation.y = BROKE_A + Math.PI / 2;
+    recording(function brokenRails() {
       [[-1.6, 0.5, 0.35, -0.5], [1.4, 0.25, -0.5, 0.7], [0.2, 0.12, 0.9, 0.2]].forEach(function (d, k) {
         var path = []; for (var j = 0; j <= 10; j++) { var u = j / 10; path.push(new V3(d[0] + (u - 0.5) * 2.6, d[1] + Math.sin(u * Math.PI) * (0.5 + k * 0.2), d[2] + Math.sin(u * 2.4) * d[3])); }
         [-0.2, 0.2].forEach(function (off) { var tb = MB.CreateTube('brail', { path: path.map(function (v) { return new V3(v.x, v.y, v.z + off); }), radius: 0.08, tessellation: 8 }, scene); tb.parent = broken; tb.material = mat(PAL.rail, 0.25, 1, 'soft'); tb.isPickable = false; caster(tb); });
       });
       for (var t = 0; t < 7; t++) { var tie = inst('tie', (hash(t, 51) - 0.5) * 4.4, 0.06 + hash(t, 53) * 0.12, (hash(t, 55) - 0.5) * 2.4, broken); tie.rotation.set((hash(t, 57) - 0.5) * 0.6, hash(t, 59) * 3, (hash(t, 61) - 0.5) * 0.5); }
-    })();
+    });
     // 움직이지 않는 장식은 위치 계산을 굳힌다(매 프레임 계산 안 함)
     scene.meshes.forEach(function (m) { if (/^(post|cap|tie|support|trunk|crownA|crownB|flower\d|rail|loop|bar|floor|floorSide|rim|grass|walk)$/.test(m.name)) m.freezeWorldMatrix(); });
 
@@ -770,6 +787,7 @@
           var S = ev.id === 'basic' ? SK.BASIC : SK.get(ev.id), from = new V3(ev.fx, 0, ev.fz), to = new V3(ev.tx, 0, ev.tz);
           FX.cast(scene, { id: ev.id, tier: ev.tier || 1, from: from, to: to, color: p.me ? S.color : p.color, scale: p.me ? 1 : 0.72, noLens: !p.me, onShake: p.me ? addShake : null });   // 화면을 덮는 물보라 · 흔들림은 내 스킬만
           if (ch) ch.kick = ev.id === 'tide' ? 1.6 : 1;
+          if (ch && ch.M && ANIM[ev.id]) { ch.act = ANIM[ev.id]; ch.actT = ch.act[1]; ch.restart = true; }   // 모델: 스킬 동작
           if (p.me) {
             if (ev.id === 'basic') sfx.pew(); else if (ev.id === 'dash') sfx.whoosh(); else if (ev.id === 'bubble') sfx.plop(); else if (ev.id === 'whirl') sfx.swirl();
             else if (ev.id === 'tide') { sfx.whoosh(); later(function () { sfx.whomp(); }, 650); kickCam = 1; big('해일!', 700, 'tide'); }
@@ -818,6 +836,7 @@
           var hp = new V3(ev.x, 2.2, ev.z);
           if (p.me) pop(ev.x, 2.3, ev.z, '-' + fmt(ev.amount), 'ouch', 0.8);
           if (ch) ch.hurt = 1;
+          if (ch && ch.M && !(ch.actT > 0)) { ch.act = ANIM.hurt; ch.actT = ANIM.hurt[1]; ch.restart = true; }
           if (p.me) { hurtFlash(0.9); addShake(0.5); sfx.hurt(); hitstop(50); }
           FX.splash(scene, hp, { size: 0.6, color: '#ffc2cf' });
           break;
@@ -938,9 +957,13 @@
       if (paused) simDt = 0;
       updateMouseGround();
       if (intro) introTick(dt);
+      // 입력(키 · 클릭 · 매 장면 조작)이 걸음 밖에서 낸 사건(내 스킬 · 물총 · 구르기)은 다음 걸음(R.step)이 비우기 전에 먼저 그린다.
+      // 안 그러면 내 스킬 그림 · 소리 · 칸 번쩍 · 동작이 통째로 사라진다(친구 봇은 걸음 안에서 내서 멀쩡했다)
+      if (st.phase === 'fight' && st.events.length) { var outside = st.events; st.events = []; outside.forEach(react); }
       if (st.phase === 'fight' && simDt > 0) {
         R.step(st, simDt);
         st.events.slice().forEach(react);
+        st.events = [];   // 그린 사건은 비운다 — 위 줄이 다음 장면에 입력 사건만 보게
         // 규칙 쪽에서 사라진 범위인데 그림이 남았으면 지운다(그림이 바닥에 붙어 남지 않게)
         for (var tid in teles) { var tg = teles[tid]; if (tg.t.done || st.teles.indexOf(tg.t) < 0) dropTele(tid, false); }
         flushParty(simDt);
@@ -1038,7 +1061,12 @@
         c.kick = Math.max(0, c.kick - dt * 5); c.hurt = Math.max(0, (c.hurt || 0) - dt * 4);
         c.bob += dt * (sp > 0.5 ? 14 : 3);
         var walkY = sp > 0.5 ? Math.abs(Math.sin(c.bob)) * 0.12 : Math.sin(c.bob) * 0.02;
-        if (p.down) {
+        if (c.M) {   // 모델: 자세는 동작이 맡고, 몸 노드는 돌진 숙임 · 맞힘 반동만
+          modelAnim(c, p, sp, adt);
+          c.body.rotation.x += ((p.dash ? 0.3 : 0) - c.kick * 0.12 - c.body.rotation.x) * Math.min(1, dt * 14);
+          c.body.position.y = p.dodge || p.down ? 0 : (c.kick > 1 ? (c.kick - 1) * 0.6 : 0); c.body.position.z = 0;
+          if (p.dash && Math.random() < 0.7) FX.splash(scene, new V3(p.x, 0.2, p.z), { size: 0.35, color: '#bfefff' });
+        } else if (p.down) {
           c.downAnim = Math.min(1, (c.downAnim || 0) + dt * 4);
           c.body.rotation.x = -Math.PI / 2 * ease(c.downAnim); c.body.position.y = 0.3 * c.downAnim; c.body.position.z = -0.4 * c.downAnim;
         } else {
@@ -1050,7 +1078,7 @@
         }
         var s = 1 + c.kick * 0.1 - c.hurt * 0.1; c.body.scaling.set(s + c.hurt * 0.1, 1 - c.kick * 0.12 + c.hurt * 0.05, s);
         c.body.rotation.z = intro && intro.t > IT.lamp && intro.t < IT.burst ? Math.sin(T * 38 + p.i) * 0.05 : 0;   // 오프닝: 긴장해서 달달
-        c.gun.position.z = 0.28 - c.kick * 0.12;
+        if (!c.M) c.gun.position.z = 0.28 - c.kick * 0.12;   // 모델은 쏘는 동작이 반동을 맡는다
         if (c.ring) { c.ring.scaling.setAll(1 + Math.sin(T * 4) * 0.06); c.ring.setEnabled(!p.down); }
         var invis = p.invulnT > 0 && !p.dodge && !p.dash ? (Math.sin(T * 40) > 0 ? 0.5 : 1) : 1;
         if (c.inv !== invis) { c.inv = invis; c.body.getChildMeshes().forEach(function (m) { m.visibility = invis; }); }
@@ -1078,11 +1106,12 @@
       // 경기장이 살아 있게: 풍선 · 열차 · 관객 · 관람차
       balloons.forEach(function (bl) { bl.n.position.y = 1.0 + Math.sin(T * 1.6 + bl.ph) * 0.15; bl.n.rotation.z = Math.sin(T * 1.1 + bl.ph) * 0.06; });
       train.forEach(function (n, i) {
-        var a = (T * 0.22 - i * 0.075) % (Math.PI * 2), v = railAt(a), v2 = railAt(a + 0.02);
+        var a = (T * 0.22 - i * trainGap) % (Math.PI * 2), v = railAt(a), v2 = railAt(a + 0.02);
         n.position.set(v.x, v.y + 0.2, v.z); n.lookAt(new V3(v2.x, v2.y + 0.2, v2.z));
       });
       var ex = 1 + cheer + (boss.dizzyT > 0 ? 0.6 : 0);
       crowd.forEach(function (c) { c.n.position.y = c.y0 + Math.abs(Math.sin(T * c.sp * (0.6 + 0.2 * ex) + c.ph)) * 0.25 * ex; });
+      fans.forEach(function (f) { var w = ex > 1.4 || Math.sin(T * 0.7 + f.ph) > 0.55 ? 'Cheer' : 'Idle'; if (f.anim !== w) { if (f.g) f.g.stop(); f.anim = w; f.g = f.M.anims[w]; if (f.g) f.g.start(true, 0.9 + f.ph * 0.1); } });   // 모델 관객
       if (outsideWheel) outsideWheel.rotation.z += dt * 0.08;
       // 커서
       cursorN.position.set(mouse.gx, 0, mouse.gz); cursorN.rotation.y += dt * 1.5;
@@ -1258,11 +1287,11 @@
       if (intro) endIntro(true);
       if (st.phase === 'ready') beginFight();
       if (!R.skip(st)) return false;
-      st.events.forEach(react);
+      st.events.forEach(react); st.events = [];   // 그린 사건은 비운다(다음 장면이 또 그리지 않게)
       return true;
     }
     function endRun(cleared) {
-      if (ended) return; ended = true;
+      if (ended) return; ended = true; wonRun = !!cleared;
       ctl.clear();
       Object.keys(teles).forEach(function (id) { dropTele(id, false); });
       box.classList.add('ended'); box.classList.remove('keys-on', 'me-down');
@@ -1351,6 +1380,167 @@
       offs.push(function () { if (unbindBook) unbindBook(); });
     }
 
+    /* ───────── CC0 모델로 갈아입기 (js/models.js · 출처 assets/cc0/CREDITS.md) ─────────
+       파티 = KayKit 캐릭터(사람마다 정한 몸 + 그 사람 색으로 옷 물들이기 + 상태별 동작), 경기장 = Kenney 코스터 키트(나무 레일 · 기둥 · 열차 · 울타리 · 나무 · 꽃 · 가게).
+       롤롤이 · 고장 정령은 우리 것 그대로(재질만 반질하게 — 모델 옆에서 찰흙처럼 안 보이게). 남는 찰흙 소품(등불 · 풍선 · 먼 관람차 · 테두리)은 각지게(로우폴리) 맞춘다.
+       못 읽으면(로더 없음 · 오류) 찰흙 그대로 — 오류 없이. 규칙 · 크기 · 맞는 반지름 · 카메라 · HUD 는 그대로. */
+    // 파티 몸: 나 = 마법사(모자 · 옷이 내 색 — 쿼터뷰로 내려다봐도 큰 모자 원판이 나) · 1 = 도적 · 2 = 기사(투구 벗음, 망토가 그 사람 색) · 3 = 마법사(모자 벗음)
+    // 위에서 봐도 실루엣이 다르게. 바바리안은 수염 난 어른이라 안 씀(우리 파티는 아이들)
+    var CAST = [{ model: 'Mage' }, { model: 'Rogue' }, { model: 'Knight', hide: ['Knight_Helmet'] }, { model: 'Mage', hide: ['Mage_Hat'] }];
+    var MODEL_S = 0.72;   // 모델 키 ≈ 2.4 × 0.72 × 몸 1.22 ≈ 2.1 = 찰흙 꼬마 머리 끝과 같은 키(이름표 · 맞는 반지름 그대로)
+    // 스킬 → 동작 [이름, 보여 줄 초, 빠르기]. 물살 돌진은 달리기(몸을 숙여)로
+    var ANIM = { basic: ['1H_Ranged_Shoot', 0.42, 1.6], bubble: ['Throw', 0.55, 1.4], whirl: ['2H_Melee_Attack_Spin', 0.8, 1.15], tide: ['Spellcast_Raise', 1.1, 1], hurt: ['Hit_A', 0.4, 1.4] };
+    var fans = [], wonRun = false, modelState = { chars: 0, kit: false, fans: 0 };
+    var kmats = {};
+    function kmat(hex, gloss) {   // 키트와 같은 결의 재질(그늘이 너무 어둡지 않은 파스텔 · 프레넬 테두리 없음)
+      var k = hex + (gloss ? '|g' : ''); if (kmats[k]) return kmats[k];
+      var m = new B.StandardMaterial('k' + k, scene); m.diffuseColor = C3.FromHexString(hex); m.emissiveColor = C3.FromHexString(hex).scale(0.16);
+      m.specularColor = gloss ? new C3(0.3, 0.3, 0.3) : new C3(0.08, 0.08, 0.08); m.specularPower = gloss ? 48 : 16;
+      return (kmats[k] = m);
+    }
+    function facet(m, hex, gloss) { if (!m || m.isDisposed()) return; try { m.convertToFlatShadedMesh(); } catch (e) { /* 인스턴스가 있는 원본 등 */ } if (hex) m.material = kmat(hex, gloss); }
+    function playAnim(c, name, loop, speed, restart) {
+      var g = c.M.anims[name]; if (!g) return;
+      if (c.animG === g && g.isStarted && !restart) { g.speedRatio = speed || 1; return; }
+      if (c.animG && c.animG !== g) c.animG.stop();
+      c.animG = g; c.anim = name;
+      if (g.isStarted) g.goToFrame(g.from); else g.start(loop, speed || 1, g.from, g.to, false);
+      g.loopAnimation = loop; g.speedRatio = speed || 1;
+      c.animLeft = loop ? 1e9 : (g.to - g.from) / 60 / (speed || 1);
+    }
+    // 매 장면: 지금 상태에 맞는 동작 하나(쓰러짐 > 일어나기 > 구르기 > 스킬 > 이김 > 달리기 > 아야 > 쉬기)
+    function modelAnim(c, p, sp, dt) {
+      c.actT = Math.max(0, (c.actT || 0) - dt); c.animLeft = (c.animLeft || 0) - dt; c.reviveT = Math.max(0, (c.reviveT || 0) - dt);
+      if (c.wasDown && !p.down) c.reviveT = 0.85; c.wasDown = p.down;
+      var want = 'Idle', loop = true, speed = 1, act = c.actT > 0 ? c.act : null;
+      if (p.down) { want = (c.anim === 'Death_A' && c.animLeft <= 0) || c.anim === 'Death_A_Pose' ? 'Death_A_Pose' : 'Death_A'; loop = want === 'Death_A_Pose'; }
+      else if (c.reviveT > 0) { want = 'Lie_StandUp'; loop = false; speed = 1.6; }
+      else if (p.dodge) { want = 'Dodge_Forward'; loop = false; var dg = c.M.anims.Dodge_Forward; speed = dg ? (dg.to - dg.from) / 60 / Math.max(0.15, p.dodge.dur) : 1; }   // 구르기 시간(규칙)에 딱 맞게
+      else if (act && !(act === ANIM.basic && sp > 0.5) && act !== ANIM.hurt) { want = act[0]; loop = false; speed = act[2]; }
+      else if (ended && wonRun) want = 'Cheer';
+      else if (p.dash) { want = 'Running_A'; speed = 1.8; }
+      else if (sp > 0.5) { want = 'Running_A'; speed = clamp(sp / 5.2, 0.75, 1.5); }
+      else if (act === ANIM.hurt) { want = act[0]; loop = false; speed = act[2]; }
+      if (want !== c.anim || c.restart) playAnim(c, want, loop, speed, c.restart && want === (c.act && c.act[0]));
+      else if (c.animG) c.animG.speedRatio = speed;
+      c.restart = false;
+    }
+    function wearModel(c, i) {
+      var cast = CAST[i % CAST.length];
+      return DL.Models.character(scene, cast.model, { color: c.p.color, hide: cast.hide }).then(function (M) {
+        if (!alive) { M.dispose(); return; }
+        var hold = new B.TransformNode('chm', scene); hold.parent = c.body; hold.scaling.setAll(MODEL_S);
+        M.root.parent = hold;
+        M.meshes.forEach(function (m) { m.receiveShadows = true; caster(m); });
+        // 찰흙 몸 조각은 버리고, 물총은 오른손에 · 물통은 등에
+        c.body.getChildMeshes(true).forEach(function (m) { if (m.name === 'tank') return; m.dispose(); });
+        var hand = M.node('handslot.r'), chest = M.node('chest'), tank = c.body.getChildMeshes(true).filter(function (m) { return m.name === 'tank'; })[0];
+        if (hand) { c.gun.parent = hand; c.gun.position.set(0, 0.08, 0.12); c.gun.rotation.set(0, Math.PI / 2, 0); c.gun.scaling.setAll(1.3); }   // 손 자리 축: y 로 90° 돌려야 총구가 앞
+        if (tank && chest) { tank.parent = chest; tank.position.set(0, 0.25, -0.42); tank.rotation.set(0, 0, 0); tank.scaling.setAll(1.15); }
+        c.gun.getChildMeshes().concat(tank ? [tank] : []).forEach(function (m) { facet(m); });
+        c.M = M; c.anim = ''; c.inv = null;
+        playAnim(c, 'Idle', true, 1);
+        modelState.chars++;
+      });
+    }
+    function thin(K, name, list, opt) {   // 같은 모델 여럿 = thin instance 하나(그리기 한 번)
+      var m = K.make(name, 'k-' + name); if (!m) return null;
+      var buf = new Float32Array(list.length * 16), q = new B.Quaternion(), mx = new B.Matrix();
+      list.forEach(function (t, i) {
+        B.Quaternion.RotationYawPitchRollToRef(t.yaw || 0, t.pitch || 0, t.roll || 0, q);
+        B.Matrix.ComposeToRef(new V3(t.sx || t.s || 1, t.sy || t.s || 1, t.sz || t.s || 1), q, new V3(t.x, t.y, t.z), mx); mx.copyToArray(buf, i * 16);
+      });
+      m.thinInstanceSetBuffer('matrix', buf, 16, true); m.thinInstanceRefreshBoundingInfo(false);
+      m.receiveShadows = true; if (opt && opt.cast) caster(m);
+      m.freezeWorldMatrix();
+      return m;
+    }
+    function buildKit(K) {
+      // 둘레 나무 레일: 짧은 레일 조각 128개를 출렁이는 길(railAt) 위에 이어 놓는다 + 4칸마다 기둥
+      var N = 128, segs = [], sups = [];
+      for (var k = 0; k < N; k++) {
+        var p0 = railAt(k / N * Math.PI * 2), p1 = railAt((k + 1) / N * Math.PI * 2), dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z, hd = Math.hypot(dx, dz);
+        segs.push({ x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 - 0.05, z: (p0.z + p1.z) / 2, yaw: Math.atan2(dx, dz), pitch: -Math.atan2(dy, hd), sx: 1.3, sy: 1.3, sz: Math.hypot(hd, dy) * 1.04 });
+        if (k % 4 === 0) sups.push({ x: p0.x, y: -0.62, z: p0.z, sx: 1.25, sz: 1.25, sy: p0.y + 0.55 });
+      }
+      thin(K, 'coaster-wood-track', segs, { cast: true }); thin(K, 'support-small-bottom', sups, { cast: true });
+      // 레일이 크게 한 바퀴 도는 곳(장식) — 레일 바깥 풀밭에 세운다
+      var lv = railAt(LOOP_A), lr = RR + 2.6, lo = K.make('coaster-wood-looping', 'k-loop');
+      if (lo) { lo.position.set(Math.sin(LOOP_A) * lr, -0.62, Math.cos(LOOP_A) * lr); lo.rotation.y = LOOP_A + Math.PI / 2; lo.scaling.setAll(1.45); lo.receiveShadows = true; caster(lo); lo.freezeWorldMatrix(); }
+      // 울타리: 역 난간 조각을 경기장 테두리에
+      var fr = AR + 0.55, fn = 64, fence = [];
+      for (var f = 0; f < fn; f++) { var fa = (f + 0.5) / fn * Math.PI * 2; fence.push({ x: Math.sin(fa) * fr, y: 0, z: Math.cos(fa) * fr, yaw: fa + Math.PI / 2, sx: fr * 2 * Math.PI / fn / 1.5 * 1.02, sy: 1.5, sz: 1.2 }); }
+      thin(K, 'station-fence', fence, { cast: true });
+      // 열차: 앞차 + 객차 둘 (키트 열차는 앞이 -Z → 뒤로 돌려 단다)
+      train.forEach(function (n, i) {
+        var car = K.make(i === 0 ? 'coaster-train-front' : 'coaster-train', 'k-car' + i); if (!car) return;
+        car.parent = n; car.rotation.y = Math.PI; car.scaling.setAll(1.3); car.position.y = 0.2; car.receiveShadows = true; caster(car);
+      });
+      trainGap = 0.105;
+      // 바깥: 나무 · 꽃 · 풀 (찰흙 나무와 같은 자리)
+      var trees = [], bigs = [], fl = [], gr = [];
+      for (var t = 0; t < 70; t++) { var tp = treeAt(t); (t % 3 ? trees : bigs).push({ x: tp.x, y: -0.62, z: tp.z, yaw: hash(t, 27) * 6.28, s: tp.s * (t % 3 ? 3.0 : 2.4) }); }
+      for (var j = 0; j < 90; j++) { var fp = flowerAt(j); fl.push({ x: fp.x, y: -0.6, z: fp.z, yaw: hash(j, 35) * 6.28, s: 1.9 }); }
+      for (var g = 0; g < 110; g++) { var ga3 = hash(g, 71) * Math.PI * 2, gr3 = RR + 1.8 + hash(g, 73) * 22; gr.push({ x: Math.sin(ga3) * gr3, y: -0.6, z: Math.cos(ga3) * gr3, yaw: hash(g, 75) * 6.28, s: 1.8 + hash(g, 77) }); }
+      thin(K, 'tree', trees, { cast: true }); thin(K, 'tree-large', bigs, { cast: true }); thin(K, 'flowers', fl); thin(K, 'grass', gr);
+      // 산책길 가게 · 의자 · 쓰레기통: 경기장을 보고 선다(앞 = -Z). 파티 쪽 · 부서진 레일 · 고리 장식은 비운다
+      [['stall-food', 0.04], ['stall-drinks', 0.6], ['stall-information', 1.62], ['stall-food', 1.0]].forEach(function (sd, i) {
+        var a = sd[1] * Math.PI, r = 25.5, s = K.make(sd[0], 'k-stall' + i); if (!s) return;
+        s.position.set(Math.sin(a) * r, -0.62, Math.cos(a) * r); s.rotation.y = a; s.scaling.setAll(2.2); s.receiveShadows = true; caster(s); s.freezeWorldMatrix();
+      });
+      var benches = [], bins = [];
+      [0.16, 0.5, 0.72, 1.12, 1.5, 1.75].forEach(function (b, i) { var a = b * Math.PI, r = 24.6; benches.push({ x: Math.sin(a) * r, y: -0.62, z: Math.cos(a) * r, yaw: a + Math.PI, s: 2.1 }); var a2 = a + 0.06; bins.push({ x: Math.sin(a2) * r, y: -0.62, z: Math.cos(a2) * r, s: 2 }); });
+      thin(K, 'bench', benches, { cast: true }); thin(K, 'trash', bins, { cast: true });
+      // 부서진 레일(오프닝 두 번째 장면): 휘어 떨어진 레일 토막 셋 + 흩어진 침목
+      [[-1.5, 0.35, 0.3, 0.3, -0.35, 0.2], [1.3, 0.2, -0.5, -0.5, 0.25, -0.3], [0.1, 0.08, 0.9, 1.3, 0.1, 0.1]].forEach(function (d, k2) {
+        var piece = K.make('coaster-wood-straight', 'k-broke' + k2); if (!piece) return;
+        piece.parent = broken; piece.position.set(d[0], d[1], d[2]); piece.rotation.set(d[4], d[3] + Math.PI / 2, d[5]); piece.scaling.setAll(0.75);
+        piece.position.x -= Math.sin(d[3] + Math.PI / 2) * 1.5; piece.position.z -= Math.cos(d[3] + Math.PI / 2) * 1.5;   // 조각 길이 4 × 0.75 의 가운데를 그 자리에
+        piece.receiveShadows = true; caster(piece);
+      });
+      for (var tt = 0; tt < 7; tt++) { var tie = K.make('coaster-wood-segment', 'k-tie' + tt); if (!tie) continue; tie.parent = broken; tie.position.set((hash(tt, 51) - 0.5) * 4.4, 0.06 + hash(tt, 53) * 0.12, (hash(tt, 55) - 0.5) * 2.4); tie.rotation.set((hash(tt, 57) - 0.5) * 0.6, hash(tt, 59) * 3, (hash(tt, 61) - 0.5) * 0.5); tie.scaling.setAll(1.4); }
+      modelState.kit = true;
+    }
+    // 관객: 동글동글 찰흙 대신 KayKit 아이들 여섯이 가게 앞에서 응원(cheer 가 크면 환호 동작)
+    var FAN_SPOTS = [[0.08, 23.0], [0.1, 22.6], [0.58, 22.8], [0.64, 23.1], [1.58, 22.9], [1.66, 22.7]];
+    function addFan(i) {
+      var models = ['Rogue', 'Mage', 'Knight'], hide = [[], ['Mage_Hat'], ['Knight_Helmet']][i % 3];
+      return DL.Models.character(scene, models[i % 3], { color: PAL.crowd[i % PAL.crowd.length], hide: hide }).then(function (M) {
+        if (!alive) { M.dispose(); return; }
+        var a = FAN_SPOTS[i][0] * Math.PI, r = FAN_SPOTS[i][1], n = new B.TransformNode('fan', scene);
+        n.position.set(Math.sin(a) * r, -0.62, Math.cos(a) * r); n.rotation.y = a + Math.PI + (hash(i, 81) - 0.5) * 0.5; n.scaling.setAll(MODEL_S * 1.22 * (0.85 + hash(i, 83) * 0.2));
+        M.root.parent = n; M.meshes.forEach(function (m) { m.receiveShadows = true; });
+        var f = { n: n, M: M, anim: '', ph: hash(i, 85) * 2 }; fans.push(f); modelState.fans++;
+      });
+    }
+    function modelUp() {
+      if (!DL.Models || !B.SceneLoader || !(B.SceneLoader.IsPluginForExtensionAvailable ? B.SceneLoader.IsPluginForExtensionAvailable('.glb') : true)) return;
+      DL.Models.kit(scene, 'kenney-coaster/coaster-kit.glb', { pastel: 0.3 }).then(function (K) {
+        if (!alive) return;
+        // 찰흙 소품을 치우고(원본 · 인스턴스 · 묶음 노드) 모델로
+        clay.forEach(function (x) { if (!x.isDisposed()) x.dispose(); }); clay.length = 0; crowd.length = 0;
+        buildKit(K);
+        // 남는 우리 소품을 각지게: 등불 · 풍선 · 먼 관람차 · 경기장 테두리
+        lamps.forEach(function (l) { l.n.getChildMeshes().forEach(function (m) { if (m.name === 'lpost' || m.name === 'larm') facet(m, '#fff3df'); else if (m.name === 'lhood') facet(m, '#ff8fa3', true); }); });
+        PAL.balloons.forEach(function (c, i) {   // 풍선: 면이 큰 로우폴리 공으로 꼴을 바꾼다(인스턴스는 원본 꼴을 따라간다)
+          var pb = protos['balloon' + i], lo = MB.CreateSphere('blo', { diameter: 0.85, segments: 4 }, scene); lo.scaling.y = 1.15; lo.bakeCurrentTransformIntoVertices();
+          B.VertexData.ExtractFromMesh(lo).applyToMesh(pb); lo.dispose(); facet(pb, c, true);
+        });
+        if (outsideWheel) {   // 먼 관람차: 바퀴살 · 가운데 축을 더해 관람차로 읽히게
+          for (var sp = 0; sp < 10; sp++) { var spk = MB.CreateCylinder('wspoke', { height: 10, diameter: 0.22, tessellation: 5 }, scene); spk.parent = outsideWheel; spk.position.set(Math.sin(sp * Math.PI / 5) * 5, Math.cos(sp * Math.PI / 5) * 5, 0); spk.rotation.z = -sp * Math.PI / 5; spk.isPickable = false; }
+          var hubW = MB.CreateCylinder('whub', { height: 1.2, diameter: 1.6, tessellation: 8 }, scene); hubW.parent = outsideWheel; hubW.rotation.x = Math.PI / 2; hubW.isPickable = false;
+          outsideWheel.getChildMeshes().forEach(function (m) { facet(m, m.name === 'wrim' || m.name === 'wspoke' ? '#ffb3c7' : m.name === 'leg' || m.name === 'whub' ? '#ffffff' : null, true); });
+        }
+        ['rim', 'floorSide'].forEach(function (nm) { var m = scene.getMeshByName(nm); if (m) m.material = kmat(nm === 'rim' ? '#ffffff' : PAL.rimSide); });
+        // 롤롤이 · 정령: 찰흙 같은 부드러운 테두리 빛(프레넬)을 끄고 칠한 장난감처럼 반질하게
+        Object.keys(mats).forEach(function (k) { var m = mats[k]; if (m.emissiveFresnelParameters) m.emissiveFresnelParameters.isEnabled = false; if (!m.disableLighting) { m.specularColor = new C3(0.26, 0.26, 0.26); m.specularPower = 42; } });
+        bossMats.forEach(function (bm) { if (bm.m.emissiveFresnelParameters) bm.m.emissiveFresnelParameters.isEnabled = false; if (!bm.m.disableLighting) { bm.m.specularColor = new C3(0.3, 0.3, 0.3); bm.m.specularPower = 48; } });
+        for (var i = 0; i < FAN_SPOTS.length; i++) addFan(i).catch(function () { /* 관객 하나쯤 없어도 판은 돈다 */ });
+      }).catch(function () { /* 키트를 못 읽음 = 찰흙 경기장 그대로 */ });
+      chars.forEach(function (c, i) { wearModel(c, i).catch(function () { /* 이 사람은 찰흙 그대로 */ }); });
+    }
+    modelUp();
+
     // 처음 쓸 때 멈칫하지 않게: 시작 화면 뒤에서 이펙트를 한 번씩 그려 둔다
     FX.warm(scene, new V3(camT.x, -0.5, camT.z));
     engine.runRenderLoop(frame);
@@ -1382,7 +1572,7 @@
       view: camView, look: camLook,          // 카메라 · 미니맵: 지금 보는 땅 { x, z, mode } · 그 자리로 옮기기
       result: function () { return R.result(st); },
       ground: function (x, z) { var s = project(new V3(x, 0, z)), r = canvas.getBoundingClientRect(); return { x: r.left + s.x, y: r.top + s.y }; },
-      stats: function () { return { fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused }; },
+      stats: function () { return { models: modelState, anim: chars.map(function (c) { return c.anim || ''; }), fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused }; },
       fx: function (id, tier) {   // 시험 · 사진용: 규칙 없이 그림만 (물살 돌진은 게임처럼 보스 몸 앞에서 멈춤)
         var b = new V3(boss.x, 0, boss.z), m = new V3(me.x, 0, me.z), d = b.subtract(m); d.y = 0; var L = d.length();
         var to = id === 'dash' ? m.add(d.scale(Math.max(0, L - R.CFG.bossR - 0.7) / (L || 1))) : b;
