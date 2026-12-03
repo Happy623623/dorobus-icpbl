@@ -6,7 +6,8 @@
    DL.DemoIsland.mount(box, opts) → api
      opts = { me: { name, color, level }, bots: [{ name, color, level }], chat: [문장], fx: DL.SkillFX, skillColor?(id),
               enabled() → bool, canCast(id) → 'ok'|'locked'|'cd', onSkill(id, { x, z }), onDeny(id, why), onBasic() → bool(쿨타임 지남),
-              onKey(code) → bool, onNear(id | null), onUse(id), onMobPop({ x, z, by }) }
+              onKey(code) → bool, onNear(id | null), onUse(id), onMobPop({ x, z, by }),
+              loadout?() → { KeyQ: 스킬 id, KeyW, KeyE, KeyR }(단축키 칸 — 매번 읽어 도감에서 바꾸면 바로 따른다. 없으면 skills.js 처음 칸) }
      id(가까운 곳) = 'sign' | 'coaster' | 'gate'(보스 포털) | 'portal'(마이룸)
      api  = { ready() → bool, whenReady: Promise, places, near(), me(), mobs(), cast(id, tier, o?), attack(target?), aim(id), setInput(on), pause(on),
               setLevel(lv), setBoard(d), teleport(x, z, yaw?), faceTo(x, z), faceScreen(sx), clearAim(), cinematic(on), say(i | 'me', text, ms),
@@ -270,6 +271,11 @@
     // 사거리 · 겨눈 자리 · 돌진 · 구르기 숫자는 토벌과 같은 곳(skills.js: LIST · BASIC · MOVE · aimAt) 하나에서 읽는다
     var SK = DL.Skills, MV = SK.MOVE;
     function skillInfo(id) { return SK.get(id); }
+    // 단축키 칸: 쓰는 쪽(시연 모델)이 주는 것을 매번 읽는다. 조작에는 키마다 읽어 오는 물체 하나를 준다(모델이 새로 바뀌어도 따라가게)
+    var ownLoad = Object.assign({}, SK.DEFAULT_LOADOUT);
+    function loadout() { return (o.loadout && o.loadout()) || ownLoad; }
+    var keys = {};
+    SK.SLOTS.forEach(function (code) { Object.defineProperty(keys, code, { enumerable: true, get: function () { return loadout()[code]; } }); });
     function aimFor(ent, id, to) {
       var tgt = to || (ent.me ? aim : null), face = ent.yaw || 0;
       var a = tgt ? SK.aimAt(id, ent.x, ent.z, face, tgt.x, tgt.z) : SK.aimAt(id, ent.x, ent.z, face, ent.x + Math.sin(face) * 99, ent.z + Math.cos(face) * 99);
@@ -358,7 +364,7 @@
         },
         onStop: function () { pendMove = null; W().player.stop(); },
         onAttack: function (m) { if (o.onBasic && !o.onBasic()) return; aim = { x: m.x, z: m.z }; attack(m); lockFor(SK.BASIC.lock); },
-        skills: { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' },
+        skills: keys,   // 단축키 칸: 조작이 키를 누를 때마다 읽는다 → 도감에서 바꾸면 바로 따른다
         shape: function (id) { var S = skillInfo(id) || {}; return { kind: S.shape === 'circle' ? 'circle' : (S.width || 0) >= 4 ? 'wave' : 'line', range: S.range, width: S.width || 2, radius: S.radius || 2.8, color: S.color, toCursor: !!S.toCursor }; },
         canCast: function (id) { return o.canCast ? o.canCast(id) : 'ok'; },
         // 걷기를 멈추는 건 조작(moba-controls)이 onStop 으로 한다 — 토벌과 같은 규칙. 구르는 · 돌진하는 중이면 'busy' (조작이 잠깐 기억했다가 쓴다)
@@ -379,7 +385,8 @@
         onKey: function (code, e) { return !!(o.onKey && o.onKey(code, e)); },
         // 카메라(롤 방식): 가장자리 밀기 · Space 나에게 · Y 고정 — 섬 카메라는 world.js view
         view: { follow: function (m) { W().view.follow(m); }, pan: function (dx, dz) { W().view.pan(dx, dz); }, center: function () { W().view.center(); } },
-        holdCursor: function () { return isReady && !paused; }    // 전광판 판 · 안내 카드 동안에도 가둬 둔다(단추는 그린 커서로 누름). 미니게임 · 토벌이 덮으면 풂
+        // 전광판 판 · 안내 카드 동안에도 가둬 둔다(단추는 그린 커서로 누름). 미니게임 · 토벌이 덮으면 풂 · 스킬 도감이 열리면 풂(진짜 마우스로 카드를 끌어야 해서)
+        holdCursor: function () { return isReady && !paused && !(DL.SkillBook && DL.SkillBook.isOpen()); }
       });
       api.controls = ctl;
       scene.onBeforeRenderObservable.add(tick);
@@ -443,7 +450,7 @@
       cast: function (id, tier, co) { if (!isReady) return 0; return cast(id, tier, Object.assign({}, co || {}, co && co.to ? {} : { to: aim })); },
       board: function () { return boardSig; },   // 시험용: 전광판에 실제로 그린 문구
       attack: function (t) { return isReady ? attack(t) : false; },
-      aim: function (id) { var code = { dash: 'KeyQ', bubble: 'KeyW', whirl: 'KeyE', tide: 'KeyR' }[id]; return ctl && code ? ctl.press(code) : 'off'; },
+      aim: function (id) { var code = SK.keyOf(loadout(), id); return ctl && code ? ctl.press(code) : 'off'; },
       setInput: function (v) { inputOn = !!v; if (isReady) W().setInput(!!v); if (!v && ctl) ctl.clear(); },
       pause: function (v) { paused = !!v; if (isReady) W().pause(!!v); if (v && ctl) ctl.clear(); },   // 준비 전엔 기억만(섬이 첫 장면을 그려야 init · show 가 끝난다)
       setLevel: function (lv) { level = lv; DL.state.player.name = o.me.name + ' Lv' + lv; if (isReady) W().sync(); },
