@@ -2,7 +2,7 @@
   "name": "doroland-live-island",
   "version": "0.1.0",
   "private": true,
-  "description": "도로랜드 가상의 섬 — 둘이 같은 판을 고치는 실시간 서버 (회사 스택: Node · Express 5 · Socket.IO · PostgreSQL)",
+  "description": "도로랜드 가상의 섬 — 섬 채널 · 채팅 · 토벌 파티 중계 실시간 서버 (회사 스택: Node · Express 5 · Socket.IO · PostgreSQL)",
   "type": "module",
   "main": "index.mjs",
   "engines": {

@@ -3,16 +3,20 @@
 //   node server/index.mjs            → http://localhost:5173 (PORT 로 바꿈, PORT=0 이면 빈 포트)
 //   같은 와이파이의 다른 기기는 http://<이 맥 IP>:5173 으로 들어온다 (실행하면 주소를 찍어 준다)
 //
-// 규칙은 game.mjs, 판정은 화면과 같은 프로토타입/js/faults.js · kits.js. 여기는 이벤트를 잇기만 한다.
+// 하는 일: hello(토큰 → 공개 id) · 섬 채널(정원 30) · 접속 목록 · 채널 채팅(가림) · 신고 · 접속 기록 · 지표 · 토벌 파티 중계.
+// 채널 · 채팅 규칙은 game.mjs, 파티 중계는 party.mjs. 여기는 이벤트를 잇기만 한다. 화면 파일은 프로토타입/ 을 그대로 내준다.
 import express from 'express';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import { loadEngine, PROTO_DIR } from './engine.mjs';
 import { Game } from './game.mjs';
 import { openStore } from './store.mjs';
 import { Parties } from './party.mjs';
+
+const PROTO_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '프로토타입');
 
 // 공개 id: 화면 · 다른 아이에게 보이는 id(채팅 fromId · 접속 목록 · 파티 자리)는 토큰(비밀)이 아니라 토큰의 해시.
 // 전에는 토큰을 그대로 보여 줘서, 받은 id 로 hello 하면 그 아이로 들어가 앞 연결을 끊을 수 있었다(Codex 12/5 D #1).
@@ -26,30 +30,20 @@ function hasBin(x, d = 0) {
   return false;
 }
 
-export async function startServer({ port = Number(process.env.PORT ?? 5173), matchWaitMs, quiet = false, db = process.env.DATABASE_URL || null, dbDir = process.env.DB_DIR || null } = {}) {
-  const { faults } = loadEngine();
-  const store = await openStore({ url: db, dir: dbDir, faults });
+export async function startServer({ port = Number(process.env.PORT ?? 5173), quiet = false, db = process.env.DATABASE_URL || null, dbDir = process.env.DB_DIR || null } = {}) {
+  const store = await openStore({ url: db, dir: dbDir });
   const app = express();
   app.disable('x-powered-by');
-  app.get('/health', (req, res) => res.json({ ok: true, online: game.onlineCount(), sessions: game.sessions.size, waiting: game.tickets.length, store: store.kind }));
-  app.get('/api/island', (req, res) => res.json(game.snapshot()));
-  app.get('/api/records', async (req, res) => res.json(await store.recentRecords(20)));
+  app.get('/health', (req, res) => res.json({ ok: true, online: game.onlineCount(), store: store.kind }));
   app.get('/api/metrics', async (req, res) => res.json(await store.metrics()));
   app.use(express.static(PROTO_DIR, { index: 'index.html', extensions: ['html'] }));
 
   const http = createServer(app);
   const io = new Server(http, { serveClient: true, maxHttpBufferSize: 16 * 1024 });
 
-  const restored = await store.loadIsland();
   const game = new Game({
-    faults, store, matchWaitMs,
-    emit(to, ev, payload) {
-      if (to.player) io.to('p:' + to.player).emit(ev, payload);
-      else if (to.players) to.players.forEach((p) => io.to('p:' + p).emit(ev, payload));
-      else if (to.channel) io.to('c:' + to.channel).emit(ev, payload);
-      else if (to.allBut) io.except(to.allBut.map((p) => 'p:' + p)).emit(ev, payload);
-      else io.emit(ev, payload);
-    }
+    store,
+    emit(to, ev, payload) { if (to.channel) io.to('c:' + to.channel).emit(ev, payload); }
   });
   // 월드 보스 토벌 진짜 파티 (party.mjs) — 이름 · 색은 hello 때 정리된 game 것을 쓴다
   const parties = new Parties({
@@ -59,7 +53,6 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
       else if (to.players && to.players.length) io.to(to.players.map((p) => 'p:' + p)).emit(ev, payload);
     }
   });
-  if (restored) { game.machines = restored.machines; game.bulbNames = restored.bulbNames || {}; game.bulbGrades = restored.bulbGrades || {}; game.handoffs = restored.handoffs || []; }
 
   // 1초에 한 사람이 보낼 수 있는 이벤트 수 (장난 막기)
   const LIMIT = 20;
@@ -106,21 +99,7 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
       sock.join('c:' + r.channel);
       return { ok: true, token, ...r };   // token = 비밀(이 기기만 앎) · r.me.id = 공개 id
     });
-    on('match:find', (m) => game.findMatch(pid, m.faultId, m.role || null));
-    on('match:cancel', () => ({ ok: game.cancelMatch(pid) }));
-    on('alone:start', (m) => game.startAlone(pid, m.faultId, m.role));
-    on('board:intent', (m) => game.intent(pid, m.sessionId, m.key, m.value));
-    on('board:ready', (m) => game.setReady(pid, m.sessionId, m.ready));
-    on('board:test', (m) => game.test(pid, m.sessionId));
-    on('session:leave', (m) => game.leaveSession(pid, m.sessionId));
-    on('meter:measure', (m) => game.measure(pid, m.sessionId, m.point));
-    on('meter:give', (m) => game.giveMeter(pid, m.sessionId));
-    on('meter:ask', (m) => game.askMeter(pid, m.sessionId));
-    on('point', (m) => game.point(pid, m.sessionId, m.k));
-    on('say:quick', (m) => game.quick(pid, m.sessionId, m.text));
     on('chat:send', (m) => game.chat(pid, m.text));
-    on('help:ask', (m) => game.helpAsk(pid, m.faultId));
-    on('board:hint', (m) => game.hint(pid, m.sessionId, m.n));
     on('report', (m) => game.report(pid, m.targetId, m.messageId, m.reason));
     // 토벌 파티: 방 만들기(코드) · 코드로 들어가기 · 빠른 매칭 · 나가기 · 시작(파티장) · 끝(파티장 판이 끝남)
     on('party:create', (m) => parties.create(pid, m.profile, { open: !!m.open }));
@@ -145,12 +124,6 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
       game.leave(pid);
     });
   });
-
-  // 섬 상태는 바뀔 때마다 저장 (store 가 몰아서 쓴다)
-  const origSolve = game.solve.bind(game);
-  game.solve = (s) => { const r = origSolve(s); store.saveIsland({ machines: game.machines, bulbNames: game.bulbNames, bulbGrades: game.bulbGrades, handoffs: game.handoffs }); return r; };
-  const origLeave = game.leaveSession.bind(game);
-  game.leaveSession = (...a) => { const r = origLeave(...a); if (r && r.kept === 'handoff') store.saveIsland({ machines: game.machines, bulbNames: game.bulbNames, bulbGrades: game.bulbGrades, handoffs: game.handoffs }); return r; };
 
   await new Promise((r) => http.listen(port, r));
   const actual = http.address().port;

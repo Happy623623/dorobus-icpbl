@@ -1,4 +1,5 @@
-/* ui.js — 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅, 패널(R·T·I·우편함·이번 달 토벌), 결과 카드, 단계 배너, 시즌, 시연 도구 (주인: C)
+/* ui.js — 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅, 패널(R·T·I·우편함·이번 달 토벌·메뉴·도움말), 알림, 시연 도구 (주인: C)
+   12/4 E단계(기획/29): 옛 점검대의 결과 카드 · 단계 배너 · 시즌 · 사진 · 관람차 미터 · 오늘의 고장 · 개념 도감 · 길잡이는 지웠다. 토벌 결과는 raid-flow.js 가 그린다.
    흐름(무엇을 언제)은 main.js가 정한다. 여기는 그리는 일과 버튼이 보내는 이벤트만.
    12/4 토벌 이식: 섬 HUD 의 내 판 · 보스 판 · 스킬 칸 · 작은 지도는 raid-flow.js(#raid-root)가 그리고, 여기는 채팅 · 메뉴 줄 · 패널만.
    랭킹(R) = 이달 딜 순위 · 칭호북(T) = 토벌 칭호 · 우편함 = 보상 편지 · 'raid' 패널 = 이번 달 토벌(전광판 · 대시보드 · 인포메이션). */
@@ -45,7 +46,6 @@
   function icon(name, cls) {
     return el('svg', { 'class': 'i' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', html: ICON[name] || '' });
   }
-  function mIcon(machine) { return icon(machine === 'coaster' ? 'coaster' : machine === 'harmonia' ? 'harmonia' : 'wheel'); }
 
   var LOGO = '<svg viewBox="0 0 44 30" aria-hidden="true"><g fill="currentColor"><rect x="0" y="3.5" width="17" height="5" rx="2.5"/><rect x="5" y="12.5" width="13" height="5" rx="2.5"/><rect x="2" y="21.5" width="15" height="5" rx="2.5"/><path d="M18 1.5h8.5a13.5 13.5 0 0 1 0 27H18z"/></g><circle cx="32" cy="23.5" r="5.4" fill="#fff"/><circle cx="32" cy="23.5" r="3.4" fill="#A9C6FF"/></svg>';
   var KID = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8V4" stroke="#4E9E6A" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="3.4" r="1.7" fill="#4E9E6A"/><rect x="8.5" y="8" width="15" height="20" rx="7.5" fill="#7CC79A"/><rect x="11" y="12.5" width="10" height="5.2" rx="2.6" fill="#E9F8EE"/><circle cx="13.6" cy="15.1" r="1" fill="#2F6B47"/><circle cx="18.4" cy="15.1" r="1" fill="#2F6B47"/></svg>';
@@ -58,18 +58,6 @@
     return f ? f.color : '#C9D1E2';
   }
   function displayName(from) { return from === 'me' ? S().player.name : from; }
-  function stars(n) { return el('span', { 'class': 'stars', 'aria-label': '별 ' + n + '개' }, data().stars(n)); }
-  function secondsText(s) {
-    s = Math.max(0, Math.round(s || 0));
-    var m = Math.floor(s / 60), r = s % 60;
-    return m ? (m + '분 ' + (r ? r + '초' : '')).trim() : r + '초';
-  }
-  function particle(word, withBatchim, without) {   // 받침에 맞는 조사
-    var ch = String(word).charCodeAt(String(word).length - 1);
-    if (ch < 0xAC00 || ch > 0xD7A3) return without;
-    return ((ch - 0xAC00) % 28) ? withBatchim : without;
-  }
-  function stageLabel(m) { return m.stage >= 4 ? '다 살렸어요' : m.stage + '단계'; }
 
   // 전화번호·@아이디·메일·긴 숫자 가리기
   function mask(t) {
@@ -84,64 +72,6 @@
   function world() { return DL.World || null; }
   function safe(fn) { try { var r = fn(); if (r && r.catch) r.catch(function () {}); return r; } catch (e) { return null; } }
 
-  /* ───────── 관람차 미터 SVG (12칸 호 = lines) ───────── */
-  var GONDOLA = ['#FFD27A', '#8EC5FF', '#F7A8B8', '#9AE0C8', '#FFB38A', '#B9A6F2'];
-  function pt(cx, cy, r, deg) { var a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
-  function wheelSVG(w, opts) {
-    opts = opts || {};
-    var cx = 50, cy = 50, R = 36;
-    var svg = el('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' });
-    var spin = el('g', { 'class': 'wheel-spin' });
-    var faultLine = opts.faultLine;  // 0-based, 깜빡일 줄
-    for (var i = 0; i < 12; i++) {
-      var mid = -90 + i * 30;
-      var a0 = mid - 13, a1 = mid + 13;
-      var p0 = pt(cx, cy, R, a0), p1 = pt(cx, cy, R, a1), pm = pt(cx, cy, R, mid);
-      var d = 'M' + p0[0].toFixed(2) + ' ' + p0[1].toFixed(2) + ' A' + R + ' ' + R + ' 0 0 1 ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2);
-      var fill;
-      if (w.stage >= 2) fill = U.clamp((w.stage >= 4 ? 1 : w.progress / w.goal) * 12 - i, 0, 1);
-      else fill = U.clamp((w.lines[i] || 0) / 10, 0, 1);
-      spin.appendChild(el('line', { x1: cx, y1: cy, x2: pm[0].toFixed(2), y2: pm[1].toFixed(2), stroke: '#CBD3E3', 'stroke-width': 1.2 }));
-      spin.appendChild(el('path', { d: d, fill: 'none', stroke: w.stage >= 2 ? '#FFE3A3' : '#DCE3F0', 'stroke-width': 7, 'stroke-linecap': 'butt' }));
-      if (fill > 0) spin.appendChild(el('path', { d: d, fill: 'none', stroke: '#FFC24B', 'stroke-width': 7, pathLength: 1, 'stroke-dasharray': fill.toFixed(3) + ' 1' }));
-      if (faultLine === i && w.stage === 1 && fill < 1) {
-        var pe = pt(cx, cy, R, a0 + 26 * fill + 1.3);
-        spin.appendChild(el('circle', { cx: pe[0].toFixed(2), cy: pe[1].toFixed(2), r: 2.6, fill: '#FFC24B', 'class': 'wheel-blink' }));
-      }
-      var full = w.stage >= 2 || (w.lines[i] || 0) >= 10;
-      var pg = pt(cx, cy, R + 9, mid);
-      spin.appendChild(el('circle', { cx: pg[0].toFixed(2), cy: pg[1].toFixed(2), r: 4, fill: full ? GONDOLA[i % 6] : '#fff', stroke: full ? 'none' : '#C3CCDD', 'stroke-width': 1.2 }));
-    }
-    spin.appendChild(el('circle', { cx: cx, cy: cy, r: 5, fill: '#fff', stroke: '#B8C2D6', 'stroke-width': 1.5 }));
-    svg.appendChild(spin);
-    if (w.stage >= 3 && !DL.reducedMotion) {
-      spin.appendChild(el('animateTransform', { attributeName: 'transform', type: 'rotate', from: '0 50 50', to: '360 50 50', dur: '40s', repeatCount: 'indefinite' }));
-    }
-    return svg;
-  }
-
-  // 결과·기념물용: 밤에 불 켜진 관람차 미니어처
-  function miniatureSVG() {
-    var svg = el('svg', { viewBox: '0 0 220 200', 'aria-hidden': 'true' });
-    var cx = 110, cy = 92, R = 70;
-    svg.appendChild(el('path', { d: 'M70 190 110 92 150 190', fill: 'none', stroke: '#5A6690', 'stroke-width': 5, 'stroke-linecap': 'round' }));
-    svg.appendChild(el('rect', { x: 52, y: 186, width: 116, height: 8, rx: 4, fill: '#3A4570' }));
-    svg.appendChild(el('circle', { cx: cx, cy: cy, r: R, fill: 'none', stroke: '#FFC24B', 'stroke-width': 2.5, opacity: .9 }));
-    svg.appendChild(el('circle', { cx: cx, cy: cy, r: R - 10, fill: 'none', stroke: '#FFC24B', 'stroke-width': 1, opacity: .45 }));
-    for (var i = 0; i < 12; i++) {
-      var a = -90 + i * 30;
-      var p = pt(cx, cy, R, a);
-      svg.appendChild(el('line', { x1: cx, y1: cy, x2: p[0], y2: p[1], stroke: '#FFC24B', 'stroke-width': 1, opacity: .55 }));
-      for (var b = 1; b <= 10; b++) {
-        var q = pt(cx, cy, R * b / 10.5, a);
-        svg.appendChild(el('circle', { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: 1.3, fill: '#FFD889' }));
-      }
-      svg.appendChild(el('rect', { x: (p[0] - 6).toFixed(1), y: (p[1] - 3).toFixed(1), width: 12, height: 10, rx: 3, fill: GONDOLA[i % 6], stroke: i === 2 ? '#fff' : 'none', 'stroke-width': 1.5 }));
-    }
-    svg.appendChild(el('circle', { cx: cx, cy: cy, r: 6, fill: '#FFE3A3' }));
-    return svg;
-  }
-
   /* ───────── 뿌리 노드 ───────── */
   var R = {};
   var refreshers = [];      // 상태가 바뀌면 다시 그릴 것들
@@ -151,29 +81,6 @@
   function refreshAll() {
     refreshQueued = false;
     refreshers.slice().forEach(function (fn) { try { fn(); } catch (e) { console.error('[UI] 다시 그리기 오류', e); } });
-  }
-
-  /* ───────── 길잡이 ───────── */
-  var GUIDE = [['dashboard', '도로버스'], ['room', '마이룸'], ['island', '가상의 섬'], ['repair', '함께 고치기'], ['record', '기록'], ['stage', '단계']];
-  var guideNow = 'dashboard';
-  var guideSeen = {};
-  function guideEl() {
-    var ol = el('ol', { 'class': 'guide', 'aria-label': '지금 어디까지 왔나' });
-    function draw() {
-      ol.innerHTML = '';
-      GUIDE.forEach(function (g) {
-        var cls = g[0] === guideNow ? 'now' : guideSeen[g[0]] ? 'seen' : '';
-        ol.appendChild(el('li', { 'class': cls, 'aria-current': g[0] === guideNow ? 'step' : null }, g[1]));
-      });
-    }
-    draw();
-    ol._draw = draw;
-    return ol;
-  }
-  function setGuide(step) {
-    guideNow = step;
-    guideSeen[step] = true;
-    U.$$('.guide').forEach(function (o) { if (o._draw) o._draw(); });
   }
 
   /* ───────── 왼쪽 세로 바 ───────── */
@@ -231,10 +138,6 @@
     }
     var name = displayName(from);
     var dot = el('i', { 'class': 'msg-dot', style: { background: friendColor(from) } });
-    if (kind === 'help') {
-      var go = p.machine ? el('button', { type: 'button', onclick: function () { DL.emit('nav', { to: 'island', focus: p.machine }); } }, '가 보기') : null;
-      return el('div', { 'class': 'msg help' }, el('span', { 'class': 'help-tag' }, '도와줘'), dot, el('b', { 'class': 'msg-name' }, name), el('span', { 'class': 'msg-text' }, text), go);
-    }
     if (kind === 'emote') {
       return el('div', { 'class': 'msg emote' }, dot, el('b', { 'class': 'msg-name' }, name), text);
     }
@@ -305,70 +208,15 @@
     return chat.root;
   }
 
-  /* ───────── 전광판 띠 메시지 ───────── */
-  var news = [];   // 최근 소식(띠에 계속 돈다)
-  function signMessages() {
-    var st = S();
-    var msgs = [];
-    st.faultsToday.forEach(function (f) { if (f.status !== 'done') msgs.push(data().sign.faultLine(f)); });
-    if (!msgs.length) msgs.push('오늘의 고장을 모두 고쳤어요. 내일 아침 새 고장이 올라와요');
-    news.slice(-3).forEach(function (n) { msgs.push(n); });
-    var w = st.machines.wheel;
-    msgs.push(w.stage >= 4 ? '관람차 · 다 살렸어요' : '관람차 ' + w.stage + '단계 ' + w.progress + '/' + w.goal);
-    msgs.push(data().sign.online(st.online));
-    return msgs;
-  }
-
   /* ───────── HUD ───────── */
-  var hud = { space: null, ticker: null, hint: null, tip: null, hintId: null, refresh: null, ride: null };
+  var hud = { space: null, hint: null, tip: null, hintId: null, refresh: null };
 
   function clearHUD() {
-    if (hud.ticker) { hud.ticker.destroy(); hud.ticker = null; }
     if (hud.refresh) { dropRefresh(hud.refresh); hud.refresh = null; }
     R.hud.innerHTML = '';
-    hud.space = null; hud.hint = null; hud.tip = null; hud.hintId = null; hud.ride = null;
+    hud.space = null; hud.hint = null; hud.tip = null; hud.hintId = null;
     chat.root = chat.log = chat.input = chat.pop = null;
-    document.body.classList.remove('is-repair', 'on-island');
-  }
-
-  function meterEl() {
-    var box = el('button', { type: 'button', 'class': 'meter', 'aria-label': '관람차 단계 보기' });
-    box.addEventListener('click', function () { UI.openPanel('stages'); });
-    function draw() {
-      var st = S(), w = st.machines.wheel, c = st.machines.coaster, h = st.machines.harmonia;
-      var fl = null;
-      st.faultsToday.forEach(function (f) { if (f.machine === 'wheel' && f.status !== 'done') fl = (f.line || 3) - 1; });
-      var lvl = Math.round(DL.harmoniaLevel() * 100);
-      var pips = el('span', { 'class': 'stage-pips', 'aria-hidden': 'true' }, [1, 2, 3].map(function (n) {
-        return el('i', { 'class': w.stage > n ? 'done' : w.stage === n ? 'now' : '' });
-      }));
-      var nearLine = null;
-      if (w.stage === 1) {
-        var best = -1;
-        w.lines.forEach(function (n, i) { if (n < 10 && n > best) { best = n; nearLine = i; } });
-      }
-      box.innerHTML = '';
-      box.appendChild(el('div', { 'class': 'meter-wheel' },
-        wheelSVG(w, { faultLine: fl }),
-        el('div', null,
-          el('div', { 'class': 'meter-k' }, '관람차 ' + (w.stage >= 4 ? '3단계까지' : stageLabel(w)), pips),
-          w.stage >= 4 ? el('div', { 'class': 'meter-big num' }, '완성')
-            : el('div', { 'class': 'meter-big num' }, String(w.progress), el('small', null, '/' + w.goal)),
-          el('div', { 'class': 'meter-line' }, w.stage === 1 && nearLine != null ? (nearLine + 1) + '번 줄 ' + w.lines[nearLine] + '/10' : w.stage === 2 ? '모터·회전 고장' : w.stage === 3 ? '태양광 고장' : '사파리 길 열림')
-        )
-      ));
-      box.appendChild(el('div', { 'class': 'meter-harm' },
-        el('div', { 'class': 'row' }, el('span', null, '하모니아 밝기'), el('span', null, lvl + '%')),
-        el('div', { 'class': 'bar' }, el('i', { style: { width: lvl + '%' } }))
-      ));
-      box.appendChild(el('div', { 'class': 'meter-small' },
-        el('span', null, '롤러코스터 ', el('b', null, stageLabel(c))), el('span', null, c.stage >= 4 ? '' : c.progress + '/' + c.goal),
-        el('span', null, '하모니아 ', el('b', null, stageLabel(h))), el('span', null, h.stage >= 4 ? '' : h.progress + '/' + h.goal)
-      ));
-    }
-    draw();
-    box._draw = draw;
-    return box;
+    document.body.classList.remove('on-island');
   }
 
   function peopleEl(n) {
@@ -382,10 +230,9 @@
     document.body.classList.toggle('on-island', space === 'island');
     var root = R.hud;
     root.appendChild(leftBar(space));
-    // 섬(12/4 토벌): 내 판 · 보스 판 · 스킬 칸 · 작은 지도는 raid-flow.js 가 그린다. 옛 관람차 미터 · 능력치 칩 · 고장 띠 · 길잡이는 섬에 안 그린다
+    // 섬(12/4 토벌): 내 판 · 보스 판 · 스킬 칸 · 작은 지도 · 전광판은 raid-flow.js 가 그린다. 여기는 메뉴 줄 · 채팅 · 안내
     var people = peopleEl(space === 'island' ? S().online : 1);
     var right = space === 'island' ? null : el('div', { 'class': 'hud-right' }, people);
-    var meter = null, chips = null;
     if (right) root.appendChild(right);
     root.appendChild(chatEl(space));
     hud.tip = el('div', { 'class': 'hint tip', hidden: true });
@@ -393,10 +240,7 @@
     root.appendChild(hud.tip);
     root.appendChild(hud.hint);
     hud.refresh = onRefresh(function () {
-      if (meter) meter._draw();
-      if (chips) chips._draw();
       if (right) people.lastChild.textContent = String(space === 'island' ? S().online : 1);
-      if (hud.ticker) hud.ticker.setMessages(signMessages());
     });
   }
 
@@ -546,50 +390,6 @@
     return pushModal(back);
   }
 
-  function rankingData() {
-    var st = S();
-    var week = st.season.week;
-    var rows = data().rankingPool.map(function (p) { return { name: p.name, color: p.color, pts: p.rate * week, me: false }; });
-    rows.push({ name: st.player.name, color: st.player.color, pts: st.player.contribution, me: true });
-    rows.sort(function (a, b) { return b.pts - a.pts || (a.me ? -1 : 1); });
-    var n = rows.length;
-    var gold = Math.ceil(n * 0.1), silver = Math.ceil(n * 0.3);
-    rows.forEach(function (r, i) { r.rank = i + 1; r.tier = r.rank <= gold ? 'gold' : r.rank <= silver ? 'silver' : ''; });
-    return { rows: rows, n: n, me: rows.filter(function (r) { return r.me; })[0] };
-  }
-
-  function rankList(rd, showTop) {
-    var ul = el('ol', { 'class': 'rank-list' });
-    function row(r) {
-      return el('li', { 'class': 'rank-row' + (r.me ? ' me' : '') },
-        el('span', { 'class': 'num' }, String(r.rank)),
-        el('span', { 'class': 'who' }, el('i', { 'class': 'msg-dot', style: { background: r.color || '#D5DBE8' } }), el('span', null, r.name + (r.me ? ' (나)' : ''))),
-        el('span', { 'class': 'pts' }, U.fmt(r.pts)),
-        r.tier ? el('span', { 'class': 'plate ' + r.tier }, r.tier === 'gold' ? '금빛 이름표' : '은빛 이름표') : el('span'));
-    }
-    var top = rd.rows.slice(0, showTop);
-    top.forEach(function (r) { ul.appendChild(row(r)); });
-    if (rd.me.rank > showTop) {
-      if (rd.me.rank > showTop + 2) ul.appendChild(el('li', { 'class': 'rank-gap' }, '⋯'));
-      rd.rows.slice(Math.max(showTop, rd.me.rank - 2), rd.me.rank + 1).forEach(function (r) { ul.appendChild(row(r)); });
-    }
-    return ul;
-  }
-
-  function titleProgress() {
-    var recs = S().player.records.filter(function (r) { return !r.practice; });
-    var partners = {};
-    recs.forEach(function (r) { if (r.partner) partners[r.partner.name] = 1; });
-    return {
-      'first-light': Math.min(1, recs.length),
-      'five-partners': Math.min(5, Object.keys(partners).length),
-      'keep-testing': recs.some(function (r) { return r.attempts > 5; }) ? 1 : 0,
-      'star-three': recs.some(function (r) { return r.star >= 3; }) ? 1 : 0,
-      'helper': recs.some(function (r) { return r.helper; }) ? 1 : 0,
-      'relay': recs.some(function (r) { return r.relay; }) ? 1 : 0
-    };
-  }
-
   var PANELS = {
     menu: function () {
       var back = el('div', { 'class': 'sheet-back', onclick: function (e) { if (e.target === back) closeTop(); } },
@@ -696,55 +496,13 @@
         [el('span', { 'class': 'panel-note', style: { margin: 0, flex: 1 } }, '보스 포털 = 롤러코스터 나무 터널 · 파티 4명(빈자리는 봇)'), el('button', { type: 'button', 'class': 'btn btn-primary', onclick: closeTop }, '닫기')]);
     },
 
-    /* 개념 도감 — 고친 고장의 개념이 분야(메이킹·컴퓨팅·AI·디지털)별로 모인다. 수업 레벨과 상관없다(기획/24) */
-    B: function () {
-      var st = S(), p = st.player;
-      var F = DL.FAULTS || {};
-      var got = {};       // conceptId → { n, first, partners }
-      p.records.forEach(function (r) {
-        var f = F[r.faultId];
-        var cid = f && f.conceptId;
-        if (!cid || r.practice) return;
-        var g = got[cid] = got[cid] || { n: 0, first: r.dateLabel, partners: {} };
-        g.n += 1;
-        if (r.partner && r.partner.name) g.partners[r.partner.name] = 1;
-      });
-      var onIsland = {};  // conceptId → 기계 이름
-      Object.keys(F).forEach(function (id) { var f = F[id]; if (f.conceptId && f.kit !== 'arduino') onIsland[f.conceptId] = f.machineName; });
-      var total = Object.keys(onIsland).length, have = Object.keys(got).filter(function (c) { return onIsland[c]; }).length;
-      var groups = DL.Flow ? DL.Flow.conceptGroups() : [];
-      var rows = groups.map(function (gp) {
-        var lvNow = DL.Flow.level(gp.field.id);
-        var head = el('div', { 'class': 'book-lv', style: { '--fc': gp.field.color } },
-          el('b', null, gp.field.name),
-          el('span', { 'class': 'book-proj' }, '능력치 Lv.' + lvNow));
-        var now = false;
-        var cards = el('div', { 'class': 'book-cards' }, gp.concepts.map(function (c) {
-          var g = got[c.id];
-          if (g) {
-            var names = Object.keys(g.partners);
-            return el('div', { 'class': 'book-card got' }, el('h4', null, c.name),
-              el('p', null, g.n + '번 고침' + (names.length ? ' · ' + names.slice(0, 2).join(' · ') + particle(names[Math.min(names.length, 2) - 1], '과', '와') : '')),
-              el('small', null, '처음 ' + (g.first || '')));
-          }
-          if (onIsland[c.id]) return el('div', { 'class': 'book-card open' }, el('h4', null, c.name), el('p', null, '섬에 있어요 · ' + onIsland[c.id]));
-          return el('div', { 'class': 'book-card locked', 'aria-label': c.name + ' · 아직 섬에 고장이 없어요' }, el('h4', null, c.name), el('p', null, '곧 열려요'));
-        }));
-        return el('section', { 'class': 'book-row' + (now ? ' now' : '') }, head, cards);
-      });
-      return panel('개념 도감', { count: have + '/' + total + ' 모음', width: 760 }, [
-        el('p', { 'class': 'panel-note' }, '고친 고장의 개념 카드가 분야별로 모여요. 판 안에서 처음 보는 개념도 카드와 힌트로 배우며 고칠 수 있어요. 카드는 셀로 살 수 없어요 — 고쳐야만 모여요.'),
-        el('div', { 'class': 'book' }, rows)
-      ]);
-    },
-
     I: function () {
       var inv = S().player.inventory;
       var items = inv.length ? inv.map(function (it) {
         var pic = el('div', { 'class': 'inv-pic' + (it.kind === 'raid' ? ' raid' : '') });
         if (it.src) pic.appendChild(el('img', { src: it.src, alt: it.name }));
         else if (it.kind === 'raid') pic.appendChild(el('span', { 'class': 'inv-raid', html: DL.SkillIcons ? DL.SkillIcons.svg(/결정|물방울/.test(it.name) ? 'bubble' : /인형/.test(it.name) ? 'whirl' : 'tide') : '' }));   // 토벌 보상(우편함에서 받은 것)
-        else pic.appendChild(miniatureSVG());
+        else pic.appendChild(icon('bag'));
         return el('div', { 'class': 'inv' }, pic, el('h3', null, it.name + (it.n > 1 ? ' ×' + it.n : '')), it.desc ? el('p', null, it.desc) : null,
           it.placed ? el('span', { 'class': 'placed' }, '마이룸에 놓였어요') : null);
       }) : [el('div', { 'class': 'inv-empty' }, '아직 비어 있어요. 토벌 보상 상자는 우편함에서 받으면 여기에 들어와요.')];
@@ -753,45 +511,6 @@
         el('div', { 'class': 'shop' }, el('h3', null, '셀을 쓰는 곳'),
           el('div', { 'class': 'shop-row' }, el('span', null, '상점 · 마이룸 가구와 스킨 (도로버스 상점)'), el('span', null, '셀')),
           el('p', { 'class': 'panel-note', style: { margin: '10px 0 0' } }, '셀은 토벌 한 판마다 조금 · 순위 보상으로 받아요. 셀로 스킬 레벨이나 보스 HP 를 살 수는 없어요 — 직접 해야 올라요.'))
-      ]);
-    },
-
-    faults: function () {
-      var st = S();
-      return panel('오늘의 고장', { count: st.dateLabel }, [
-        el('p', { 'class': 'panel-note' }, '매일 아침 전광판에 새 고장 3개가 올라와요. 점검대의 빈자리에 앉으면 짝과 함께 고쳐요.'),
-        el('div', { 'class': 'flist' }, st.faultsToday.map(function (f) {
-          var done = f.status === 'done';
-          return el('div', { 'class': 'fitem' + (done ? ' done' : '') },
-            el('span', { 'class': 'fault-ico' }, mIcon(f.machine)),
-            el('div', null, el('b', null, f.title), el('span', null, data().machines[f.machine].name + ' 점검대 · ', stars(f.star), done ? ' · 고쳤어요' : '')),
-            el('button', { type: 'button', 'class': 'btn ' + (done ? 'btn-line' : 'btn-primary'), onclick: function () {
-              closeAllModals(); DL.emit('nav', { to: 'island', focus: f.machine });
-            } }, done ? '연습하러 가기' : '가 보기'));
-        }))
-      ]);
-    },
-
-    stages: function () {
-      var st = S();
-      var w = st.machines.wheel;
-      var ladder = el('ol', { 'class': 'ladder' }, data().stages.wheel.map(function (sg) {
-        var state = w.stage > sg.n ? 'done' : w.stage === sg.n ? 'now' : '';
-        return el('li', { 'class': 'rung ' + state },
-          el('span', { 'class': 'num' }, String(sg.n)),
-          el('div', null,
-            el('div', { 'class': 'rung-st' }, state === 'done' ? '다 찼어요' : state === 'now' ? '지금 채우는 중 · ' + w.progress + '/' + w.goal : '잠겨 있어요'),
-            el('h3', null, sg.n + '단계 · ' + sg.headline),
-            el('ul', null, sg.unlock.map(function (u) { return el('li', null, u); })),
-            state === 'now' ? el('div', { 'class': 'bar' }, el('i', { style: { width: Math.round(w.progress / w.goal * 100) + '%' } })) : null));
-      }));
-      var canStage = w.stage < 4;
-      return panel('관람차 단계', { count: '모두가 함께 채워요' }, [
-        el('p', { 'class': 'panel-note' }, '전구 하나 = 고장 하나. 12줄 × 10개 = 120개가 차면 한 단계가 열려요. 실제로는 한 단계가 1~2주 걸려요.'),
-        ladder
-      ], [
-        el('button', { type: 'button', 'class': 'btn btn-line', onclick: closeTop }, '닫기'),
-        el('button', { type: 'button', 'class': 'btn btn-primary', disabled: !canStage, onclick: function () { closeAllModals(); DL.emit('demo', { kind: 'stage' }); } }, canStage ? '일주일 뒤로 넘겨 보기 (시연)' : '시즌 끝을 눌러 보세요')
       ]);
     },
 
@@ -814,7 +533,7 @@
   };
 
   /* ───────── 알림 · 자막 ───────── */
-  var toastEl = null, toastTimer = 0, captionEl = null, captionTimer = 0;
+  var toastEl = null, toastTimer = 0;
   function toast(text, opts) {
     opts = opts || {};
     if (!toastEl) { toastEl = el('div', { 'class': 'toast', role: 'status' }); R.toast.appendChild(toastEl); }
@@ -827,196 +546,8 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, opts.ms || 3200);
   }
   function clearToasts() {
-    clearTimeout(toastTimer); clearTimeout(captionTimer);
+    clearTimeout(toastTimer);
     if (toastEl) toastEl.classList.remove('on');
-    if (captionEl) captionEl.classList.remove('on');
-  }
-  function caption(text, ms) {
-    if (!captionEl) { captionEl = el('div', { 'class': 'caption', role: 'status' }); R.toast.appendChild(captionEl); }
-    captionEl.textContent = text;
-    clearTimeout(captionTimer);
-    void captionEl.offsetWidth;
-    captionEl.classList.add('on');
-    captionTimer = setTimeout(function () { captionEl.classList.remove('on'); }, ms || 3600);
-  }
-
-  /* ───────── 결과 카드 ───────── */
-  function showResult(info) {
-    // info: {record, practice, gains:{contribution, cells, playsToday, playsCap, progressText, title:{name, got, p, goal}}, remaining, capReached}
-    var rec = info.record;
-    var me = S().player;
-    var tries = el('ol', { 'class': 'tries' });
-    var log = rec.log && rec.log.length ? rec.log.slice() : null;
-    var n = Math.max(1, rec.attempts || 1);
-    if (log) {
-      log.forEach(function (line, i) { tries.appendChild(el('li', { 'class': i === log.length - 1 && /통과/.test(line) ? 'ok' : '' }, line)); });
-      if (!/통과/.test(log[log.length - 1] || '')) tries.appendChild(el('li', { 'class': 'ok' }, el('span', { 'class': 'num' }, n + '회차'), '확인 신호 네 칸이 모두 초록 · 통과'));
-    } else {
-      for (var i = 1; i < n; i++) tries.appendChild(el('li', null, el('span', { 'class': 'num' }, i + '회차'), '확인 신호가 중간에 멈췄어요. 고쳐서 다시'));
-      tries.appendChild(el('li', { 'class': 'ok' }, el('span', { 'class': 'num' }, n + '회차'), '확인 신호 네 칸이 모두 초록 · 통과'));
-    }
-    (rec.notes || []).forEach(function (t) { tries.appendChild(el('li', { 'class': 'note' }, String(t).trim())); });
-    var partner = rec.partner || { name: '짝' };
-    var flds = DL.Flow ? DL.Flow.fieldsOf({ id: rec.faultId, star: rec.star }) : { circuit: '회로', code: '코드' };
-    function fname(r) { return DL.Flow ? DL.Flow.field(flds[r]).name : flds[r]; }
-    var roleMe = fname(rec.role === 'circuit' ? 'circuit' : 'code');
-    var roleThem = fname(rec.role === 'circuit' ? 'code' : 'circuit');
-    var g = info.gains || {};
-    var stamp = el('div', { 'class': 'stamp' + (info.practice ? ' practice' : ''), 'aria-label': info.practice ? '연습 통과' : '통과' },
-      el('div', null, el('b', null, '통과'), el('small', null, info.practice ? '다시 고침' : '가상 시험 ' + n + '회차')));
-
-    var flowGain = DL.Flow && info.flow ? DL.Flow.resultBlock(info.flow) : null;
-    var gains = info.practice ? null : el('div', { 'class': 'gains' },
-      el('div', { 'class': 'gain' + (g.contribution ? ' got' : '') }, el('span', null, '순위 점수'), el('b', { 'class': 'num' }, '+' + (g.contribution || 0)), el('small', null, g.contribution ? '최고 등급이 올랐어요' : '이미 더 높은 등급')),
-      el('div', { 'class': 'gain' + (g.cells ? ' got' : '') }, el('span', null, '셀'), el('b', { 'class': 'num' }, '+' + (g.cells || 0)), el('small', null, '오늘 ' + g.playsToday + '/' + g.playsCap)),
-      el('div', { 'class': 'gain' }, el('span', null, g.machineName || '관람차'), el('b', { 'class': 'num' }, g.progressText || ''), el('small', null, g.progressSub || '모두의 진행')),
-      el('div', { 'class': 'gain' + (g.title && g.title.got ? ' got' : '') }, el('span', null, '칭호 진행'),
-        g.title ? el('span', { 'class': 'gain-title' }, g.title.name) : el('span', { 'class': 'gain-title' }, '-'),
-        g.title ? el('small', null, g.title.p + '/' + g.title.goal + (g.title.got ? ' · 받았어요!' : '')) : null));
-
-    var remaining = info.remaining;
-    var nextBtn = remaining > 0
-      ? el('button', { type: 'button', 'class': 'btn btn-primary', 'data-act': 'next' }, '다른 고장 (오늘 ' + remaining + '판 남음)')
-      : el('button', { type: 'button', 'class': 'btn btn-primary', 'data-act': 'day' }, '다음 날로 넘기기 (시연)');
-
-    var card = el('article', { 'class': 'record', 'aria-label': '시험 기록' },
-      el('div', { 'class': 'record-in' },
-        el('header', { 'class': 'record-head' },
-          el('h2', null, '시험 기록'), el('span', { 'class': 'sp' }), el('span', null, S().dateLabel + ' · ' + S().channel)),
-        el('dl', { 'class': 'sheet-rows' },
-          el('dt', null, '고장'), el('dd', null, el('b', null, rec.title), ' ', stars(rec.star)),
-          el('dt', null, '짝'), el('dd', null,
-            el('span', { 'class': 'pair' }, el('i', { style: { background: me.color } }), el('b', null, me.name), el('small', null, roleMe)),
-            el('span', { 'class': 'pair' }, el('i', { style: { background: friendColor(partner.name) } }), el('b', null, partner.name), el('small', null, roleThem))),
-          el('dt', null, '가상 시험'), el('dd', null, n + '회차 통과'),
-          el('dt', null, '걸린 시간'), el('dd', null, secondsText(rec.seconds)),
-          el('dt', null, '다시 쓴 개념'), el('dd', null, el('div', { 'class': 'tags' }, (rec.concepts || []).map(function (c) { return el('span', { 'class': 'tag' }, c); }))),
-          el('dt', null, '회차 기록'), el('dd', null, tries)),
-        stamp,
-        flowGain,
-        gains,
-        info.practice
-          ? el('p', { 'class': 'record-cap' }, info.flow && info.flow.raised ? '전구 빛이 ' + info.flow.raisedText + ' 올라갔어요. 셀은 처음 고칠 때만, 경험치·빛 조각은 다시 고쳐도 받아요.' : '이미 고쳐진 고장이에요. 셀은 처음 고칠 때만, 경험치·빛 조각은 다시 고쳐도 받아요.')
-          : el('p', { 'class': 'record-mutual' }, el('b', null, partner.name), '의 시험 기록에도 ', el('b', null, me.name), particle(me.name, '이', '가') + ' 짝으로 남아요.'),
-        info.capReached ? el('p', { 'class': 'record-cap' }, '오늘 보상은 다 받았어요. 연습 시험은 계속할 수 있어요.') : null,
-        el('div', { 'class': 'record-actions' },
-          nextBtn,
-          el('button', { type: 'button', 'class': 'btn btn-line', 'data-act': 'stages' }, '단계 보기'),
-          el('button', { type: 'button', 'class': 'btn btn-text', 'data-act': 'island' }, '섬으로'))
-      ));
-    clearScreen();
-    clearToasts();
-    var veil = el('div', { 'class': 'veil' }, card);
-    R.screen.appendChild(veil);
-    requestAnimationFrame(function () {
-      stamp.classList.add('drop');
-      setTimeout(function () { DL.audio.thud(); }, 260);
-    });
-    setTimeout(function () { nextBtn.focus({ preventScroll: true }); }, 60);
-    return new Promise(function (resolve) {
-      veil.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-act]');
-        if (!b) return;
-        clearScreen();
-        resolve(b.getAttribute('data-act'));
-      });
-    });
-  }
-
-  /* ───────── 단계 배너 ───────── */
-  function showBanner(machine, completed) {
-    var sg = (data().stages[machine] || [])[completed - 1];
-    if (!sg) return Promise.resolve('close');
-    clearScreen();
-    var acts = [];
-    if (machine === 'wheel' && completed === 2) acts.push(['ride', '직접 타 보기', 'btn-primary']);
-    if (machine === 'wheel' && completed === 3) acts.push(['safari', '사파리 길 보기', 'btn-primary']);
-    if (machine === 'wheel' && completed === 1) acts.push(['window', '마이룸 창밖 보기', 'btn-glass']);
-    acts.push(['close', '섬으로', acts.length ? 'btn-glass' : 'btn-primary']);
-    var node = el('section', { 'class': 'banner', role: 'dialog', 'aria-label': sg.title + ' ' + sg.headline },
-      el('div', { 'class': 'banner-in' },
-        el('p', { 'class': 'banner-kicker rise' }, '모두가 켠 불이 다 찼어요'),
-        el('h2', { 'class': 'rise' }, sg.title),
-        el('h3', { 'class': 'rise d2' }, sg.headline),
-        sg.quote ? el('blockquote', { 'class': 'rise d2' }, '“' + sg.quote + '”', el('small', null, '도로랜드 이야기책')) : null,
-        sg.unlock ? el('p', { 'class': 'banner-can rise d3' }, '새로 할 수 있는 것') : null,
-        sg.unlock ? el('ul', { 'class': 'rise d3' }, sg.unlock.map(function (u) { return el('li', null, u); })) : null,
-        el('div', { 'class': 'banner-actions rise d3' }, acts.map(function (a) {
-          return el('button', { type: 'button', 'class': 'btn ' + a[2], 'data-act': a[0] }, a[1]);
-        }))));
-    clearToasts();
-    R.screen.appendChild(node);
-    DL.audio.chime();
-    setTimeout(function () { var b = node.querySelector('.btn'); if (b) b.focus({ preventScroll: true }); }, 60);
-    return new Promise(function (resolve) {
-      node.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-act]');
-        if (!b) return;
-        clearScreen();
-        resolve(b.getAttribute('data-act'));
-      });
-    });
-  }
-
-  /* ───────── 시즌 끝 ───────── */
-  function showSeason() {
-    clearScreen();
-    var st = S();
-    var rd = rankingData();
-    var me = rd.me;
-    var tierText = me.tier === 'gold' ? '금빛 이름표' : me.tier === 'silver' ? '은빛 이름표' : '기념물';
-    var w = st.machines;
-    var saved = ['wheel', 'coaster', 'harmonia'].map(function (k) {
-      var m = w[k];
-      return m.name + ' ' + (m.stage >= 4 ? '다 살림' : m.stage > 1 ? (m.stage - 1) + '단계 완성' : '1단계 ' + m.progress + '/' + m.goal);
-    }).join(' · ');
-    var lineNo = (st.player.records.filter(function (r) { return r.machine === 'wheel' && r.line; })[0] || { line: 3 }).line;
-    var node = el('section', { 'class': 'season', role: 'dialog', 'aria-label': '시즌 끝' },
-      el('div', { 'class': 'season-in' },
-        el('header', { 'class': 'season-head' },
-          el('h2', null, st.season.name + '이 끝났어요'),
-          el('p', null, st.season.weeks + '주 동안 모두가 켠 불: ' + saved)),
-        el('div', { 'class': 'season-card' },
-          el('h3', null, '랭킹 · 등급 점수 순'),
-          el('p', { 'class': 'panel-note' }, st.player.name + ' ' + me.rank + '위 / ' + rd.n + '명 · 받는 것: ' + tierText + (me.tier ? ' + 기념물' : '')),
-          el('div', { 'class': 'rank-tiers' },
-            el('span', { 'class': 'tier tier-gold' }, el('i'), '상위 10% 금빛 이름표'),
-            el('span', { 'class': 'tier tier-silver' }, el('i'), '상위 30% 은빛 이름표'),
-            el('span', { 'class': 'tier tier-all' }, el('i'), '참여한 모두 기념물')),
-          rankList(rd, 5)),
-        el('div', { 'class': 'memento' },
-          el('div', { 'class': 'memento-case' }, miniatureSVG()),
-          el('div', { 'class': 'memento-plate' }, el('b', null, '관람차 미니어처'), st.season.name.replace(' 시즌', '') + ' · ' + st.player.name + particle(st.player.name, '이', '가') + ' 켠 ' + lineNo + '번 줄'),
-          el('p', null, '이름 새긴 기념물이 인벤토리에 들어왔어요. 내 방 선반에 놓으면 밤마다 불이 켜져요.'),
-          el('button', { type: 'button', 'class': 'btn btn-primary', 'data-act': 'place' }, '내 방에 놓기'),
-          el('p', { 'class': 'season-reset' }, '다음 달 1일에 순위만 처음부터 시작해요. 섬 · 전구 · 능력치 · 탈것 · 칭호는 그대로예요.'))
-      ));
-    R.screen.appendChild(node);
-    setTimeout(function () { var b = node.querySelector('.btn-primary'); if (b) b.focus({ preventScroll: true }); }, 60);
-    return new Promise(function (resolve) {
-      node.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-act]');
-        if (!b) return;
-        clearScreen();
-        resolve(b.getAttribute('data-act'));
-      });
-    });
-  }
-
-  /* ───────── 사진 카드 ───────── */
-  function showPhoto(src) {
-    var back;
-    return new Promise(function (resolve) {
-      back = el('div', { 'class': 'back', role: 'dialog', 'aria-label': '꼭대기 사진' },
-        el('figure', { 'class': 'photo', style: { margin: 0 } },
-          el('div', { 'class': 'photo-img' }, src ? el('img', { src: src, alt: '관람차 꼭대기에서 본 가상의 섬' }) : miniatureSVG()),
-          el('p', null, '관람차 꼭대기에서'),
-          el('small', null, S().dateLabel + ' · ' + S().player.name + ' · 인벤토리에 액자로 들어왔어요'),
-          el('div', { 'class': 'photo-actions' },
-            el('button', { type: 'button', 'class': 'btn btn-primary', onclick: function () { closeTop(); resolve('ok'); } }, '마이룸 벽에 걸기'))));
-      back._onClose = function () { resolve('ok'); };
-      pushModal(back);
-    });
   }
 
   /* ───────── 확인 창 ───────── */
@@ -1100,7 +631,6 @@
     icon: icon,
     kid: KID,   // 도로버스 아바타 그림(섬 내 판 · 대시보드가 같이 쓴다)
     mask: mask,
-    wheelSVG: wheelSVG,
 
     init: function () {
       R.hud = U.$('#hud'); R.screen = U.$('#screen-root'); R.modal = U.$('#modal-root');
@@ -1114,10 +644,6 @@
       DL.on('chat:post', function (p) {
         if (!p || !p.text) return;
         chatAppend(p);
-        if (hud.ticker && (p.from === 'sign' || p.kind === 'system')) {
-          hud.ticker.push(p.text, { flash: p.from === 'sign' });
-          if (p.from === 'sign' && p.text !== data().sign.welcome && news.indexOf(p.text) < 0) { news.push(p.text); if (news.length > 6) news.shift(); }
-        }
       });
       window.addEventListener('keydown', onKey);
       demoBuild();
@@ -1127,9 +653,9 @@
     show: function (name) {
       closeAllModals();
       if (name === 'title') { clearHUD(); titleScreen(); }
-      else if (name === 'dashboard') { clearHUD(); dashboardScreen(); setGuide('dashboard'); }
-      else if (name === 'room') { clearScreen(); buildHUD('room'); setGuide('room'); }
-      else if (name === 'island') { clearScreen(); buildHUD('island'); setGuide('island'); }
+      else if (name === 'dashboard') { clearHUD(); dashboardScreen(); }
+      else if (name === 'room') { clearScreen(); buildHUD('room'); }
+      else if (name === 'island') { clearScreen(); buildHUD('island'); }
       else { clearHUD(); clearScreen(); }
     },
     clearScreen: clearScreen,
@@ -1138,14 +664,6 @@
     setWorldReady: function () {
       UI.worldReady = true;
       if (UI._titleLoad) UI._titleLoad.hidden = true;
-    },
-
-    guide: setGuide,
-
-    setRepairMode: function (on) {
-      document.body.classList.toggle('is-repair', !!on);
-      if (on) { UI.hint(null); if (chat.pop) chat.pop.hidden = true; }
-      setTimeout(function () { if (chat.log) chat.log.scrollTop = chat.log.scrollHeight; }, 320);
     },
 
     toggleChat: function (force) {
@@ -1192,23 +710,10 @@
       if (!hud.hintId) hud.tip.hidden = false;
     },
 
-    rideBar: function (o) {
-      if (hud.ride) { hud.ride.remove(); hud.ride = null; }
-      if (!o) return;
-      var kids = [el('p', null, o.text)];
-      if (o.onPhoto) kids.push(el('button', { type: 'button', 'class': 'btn btn-primary', disabled: !!o.photoDisabled, onclick: o.onPhoto }, icon('camera', 's'), o.photoLabel || '사진 찍기'));
-      if (o.onDown) kids.push(el('button', { type: 'button', 'class': 'btn btn-line', onclick: o.onDown }, '내려가기'));
-      hud.ride = el('div', { 'class': 'ride-bar' }, kids);
-      R.hud.appendChild(hud.ride);
-      if (hud.tip) hud.tip.hidden = true;
-      if (hud.hint) hud.hint.hidden = true;
-    },
-
     panel: panel,
     // 지금 맨 위 창: 패널 이름('raid' · 'R' · …) · 이름 없는 창이면 'modal' · 없으면 null (raid-flow.js 가 섬 조작을 멈출 때 본다)
     panelOpen: function () { var t = modalStack[modalStack.length - 1]; return t ? (t._panel || 'modal') : null; },
     openPanel: function (name) {
-      if (!PANELS[name] && DL.Flow && DL.Flow.panels[name]) PANELS[name] = DL.Flow.panels[name];   // 지도·능력치·인포메이션 (flow.js)
       if (!PANELS[name]) return null;
       // 같은 패널이 위에 있으면 닫기(단축키 토글)
       var top = modalStack[modalStack.length - 1];
@@ -1222,26 +727,8 @@
     closePanels: closeAllModals,
 
     toast: toast,
-    caption: caption,
     clearToasts: clearToasts,
-    showResult: showResult,
-    showBanner: showBanner,
-    showSeason: showSeason,
-    showPhoto: showPhoto,
     confirm: confirmBox,
-
-    // 가운데에 잠깐 띄우는 대신 화면 (repair.js가 없을 때 등)
-    standIn: function (o) {
-      return new Promise(function (resolve) {
-        clearScreen();
-        var node = el('div', { 'class': 'veil' }, el('div', { 'class': 'stand-in' },
-          el('h2', null, o.title), el('p', null, o.text),
-          el('div', { 'class': 'record-actions' }, (o.actions || []).map(function (a) {
-            return el('button', { type: 'button', 'class': 'btn ' + (a.primary ? 'btn-primary' : 'btn-line'), onclick: function () { clearScreen(); resolve(a.id); } }, a.label);
-          }))));
-        R.screen.appendChild(node);
-      });
-    },
 
     loading: function (on, text) {
       var old = U.$('.loading-veil');
@@ -1250,11 +737,10 @@
       R.screen.appendChild(el('div', { 'class': 'veil loading-veil' }, el('div', { 'class': 'title-load', style: { position: 'static', fontSize: '15px' } }, el('i'), text || '불러오는 중이에요')));
     },
 
-    chatClear: function () { chatHistory.length = 0; news.length = 0; if (chat.log) chat.log.innerHTML = ''; },
+    chatClear: function () { chatHistory.length = 0; if (chat.log) chat.log.innerHTML = ''; },
 
     demo: {
       busy: function (b) { demo.busy = !!b; demoBuild(); },
-      nudge: function (kind) { demo.hot = kind; demo.open = true; demoBuild(); },
       refresh: demoBuild,
       open: function (b) { demo.open = !!b; demoBuild(); }
     },
@@ -1263,7 +749,6 @@
       closeAllModals();
       clearHUD(); clearScreen();
       UI.chatClear();
-      guideSeen = {}; guideNow = 'dashboard';
       demo.hot = null; demo.busy = false; demo.open = false; demoBuild();
       chat.open = true;
     }

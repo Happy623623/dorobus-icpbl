@@ -229,7 +229,7 @@
   }
 
   /* ───────────── 고장 정의 = faults/*.json (kit: 'arduino') ─────────────
-     10/19 기획/20: 정의를 코드 밖 JSON 으로 뺐다. tools/pack-faults.mjs 가 js/faults-data.js(DL.FAULT_DATA)로 묶는다.
+     10/19 기획/20: 정의를 코드 밖 JSON 으로 뺐다. 판정은 고장 JSON 을 바로 읽는 tools/judge.mjs · 시험(tests/faults · kits)이 이 엔진을 부른다.
      옛 세 고장(SPEC 7-3)은 id 끝에 '-ino' 를 붙여 '공작소 도전'으로 남겼다. 같은 id 의 기본 고장은 커리큘럼 키트(kits.js). */
   var defs = (DL.FAULT_DATA || []).filter(function (d) { return (d.kit || 'arduino') === 'arduino'; })
     .map(function (d) { return JSON.parse(JSON.stringify(d)); });

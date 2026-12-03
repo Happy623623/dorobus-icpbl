@@ -1,7 +1,7 @@
-// node 프로토타입/tests/e2e/live.e2e.mjs — 서버 + 진짜 크롬 셋: 두 아이가 서로의 화면에서 바뀜을 보며 같은 판을 고친다.
-// 지안(코드석) · 민서(회로석) · 구경(섬). 확인: 짝 찾기 → 서로의 바뀜이 보임 → 빠른 말 → 둘 다 준비 → 서버 판정 통과
-// → 구경 화면에 1초 안 소식 · 채팅 가림 · DB 기록. 크롬마다 저장 공간이 따로라 다른 아이로 들어간다.
-// api.eval 은 CDP Runtime.evaluate 로 우리 시험 페이지 안에서 우리가 쓴 식만 돌린다 (시험 전용).
+// node 프로토타입/tests/e2e/live.e2e.mjs — 서버 + 진짜 크롬 셋: 섬 채널에 같이 있는 아이들 (12/4 E단계, 옛 '둘이 같은 판' 시험을 지금 흐름으로 고쳐 씀 · 기획/29)
+// 지안 · 민서 · 구경 셋이 마이룸으로 들어온다. 확인: 서버에 붙음 → 접속 수 3 → 지안 채팅의 번호가 다른 둘에게 가려져 1초 안에 →
+// 구경이 지안을 신고하면 지안 글이 구경 화면에서 바로 사라지고 서버에 남음 → 지안이 새로고침해도 같은 아이(공개 id 그대로, 앞 연결 정리) · 접속 수 3 그대로 → 콘솔 오류 0.
+// 크롬마다 저장 공간이 따로라 다른 아이로 들어간다. api.eval 은 CDP Runtime.evaluate 로 우리 시험 페이지 안에서 우리가 쓴 식만 돌린다 (시험 전용).
 import { launch } from './cdp.mjs';
 import { startServer } from '../../../server/index.mjs';
 
@@ -9,67 +9,49 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? '\n       ' + extra : '')); } };
 
 const srv = await startServer({ port: 0, quiet: true });
-const base = 'http://localhost:' + srv.port + '/index.html';
-const A = await launch({ port: 9341 }), B = await launch({ port: 9342 }), W = await launch({ port: 9343 });
-const $ = (sel) => 'document.querySelector(' + JSON.stringify(sel) + ')';
-const click = (b, sel) => b.eval('(function(){var e=' + $(sel) + '; if(!e) return false; var r=e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent("click",{bubbles:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2})); return true;})()');
-const clickText = (b, sel, text) => b.eval('(function(){var e=[].slice.call(document.querySelectorAll(' + JSON.stringify(sel) + ')).filter(function(x){return x.textContent.indexOf(' + JSON.stringify(text) + ')>=0})[0]; if(!e) return false; e.click(); return true;})()');
-const hook = (b) => b.eval('window.__solved=null; (function h(){ if(window.DL&&DL.on){ DL.on("repair:solved", function(p){ window.__solved=p; }); } else setTimeout(h,50); })(); true');
+const base = 'http://localhost:' + srv.port + '/index.html?screen=room&name=';
+const A = await launch(), B = await launch(), W = await launch();
 const chatHas = (b, text) => b.eval('[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf(' + JSON.stringify(text) + ')>=0})');
+const say = (b, text) => b.eval('(function(){var i=document.querySelector(".chat-in input"); if(!i) return false; i.value=' + JSON.stringify(text) + '; i.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})); return true;})()');
 
 try {
   console.log('\n[접속]');
-  await W.goto(base + '?screen=island&name=구경');
-  ok('구경: 서버에 붙음', await W.waitFor('!!(window.DL&&DL.Net&&DL.Net.online)', 15000));
-  await A.goto(base + '?screen=sit&board=arduino&seat=wheel-seat-code&name=지안');
-  await hook(A);
-  ok('지안: 붙고 짝을 찾는 중', await A.waitFor("!!(window.DL&&DL.Net&&DL.Net.online)", 15000));
-  await B.goto(base + '?screen=sit&board=arduino&seat=wheel-seat-circuit&name=민서');
-  await hook(B);
-  ok('지안·민서 판이 열림', await A.waitFor('!!document.querySelector(".rp.is-in")', 20000) && await B.waitFor('!!document.querySelector(".rp.is-in")', 20000));
-  ok('지안 화면의 짝 = 민서 (진짜 친구)', (await A.eval('document.querySelector(".rp-person.is-mate .rp-person-name").textContent')) === '민서');
-  ok('민서 화면의 짝 = 지안', (await B.eval('document.querySelector(".rp-person.is-mate .rp-person-name").textContent')) === '지안');
-  ok('지안 = 코드 담당, 민서 = 회로 담당', (await A.eval('document.querySelector(".rp").dataset.role')) === 'code' && (await B.eval('document.querySelector(".rp").dataset.role')) === 'circuit');
-  for (const b of [A, B]) { await b.waitFor('!!document.querySelector(".kb-card")', 3000); await clickText(b, '.kb-card-ok', '알겠어요'); }
+  await W.goto(base + encodeURIComponent('구경'));
+  await A.goto(base + encodeURIComponent('지안'));
+  await B.goto(base + encodeURIComponent('민서'));
+  for (const [b, n] of [[W, '구경'], [A, '지안'], [B, '민서']]) ok(n + ': 서버에 붙음 · 마이룸 채팅 칸', await b.waitFor('!!(window.DL&&DL.Net&&DL.Net.online) && !!document.querySelector(".chat-in input")', 30000));
+  ok('셋 다 같은 채널', (await A.eval('DL.Net.channel')) === (await W.eval('DL.Net.channel')) && (await B.eval('DL.Net.channel')) === (await W.eval('DL.Net.channel')));
+  ok('접속 수(presence) = 3 이 화면에 들어감', await W.waitFor('DL.state.online === 3', 5000), String(await W.eval('DL.state.online')));
+  const idA = await A.eval('DL.Net.me.id');
+  ok('공개 id 는 토큰이 아님', !!idA && idA !== (await A.eval('sessionStorage.getItem("dl-token")')));
 
-  console.log('\n[같은 판을 둘이]');
-  await click(A, '[data-key="op"]');
-  await A.waitFor('!!document.querySelector(".rp-pop")', 2000);
-  await clickText(A, '.rp-pop-opt', '< 작으면');
-  ok('지안이 바꾼 비교(<)가 민서 화면에 보임', await B.waitFor('document.querySelector("[data-key=op]").textContent==="<"', 3000));
-  await click(A, '[data-key="limit"]');
-  await A.waitFor('!!document.querySelector(".rp-pop")', 2000);
-  await clickText(A, '.rp-pop-opt', '50');
-  ok('지안이 회로(LED)를 누르면 가리키기만 (남의 손)', (await click(A, '[data-k="part"]')) && !(await A.waitFor('!document.querySelector(".rp-part.is-flipped")', 800)));
-  await click(B, '[data-k="part"]');
-  ok('민서가 뒤집은 LED 가 지안 화면에서도 바로', await A.waitFor('!document.querySelector(".rp-part.is-flipped")', 3000));
-  await clickText(A, '.rp-quick .rp-say', '좋아!');
-  ok('지안의 빠른 말 "좋아!"가 민서 채팅에', await B.waitFor('[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf("지안")>=0&&x.textContent.indexOf("좋아!")>=0})', 3000));
+  console.log('\n[채팅 가림]');
+  const t0 = Date.now();
+  await say(A, '내 번호 010-1111-2222 야');
+  ok('민서 · 구경 화면에 옴', await W.waitFor('[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf("번호")>=0})', 3000) && await B.waitFor('[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf("번호")>=0})', 1000));
+  const dt = Date.now() - t0;
+  console.log('       지안 보냄 → 구경 · 민서 화면: ' + dt + 'ms (같은 맥)');
+  ok('1초 안', dt < 1000, dt + 'ms');
+  ok('번호는 가려져 보임 (서버가 가림)', (await chatHas(W, '번호 가림')) && !(await chatHas(W, '1111')) && !(await chatHas(B, '1111')));
 
-  console.log('\n[둘 다 준비 → 서버 판정]');
-  await click(A, '.rp-ready');
-  ok('지안 준비 → 민서 화면에 "지안 준비됐어요"', await B.waitFor('document.querySelector(".rp-pready").classList.contains("is-on")', 3000));
-  await click(B, '.rp-ready');
-  ok('둘 다 준비 → 가상 시험 단추가 켜짐', await A.waitFor('!document.querySelector(".rp-test").disabled', 3000));
-  await W.eval('window.__t=null; (function h(){ if(window.DL&&DL.on){ DL.on("chat:post", function(p){ if(p.from==="sign"&&p.text.indexOf("짝이")>=0&&!window.__t) window.__t=Date.now(); }); } else setTimeout(h,50); })(); true');
-  const t0 = await A.eval('Date.now()');
-  await click(A, '.rp-test');
-  ok('통과 → 지안·민서 모두 repair:solved', await A.waitFor('!!window.__solved', 10000) && await B.waitFor('!!window.__solved', 10000));
-  ok('서버가 정한 전구 자리(3번 줄 10번째)', (await A.eval('window.__solved.line+"/"+window.__solved.bulb')) === '3/10');
-  ok('구경 화면에 소식이 옴', await W.waitFor('!!window.__t', 5000));
-  const dt = (await W.eval('window.__t')) - t0;
-  console.log('       시험 단추 → 구경 화면 소식: ' + dt + 'ms (같은 맥 시계)');
-  ok('구경 화면까지 1초 안', dt < 1000, dt + 'ms');
-  ok('구경 화면 채팅: "지안 · 민서 짝이 관람차 3번 줄 전구를 켰어요"', await chatHas(W, '관람차 3번 줄 전구를 켰어요'));
-  ok('구경 화면 섬 상태: 3번 줄 10/10', await W.waitFor('DL.state.machines.wheel.lines[2]===10', 8000));
+  console.log('\n[신고 → 바로 가림]');
+  ok('구경 화면: 지안 글에 신고 단추', await W.eval('!!document.querySelector(".chat-log .msg .msg-report")'));
+  await W.eval('document.querySelector(".chat-log .msg .msg-report").click(); true');
+  ok('신고하면 지안 글이 구경 화면에서 사라짐', await W.waitFor('!' + '[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf("번호")>=0})', 3000));
+  ok('민서 화면엔 그대로 (내 화면만 가림)', await chatHas(B, '번호 가림'));
+  await say(A, '다시 안녕');
+  await B.waitFor('[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf("다시 안녕")>=0})', 3000);
+  ok('가린 아이의 새 글도 구경 화면엔 안 옴', !(await chatHas(W, '다시 안녕')));
+  await srv.store.flush();
+  const m = await (await fetch('http://localhost:' + srv.port + '/api/metrics')).json();
+  ok('서버에 신고 1건 · 채팅 2건(가림 1)', m['신고'] && m['신고'].값 === 1 && m['채팅'] && m['채팅'].값 === 2, JSON.stringify({ 신고: m['신고'], 채팅: m['채팅'] }));
 
-  console.log('\n[채팅 가림 · 기록]');
-  await A.waitFor('!document.querySelector(".rp.is-in")', 8000);
-  await A.eval('(function(){var i=document.querySelector(".chat-in input"); i.value="내 번호 010-1111-2222 야"; i.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})); return true;})()');
-  await W.waitFor('[].slice.call(document.querySelectorAll(".chat-log .msg")).some(function(x){return x.textContent.indexOf("번호")>=0})', 4000);
-  ok('구경 화면엔 번호가 가려져 보임', (await chatHas(W, '번호 가림')) && !(await chatHas(W, '1111')));
-  const recs = await (await fetch('http://localhost:' + srv.port + '/api/records')).json();
-  ok('DB 기록 1건 · 두 이름', recs.length === 1 && /지안/.test(recs[0].names) && /민서/.test(recs[0].names), JSON.stringify(recs));
+  console.log('\n[새로고침 = 이어 하기]');
+  await A.goto(base + encodeURIComponent('지안'));
+  ok('지안 새로고침 → 다시 붙음', await A.waitFor('!!(window.DL&&DL.Net&&DL.Net.online)', 30000));
+  ok('같은 아이(공개 id 그대로)', (await A.eval('DL.Net.me.id')) === idA);
+  await W.sleep(600);
+  ok('접속 수는 3 그대로 (앞 연결 정리)', (await W.eval('DL.state.online')) === 3 && srv.game.onlineCount() === 3, String(await W.eval('DL.state.online')));
 
   const errs = [...A.errors, ...B.errors, ...W.errors].filter((e) => !/favicon|ERR_FILE_NOT_FOUND|404/.test(e));
   ok('세 화면 콘솔 오류 0', errs.length === 0, errs.slice(0, 5).join('\n       '));

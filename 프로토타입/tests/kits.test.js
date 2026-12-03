@@ -4,7 +4,7 @@
 // ③ fix() 가 그 손의 칸만 고치고, 고치면 그 문제가 사라지는가
 // ④ 측정기 · 기록 문장 · 개념 표 · 자리 분야(fields) · 3단계 힌트 — 수업 레벨은 읽지 않는다 (기획/24)
 //
-// 고장은 faults/*.json 을 바로 읽는다(서버 engine.mjs 와 같은 길). 묶음(faults-data.js)이 늦어도 새 고장을 시험할 수 있게.
+// 고장은 faults/*.json 을 바로 읽는다(tools/judge.mjs · 고장공방과 같은 길). 12/4 E단계: 앱은 고장을 더 안 쓰고, 이 엔진은 고장공방 판정용(tools/judge/).
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -16,8 +16,8 @@ const DATA = fs.readdirSync(FAULT_DIR).filter((f) => f.endsWith('.json') && !NOT
   .map((f) => JSON.parse(fs.readFileSync(path.join(FAULT_DIR, f), 'utf8')));
 const CONCEPTS = JSON.parse(fs.readFileSync(path.join(FAULT_DIR, 'concepts.json'), 'utf8'));
 globalThis.DL = { FAULT_DATA: DATA, CONCEPTS };
-require(path.join(REPO, '프로토타입/js/faults.js'));
-require(path.join(REPO, '프로토타입/js/kits.js'));
+require(path.join(REPO, '프로토타입/tools/judge/faults.js'));
+require(path.join(REPO, '프로토타입/tools/judge/kits.js'));
 const F = globalThis.DL.FAULTS;
 
 // 개념 표: 새 모양 {fields:{M:[..]}} · 옛 모양 {levels:[{concepts}]} 둘 다 읽는다 (바뀌는 중)
@@ -144,9 +144,9 @@ t('새 고장(전광판 도트)에 level 키 없음 · (L숫자) 표시 없음',
   assert.ok(!('level' in d));
   assert.ok(!/\(L\d\)/.test(JSON.stringify(d)));
 });
-t('kits.js · kitboard.js 가 수업 정보를 읽지 않음', () => {
-  for (const file of ['kits.js', 'kitboard.js']) {
-    const src = fs.readFileSync(path.join(REPO, '프로토타입/js', file), 'utf8');
+t('판정 엔진(kits.js · faults.js)이 수업 정보를 읽지 않음', () => {
+  for (const file of ['kits.js', 'faults.js']) {
+    const src = fs.readFileSync(path.join(REPO, '프로토타입/tools/judge', file), 'utf8');
     ['dlsLevel', 'CONCEPTS.levels', '배웠어요', 'f.level', "'L' + "].forEach((w) => assert.ok(!src.includes(w), file + ' 에 ' + w));
   }
 });

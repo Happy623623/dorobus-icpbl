@@ -32,7 +32,6 @@ const FALLBACK_INDEX = `<!doctype html>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/repair.css">
 <link rel="stylesheet" href="css/pages.css">
 </head>
 <body>
@@ -41,7 +40,6 @@ const FALLBACK_INDEX = `<!doctype html>
   <div id="world-overlay"></div>
   <div id="hud"></div>
   <div id="screen-root"></div>
-  <div id="repair-root" hidden></div>
   <div id="page-root" hidden></div>
   <div id="modal-root"></div>
   <div id="toast-root"></div>
@@ -50,10 +48,7 @@ const FALLBACK_INDEX = `<!doctype html>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
 <script src="js/core.js"></script>
 <script src="js/data.js"></script>
-<script src="js/faults.js"></script>
 <script src="js/world.js"></script>
-<script src="js/repair.js"></script>
-<script src="js/sim.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/pages.js"></script>
 <script src="js/main.js"></script>

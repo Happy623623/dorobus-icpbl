@@ -26,7 +26,7 @@
   var PRESENT = q('present') === '1';
   var SK = DL.Skills, FX = DL.SkillFX;
   var IDS = SK.LIST.map(function (s) { return s.id; });
-  var BASIC_CD = SK.BASIC.cd;   // 물총 쿨타임 = 토벌과 같은 값(skills.js BASIC)
+  function BASIC_CD() { return SK.BASIC.cd; }   // 물총 쿨타임 = 토벌과 같은 값(skills.js BASIC) — 운영자 화면이 바꾸면 바로(복사해 두지 않는다)
   var SLOTS = SK.SLOTS;
   function keyName(code) { return String(code || '').replace(/^Key/, ''); }
   function keyOfId(id) { return SK.keyOf(M.loadout, id); }
@@ -38,7 +38,8 @@
   function addXp(st, amt) { var r = SK.addXp(st, amt) || {}; return { level: st.level, leveledUp: !!r.leveledUp }; }
   function dmgOf(id, pl) { return +SK.damage(id, pl) || 0; }
   function hpOf(pl) { return +SK.hp(pl) || 0; }
-  var XP_MINIGAME = SK.XP_MINIGAME, XP_USE = SK.XP_USE;
+  function XP_MINIGAME() { return SK.XP_MINIGAME; }   // 스킬 경험치(미니게임 · 쓰기)도 그때그때 DL.Skills 에서 — 운영자 화면 '스킬 숫자'(ops.js)
+  function XP_USE() { return SK.XP_USE; }
 
   /* ═════════ 모델 = 앱 상태(DL.state) — 따로 저장하지 않는다 ═════════
      M.* 는 DL.state 를 바로 읽고 쓴다(처음부터 · 이어 하기 · 서버 상태가 모두 같은 곳을 본다). */
@@ -160,7 +161,7 @@
       onKey: function (code) { if (code === 'KeyE' && hub.near()) { interact(); return true; } return false; },
       onNear: function (id) { showPrompt(id); },
       onUse: function (id) { if (islandOn()) interact(id); },
-      onMobPop: function (e) { if (e.by !== 'me') return; sfx.pop(); if (lastSkill && M.skills[lastSkill].level > 0) gainSkillXp(lastSkill, XP_USE * 2, true); else hub.pop('+경험치', 'gold'); },
+      onMobPop: function (e) { if (e.by !== 'me') return; sfx.pop(); if (lastSkill && M.skills[lastSkill].level > 0) gainSkillXp(lastSkill, XP_USE() * 2, true); else hub.pop('+경험치', 'gold'); },
       // 말풍선 셋 중 하나쯤만 채팅 창에도(같은 말이 줄줄이 쌓이지 않게)
       onBotChat: function (name, text) { if (text === lastChat || Math.random() < 0.55) return; lastChat = text; DL.emit('chat:post', { from: name, text: text, kind: 'chat' }); }
     });
@@ -207,7 +208,7 @@
     var now = performance.now();
     Object.keys(cds).forEach(function (id) {
       var el = $('[data-slot="' + id + '"] .d-cd', root); if (!el) return;
-      var total = id === 'basic' ? BASIC_CD : (info(id).cd || 3), left = Math.max(0, (cds[id] - now) / 1000);
+      var total = id === 'basic' ? BASIC_CD() : (info(id).cd || 3), left = Math.max(0, (cds[id] - now) / 1000);
       el.style.setProperty('--cd', String(left / total)); el.parentNode.classList.toggle('cool', left > 0);
     });
     requestAnimationFrame(cdTick);
@@ -224,14 +225,14 @@
     hub.cast(id, tr);
     cds[id] = now + (info(id).cd || 3) * 1000; lastSkill = id;
     sfx.cast(tr, id); flashSlot(id);
-    gainSkillXp(id, XP_USE, false);
+    gainSkillXp(id, XP_USE(), false);
     if (S.step === 4 && id === 'dash') hint('좋아요! 물살 돌진은 <b>이동 + 물보라</b>예요.<br>이제 롤러코스터 <b>나무 터널</b>의 <b>보스 포털</b>로 가요 (우클릭)');
     return true;
   }
   // 물총(기본 공격): 이상 현상을 우클릭하면 조작이 사거리 안에서 계속 부른다 — 쿨타임이 지났을 때만 쏜다
   function basicReady() {
     var now = performance.now(); if (cds.basic > now) return false;
-    cds.basic = now + BASIC_CD * 1000; flashSlot('basic'); sfx.hit();
+    cds.basic = now + BASIC_CD() * 1000; flashSlot('basic'); sfx.hit();
     return true;
   }
   function gainSkillXp(id, amt, show) {
@@ -388,9 +389,11 @@
   function bgm() {
     if (!SND || S.coaster || S.raid) return;
     var scr = ST().screen;
-    SND.music(scr === 'island' && S.on ? (S.step === 7 ? 'result' : 'island') : scr === 'island' || scr === 'repair' ? 'island' : scr === 'result' ? 'result' : 'lobby');
+    SND.music(scr === 'island' && S.on ? (S.step === 7 ? 'result' : 'island') : scr === 'island' ? 'island' : 'lobby');
   }
   DL.on('state', function (p) { if (p && (p.path === 'screen' || p.path === '*')) bgm(); });
+  // 운영자 화면(ops.js)이 이번 달 보스 · 보상 · 스킬 숫자를 바꾸면 섬 보스 판 · 3D 전광판 · 스킬 칸을 새 값으로
+  DL.on('ops', function () { if (S.on) { renderMe(); renderSkills(); } });
   // 1단계에 앉혀 두기만(화면은 옮기지 않는다 — 화면을 옮기는 중에 불려도 엇갈리지 않게). N 이 그때 화면의 다음으로 간다
   function roomIdle() {
     if (S.seq) S.seq.stale = true;
@@ -496,10 +499,10 @@
     show(); sfx.fan();
     S.from3 = true;
     return seq.wait(500).then(function () { fx(tierOf(st.level)); return seq.wait(1300); })
-      .then(function () { fx(tierOf(st.level)); un.innerHTML = '과제 보너스 <b>스킬 경험치 +' + XP_MINIGAME + '</b>'; return seq.wait(900); })
+      .then(function () { fx(tierOf(st.level)); un.innerHTML = '과제 보너스 <b>스킬 경험치 +' + XP_MINIGAME() + '</b>'; return seq.wait(900); })
       .then(function () {
         // 과제마다 큰 경험치를 조금씩 부어 막대가 차오르는 것을 보여 준다
-        var total = XP_MINIGAME, chunks = 24, per = total / chunks, i = 0, t0 = tierOf(st.level);
+        var total = XP_MINIGAME(), chunks = 24, per = total / chunks, i = 0, t0 = tierOf(st.level);
         function pour() {
           if (seq.stale) return Promise.resolve();
           var lv0 = st.level;
@@ -623,10 +626,12 @@
     out.title = checkTitles();
     return out;
   }
+  // 칭호 목표 수 = 보상표(DL.data.raid.titles)의 goal — 운영자 화면이 바꾸면 바로
+  function goalOf(id) { var t = DL.data.raid.titles.filter(function (x) { return x.id === id; })[0]; return Math.max(1, (t && +t.goal) || 1); }
   // 칭호북(T): 조건을 채운 토벌 칭호를 넣는다 — 새로 받은 첫 칭호를 돌려준다
   function checkTitles(extra) {
     var got = null, p = P(), dash = M.skills.dash.level;
-    var have = { 'first-raid': p.raid.runs >= 1, 'dash-5': dash >= 5, 'raid-5': p.raid.runs >= 5 };
+    var have = { 'first-raid': p.raid.runs >= goalOf('first-raid'), 'dash-5': dash >= goalOf('dash-5'), 'raid-5': p.raid.runs >= goalOf('raid-5') };
     (extra || []).forEach(function (id) { have[id] = true; });
     DL.data.raid.titles.forEach(function (t) {
       if (have[t.id] && p.titles.indexOf(t.id) < 0) { p.titles.push(t.id); if (!got) got = t; }
@@ -636,9 +641,9 @@
   }
   function titleProgress(id) {
     var p = P();
-    if (id === 'first-raid') return Math.min(1, p.raid.runs);
-    if (id === 'dash-5') return Math.min(5, M.skills.dash.level);
-    if (id === 'raid-5') return Math.min(5, p.raid.runs);
+    if (id === 'first-raid') return Math.min(goalOf(id), p.raid.runs);
+    if (id === 'dash-5') return Math.min(goalOf(id), M.skills.dash.level);
+    if (id === 'raid-5') return Math.min(goalOf(id), p.raid.runs);
     return p.titles.indexOf(id) >= 0 ? 1 : 0;
   }
   function stepResult() {
@@ -696,7 +701,7 @@
     DL.update(function (s) {
       s.player.raid.monthDone = w.month;
       s.player.mail.unshift({ id: 'm-month-' + w.month, from: '도로랜드 운영실', title: w.month + ' 「' + w.boss + '」 딜 순위 보상 · ' + me.rank + '위', body: '섬의 모두가 ' + w.month + ' 월드 보스를 토벌했어요! 이달 딜 순위 ' + me.rank + '위 — ' + tier.name + ' 보상이에요.',
-        items: [{ id: 'tier-' + tier.id, name: tier.item, n: 1 }].concat(tier.id !== 'all' ? [{ id: 'box', name: R.tiers[R.tiers.length - 1].item, n: 1 }] : []), cells: 200, read: false, claimed: false, at: w.month + ' 31일' });
+        items: [{ id: 'tier-' + tier.id, name: tier.item, n: 1 }].concat(tier.id !== 'all' ? [{ id: 'box', name: R.tiers[R.tiers.length - 1].item, n: 1 }] : []), cells: R.monthCells, read: false, claimed: false, at: w.month + ' 31일' });
     });
     if (tier.title) got = checkTitles([tier.title]);
     return got;
@@ -869,7 +874,6 @@
     if (S.on && S.entering) return S.entering;
     var h = mountHub();
     S.on = true; S.ready = false; hud.hidden = false;
-    if (q('board') !== 'arduino') ST().faultsToday = [];   // 옛 고장 표시는 섬에 안 그린다(옛 ?board=arduino 시험 길만 남김 — E단계에서 지움)
     P().tag = P().name + ' Lv' + M.level;
     renderSkills(); renderMe();
     return (S.entering = h.whenReady.then(function () {
