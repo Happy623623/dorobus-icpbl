@@ -8,10 +8,9 @@
 
 ## 여는 법
 
-1. **크롬**으로 `index.html`을 엽니다(더블클릭, 빌드 필요 없음).
+1. **크롬**으로 엽니다. 시연은 로컬 서버로(`cd server && npm start` → http://localhost:5173 — GLB 모델 · 소리 파일 · 진짜 파티). `index.html` 더블클릭(file://)도 열리지만 모델 · 소리는 예전 그림 · 합성음으로 바뀝니다.
 2. **인터넷이 연결돼 있어야 합니다.** 3D 엔진(Babylon.js 9.29.0)과 글꼴(Do Hyeon · IBM Plex)을 CDN에서 받습니다.
 3. 기준 화면은 1280×720 노트북입니다. 소리는 화면을 한 번 누른 뒤부터 납니다.
-4. 파일 하나로 보내야 하면 아래 **한 파일 만들기**로 `dist/도로랜드-가상의-섬.html`을 만들어 그 파일을 엽니다.
 
 움직임을 줄이려면 주소 끝에 `?motion=reduce`를 붙이거나 OS의 '동작 줄이기'를 켭니다(카메라 비행·큰 연출이 짧아집니다).
 
@@ -42,42 +41,38 @@
 
 섬의 다른 아이들 · 파티 친구는 컴퓨터가 움직입니다. 화면 속 숫자는 예시입니다.
 
-**바로 가는 주소** (점검·시연용, `main.js`): `?screen=` 뒤에 `dashboard` · `room` · `island` · `answers` · `journey` · `operator`(페이지, `&section=c3`처럼 칸으로 바로). 함께 붙일 수 있는 것: `&panel=R`(`T` · `I` · `mail` · `raid` · `menu` · `help`), `&demo=month`(한 달 뒤), `&tools=open`(시연 도구 펼침), `&present=1`(발표 모드). 옛 아두이노 판 시험 길(`&board=arduino` 와 `repair` · `sit` · `result` …)은 E단계에서 지웁니다.
+**바로 가는 주소** (점검·시연용, `main.js`): `?screen=` 뒤에 `dashboard` · `room` · `island` · `answers` · `operator`(페이지, `&section=c3` · 운영자는 `&section=boss|rewards|skills|safety|stats`). 함께 붙일 수 있는 것: `&panel=R`(`T` · `I` · `mail` · `raid` · `menu` · `help`), `&demo=month`(한 달 뒤), `&tools=open`(시연 도구 펼침), `&present=1`(발표 모드).
 
-**조작**: WASD·방향키 또는 땅 클릭으로 걷기, E 또는 클릭으로 쓰기·앉기, I 인벤토리 · T 칭호북 · R 랭킹 · V 감정표현(섬). M 섬 지도(장소를 누르면 걸어감). 섬은 회사 챕터5 지도 크기(장소 40곳, 기획/23) — 넓히기 전 섬은 주소 끝에 `?island=small`. 멘토 답·운영자 화면은 위 띠의 **닫기**나 Esc로 닫습니다.
+**조작**: 마이룸 · 섬 · 토벌 모두 우클릭 이동 · 우클릭 공격 · Q W E R 겨누고 클릭 · D 구르기 · Space 카메라 나에게 · K 스킬 도감. I 인벤토리 · T 칭호북 · R 랭킹(마이룸) · V 감정표현(섬) · Enter 채팅. 멘토 답·운영자 화면은 위 띠의 **닫기**나 Esc로 닫습니다.
+
+## 운영자 화면 (토벌 운영)
+
+시작 화면 · 시연 도구의 **운영자 화면**. 다섯 칸 — 이번 달 월드 보스(이름 · 섬 전체 HP · 남은 HP · 기간) · 보상표(판마다 셀 · 보상 상자 · 순위 보상 · 칭호) · 스킬 숫자(피해 · 쿨타임 · 사거리 · 경험치) · 안전(늘 켜짐 셋 · 쉬어 가기 안내 · 보호자 · 선생님 보기) · 통계(예시). **저장하면 앱에 바로 반영**됩니다: 대시보드 카드 · 섬 3D 전광판 · 보스 판 · 토벌 · 결과 · 우편함 · 칭호북. 숫자는 `js/ops.js`(`DL.Ops`) 한 곳으로만 읽고 씁니다. 새로고침하면 처음 값입니다.
 
 ## 파일 지도
 
-| 파일 | 담당 | 내용 |
-|---|---|---|
-| `index.html` | C | 뼈대 DOM, 글꼴·바빌론·스크립트 로드 순서 |
-| `css/base.css` | C | 디자인 토큰(SPEC 10절), 공통 부품, 대시보드·HUD·채팅·패널·결과·시연 도구 |
-| `js/core.js` | C | `DL` 이름공간, 이벤트 버스, 상태, 유틸, 소리, 도트 전광판(`DL.Dot`) |
-| `js/data.js` | C | 글·숫자: 가상 친구, 처음 상태, 채팅 대사, 칭호, 보상표, 전광판 문구 |
-| `js/sim.js` | C | 가상 친구 연출(걷기·앉기·채팅·감정표현·다른 고장 해결) |
-| `js/ui.js` | C | 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅, 패널, 결과 카드, 단계 배너, 시즌, 시연 도구, 길잡이 |
-| `js/main.js` | C | 부팅과 흐름 연결(이벤트를 받아 World·Repair·Pages·UI를 부름) |
-| `js/world.js` | A | 3D 전부: 마이룸, 가상의 섬, 아바타, 관람차·롤러코스터·하모니아·전광판·사파리, 연출 |
-| `js/faults.js` | B | 고장 정의 3개와 판정 함수 |
-| `js/repair.js` · `css/repair.css` | B | 함께 고치기 판(회로·코드·측정기·확인 신호·가상 시험·네이티·짝 봇) |
-| `js/flow.js` · `css/flow.css` | C | 최종 흐름(기획/24): 힌트 3단계 → S·A·B, 능력치(K), 섬 지도(M), 광장 인포메이션, 광장 쇼, 탈것. 규칙 숫자는 `faults/rules.json`(`DL.RULES`)에서만 |
-| `js/pages.js` · `css/pages.css` | D | 최종 흐름과 멘토님 질문별 답, 운영자 화면(고장 공방: AI로 고장 만들기·오늘·내일 고장·고장 틀·통계·보상 설정) |
-| `tools/build.mjs` | D | 한 파일로 묶기 |
-| `tests/faults.test.js` | B | 고장 판정 시험 47개: 정답은 통과, ★2·★3은 한 사람만으로는 못 풂 (`node 프로토타입/tests/faults.test.js`) |
-| `SPEC.md` | — | 네 사람이 맞춘 계약(파일·이벤트·상태·API·토큰) |
-| `dist/` | (만들어짐) | 한 파일본. 직접 고치지 않고 다시 만듭니다 |
+계약 전체는 `SPEC.md` 2절. 12/4 E단계(`../기획/29-옛-내용-걷어내기.md`)에 옛 점검대(협동 판 · 아두이노 판 · 가상 친구 · 능력치 · 힌트 등급 · 전구 · 단계 · 시즌)를 지웠습니다.
 
-스크립트 순서: index.html 그대로(babylon → core → data → faults-data → … → ui → flow → pages → net → main). 모두 전역 `window.DL` 아래에 붙고, 화면끼리는 `nav` 같은 이벤트로만 이야기합니다(SPEC 4절).
+| 파일 | 내용 |
+|---|---|
+| `index.html` | 뼈대 DOM, 글꼴·바빌론·스크립트 로드 순서 |
+| `css/base.css` | 디자인 토큰(SPEC 10절), 공통 부품, 대시보드·HUD·채팅·패널·시연 도구 |
+| `js/core.js` | `DL` 이름공간, 이벤트 버스, 상태, 유틸, 소리, 도트 전광판(`DL.Dot`) |
+| `js/data.js` | 처음 상태 · 토벌 보상 · 이번 달 보스(`raid.boss`) · 안전(`safety`) · 감정표현 |
+| `js/ops.js` | 운영 숫자 한 곳 `DL.Ops` (운영자 화면이 읽고 씀) |
+| `js/island-data.js` · `js/island.js` | 섬 배치(`faults/places.json` 을 묶은 것 · 자리 표 · 섬 접속점) |
+| `js/ui.js` | 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅, 패널(R·T·I·우편함·이번 달 토벌), 시연 도구 |
+| `js/main.js` | 부팅과 흐름 연결 · 과몰입 안내 |
+| `js/net.js` · `js/raid-net.js` | 서버 붙기(채널 · 채팅 · 신고 · 이어 하기) · 토벌 진짜 파티 |
+| `js/raid-flow.js` · `js/island-raid.js` | 섬 = 토벌 흐름(점검대 미니게임 → 스킬 → 보스 포털 → 파티 → 토벌 → 결과) · 섬 층 |
+| `js/skills.js` 외 토벌 모듈 | 스킬 · 이펙트 · 조작 · 작은 지도 · 도감 · 코스터 미니게임 · 토벌 규칙 · 토벌 화면 |
+| `js/world.js` 외 그림 · 소리 | 3D 섬 · 마이룸 · CC0 모델 · 그림 · 소리 |
+| `js/pages.js` · `css/pages.css` | 최종 흐름 · 멘토님 질문별 답 · 운영자 화면 |
+| `tools/judge.mjs` · `tools/judge/` · `faults/` | 고장공방(AI+X 기말)이 부르는 옛 고장 판정 엔진 · 자료 — 앱은 안 씀 |
+| `tools/pack-faults.mjs` | 고장 JSON 검사 + 섬 배치 묶음(`js/island-data.js`) |
+| `tests/` | 규칙 시험(`*.test.js`) · 크롬 시험(`e2e/`) — 저장소 맨 위 `node check.mjs --e2e` |
+| `SPEC.md` | 계약(파일·이벤트·상태·API·토큰) |
 
 ## 한 파일 만들기
 
-저장소 맨 위에서:
-
-```sh
-node 프로토타입/tools/build.mjs
-```
-
-- 설치할 것 없음(Node 18 이상만).
-- `dist/도로랜드-가상의-섬.html` — `index.html`의 `css/…`·`js/…`를 내용으로 바꿔 넣은 완전한 문서. 이 파일 하나만 보내도 열립니다(인터넷은 필요).
-- `dist/artifact.html` — `<!doctype>`·`<html>`·`<head>`·`<body>` 껍데기를 벗긴 판. 맨 앞이 `<title>`과 `<meta name="claude:viewport-fit-sides" content="cover">`, 그 뒤 `<link>`(구글 글꼴) · `<style>` · 본문 · `<script>` 순서입니다. 아티팩트로 올릴 때 씁니다.
-- CDN 주소(바빌론·구글 글꼴)는 그대로 둡니다. 아직 없는 파일은 경고만 하고 건너뛰므로, 파일이 다 모인 뒤 한 번 더 돌리세요.
+`node 프로토타입/tools/build.mjs` 가 `index.html` 의 css · js 를 넣은 한 파일(`dist/`)을 만듭니다. GLB 모델 · 소리 파일은 담지 못해 예전 그림 · 합성음으로 돕니다(시연은 서버로). 옛 한 파일본은 지웠고, 필요하면 다시 만듭니다.

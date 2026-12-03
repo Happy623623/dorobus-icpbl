@@ -9,9 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Jua&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/repair.css">
 <link rel="stylesheet" href="css/pages.css">
-<link rel="stylesheet" href="css/flow.css">
 <!-- 섬의 토벌 흐름(12/4): 미니게임 · 토벌 · 섬 HUD · 작은 지도 · 스킬 도감 -->
 <link rel="stylesheet" href="css/coaster-3d.css">
 <link rel="stylesheet" href="css/raid.css">
@@ -27,7 +25,6 @@
   <div id="hud"></div>
   <div id="raid-root"></div>
   <div id="screen-root"></div>
-  <div id="repair-root" hidden></div>
   <div id="page-root" hidden></div>
   <div id="modal-root"></div>
   <div id="present-root"></div>
@@ -46,9 +43,8 @@
 <script src="js/sound.js"></script>
 <script src="js/skills.js"></script>
 <script src="js/data.js"></script>
-<script src="js/faults-data.js"></script><!-- 섬 배치(DL.ISLAND) · 규칙 — world.js 가 읽는다 -->
-<script src="js/faults.js"></script>
-<script src="js/kits.js"></script>
+<script src="js/island-data.js"></script><!-- 섬 배치(DL.ISLAND, faults/places.json 을 tools/pack-faults.mjs 가 묶음) — world.js 가 읽는다 -->
+<script src="js/ops.js"></script><!-- 운영 숫자 한 곳(DL.Ops): 이번 달 보스 · 보상표 · 스킬 숫자 · 안전 — 운영자 화면이 바꾸면 바로 반영 -->
 <script src="js/island.js"></script>
 <script src="js/world.js"></script>
 <!-- 토벌 흐름(기획/27 · 28): 미니게임(Coaster3D) · 스킬 · 작은 지도 · 스킬 도감 · 토벌(Raid) · 같은 조작(moba-controls) · 섬 층 · 흐름 -->
@@ -60,11 +56,7 @@
 <script src="js/raid-core.js"></script>
 <script src="js/moba-controls.js"></script>
 <script src="js/raid-3d.js"></script>
-<!-- 옛 아두이노 판: ?board=arduino 시험 길(kits · live · handoff e2e)만 — E단계에서 지운다 -->
-<script src="js/repair.js"></script>
-<script src="js/kitboard.js"></script>
 <script src="js/ui.js"></script>
-<script src="js/flow.js"></script>
 <script src="js/pages.js"></script>
 <script src="js/net.js"></script>
 <script src="js/raid-net.js"></script><!-- 토벌 진짜 파티(파티장 중계 · 빈자리 봇) — 서버 없이 열면 봇 파티 그대로 -->

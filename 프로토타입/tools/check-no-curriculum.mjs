@@ -4,13 +4,12 @@
  *   node 프로토타입/tools/check-no-curriculum.mjs            저장소 검사
  *   node 프로토타입/tools/check-no-curriculum.mjs --root DIR  다른 사본 검사 (시험용)
  *
- * 보는 곳: 고장 JSON · 화면 묶음(faults-data.js) · 서버 · DB 스키마 · 접속 층(net.js) · 고장공방(파이썬 · 예시)
+ * 보는 곳: 고장 JSON(고장공방 자료) · 화면의 운영 숫자(data.js · ops.js) · 서버 · DB 스키마 · 접속 층(net.js) · 고장공방(파이썬 · 예시)
  * 걸리는 것: 수업 레벨 · '배웠어요' · 수업 요일 · 레벨 섞기 같은 표시, 고장 JSON 맨 위의 "level", 개념 표의 levels.
  * 걸리면 파일:줄 을 찍고 1 로 끝난다. 의존성 없음. */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const at = process.argv.indexOf('--root');
@@ -43,14 +42,14 @@ export function targets(root = ROOT) {
     concepts: [join(F, 'concepts.json')].filter(existsSync),
     text: [
       ...files(F, (n) => n.endsWith('.json')),
-      join(P, 'js', 'faults-data.js'),
+      join(P, 'js', 'data.js'),
+      join(P, 'js', 'ops.js'),
       join(P, 'js', 'net.js'),
       ...files(join(root, 'server'), (n) => n.endsWith('.mjs')),
       join(root, 'db', 'schema.sql'),
       ...walk(join(root, '고장공방'), (n) => n.endsWith('.py')),
       ...walk(join(root, '고장공방', 'examples'), (n) => n.endsWith('.json'))
     ].filter(existsSync),
-    bundle: join(P, 'js', 'faults-data.js'),
     forgeExamples: walk(join(root, '고장공방', 'examples'), (n) => n.endsWith('.json'))
   };
 }
@@ -86,19 +85,6 @@ export function scan(root = ROOT) {
   for (const p of T.concepts) {
     const text = readFileSync(p, 'utf8');
     if ('levels' in JSON.parse(text)) hits.push(rel(p) + ':' + lineOfKey(text, 'levels') + '  개념 표에 수업 레벨 묶음(levels)');
-  }
-  // 화면 묶음: 실제로 돌려서 고장마다 맨 위 level · 개념 표 levels 를 본다
-  if (existsSync(T.bundle)) {
-    const box = { window: undefined, globalThis: {} };
-    box.globalThis = box;
-    try {
-      vm.runInNewContext(readFileSync(T.bundle, 'utf8'), box);
-      const DL = box.DL || {};
-      (DL.FAULT_DATA || []).forEach((f) => { if ('level' in f) hits.push(rel(T.bundle) + '  고장 ' + f.id + ' 에 level'); });
-      if (DL.CONCEPTS && 'levels' in DL.CONCEPTS) hits.push(rel(T.bundle) + '  DL.CONCEPTS.levels');
-    } catch (e) {
-      hits.push(rel(T.bundle) + '  묶음을 읽지 못함: ' + e.message);
-    }
   }
   return { hits, count: T.text.length };
 }

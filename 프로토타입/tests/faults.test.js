@@ -1,12 +1,21 @@
 // node 프로토타입/tests/faults.test.js — 모든 고장(공작소 아두이노 3 + 커리큘럼 키트) 판정 시험: 정답이 통과하고, ★2·★3은 한 사람만으로는 못 푸는지.
 // 공작소 세 고장의 세부 시험은 옛 SPEC 7-3 그대로(id 끝 '-ino'). 키트 세부는 tests/kits.test.js
+// 12/4 E단계(기획/29): 앱은 고장을 더 쓰지 않는다. 이 엔진(tools/judge/)은 고장공방(AI+X 기말)이 tools/judge.mjs 로 부르는 판정 한 벌이라 시험을 남긴다.
 'use strict';
 const path = require('path');
+const fs = require('fs');
 const assert = require('assert');
 const REPO = path.join(__dirname, '..', '..');
-require(path.join(REPO, '프로토타입/js/faults-data.js'));
-require(path.join(REPO, '프로토타입/js/faults.js'));
-require(path.join(REPO, '프로토타입/js/kits.js'));
+// 고장은 faults/*.json 을 바로 읽는다(judge.mjs · 고장공방과 같은 길)
+const FAULT_DIR = path.join(REPO, '프로토타입/faults');
+const NOT_FAULTS = ['concepts.json', 'places.json', 'rules.json'];
+globalThis.DL = {
+  FAULT_DATA: fs.readdirSync(FAULT_DIR).filter((f) => f.endsWith('.json') && !NOT_FAULTS.includes(f)).sort()
+    .map((f) => JSON.parse(fs.readFileSync(path.join(FAULT_DIR, f), 'utf8'))),
+  CONCEPTS: JSON.parse(fs.readFileSync(path.join(FAULT_DIR, 'concepts.json'), 'utf8'))
+};
+require(path.join(REPO, '프로토타입/tools/judge/faults.js'));
+require(path.join(REPO, '프로토타입/tools/judge/kits.js'));
 const F = globalThis.DL.FAULTS;
 
 let pass = 0, fail = 0;

@@ -40,25 +40,10 @@
   function fallbackState() {
     return {
       screen: 'title',
-      day: 1, dateLabel: '11월 2일 (월)',
-      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
-        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null, seenCards: [],
-        stats: { M: 0, C: 0, I: 0, D: 0 }, shards: 0, best: {}, vehicle: null, vehicles: [] },
-      machines: {
-        wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: [10, 10, 9, 8, 7, 9, 6, 8, 7, 6, 4, 3] },
-        coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
-        harmonia: { name: '하모니아', stage: 1, progress: 41, goal: 120 },
-        sign: { name: '전광판', stage: 1, progress: 63, goal: 120 }
-      },
-      online: 23, channel: '가상의 섬 3채널',
-      season: { name: '2026년 11월 시즌', week: 1, weeks: 4 },
-      bigFaults: [], bulbGrades: {},
-      faultsToday: [
-        { id: 'wheel-3-10', machine: 'wheel', title: '관람차 3번 줄 마지막 전구', star: 2, status: 'open', seat: 'wheel' },
-        { id: 'coaster-2', machine: 'coaster', title: '롤러코스터 2번 신호등', star: 1, status: 'open', seat: 'coaster' },
-        { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 소절', star: 3, status: 'open', seat: 'harmonia' }
-      ],
-      bulbNames: {}
+      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, exp: 0, titles: [], inventory: [], mail: [], playSec: 0,
+        skills: {}, loadout: {}, raidTasks: {}, raid: { myMonth: 0, runs: 0, last: null, applied: true } },
+      worldBoss: { month: '12월', boss: '롤롤이', hpMax: 10000000, hpLeft: 10000000, days: 30, done: false, scale: 1 },
+      online: 23, channel: '가상의 섬 3채널'
     };
   }
 
@@ -110,19 +95,13 @@
     DL.emit('state', { path: '*', value: DL.state });
   };
 
-  // 하모니아 밝기 = 세 기계 (stage-1 + progress/goal)/3 의 평균 (0~1)
+  // 하모니아 밝기(0~1, world.js 가 읽는다) = 이달 월드 보스를 섬 전체가 깎은 만큼. 처음 0.2 언저리 → 토벌 완료면 0.5
+  // (12/4 E단계: 옛 관람차 · 롤러코스터 · 하모니아 단계 진행 대신 — 기획/29)
   DL.harmoniaLevel = function () {
-    var m = (DL.state && DL.state.machines) || {};
-    var keys = ['wheel', 'coaster', 'harmonia'];
-    var sum = 0;
-    keys.forEach(function (k) {
-      var x = m[k];
-      if (!x) return;
-      if (x.stage >= 4) { sum += 1; return; }
-      var p = x.goal ? x.progress / x.goal : 0;
-      sum += Math.max(0, Math.min(1, ((x.stage - 1) + p) / 3));
-    });
-    return sum / keys.length;
+    var w = DL.state && DL.state.worldBoss;
+    if (!w || !(w.hpMax > 0)) return 0;
+    var done = w.done ? 1 : 1 - Math.max(0, Math.min(1, w.hpLeft / w.hpMax));
+    return 0.5 * done;
   };
 
   /* ───────────────────────── 움직임 줄이기 ───────────────────────── */
