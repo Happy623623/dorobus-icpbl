@@ -25,8 +25,9 @@
      페이지가 이미 묶음을 읽어 두었으면(DL.ModelData) 그것을 쓴다. */
   var CAN_FETCH = typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
   var bundleP = null;
-  function bundle() {
-    if (CAN_FETCH || (DL.ModelData && Object.keys(DL.ModelData).length)) return Promise.resolve();
+  // force = http 인데 glb 를 못 받았을 때(.glb 를 안 내주는 곳 — 예: claude.ai 공유 페이지) 묶음으로 갈아탄다
+  function bundle(force) {
+    if ((CAN_FETCH && !force) || (DL.ModelData && Object.keys(DL.ModelData).length)) return Promise.resolve();
     if (!bundleP) bundleP = new Promise(function (res) {
       var sc = document.createElement('script'); sc.src = BASE + 'cc0-models.js'; sc.async = true;
       sc.onload = sc.onerror = function () { res(); };   // 못 읽으면 아래 fetch 로(그것도 안 되면 찰흙)
@@ -39,7 +40,10 @@
     var p = bundle().then(function () {
       var b64 = DL.ModelData && DL.ModelData[path];
       if (b64) { var s = atob(b64), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-      return fetch(BASE + path).then(function (r) { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); }).then(function (ab) { return new Uint8Array(ab); });
+      return fetch(BASE + path).then(function (r) { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); }).then(function (ab) { return new Uint8Array(ab); })
+        .catch(function (e) {   // glb 를 못 받으면 묶음에서 한 번 더(그것도 없으면 찰흙)
+          return bundle(true).then(function () { var b2 = DL.ModelData && DL.ModelData[path]; if (!b2) throw e; var s2 = atob(b2), u2 = new Uint8Array(s2.length); for (var j = 0; j < s2.length; j++) u2[j] = s2.charCodeAt(j); return u2; });
+        });
     });
     bytesCache[path] = p;
     prog.want++; p.then(function () { prog.got++; }, function () { prog.got++; });   // 불러오는 중 화면의 진행 막대(ui.js)
