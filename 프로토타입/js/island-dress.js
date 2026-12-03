@@ -1,8 +1,9 @@
 /* island-dress.js — 섬 소품을 무료(CC0) 모델로 갈아입히기 (기획/28 B · 영균 12/4 밤 "전체 맵 퀄리티도 도로버스 기존 그거 잘 살려서" · "지금 그냥 찰흙 그 자체잖아")
    world.js 가 찰흙 소품을 만들며 자리와 원본 메시를 ctl.dress 에 적어 두면, 여기서 같은 자리에 Kenney 키트 모델(thin instance)을 놓고 찰흙을 숨긴다.
    못 읽으면(로더 없음 · 묶음 없음 · 오류) 찰흙 그대로 — 오류 없이. 자리 · 장애물 · 길찾기는 world.js 그대로(그림만 바꾼다).
-   팩 = Kenney Coaster · Fantasy Town · Graveyard · Holiday Kit (모두 CC0, 같은 Kenney 새 키트 계열 = 한 그림체). 출처 · 사용 허락 = assets/cc0/CREDITS.md
-   도로랜드에만 있는 것(하모니아 · 전광판 · 관람차 · 회전목마 · 인포메이션 · 나무 터널 아치 · 롤롤이)은 우리가 만든 그대로 둔다.
+   팩 = Kenney Coaster · Fantasy Town · Graveyard · Holiday Kit (모두 CC0, 같은 Kenney 새 키트 계열 = 한 그림체) + Nature Kit(꽃 — 옛 키트, 꼭짓점 색). 출처 · 사용 허락 = assets/cc0/CREDITS.md
+   도로랜드에만 있는 것(하모니아 · 전광판 · 관람차 · 회전목마 · 인포메이션 · 점검대 · 승강장 · 포털 · 나무 터널 아치 · 롤롤이)은 팩 모델로 바꾸지 않는다 —
+   world.js 가 둥근 도형으로 다시 빚는다(기획/28 B 2차). 여기서는 흔한 소품(나무 · 꽃 · 바위 · 등 · 의자 · 노점 · 코스터 레일)만.
 
    장소 · 이름 근거: 자료/도로랜드-섬-지도-2026-10-19.md
      · 롤러코스터 줄: "동쪽 끝 나무 터널" → 나무 터널 구역(이상 현상, 보스 포털)의 시든 나무 · 부서진 레일 (영균 11/30 보스 구역 = 롤러코스터 동쪽 끝 나무 터널)
@@ -18,7 +19,7 @@
   var B = globalThis.BABYLON;
   if (!B) return;
   var V3 = B.Vector3, C3 = B.Color3, TAU = Math.PI * 2;
-  var KITS = { coaster: 'kenney-coaster/coaster-kit.glb', town: 'kenney-town/town-kit.glb', grave: 'kenney-graveyard/graveyard-kit.glb', holiday: 'kenney-holiday/holiday-kit.glb' };
+  var KITS = { coaster: 'kenney-coaster/coaster-kit.glb', town: 'kenney-town/town-kit.glb', grave: 'kenney-graveyard/graveyard-kit.glb', holiday: 'kenney-holiday/holiday-kit.glb', nature: 'kenney-nature/nature-kit.glb' };
   var last = null;
 
   function rng(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -46,6 +47,8 @@
     I.dressMeshes.push(m);
     return m;
   }
+  // 꽃 키트(Nature Kit) 꽃 여섯 가지 · 파스텔 쪽으로 살짝 밝힘(인스턴스 색 > 1 = 밝게)
+  var FLOWERS = ['flower_purpleA', 'flower_redA', 'flower_yellowA', 'flower_purpleC', 'flower_redC', 'flower_yellowC'], PASTEL = [1.18, 1.14, 1.16];
   function hide(list) { (list || []).forEach(function (m) { if (m && !m.isDisposed()) m.setEnabled(false); }); }
   // 색 살짝 흔들기(같은 나무가 줄지어 똑같아 보이지 않게) — 1 근처 곱
   function jit(r, k, base) { var b = base || [1, 1, 1], d = (r() - 0.5) * k; return [b[0] * (1 + d), b[1] * (1 + d * 0.6), b[2] * (1 + d * 0.4)]; }
@@ -82,16 +85,44 @@
       out.bushes = bush.length;
     }
     if (D.flowers) {
-      // 꽃밭: 찰흙 꽃 아홉 송이 한 무더기 = 키트 꽃 한 포기(크게) + 둘레 작은 포기 둘
+      // 꽃밭(기획/28 B 2차 — 모두 같은 파란 꽃이던 것): 꽃밭마다 꽃 두 종(보라 · 빨강 · 노랑 × 두 모양, Nature Kit) 여러 포기 + 가운데 덤불 · 가끔 버섯.
+      //   꽃 키트를 못 읽으면 예전처럼 코스터 키트 꽃 한 포기
       var fl = [];
-      D.flowers.beds.forEach(function (b) {
-        var y = h.groundY(b[0], b[1]);
-        fl.push({ x: b[0], y: y, z: b[1], yaw: r() * TAU, s: 2.1 + b[2] * 0.8 });
-        for (var j = 0; j < 2; j++) { var a = r() * TAU, d = b[2] + 0.4; fl.push({ x: b[0] + Math.cos(a) * d, y: y, z: b[1] + Math.sin(a) * d, yaw: r() * TAU, s: 1.2 + r() * 0.4 }); }
-      });
-      thin(I, K.coaster, 'flowers', fl, { low: true });
+      if (K.nature) {
+        var byName = {};
+        D.flowers.beds.forEach(function (b, bi) {
+          var y = h.groundY(b[0], b[1]), sp = [FLOWERS[bi % FLOWERS.length], FLOWERS[(bi * 3 + 2) % FLOWERS.length]], n = 6 + Math.round(b[2] * 3);
+          (byName.plant_bush = byName.plant_bush || []).push({ x: b[0], y: y, z: b[1], yaw: r() * TAU, s: 3.0 + b[2] * 0.8, c: jit(r, 0.12, [1.08, 1.12, 1.04]) });
+          for (var j = 0; j < n; j++) {
+            var a = r() * TAU, d = 0.5 + Math.sqrt(r()) * (b[2] + 0.5), nm = sp[j % 2];
+            (byName[nm] = byName[nm] || []).push({ x: b[0] + Math.cos(a) * d, y: y, z: b[1] + Math.sin(a) * d, yaw: r() * TAU, s: 3.0 + r() * 1.1, c: PASTEL });
+          }
+          if (bi % 4 === 1) (byName.mushroom_tanGroup = byName.mushroom_tanGroup || []).push({ x: b[0] + b[2] + 0.6, y: y, z: b[1] - 0.4, yaw: r() * TAU, s: 2.4, c: PASTEL });
+        });
+        Object.keys(byName).forEach(function (nm) { thin(I, K.nature, nm, byName[nm], { low: true, tint: true }); fl = fl.concat(byName[nm]); });
+        out.flowerKinds = Object.keys(byName).length;
+      } else {
+        D.flowers.beds.forEach(function (b) {
+          var y = h.groundY(b[0], b[1]);
+          fl.push({ x: b[0], y: y, z: b[1], yaw: r() * TAU, s: 2.1 + b[2] * 0.8 });
+          for (var j = 0; j < 2; j++) { var a = r() * TAU, d = b[2] + 0.4; fl.push({ x: b[0] + Math.cos(a) * d, y: y, z: b[1] + Math.sin(a) * d, yaw: r() * TAU, s: 1.2 + r() * 0.4 }); }
+        });
+        thin(I, K.coaster, 'flowers', fl, { low: true });
+      }
       hide(D.flowers.clay);
       out.flowers = fl.length;
+    }
+    if (D.wideFlowers && K.nature) {
+      // 넓힌 섬의 꽃(사계절 정원 · 키즈 라군 둘레): 찰흙 공 꽃의 색에 가까운 꽃 종류로(분홍 · 빨강 → 빨강, 노랑 · 주황 → 노랑, 그 밖 → 보라)
+      var wf = {};
+      D.wideFlowers.list.forEach(function (f, k) {
+        var c = C3.FromHexString(f[3]), hsv = c.toHSV(), hue = hsv.r, kind = hsv.g < 0.12 ? 'purple' : (hue < 20 || hue > 320) ? 'red' : hue < 70 ? 'yellow' : 'purple';
+        var nm = 'flower_' + kind + (k % 2 ? 'A' : 'C');
+        (wf[nm] = wf[nm] || []).push({ x: f[0], y: f[1] - 0.18, z: f[2], yaw: r() * TAU, s: 2.7 + r() * 0.7, c: PASTEL });
+      });
+      Object.keys(wf).forEach(function (nm) { thin(I, K.nature, nm, wf[nm], { low: true, tint: true }); });
+      hide(D.wideFlowers.clay);
+      out.wideFlowers = D.wideFlowers.list.length;
     }
     if (D.rocks) {
       // 바닷가 바위: 판타지 마을 키트 바위(보랏빛 회색 — 키트 공통 돌 색)
@@ -176,6 +207,20 @@
     if (D.cart) {
       var c = K.town.make('cart', 'dz-cart');
       if (c) { c.position.set(D.cart.x, h.groundY(D.cart.x, D.cart.z), D.cart.z); c.rotation.y = 0.6; c.scaling.setAll(2.1); c.receiveShadows = true; I.sg.addShadowCaster(c, false); c.freezeWorldMatrix(); I.dressMeshes.push(c); hide(D.cart.clay); out.cart = 1; }
+    }
+    if (D.stalls) {
+      // 정문 거리 먹거리 노점(섬 지도 '메인 스트리트' — 츄러스 · 솜사탕 · 팝콘): 코스터 키트 먹거리 · 음료 노점 + 판타지 마을 빨강 · 초록 차양 노점을 번갈아.
+      //   찰흙 노점 폭 3.2m 에 맞춰 크기를 맞추고, 모델 원점이 가운데가 아니면 경계 상자 가운데를 자리에 맞춘다. 찰흙 노점 앞(local +z) = 길 쪽
+      var kinds = [[K.coaster, 'stall-food'], [K.town, 'stall-red'], [K.coaster, 'stall-drinks'], [K.town, 'stall-green']], lists = kinds.map(function () { return []; });
+      D.stalls.list.forEach(function (st) {
+        var k = st[3] % 4, kk = kinds[k], sz = kk[0] && kk[0].size(kk[1]); if (!sz) return;
+        var w = sz.max.x - sz.min.x, sc = 3.3 / w, cx = (sz.min.x + sz.max.x) / 2 * sc, cz = (sz.min.z + sz.max.z) / 2 * sc, yaw = st[2] + Math.PI, c = Math.cos(yaw), sn = Math.sin(yaw);   // 키트 노점 앞 = -z → 뒤로 돌려 길을 보게
+        lists[k].push({ x: st[0] - (cx * c + cz * sn), y: h.groundY(st[0], st[1]) - sz.min.y * sc, z: st[1] - (-cx * sn + cz * c), yaw: yaw, s: sc });
+      });
+      var n = 0;
+      kinds.forEach(function (kk, k) { if (kk[0] && lists[k].length && thin(I, kk[0], kk[1], lists[k], { cast: true })) n += lists[k].length; });
+      if (n === D.stalls.list.length) hide(D.stalls.clay);
+      out.stalls = n;
     }
     return out;
   }

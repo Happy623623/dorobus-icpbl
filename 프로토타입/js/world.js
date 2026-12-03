@@ -870,30 +870,33 @@ void main(void){
     const plinth = MB.CreateCylinder('plinth', { diameter: 24, height: 0.1, tessellation: 64 }, scene);
     plinth.position.y = 0.05; plinth.parent = root; plinth.material = mStone; plinth.receiveShadows = true; plinth.metadata = { walk: true };
     I.walkables.push(plinth);
-    const mDeck = mat(scene, 'w-deck', PAL.cream, { spec: 0.05 });
+    // 탑승 데크 · 계단 · 난간 · 매표소(기획/28 B 2차: 둥근 모서리 · 널 무늬 · 금빛 난간 머리 · 줄무늬 차양 매표소, 섬 지도 '관람차 언덕')
     const mCoral = mat(scene, 'w-coral', PAL.coral, { spec: 0.1 });
-    const deckParts = [];
-    const deck = MB.CreateBox('deck', { width: 7.4, height: 0.2, depth: 4.6 }, scene); deck.position.set(0, 0.85, -0.4); deckParts.push(deck);
-    for (let i = 0; i < 4; i++) {
-      const top = 0.95 - (i + 1) * 0.2375 + 0.2375;
-      const st = MB.CreateBox('step', { width: 3.2, height: top, depth: 0.46 }, scene);
-      st.position.set(0, top / 2, -2.93 - i * 0.46); deckParts.push(st);
-    }
-    const deckM = merge(deckParts, 'deck', mDeck, root); stat(deckM); deckM.receiveShadows = true;
-    const skirt = MB.CreateBox('skirt', { width: 7.2, height: 0.75, depth: 4.4 }, scene); skirt.position.set(0, 0.38, -0.4);
-    const railParts = [skirt];
+    const D = shapeKit(I, 'deck'), Dl = shapeKit(I, 'deck-lit');
+    D.box(7.4, 0.2, 4.6, 0, 0.85, -0.4, PAL.cream, { r: 0.08 });
+    for (let k = 0; k < 8; k++) D.box(0.86, 0.05, 4.5, -3.1 + k * 0.89, 0.97, -0.4, k % 2 ? '#F3E6D2' : '#EADBC4', { r: 0.02 });
+    D.box(7.2, 0.75, 4.4, 0, 0.38, -0.4, PAL.coral, { r: 0.1 });
+    for (let k = 0; k < 7; k++) D.box(0.08, 0.5, 0.04, -3.0 + k * 1.0, 0.4, -2.62, '#FFF1E6', { r: 0.02 });
+    for (let i = 0; i < 4; i++) { const top = 0.95 - i * 0.2375; D.box(3.2, top, 0.46, 0, top / 2, -2.93 - i * 0.46, i % 2 ? '#EADBC4' : PAL.cream, { r: 0.05 }); }
     for (const sx of [-1, 1]) {
-      for (let k = 0; k < 5; k++) { const p = MB.CreateCylinder('rp', { diameter: 0.1, height: 0.95, tessellation: 6 }, scene); p.position.set(sx * 3.6, 1.42, -2.5 + k * 1.05); railParts.push(p); }
-      railParts.push(beam(scene, new V3(sx * 3.6, 1.9, -2.55), new V3(sx * 3.6, 1.9, 1.8), 0.12));
+      for (let k = 0; k < 5; k++) { D.cyl(0.11, 0.11, 0.95, sx * 3.6, 1.42, -2.5 + k * 1.05, PAL.coral, { tess: 10 }); D.sph(0.2, sx * 3.6, 1.94, -2.5 + k * 1.05, PAL.gold); }
+      D.box(0.14, 0.12, 4.4, sx * 3.6, 1.9, -0.35, PAL.coral, { r: 0.05 });
+      around(1, 0, () => Dl.sph(0.16, sx * 3.6, 2.12, -2.5, '#FFE3A8'));
     }
-    const rails = merge(railParts, 'deck-rails', mCoral, root); stat(rails);
-    const booth = [];
-    const bb = MB.CreateBox('booth', { width: 1.7, height: 2.1, depth: 1.5 }, scene); bb.position.set(6.4, 1.05, -6.4); booth.push(bb);
-    stat(merge(booth, 'booth', mDeck, root));
-    const awn = MB.CreateBox('awn', { width: 2.1, height: 0.22, depth: 1.9 }, scene); awn.position.set(6.4, 2.25, -6.5); awn.parent = root;
-    awn.material = mat(scene, 'awn', '#FFFFFF', { tex: stripeTex(scene, 'awn-st', '#F2A38C', '#FFF6EA', 8) }); stat(awn);
-    const bwin = MB.CreatePlane('bwin', { width: 1.0, height: 0.7 }, scene); bwin.position.set(6.4, 1.35, -7.16); bwin.parent = root;
+    // 매표소: 둥근 상자 · 창틀 · 줄무늬 차양 · 지붕 꼭지
+    D.box(1.8, 2.1, 1.6, 6.4, 1.05, -6.4, PAL.cream, { r: 0.12 });
+    D.box(1.86, 0.18, 1.66, 6.4, 0.12, -6.4, PAL.coral, { r: 0.06 });
+    D.box(1.18, 0.86, 0.08, 6.4, 1.35, -7.2, PAL.gold, { r: 0.04 });
+    D.box(1.3, 0.1, 0.36, 6.4, 0.86, -7.3, PAL.wood, { r: 0.03 });
+    for (let k = 0; k < 6; k++) D.box(0.36, 0.14, 2.0, 6.4 - 0.9 + k * 0.36, 2.3, -6.5, k % 2 ? '#FFF6EA' : PAL.coral, { r: 0.04, rx: -0.12 });
+    D.sph(0.3, 6.4, 2.55, -6.4, PAL.gold);
+    toyDone(I, D, Dl, root, true).body.name = 'deck';
+    const bwin = MB.CreatePlane('bwin', { width: 1.0, height: 0.7 }, scene); bwin.position.set(6.4, 1.35, -7.25); bwin.parent = root;
     bwin.material = mat(scene, 'bwin', '#2E4352', { spec: 0.6 }); stat(bwin);
+    // 다리 받침 넷: 둥근 받침돌 · 금빛 볼트
+    const F = shapeKit(I, 'wheel-feet');
+    for (const sz of [-1, 1]) for (const sx of [-1, 1]) { F.cyl(1.7, 1.9, 0.4, sx * 8.6, 0.2, sz * 3.7, PAL.stone, { tess: 18 }); around(6, 0.7, (dx, dz) => F.dots([[sx * 8.6 + dx, 0.42, sz * 3.7 + dz]], 0.12, PAL.gold)); }
+    toyDone(I, F, null, root, false);
 
     // 탑승 문(아치) — 3단계부터 글자가 켜지고 줄이 걷힌다
     const archParts = [];
@@ -966,21 +969,70 @@ void main(void){
     g.winMat.diffuseColor.set(lerp(0.18, c.r, k * w), lerp(0.26, c.g, k * w), lerp(0.32, c.b, k * w));
   }
 
-  /* 점검대 — 작은 콘솔 + 의자 두 개 + 회로판 홀로그램. (fx,fz) = 콘솔에서 의자 쪽 */
+  /* 다시 빚은 우리 기구(기획/28 B 2차): 둥근 도형을 정점 색으로 칠해 한 메시로 합친다(기구 하나 = 그리기 몇 번).
+     toyMat = 해 · 그림자를 받는 장난감 플라스틱(살짝 윤) · toyLit = 빛 안 받는 전구 · 버튼(정점 색 그대로 밝게, 블룸이 번지게) */
+  function toyMat(I) { return I.mats.toyVC || (I.mats.toyVC = mat(I.scene, 'toy-vc', '#FFFFFF', { spec: 0.16, power: 44 })); }
+  function toyLitMat(I) {
+    if (!I.mats.toyLit) { const m = new B.StandardMaterial('toy-lit', I.scene); m.diffuseColor = C3.Black(); m.emissiveColor = C3.White(); m.specularColor = C3.Black(); m.disableLighting = true; I.mats.toyLit = m; }   // 빛을 끄면 발광색 × 정점 색만 남는다
+    return I.mats.toyLit;
+  }
+  // K(몸) · Lk(전구) 를 root 아래 한 메시씩으로. shadow = 그림자 드리우기
+  function toyDone(I, K, Lk, root, shadow) {
+    const m = K && K.done(root, toyMat(I));
+    if (m) { freezeUnder(m); m.receiveShadows = true; if (shadow) I.sg.addShadowCaster(m, false); }
+    const l = Lk && Lk.done(root, toyLitMat(I));
+    if (l) freezeUnder(l);
+    return { body: m, lights: l };
+  }
+  // 둥글게 늘어놓기: n 개를 반지름 r · 높이 y 원 위에 (fn(x, z, a, k))
+  function around(n, r, fn, a0) { for (let k = 0; k < n; k++) { const a = (a0 || 0) + k / n * TAU; fn(Math.cos(a) * r, Math.sin(a) * r, a, k); } }
+
+  /* 점검대 — 조종 콘솔 + 의자 두 개 + 회로판 홀로그램. (fx,fz) = 콘솔에서 의자 쪽 (local +z)
+     기구마다 띠 색이 다르다(롤러코스터 민트 · 하모니아 하늘 · 관람차 산호 · 전광판 호박). 받침 · 몸통 · 둥근 옆판 · 기운 조종판(버튼 · 다이얼 · 레버 · 작은 화면) · 경광등 */
+  const CONSOLE_ACCENT = { coaster: '#6FC7B0', harmonia: '#7FB8E8', wheel: '#F29A84', sign: '#F2B85A' };
+  const SEAT_TOP = 0.5;                                     // 의자 방석 윗면 높이 — KayKit 앉기(Sit_Chair_Idle) 엉덩이가 방석 위에 얹히게(AV_SIT_Y 와 짝, 12/4 재어 봄: 엉덩이 뼈 ≈ 방석 + 0.1)
+  const AV_SIT_Y = 0.18;                                    // 모델 아이가 앉을 때 몸을 들어 올리는 높이(예전 0.12 → 엉덩이가 방석에 묻혔음)
   function buildConsole(I, machine, x, z, fx, fz) {
     const scene = I.scene;
     const yaw = yawOf(fx, fz);
     const root = new B.TransformNode('console-' + machine, scene);
     root.position.set(x, 0, z); root.rotation.y = yaw;
-    const mBody = I.mats.consoleBody || (I.mats.consoleBody = mat(scene, 'console-body', '#F3EEE6', { spec: 0.1 }));
-    const mTop = I.mats.consoleTop || (I.mats.consoleTop = mat(scene, 'console-top', '#5B8DEF', { spec: 0.35, power: 64 }));
-    const desk = MB.CreateBox('desk', { width: 2.6, height: 0.95, depth: 0.9 }, scene); desk.position.y = 0.475;
-    const deskM = merge([desk], 'console-desk-' + machine, mBody, root); stat(deskM);
-    I.sg.addShadowCaster(deskM);
-    const top = MB.CreateBox('ctop', { width: 2.66, height: 0.1, depth: 1.0 }, scene); top.position.set(0, 1.0, 0.04); top.rotation.x = 0.32;
-    top.parent = root; top.material = mTop; stat(top);
-    const emitter = MB.CreateCylinder('holo-base', { diameter: 0.5, height: 0.12, tessellation: 16 }, scene);
-    emitter.position.set(0, 1.08, -0.3); emitter.parent = root; emitter.material = mat(scene, 'holo-base', '#DDEBF5', { emissive: '#5FD0FF' }); stat(emitter);
+    const acc = CONSOLE_ACCENT[machine] || PAL.mint, accD = C3.FromHexString(acc).scale(0.78).toHexString();
+    const K = shapeKit(I, 'console-' + machine), Lk = shapeKit(I, 'console-lit-' + machine);
+    // 받침 · 몸통 · 띠 · 앞(기구 쪽) 통풍구
+    K.box(3.1, 0.16, 1.5, 0, 0.08, 0.05, PAL.stone, { r: 0.06 });
+    K.box(2.5, 0.84, 0.84, 0, 0.58, 0, PAL.cream, { r: 0.12 });
+    K.box(2.56, 0.13, 0.9, 0, 0.78, 0, acc, { r: 0.05 });
+    K.box(2.56, 0.06, 0.9, 0, 0.24, 0, accD, { r: 0.025 });
+    for (let k = 0; k < 4; k++) K.box(0.42, 0.05, 0.04, -0.75 + k * 0.5, 0.5, -0.43, '#5A6380', { r: 0.02 });
+    // 둥근 옆판(귀) 둘 + 볼트
+    for (const sx of [-1, 1]) {
+      K.box(0.16, 1.12, 1.02, sx * 1.33, 0.66, 0.02, acc, { r: 0.07 });
+      K.dots([[sx * 1.42, 1.02, 0.3], [sx * 1.42, 1.02, -0.26], [sx * 1.42, 0.35, 0.3], [sx * 1.42, 0.35, -0.26]], 0.07, PAL.gold);
+    }
+    // 기운 조종판(의자 쪽으로 기울어짐) — 판 · 테두리 · 버튼 · 다이얼 · 레버 · 화면
+    const panel = new B.TransformNode('console-panel-' + machine, scene); panel.parent = root; panel.position.set(0, 1.06, 0.06); panel.rotation.x = 0.32;
+    const P = shapeKit(I, 'console-panel-' + machine), Pl = shapeKit(I, 'console-panel-lit-' + machine);
+    P.box(2.5, 0.1, 0.96, 0, 0, 0, '#3C4766', { r: 0.045 });
+    P.box(2.56, 0.06, 1.02, 0, -0.05, 0, PAL.cream, { r: 0.03 });
+    const btn = ['#FF7A6B', '#FFD25E', '#7EE0A8', '#7FC8FF', '#FF9FD0'];
+    btn.forEach((c, k) => { Pl.cyl(0.15, 0.17, 0.07, -0.95 + k * 0.24, 0.07, 0.24, c, { tess: 12 }); P.cyl(0.21, 0.21, 0.04, -0.95 + k * 0.24, 0.05, 0.24, '#2A3250', { tess: 12 }); });
+    for (const dx of [0.25, 0.62]) { P.cyl(0.28, 0.3, 0.06, dx, 0.07, 0.22, PAL.gold, { tess: 16 }); Pl.cyl(0.22, 0.22, 0.02, dx, 0.11, 0.22, '#FFF3D6', { tess: 16 }); P.box(0.03, 0.02, 0.1, dx, 0.13, 0.26, '#E5534B', { r: 0 }); }
+    P.cyl(0.22, 0.26, 0.08, 0.98, 0.08, 0.2, '#2A3250', { tess: 12 }); P.cyl(0.05, 0.05, 0.42, 0.98, 0.3, 0.2, '#C9CFDD', { tess: 8, rx: -0.25 }); Pl.sph(0.16, 0.98, 0.5, 0.15, '#FF6B6B');
+    P.box(1.05, 0.04, 0.34, -0.42, 0.06, -0.2, '#20283F', { r: 0.02 });
+    Pl.box(0.95, 0.02, 0.26, -0.42, 0.085, -0.2, acc, { r: 0.01 });
+    for (let k = 0; k < 6; k++) Pl.box(0.1, 0.012, 0.03, -0.82 + k * 0.16, 0.098, -0.2 + Math.sin(k * 1.3) * 0.06, '#FFFFFF', { r: 0 });   // 화면 속 작은 레일 그림
+    toyDone(I, P, Pl, panel, false);
+    // 홀로그램 받침(빛 고리) · 옆 경광등 기둥
+    K.cyl(0.62, 0.66, 0.1, 0, 1.2, -0.3, '#DDEBF5', { tess: 20 });
+    Lk.cyl(0.46, 0.46, 0.03, 0, 1.26, -0.3, '#7FE6FF', { tess: 20 });
+    K.cyl(0.09, 0.11, 1.15, 1.2, 1.55, -0.32, '#5A6380', { tess: 10 }); K.cyl(0.24, 0.24, 0.08, 1.2, 2.15, -0.32, PAL.gold, { tess: 12 });
+    toyDone(I, K, Lk, root, true);
+    const beacon = MB.CreateSphere('console-beacon-' + machine, { diameter: 0.3, segments: 10 }, scene);
+    beacon.parent = root; beacon.position.set(1.2, 2.3, -0.32); beacon.scaling.y = 1.25; beacon.isPickable = false;
+    beacon.material = glowMat(scene, 'beacon-' + machine, acc, 0.9); markGlow(beacon, 0.9);
+    const bm = beacon.material, bc = C3.FromHexString(acc), ph = I.toyAnim.length * 0.9;
+    I.toyAnim.push(t => { const k = 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 + ph), 3); bm.emissiveColor.set(bc.r * k, bc.g * k, bc.b * k); });   // 경광등이 천천히 숨쉰다
     // 홀로그램 회로판
     if (!I.mats.holo) {
       const m = new B.StandardMaterial('holo', scene);
@@ -991,17 +1043,21 @@ void main(void){
     }
     const holo = MB.CreatePlane('holo-' + machine, { width: 2.0, height: 1.25 }, scene);
     holo.position.set(0, 2.15, -0.25); holo.rotation.y = Math.PI; holo.parent = root; holo.material = I.mats.holo; holo.isPickable = false;
-    // 의자 두 개: 회로석(민트) · 코드석(노랑)
+    // 의자 두 개: 회로석(민트) · 코드석(노랑) — 둥근 받침 · 기둥 · 방석 · 등받이(테두리) · 발걸이 고리
     const seats = {};
     const roles = [['circuit', -0.9, '#9FDCC6'], ['code', 0.9, '#FFD98C']];
     for (const [role, lx, col] of roles) {
-      const cp = [];
-      const seat = MB.CreateCylinder('seat', { diameter: 0.8, height: 0.14, tessellation: 20 }, scene); seat.position.set(lx, 0.52, 1.6); cp.push(seat);
-      const leg = MB.CreateCylinder('sleg', { diameter: 0.12, height: 0.48, tessellation: 8 }, scene); leg.position.set(lx, 0.24, 1.6); cp.push(leg);
-      const base = MB.CreateCylinder('sbase', { diameter: 0.55, height: 0.06, tessellation: 16 }, scene); base.position.set(lx, 0.03, 1.6); cp.push(base);
-      const back = MB.CreateBox('sback', { width: 0.74, height: 0.5, depth: 0.1 }, scene); back.position.set(lx, 0.9, 1.98); cp.push(back);
-      const chair = merge(cp, `${machine}-chair-${role}`, mat(scene, `chair-${machine}-${role}`, col, { spec: 0.15 }), root);
-      stat(chair);
+      const ck = shapeKit(I, `${machine}-chair-${role}`), sz = 1.6, top = SEAT_TOP;
+      ck.cyl(0.62, 0.7, 0.08, lx, 0.04, sz, '#5A6380', { tess: 20 });
+      ck.cyl(0.1, 0.13, top - 0.16, lx, (top - 0.16) / 2 + 0.06, sz, '#C9CFDD', { tess: 10 });
+      ck.tor(0.5, 0.045, lx, 0.3, sz, '#C9CFDD', { tess: 20 });
+      ck.cyl(0.84, 0.8, 0.14, lx, top - 0.07, sz, col, { tess: 22, bevel: 0.06 });
+      ck.cyl(0.78, 0.78, 0.05, lx, top - 0.15, sz, '#FFFFFF', { tess: 22 });
+      ck.box(0.78, 0.5, 0.1, lx, top + 0.33, sz + 0.38, col, { r: 0.05, rx: -0.12 });
+      ck.box(0.86, 0.08, 0.14, lx, top + 0.6, sz + 0.41, '#FFFFFF', { r: 0.035, rx: -0.12 });
+      for (const ex of [-0.3, 0.3]) ck.cyl(0.05, 0.05, 0.36, lx + ex, top + 0.08, sz + 0.36, '#C9CFDD', { tess: 8, rx: -0.12 });
+      const chair = ck.done(root, toyMat(I)); chair.name = `${machine}-chair-${role}`;
+      freezeUnder(chair); chair.receiveShadows = true; I.sg.addShadowCaster(chair, false);
       const id = `${machine}-seat-${role}`;
       chair.metadata = { hs: id };
       const sp = rotY(lx, 1.6, yaw), ap = rotY(lx, 2.75, yaw);
@@ -1095,15 +1151,51 @@ void main(void){
     // 레일이 승강장 기준 어느 쪽(local x)에 있는지: 승강장 = P + S*2.2 이므로 레일은 -S 쪽
     const rightX = T[si].z, rightZ = -T[si].x;
     const sgn = (S[si].x * rightX + S[si].z * rightZ) > 0 ? 1 : -1;   // +1 이면 바깥 = local +x
-    const stp = [];
-    const plat = MB.CreateBox('plat', { width: 2.0, height: 1.0, depth: 7 }, scene); plat.position.y = 0.5; stp.push(plat);
-    for (const px of [sgn * 0.85, -sgn * 3.25]) for (const sz of [-1, 1]) {
-      const p = MB.CreateCylinder('sp', { diameter: 0.18, height: 3.6, tessellation: 8 }, scene); p.position.set(px, 1.8, sz * 3.1); stp.push(p);
+    // 승강장(섬 지도 '롤러코스터' · 웹툰 CH.3 재개장 줄 서기): 나무 널 데크 · 노란 안전선 · 난간 · 계단 · 둥근 기둥 · 줄무늬 박공지붕 · 물결 처마 · 처마 꼬마전구 · 양쪽 끝 '롤러코스터' 간판
+    {
+      const K = shapeKit(I, 'station'), Lk = shapeKit(I, 'station-lit'), ox = sgn;   // ox = 바깥(데크 뒤) 쪽 부호
+      K.box(2.3, 0.86, 7.3, 0, 0.43, 0, PAL.cream, { r: 0.1 });
+      K.box(2.36, 0.12, 7.36, 0, 0.12, 0, PAL.stoneDark, { r: 0.05 });
+      for (let k = 0; k < 10; k++) K.box(2.24, 0.07, 0.7, 0, 0.895, -3.24 + k * 0.72, k % 2 ? '#C99A6A' : '#B98A5C', { r: 0.03 });
+      K.box(0.2, 0.04, 7.2, -ox * 1.0, 0.94, 0, '#FFD25E', { r: 0.015 });
+      for (let k = 0; k < 7; k++) K.cyl(0.08, 0.08, 0.95, ox * 1.05, 1.38, -3.0 + k * 1.0, PAL.coral, { tess: 10 });
+      K.box(0.12, 0.1, 6.3, ox * 1.05, 1.86, 0, PAL.coral, { r: 0.04 });
+      for (let k = 0; k < 3; k++) K.box(1.4, 0.28 * (3 - k), 0.42, ox * 0.2, 0.14 * (3 - k), 3.86 + k * 0.42, PAL.stone, { r: 0.05 });
+      // 기둥 넷: 받침 · 몸 · 금빛 머리
+      for (const px of [ox * 0.95, -ox * 3.3]) for (const sz of [-1, 1]) {
+        K.cyl(0.42, 0.46, 0.22, px, (px === ox * 0.95 ? 0.93 : 0) + 0.11, sz * 3.15, PAL.stone, { tess: 14 });
+        K.cyl(0.24, 0.26, 3.7, px, 1.85, sz * 3.15, PAL.cream, { tess: 14 });
+        K.cyl(0.36, 0.3, 0.16, px, 3.62, sz * 3.15, PAL.gold, { tess: 14 });
+      }
+      // 박공지붕: 등마루를 따라 줄무늬 판 8칸씩 양쪽, 등마루 덮개 · 물결 처마 · 처마 전구
+      const x0 = -ox * 1.18, yR = 4.42, hw = 2.6, pa = 0.3, ca = Math.cos(pa), sa = Math.sin(pa);
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 8; k++) K.box(hw, 0.13, 0.97, x0 + side * hw / 2 * ca, yR - hw / 2 * sa, -3.4 + k * 0.97, k % 2 ? '#FFF6EA' : '#8ED6C0', { r: 0.05, rz: -side * pa });
+        const ex = x0 + side * (hw * ca + 0.02), ey = yR - hw * sa - 0.13;
+        for (let k = 0; k < 11; k++) K.sph(0.56, ex, ey + 0.04, -3.5 + k * 0.7, k % 2 ? '#FFF6EA' : '#F29A84', 0.22, 0.5, 1.12);
+        for (let k = 0; k < 10; k++) Lk.sph(0.15, ex, ey - 0.25, -3.15 + k * 0.7, ['#FFE3A3', '#FFB8C8', '#BDEBFF'][k % 3]);
+      }
+      K.cyl(0.26, 0.26, 7.9, x0, yR + 0.03, 0, PAL.gold, { tess: 12, rx: HALF });
+      for (const sz of [-1, 1]) { K.sph(0.38, x0, yR + 0.25, sz * 3.95, PAL.gold); K.cyl(0.04, 0.04, 0.8, x0, yR + 0.6, sz * 3.95, '#5A6380', { tess: 6 }); }
+      const tm = toyDone(I, K, Lk, st, true);
+      tm.body.name = 'station';
+      // 간판: 지붕 양 끝 박공 아래 '롤러코스터'
+      const tx = textTex(scene, 'station-sign', 512, 112, (c, w, h) => {
+        c.fillStyle = '#232B4A'; c.beginPath(); c.roundRect ? c.roundRect(4, 4, w - 8, h - 8, 30) : c.rect(4, 4, w - 8, h - 8); c.fill();
+        c.strokeStyle = '#E6BF72'; c.lineWidth = 6; c.beginPath(); c.roundRect ? c.roundRect(12, 12, w - 24, h - 24, 24) : c.rect(12, 12, w - 24, h - 24); c.stroke();
+        c.fillStyle = '#FFD98C'; c.font = `60px ${FONT_DISPLAY}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('롤러코스터', w / 2, h / 2 + 3);
+      });
+      const sm = new B.StandardMaterial('station-sign', scene); sm.diffuseColor = C3.Black(); sm.specularColor = C3.Black(); sm.emissiveTexture = tx; sm.disableLighting = true;
+      for (const sz of [-1, 1]) {
+        const pl = MB.CreatePlane('station-sign', { width: 2.6, height: 0.57 }, scene); pl.parent = st; pl.position.set(x0, 3.85, sz * 3.92); pl.rotation.y = sz > 0 ? Math.PI : 0; pl.material = sm; freezeUnder(stat(pl));
+      }
+      // 지붕 끝 작은 깃발(바람에 흔들림)
+      const fm = mat(scene, 'station-flag', PAL.coral, { twoSided: true });
+      for (const sz of [-1, 1]) {
+        const fl = MB.CreatePlane('station-flag', { width: 0.6, height: 0.36, sideOrientation: B.Mesh.DOUBLESIDE }, scene); fl.parent = st; fl.position.set(x0 + 0.3, yR + 0.82, sz * 3.95); fl.material = fm; fl.isPickable = false;
+        I.toyAnim.push(t => { fl.rotation.y = Math.sin(t * 2.1 + sz) * 0.35; fl.scaling.x = 0.92 + Math.sin(t * 4.3 + sz) * 0.08; });
+      }
     }
-    stat(merge(stp, 'station', mat(scene, 'station', PAL.cream, { spec: 0.05 }), st));
-    const roof = MB.CreateBox('sroof', { width: 4.6, height: 0.2, depth: 7.6 }, scene); roof.position.set(-sgn * 1.2, 3.68, 0); roof.parent = st;
-    roof.material = mat(scene, 'sroof', '#FFFFFF', { tex: stripeTex(scene, 'sroof-st', '#9FDCC6', '#FFF6EA', 10) }); stat(roof);
-    I.sg.addShadowCaster(roof);
 
     // 신호등 8개 — 켜짐은 호박색 전구
     C.sigOn = glowMat(scene, 'sig-on', PAL.bulb, 1.0);
@@ -1185,16 +1277,39 @@ void main(void){
     const root = new B.TransformNode('harmonia', scene); root.position.set(L.harm[0], 0, L.harm[1]);
     H.root = root;
     const mStone = mat(scene, 'h-stone', '#EDE2CF', { spec: 0.04 });
-    const mTower = mat(scene, 'h-tower', '#DCEFEC', { spec: 0.12 });
     const mDome = mat(scene, 'h-dome', '#7FC4C2', { spec: 0.35, power: 64 });
     const mGold = mat(scene, 'h-gold', PAL.gold, { spec: 0.45, power: 64 });
-    const base = [];
-    const t1 = MB.CreateCylinder('t1', { diameter: 15, height: 0.8, tessellation: 56 }, scene); t1.position.y = 0.4; base.push(t1);
-    const t2 = MB.CreateCylinder('t2', { diameter: 11.5, height: 0.8, tessellation: 56 }, scene); t2.position.y = 1.2; base.push(t2);
-    for (let i = 0; i < 4; i++) { const h = 0.4 * (i + 1); const s = MB.CreateBox('hs', { width: 4.8, height: h, depth: 0.6 }, scene); s.position.set(0, h / 2, -7.9 + i * 0.6 + 0.3 * 0); base.push(s); }
-    const baseM = merge(base, 'h-base', mStone, root); stat(baseM); baseM.receiveShadows = true; I.sg.addShadowCaster(baseM);
-    const tower = MB.CreateCylinder('tower', { diameter: 5.4, height: 7.6, tessellation: 40 }, scene); tower.position.y = 5.4;
-    const towerM = merge([tower], 'h-tower', mTower, root); stat(towerM); I.sg.addShadowCaster(towerM);
+    // 받침 · 탑 몸통(기획/28 B 2차, 섬 지도 '하모니아' 줄: "도로랜드 정중앙 … 거대한 톱니바퀴 · 소용돌이 레일 위 구슬") — 둥근 2단 받침 · 금테 · 받침 둘레 꼬마전구 ·
+    //   양옆 난간 달린 계단 · 탑 아래 넓은 치마 · 세로 판 이음 · 창틀 · 리벳 띠 · 둥근 지붕 아래 처마 고리
+    const K = shapeKit(I, 'h-toy'), Lk = shapeKit(I, 'h-toy-lit');
+    K.cyl(15, 15.3, 0.8, 0, 0.4, 0, '#EDE2CF', { tess: 64, bevel: 0.14 });
+    K.tor(15.05, 0.14, 0, 0.78, 0, PAL.gold, { tess: 72 });
+    K.cyl(11.5, 11.7, 0.8, 0, 1.2, 0, '#F3EBDD', { tess: 56, bevel: 0.12 });
+    K.tor(11.55, 0.12, 0, 1.58, 0, PAL.gold, { tess: 64 });
+    K.cyl(11.75, 11.75, 0.16, 0, 0.9, 0, PAL.coral, { tess: 56, bevel: 0.05 });
+    around(28, 7.42, (dx, dz) => { if (dz < -6.2 && Math.abs(dx) < 3) return; Lk.sph(0.2, dx, 0.82, dz, '#FFE3A8'); });
+    for (let i = 0; i < 4; i++) { const hh = 0.4 * (i + 1); K.box(4.8, hh, 0.6, 0, hh / 2, -7.9 + i * 0.6, i % 2 ? '#EDE2CF' : '#E6D8C2', { r: 0.06 }); }
+    for (const sx of [-2.65, 2.65]) {
+      K.box(0.5, 1.9, 2.6, sx, 0.95, -7.0, '#E6D8C2', { r: 0.12 });
+      for (let k = 0; k < 4; k++) K.cyl(0.12, 0.12, 0.7, sx, 2.2 - (3 - k) * 0.12, -8.0 + k * 0.62, PAL.cream, { tess: 10 });
+      K.box(0.18, 0.12, 2.6, sx, 2.62, -7.0, PAL.gold, { r: 0.05 });
+      K.sph(0.36, sx, 2.85, -8.25, PAL.gold); K.sph(0.36, sx, 2.85, -5.75, PAL.gold);
+    }
+    const baseM = toyDone(I, K, null, root, true).body; baseM.name = 'h-base';
+    const baseL = Lk.done(root, glowMat(scene, 'h-baselights', '#FFE3A8', 0.8)); freezeUnder(baseL); markGlow(baseL, 0.5);
+    const T = shapeKit(I, 'h-tower');
+    T.cyl(6.3, 7.0, 0.9, 0, 2.05, 0, '#CFE6E2', { tess: 48, bevel: 0.16 });
+    T.cyl(5.4, 5.4, 7.6, 0, 5.4, 0, '#DCEFEC', { tess: 48, bevel: 0.05 });
+    T.cyl(6.0, 5.5, 0.5, 0, 9.05, 0, '#CFE6E2', { tess: 48, bevel: 0.1 });
+    around(10, 2.74, (dx, dz, a) => T.box(0.14, 6.6, 0.1, dx, 5.6, dz, '#BFD9D4', { r: 0.04, ry: -a + HALF }), TAU / 20);   // 창 사이 판 이음
+    around(10, 2.76, (dx, dz, a) => {   // 창틀(창을 가리지 않게 테두리만) · 창 머리 금빛 반구
+      const tx = -Math.sin(a), tz = Math.cos(a), o = { r: 0.04, ry: -a + HALF };
+      for (const sd of [-1, 1]) T.box(0.09, 2.5, 0.12, dx + tx * sd * 0.24, 6.6, dz + tz * sd * 0.24, PAL.gold, o);
+      T.box(0.56, 0.09, 0.12, dx, 7.84, dz, PAL.gold, o); T.box(0.56, 0.09, 0.12, dx, 5.36, dz, PAL.gold, o);
+      T.sph(0.3, dx * 1.01, 8.0, dz * 1.01, PAL.gold, 1, 0.6, 1);
+    });
+    for (const y of [3.2, 4.4, 8.4]) around(20, 2.73, (dx, dz) => T.dots([[dx, y, dz]], 0.1, '#BFAE8A'));   // 리벳 띠
+    const towerM = toyDone(I, T, null, root, true).body; towerM.name = 'h-tower';
     const golds = [];
     for (const y of [2.1, 5.0, 8.9]) { const b = MB.CreateTorus('band', { diameter: 5.6, thickness: 0.24, tessellation: 40 }, scene); b.position.y = y; golds.push(b); }
     // 둥근 지붕 갈비
@@ -1204,6 +1319,16 @@ void main(void){
       golds.push(MB.CreateTube('rib', { path, radius: 0.07, tessellation: 6 }, scene));
     }
     const fin = MB.CreateCylinder('fin', { diameter: 0.32, height: 1.4, tessellation: 10 }, scene); fin.position.y = 13.3; golds.push(fin);
+    // 꼭대기 작은 등탑(구슬 받침): 금빛 고리 둘
+    const lan = MB.CreateTorus('lan', { diameter: 1.2, thickness: 0.12, tessellation: 24 }, scene); lan.position.y = 13.95; golds.push(lan);
+    const lan2 = MB.CreateTorus('lan2', { diameter: 0.9, thickness: 0.1, tessellation: 24 }, scene); lan2.position.y = 13.2; golds.push(lan2);
+    // 하모니아가 숨쉰다: 받침 꼬마전구 · 창 · 꼭대기 구슬이 천천히 밝아졌다 어두워짐(밝기는 매 장면 updateIsland 가 정하고, 여기서 곱한다)
+    const ble = baseL.material.emissiveColor;
+    I.toyAnim.push(t => {
+      const br = 1 + 0.16 * Math.sin(t * 1.25), sh = I.H ? I.H.shown : 0, k = (0.35 + 0.65 * sh) * (0.7 + 0.3 * Math.sin(t * 1.25 + 0.6));
+      ble.set(1.0 * k, 0.89 * k, 0.66 * k);
+      if (I.H) { I.H.orbMat.emissiveColor.scaleInPlace(br); I.H.winMat.emissiveColor.scaleInPlace(br); }
+    });
     const goldM = merge(golds, 'h-gold', mGold, root); stat(goldM);
     const dome = MB.CreateSphere('dome', { diameter: 7.2, segments: 28, slice: 0.5 }, scene); dome.scaling.y = 0.92; dome.position.y = 9.2;
     const domeM = merge([dome], 'h-dome', mDome, root); stat(domeM); I.sg.addShadowCaster(domeM);
@@ -1367,21 +1492,41 @@ void main(void){
     const [x, z] = L.sign;
     const yaw = yawOf(L.spawn[0] - x, L.spawn[1] - z);
     const root = new B.TransformNode('sign', scene); root.position.set(x, 0, z); root.rotation.y = yaw;
-    const mPost = mat(scene, 'sign-post', PAL.leg, { spec: 0.12 });
-    const pp = [];
-    // 광장 입구 오른쪽: 하모니아와 관람차 사이 빈 자리에 낮게 (둘 다 가리지 않게)
+    // 웹툰 원문 '전광판에 도트 알람' · 영상 15:31 '모든 구역 소식' — 도트 판은 그대로, 틀 · 기둥만 다시 빚음(기획/28 B 2차):
+    //   둥근 남색 틀 + 금빛 안쪽 테 · 모서리 볼트 · 위 아치 머리(산호) 위 흐르는 꼬마전구 · 줄무늬 감은 기둥 · 둥근 받침 · 금빛 꼭지
     const SY = 3.95;
+    const K = shapeKit(I, 'sign-stand'), Lk = shapeKit(I, 'sign-lit'), Lk2 = shapeKit(I, 'sign-lit2');
     for (const sx of [-1, 1]) {
-      const p = MB.CreateCylinder('spost', { diameter: 0.34, height: SY + 1.0, tessellation: 14 }, scene); p.position.set(sx * 3.3, (SY + 1.0) / 2, 0); pp.push(p);
-      const foot = MB.CreateCylinder('sfoot', { diameter: 0.8, height: 0.4, tessellation: 14 }, scene); foot.position.set(sx * 3.3, 0.2, 0); pp.push(foot);
+      const px = sx * 3.3;
+      K.cyl(1.0, 1.1, 0.28, px, 0.14, 0, PAL.stone, { tess: 18 });
+      K.cyl(0.74, 0.84, 0.24, px, 0.4, 0, PAL.navy, { tess: 18 });
+      K.cyl(0.36, 0.4, SY + 0.6, px, (SY + 0.6) / 2 + 0.4, 0, PAL.leg, { tess: 16 });
+      for (let k = 0; k < 6; k++) K.cyl(0.43, 0.43, 0.16, px, 0.9 + k * 0.42, 0, k % 2 ? '#FFF6EA' : PAL.coral, { tess: 16, bevel: 0.03 });
+      K.sph(0.5, px, SY + 1.62, 0, PAL.gold); K.cyl(0.26, 0.34, 0.14, px, SY + 1.38, 0, PAL.gold, { tess: 14 });
+      around(6, 0.43, (dx, dz) => K.dots([[px + dx, 0.3, dz]], 0.08, PAL.gold));
     }
-    stat(merge(pp, 'sign-posts', mPost, root)).receiveShadows = true;
-    const frame = MB.CreateBox('sign-frame', { width: 7.0, height: 2.05, depth: 0.38 }, scene);
-    frame.position.set(0, SY, 0); frame.parent = root; frame.material = mat(scene, 'sign-frame', '#232B4A', { spec: 0.2 });
+    // 틀 · 안쪽 금테 · 볼트
+    const frame = MB.CreateBox('sign-frame', { width: 7.0, height: 2.05, depth: 0.38 }, scene);   // 고르기(클릭)용 · 그리지 않음
+    frame.position.set(0, SY, 0); frame.parent = root; frame.isVisible = false; frame.isPickable = true;
     stat(frame); frame.metadata = { hs: 'sign' };
-    const capM = MB.CreateBox('sign-cap', { width: 7.4, height: 0.18, depth: 0.52 }, scene); capM.position.set(0, SY + 1.1, 0); capM.parent = root;
-    capM.material = mat(scene, 'sign-cap', PAL.coral, { spec: 0.1 }); stat(capM);
-    I.sg.addShadowCaster(frame);
+    K.box(7.1, 2.15, 0.36, 0, SY, 0, '#232B4A', { r: 0.12 });   // 앞뒤 도트 판(z = ±0.2)보다 조금 얇게(겹쳐 깜빡이지 않게)
+    for (const zz of [0.2, -0.2]) {
+      K.box(6.84, 0.07, 0.05, 0, SY + 0.9, zz, PAL.gold, { r: 0.02 }); K.box(6.84, 0.07, 0.05, 0, SY - 0.9, zz, PAL.gold, { r: 0.02 });
+      K.box(0.07, 1.86, 0.05, 3.4, SY, zz, PAL.gold, { r: 0.02 }); K.box(0.07, 1.86, 0.05, -3.4, SY, zz, PAL.gold, { r: 0.02 });
+      K.dots([[3.32, SY + 0.82, zz * 1.1], [-3.32, SY + 0.82, zz * 1.1], [3.32, SY - 0.82, zz * 1.1], [-3.32, SY - 0.82, zz * 1.1]], 0.1, PAL.gold);
+    }
+    // 위 아치 머리 + 흐르는 꼬마전구(두 묶음이 번갈아 밝아짐)
+    const archP = [];
+    for (let k = 0; k <= 24; k++) { const u = k / 24 * 2 - 1; archP.push([u * 3.55, SY + 1.12 + (1 - u * u) * 0.55, 0]); }
+    K.tube(archP, 0.2, PAL.coral, 12);
+    K.box(7.3, 0.2, 0.5, 0, SY + 1.12, 0, PAL.coral, { r: 0.08 });
+    for (let k = 0; k <= 16; k++) { const u = k / 16 * 2 - 1, y = SY + 1.12 + (1 - u * u) * 0.55; for (const zz of [0.2, -0.2]) (k % 2 ? Lk2 : Lk).sph(0.17, u * 3.55, y + 0.02, zz, '#FFE9B8'); }
+    for (let k = 0; k <= 14; k++) { const u = k / 14 * 2 - 1; for (const zz of [0.22, -0.22]) (k % 2 ? Lk : Lk2).sph(0.12, u * 3.38, SY - 1.17, zz, '#FFD58A'); }
+    toyDone(I, K, null, root, true).body.name = 'sign-frame-art';
+    const bulbA = Lk.done(root, glowMat(scene, 'sign-bulb-a', '#FFE2A0', 0.9)), bulbB = Lk2.done(root, glowMat(scene, 'sign-bulb-b', '#FFE2A0', 0.9));
+    for (const bm of [bulbA, bulbB]) { freezeUnder(bm); markGlow(bm, 0.55); }
+    const ea = bulbA.material.emissiveColor, eb = bulbB.material.emissiveColor;
+    I.toyAnim.push(t => { const k = 0.5 + 0.5 * Math.sin(t * 3.2); ea.set(1.0 * (0.25 + 0.75 * k), 0.85 * (0.25 + 0.75 * k), 0.55 * (0.25 + 0.75 * k)); eb.set(1.0 * (1 - 0.75 * k), 0.85 * (1 - 0.75 * k), 0.55 * (1 - 0.75 * k)); });   // 극장 간판처럼 전구가 번갈아 흐른다
     // 판 앞면 (local +z = 스폰 쪽)
     S.tex = makeDT(scene, 'sign-tex', SIGN_COLS * SIGN_DOT, SIGN_ROWS * SIGN_DOT, true);
     S.tex.anisotropicFilteringLevel = 8;
@@ -1656,38 +1801,78 @@ void main(void){
     I.T = T;
   }
 
+  /* 회전목마 — 섬 지도 '회전목마' 줄: "노을빛 지붕 아래 목마들이 오르내리는 회전목마. 그 위에 숲을 품은 파란 큐브 세 개가 떠 있고" (챕터 3)
+     기획/28 B 2차: 둥근 받침 · 금테 · 도는 마루(가장자리 꼬마전구) · 노을빛 줄무늬 지붕 · 물결 처마 · 처마 전구 · 금빛 기둥 · 갈기 · 안장 달린 목마 · 위에 떠 도는 파란 큐브 셋(속에 작은 숲) */
   function buildCarousel(I) {
     const scene = I.scene, K = {};
     const [x, z] = L.carousel;
     const root = new B.TransformNode('carousel', scene); root.position.set(x, 0, z);
-    const base = [];
-    const plat = MB.CreateCylinder('cbase', { diameter: 10, height: 0.5, tessellation: 40 }, scene); plat.position.y = 0.25; base.push(plat);
-    stat(merge(base, 'car-base', mat(scene, 'car-base', PAL.cream, { spec: 0.05 }), root)).receiveShadows = true;
-    const edge = MB.CreateTorus('cedge', { diameter: 10, thickness: 0.3, tessellation: 48 }, scene); edge.position.y = 0.45; edge.parent = root;
-    edge.material = mat(scene, 'car-edge', PAL.coral, { spec: 0.1 }); stat(edge);
-    const stripe = stripeTex(scene, 'car-st', '#F6B2C5', '#FFF6EA', 16);
-    const stripeM = mat(scene, 'car-stripe', '#FFFFFF', { tex: stripe, spec: 0.05 });
-    const colm = MB.CreateCylinder('ccol', { diameter: 1.7, height: 3.6, tessellation: 24 }, scene); colm.position.y = 2.3; colm.parent = root; colm.material = stripeM; stat(colm);
-    const canopy = MB.CreateCylinder('ccan', { diameterTop: 0.4, diameterBottom: 11.2, height: 2.4, tessellation: 32 }, scene); canopy.position.y = 5.3; canopy.parent = root; canopy.material = stripeM; stat(canopy);
-    const fringe = MB.CreateCylinder('cfr', { diameter: 11.2, height: 0.55, tessellation: 32 }, scene); fringe.position.y = 3.95; fringe.parent = root; fringe.material = stripeM; stat(fringe);
-    const top = MB.CreateSphere('ctop', { diameter: 0.6, segments: 10 }, scene); top.position.y = 6.7; top.parent = root; top.material = mat(scene, 'car-gold', PAL.gold, { spec: 0.4 }); stat(top);
-    I.sg.addShadowCaster(canopy); I.sg.addShadowCaster(fringe);
+    const S = shapeKit(I, 'car-toy'), Sl = shapeKit(I, 'car-toy-lit');
+    S.cyl(10.2, 10.5, 0.5, 0, 0.25, 0, PAL.cream, { tess: 56, bevel: 0.12 });
+    S.tor(10.2, 0.24, 0, 0.47, 0, PAL.coral, { tess: 64 });
+    S.cyl(10.9, 11.1, 0.18, 0, 0.09, 0, PAL.stone, { tess: 56, bevel: 0.06 });
+    // 노을빛 지붕: 줄무늬 원뿔 + 물결 처마 + 처마 전구 + 금빛 꼭지 · 깃발
+    S.cyl(11.0, 11.2, 0.3, 0, 4.1, 0, '#E9876F', { tess: 48, bevel: 0.1 });
+    around(32, 5.5, (dx, dz, a, k) => S.sph(0.92, dx, 3.86, dz, k % 2 ? '#FFE2B8' : '#F29A84', 1, 0.5, 1));
+    around(32, 5.62, (dx, dz) => Sl.sph(0.2, dx, 4.3, dz, '#FFE3A8'), TAU / 64);
+    S.cyl(0.6, 0.7, 0.5, 0, 6.75, 0, PAL.gold, { tess: 16 }); S.sph(0.6, 0, 7.15, 0, PAL.gold); S.cyl(0.06, 0.06, 1.1, 0, 7.8, 0, '#5A6380', { tess: 6 });
+    toyDone(I, S, Sl, root, true).body.name = 'car-base';
+    const stripe = stripeTex(scene, 'car-st', '#F6A58C', '#FFE6C4', 16);
+    const stripeM = mat(scene, 'car-stripe', '#FFFFFF', { tex: stripe, spec: 0.12, power: 40 });
+    const colm = MB.CreateCylinder('ccol', { diameter: 1.7, height: 3.6, tessellation: 32 }, scene); colm.position.y = 2.3; colm.parent = root; colm.material = stripeM; stat(colm);
+    const canopy = MB.CreateCylinder('ccan', { diameterTop: 0.5, diameterBottom: 11.0, height: 2.4, tessellation: 48 }, scene); canopy.position.y = 5.45; canopy.parent = root; canopy.material = stripeM; stat(canopy);
+    I.sg.addShadowCaster(canopy);
+    const flag = MB.CreatePlane('car-flag', { width: 0.7, height: 0.42, sideOrientation: B.Mesh.DOUBLESIDE }, scene); flag.parent = root; flag.position.set(0.36, 8.15, 0);
+    flag.material = mat(scene, 'car-flag', PAL.mint, { twoSided: true }); flag.isPickable = false;
     K.spin = new B.TransformNode('car-spin', scene); K.spin.parent = root;
-    const horseCols = ['#FFFFFF', '#F6B2C5', '#9FDCC6', '#FFD98C', '#9FD2F2', '#FFFFFF'];
+    // 도는 마루: 둥근 판 · 가장자리 전구 · 기둥 머리 금빛 고리 · 금빛 봉 여섯(목마) — 한 메시
+    const D = shapeKit(I, 'car-deck'), Dl = shapeKit(I, 'car-deck-lit');
+    D.cyl(9.0, 9.0, 0.22, 0, 0.62, 0, '#FFF4E6', { tess: 48, bevel: 0.08 });
+    D.cyl(9.2, 9.2, 0.1, 0, 0.52, 0, PAL.gold, { tess: 48, bevel: 0.04 });
+    around(30, 4.5, (dx, dz) => Dl.sph(0.16, dx, 0.66, dz, '#FFE9C0'));
+    D.cyl(2.1, 2.1, 0.3, 0, 0.88, 0, PAL.gold, { tess: 24 }); D.cyl(2.1, 2.1, 0.3, 0, 3.95, 0, PAL.gold, { tess: 24 });
+    around(6, 3.5, (dx, dz) => { D.cyl(0.09, 0.09, 3.3, dx, 2.25, dz, PAL.gold, { tess: 10 }); for (const y of [1.0, 3.7]) D.tor(0.22, 0.05, dx, y, dz, '#FFF1CF', { tess: 12 }); });
+    toyDone(I, D, Dl, K.spin, false);
+    // 목마 여섯: 몸 · 목 · 머리(주둥이) · 귀 · 갈기 · 꼬리 · 안장 · 굽힌 다리 · 금빛 굽
+    const horseCols = ['#FFFFFF', '#F6B2C5', '#9FDCC6', '#FFD98C', '#9FD2F2', '#C9BAEE'], mane = ['#F6B2C5', '#FFD98C', '#9FD2F2', '#F29A84', '#FFFFFF', '#FFD98C'];
     K.horses = [];
-    const mPole = mat(scene, 'car-pole', PAL.gold, { spec: 0.5 });
     horseCols.forEach((col, k) => {
       const a = k * TAU / 6;
       const hn = new B.TransformNode('horse' + k, scene); hn.parent = K.spin; hn.position.set(Math.cos(a) * 3.5, 0, Math.sin(a) * 3.5); hn.rotation.y = -a;
-      const pole = MB.CreateCylinder('hp', { diameter: 0.08, height: 3.4, tessellation: 6 }, scene); pole.position.y = 2.2; pole.parent = hn; pole.material = mPole; pole.isPickable = false;
       const hb = new B.TransformNode('hb' + k, scene); hb.parent = hn;
-      const hp = [];
-      const body = MB.CreateCapsule('hbd', { radius: 0.28, height: 1.25, tessellation: 10 }, scene); body.rotation.x = HALF; body.position.y = 1.5; hp.push(body);
-      const neck = MB.CreateCylinder('hn', { diameterTop: 0.2, diameterBottom: 0.32, height: 0.7, tessellation: 8 }, scene); neck.position.set(0, 1.85, 0.5); neck.rotation.x = 0.5; hp.push(neck);
-      const head = MB.CreateBox('hh', { width: 0.26, height: 0.28, depth: 0.55 }, scene); head.position.set(0, 2.2, 0.72); head.rotation.x = 0.3; hp.push(head);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = MB.CreateCylinder('hl', { diameter: 0.09, height: 0.65, tessellation: 5 }, scene); l.position.set(sx * 0.14, 1.12, sz * 0.4); l.rotation.x = sz * 0.35; hp.push(l); }
-      const hm = merge(hp, 'horse' + k, mat(scene, 'horse' + k, col, { spec: 0.2 }), hb); hm.isPickable = false;
+      const h = shapeKit(I, 'horse' + k);
+      const body = MB.CreateCapsule('k', { radius: 0.3, height: 1.3, tessellation: 14, subdivisions: 2 }, scene); body.rotation.x = HALF; body.position.y = 1.5;
+      h.add(body, col);
+      h.cyl(0.24, 0.34, 0.72, 0, 1.86, 0.52, col, { rx: 0.55, tess: 12 });
+      h.box(0.3, 0.32, 0.5, 0, 2.2, 0.76, col, { r: 0.12, rx: 0.35 });
+      h.box(0.24, 0.22, 0.26, 0, 2.08, 1.0, col, { r: 0.1, rx: 0.35 });
+      h.dots([[0.11, 2.27, 0.92], [-0.11, 2.27, 0.92]], 0.07, '#2B2019');
+      for (const ex of [-0.09, 0.09]) h.cyl(0, 0.1, 0.18, ex, 2.44, 0.66, col, { tess: 8 });
+      for (let m = 0; m < 5; m++) h.sph(0.16, 0, 2.3 - m * 0.13, 0.56 - m * 0.11, mane[k]);
+      h.cyl(0.04, 0.16, 0.6, 0, 1.45, -0.86, mane[k], { rx: -0.6, tess: 8 });
+      h.box(0.62, 0.1, 0.56, 0, 1.84, -0.05, PAL.coral, { r: 0.05 }); h.box(0.66, 0.24, 0.06, 0, 1.68, -0.05, PAL.gold, { r: 0.02 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { h.cyl(0.11, 0.09, 0.62, sx * 0.14, 1.12, sz * 0.42, col, { rx: sz * 0.45, tess: 8 }); h.cyl(0.13, 0.13, 0.08, sx * 0.14, 0.84, sz * 0.55, PAL.gold, { tess: 8 }); }
+      h.done(hb, toyMat(I));
       K.horses.push({ hb, ph: k * 1.05 });
+    });
+    // 숲을 품은 파란 큐브 셋 — 지붕 위에 떠서 천천히 돈다(섬 지도 '파란 큐브 3개')
+    const cubeM = mat(scene, 'car-cube', '#7FB8FF', { spec: 0.6, power: 80, alpha: 0.42, emissive: '#2E5FA8' });
+    const cubes = [];
+    for (let c = 0; c < 3; c++) {
+      const node = new B.TransformNode('car-cube' + c, scene); node.parent = root;
+      const a = c * TAU / 3 + 0.4; node.position.set(Math.cos(a) * 2.6, 9.2 + c * 0.35, Math.sin(a) * 2.6);
+      const f = shapeKit(I, 'car-cube-forest' + c);
+      f.cyl(0.62, 0.66, 0.1, 0, -0.32, 0, '#7FB069', { tess: 12 });
+      f.cyl(0, 0.36, 0.5, -0.12, -0.02, 0.06, '#4F8A4A', { tess: 8 }); f.cyl(0, 0.28, 0.4, 0.16, -0.07, -0.08, '#5F9659', { tess: 8 }); f.sph(0.26, 0.05, -0.12, 0.2, '#6FA35E');
+      toyDone(I, f, null, node, false);
+      const box = MB.CreateBox('car-cube', { size: 0.95 }, scene); box.parent = node; box.material = cubeM; box.isPickable = false;
+      markGlow(box, 0.25);
+      cubes.push({ node, ph: c * 2.1, y: node.position.y });
+    }
+    I.toyAnim.push((t, dt) => {
+      for (const q of cubes) { q.node.rotation.y += dt / 1000 * 0.4; q.node.rotation.x = Math.sin(t * 0.7 + q.ph) * 0.18; q.node.position.y = q.y + Math.sin(t * 1.1 + q.ph) * 0.25; }
+      for (const h of K.horses) h.hb.rotation.x = Math.cos(t * 2.2 + h.ph) * 0.07;   // 오르내리며 앞뒤로 살짝 끄덕인다(오르내림은 updateIsland)
+      flag.rotation.y = Math.sin(t * 2.3) * 0.4;
     });
     I.obstacles.push({ x, z, rx: 5.7, rz: 5.7 });
     I.K = K;
@@ -1776,8 +1961,12 @@ void main(void){
     K.box(3.0, 0.22, 0.04, 0, 0.75, 0.79, '#5B8DEF');
     // 뒤 기둥 둘 · 차양 · 간판 받침
     for (const px of [-1.35, 1.35]) K.cyl(0.14, 0.14, 2.75, px, 1.47, -0.35, PAL.leg, { tess: 10 });
-    K.box(3.5, 0.14, 1.9, 0, 2.85, 0.25, PAL.coral);
-    K.box(3.3, 0.08, 0.2, 0, 2.75, 1.15, '#FFF6EA');
+    // 줄무늬 차양 · 물결 처마 · 기둥 금빛 머리 · 계산대 앞 안내 책자 꽂이(기획/28 B 2차)
+    for (let k = 0; k < 7; k++) K.box(0.5, 0.14, 1.95, -1.5 + k * 0.5, 2.85, 0.25, k % 2 ? '#FFF6EA' : PAL.coral, { r: 0.05, rx: 0.08 });
+    for (let k = 0; k < 8; k++) K.sph(0.5, -1.58 + k * 0.45, 2.7, 1.22, k % 2 ? '#FFF6EA' : PAL.coral, 1, 0.5, 0.35);
+    for (const px of [-1.35, 1.35]) K.sph(0.3, px, 2.98, -0.35, PAL.gold);
+    K.box(0.9, 0.5, 0.18, 1.0, 0.78, 0.86, PAL.wood, { r: 0.04 });
+    for (let k = 0; k < 3; k++) K.box(0.24, 0.32, 0.04, 0.72 + k * 0.28, 1.02, 0.86, ['#9FD2F2', '#FFD98C', '#F6B2C5'][k], { r: 0.015, rx: -0.15 });
     // 계산대 위 작은 화면(파티 목록) — 은은한 하늘빛
     Gk.box(0.9, 0.55, 0.05, -0.6, 1.5, 0.2, '#7FD0FF');
     Gk.box(3.0, 0.05, 0.05, 0, 1.21, 0.9, '#FFE2A8');
@@ -1979,6 +2168,19 @@ void main(void){
     pad.scaling.y = 0.25; pad.position.y = 0.06; pad.parent = root; pad.material = glowMat(scene, 'ppad', '#5FA0FF', 0.55);
     for (const mm of [ring, ring2, pad]) { markGlow(mm); mm.isPickable = true; }
     disc.isPickable = true;
+    if (ctl.name === 'island') {
+      // 섬의 마이룸 포털(기획/28 B 2차): 옆에서 보면 선 하나로만 보이던 것 → 두께 있는 남색 틀 · 금테 · 볼트 · 꼭대기 보석 · 둥근 2단 받침 · 받침 둘레 빛 점
+      const Fk = shapeKit(ctl, 'portal-frame'), Fl = shapeKit(ctl, 'portal-frame-lit'), ring3 = (sx, sy) => { const pts = []; for (let k = 0; k <= 48; k++) { const t = k / 48 * TAU; pts.push([Math.sin(t) * w / 2 * sx, cy + Math.cos(t) * h / 2 * sy, 0]); } return pts; };
+      Fk.cyl(w * 1.75, w * 1.85, 0.12, 0, 0.06, 0, PAL.stone, { tess: 40 });   // 낮게 — 아이가 그 위를 걸어도 발이 묻히지 않게
+      Fk.cyl(w * 1.4, w * 1.48, 0.08, 0, 0.15, 0, '#9DB8EE', { tess: 40 });
+      Fk.tube(ring3(1.1, 1.07), 0.17, '#3C4E8A', 10);
+      Fk.tube(ring3(1.2, 1.14), 0.06, PAL.gold, 8);
+      around(10, 1, (sx, sz, a) => Fk.dots([[Math.sin(a) * w / 2 * 1.1, cy + Math.cos(a) * h / 2 * 1.07, -0.17], [Math.sin(a) * w / 2 * 1.1, cy + Math.cos(a) * h / 2 * 1.07, 0.17]], 0.1, PAL.gold));
+      Fk.sph(0.46, 0, cy + h / 2 * 1.14 + 0.32, 0, '#FFD98C', 1, 1.2, 0.7);
+      for (const sx of [-1, 1]) Fk.box(0.56, 0.7, 0.62, sx * w * 0.5, 0.65, 0, '#3C4E8A', { r: 0.12 });
+      around(16, w * 0.82, (dx, dz) => Fl.sph(0.14, dx, 0.2, dz, '#BFDBFF'));
+      toyDone(ctl, Fk, Fl, root, true);
+    }
     const ps = new B.ParticleSystem('portal-ps', 90, scene);
     ps.particleTexture = ctl.dotTex; ps.emitter = disc;
     ps.minEmitBox = new V3(-0.42, -0.45, 0); ps.maxEmitBox = new V3(0.42, 0.45, 0);
@@ -2019,6 +2221,81 @@ void main(void){
      이름 · 대략 자리 = 장소 카드(faults/places.json). 모양은 지도 설명 글을 읽고 우리가 다시 그렸다(회사 3D · 좌표는 허락 뒤, 기획/21).
      이야기 장소(지하 연구실 · 동굴 · 옛 물길 · 범죄수사과 등)는 카드에 없다. 장소마다 도형을 정점 색으로 칠해 한 메시로 합친다
      → 장소 하나가 그리기 몇 번. 그림자는 드리우지 않는다(가벼움). 앞(+z) = 광장 쪽. */
+
+  /* 둥근 모서리 도형 (기획/28 B 2차 · 영균 12/4 "찰흙 그 자체") — 모서리가 칼같이 각진 상자 · 원기둥이 찰흙처럼 보이는 가장 큰 까닭.
+     상자 모서리 · 원기둥 테두리를 둥글게 깎아(면 방향을 부드럽게) 테두리 선 · 셀 셰이딩에서 장난감 모형처럼 보이게 한다.
+     같은 크기는 꼭짓점 묶음을 한 번만 만든다(캐시). 둥글기가 아주 작으면 그냥 상자 · 원기둥(꼭짓점 아낌) */
+  const _vdCache = new Map();
+  // 만든 면이 바깥을 보게: 첫 삼각형의 면 방향과 원하는 방향을 견줘 거꾸로면 감는 순서를 뒤집는다
+  function windOut(pos, ind, from, out) {
+    const a = ind[from] * 3, b = ind[from + 1] * 3, c = ind[from + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (nx * out[0] + ny * out[1] + nz * out[2] > 0) for (let i = from; i < ind.length; i += 3) { const t = ind[i + 1]; ind[i + 1] = ind[i + 2]; ind[i + 2] = t; }   // Babylon 앞면 = 시계 방향
+  }
+  // 둥근 상자: 면마다 격자를 깔고, 안쪽 상자 위 가장 가까운 점에서 반지름 r 만큼 밀어낸다(모서리 띠는 0~45° 를 seg 칸으로)
+  function roundBoxVD(w, h, d, r, seg) {
+    const key = `b${w.toFixed(3)},${h.toFixed(3)},${d.toFixed(3)},${r.toFixed(3)},${seg}`;
+    if (_vdCache.has(key)) return _vdCache.get(key);
+    const H = [w / 2, h / 2, d / 2], In = H.map(v => v - r);
+    const samp = ax => { const a = []; for (let k = seg; k >= 1; k--) a.push(-(In[ax] + r * Math.tan(k / seg * Math.PI / 4))); a.push(-In[ax], In[ax]); for (let k = 1; k <= seg; k++) a.push(In[ax] + r * Math.tan(k / seg * Math.PI / 4)); return a; };
+    const S = [samp(0), samp(1), samp(2)], pos = [], nor = [], uv = [], ind = [], p = [0, 0, 0];
+    for (const ax of [0, 1, 2]) for (const sg of [-1, 1]) {
+      const u = (ax + 1) % 3, v = (ax + 2) % 3, base = pos.length / 3, nu = S[u].length, nv = S[v].length;
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        p[ax] = sg * H[ax]; p[u] = S[u][i]; p[v] = S[v][j];
+        const q = [clamp(p[0], -In[0], In[0]), clamp(p[1], -In[1], In[1]), clamp(p[2], -In[2], In[2])];
+        let nx = p[0] - q[0], ny = p[1] - q[1], nz = p[2] - q[2]; const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+        pos.push(q[0] + nx * r, q[1] + ny * r, q[2] + nz * r); nor.push(nx, ny, nz);
+        uv.push(i / (nu - 1), j / (nv - 1));   // 합치기(MergeMeshes)는 다른 도형과 같은 칸(uv)이 있어야 한다
+      }
+      const from = ind.length;
+      for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) { const a = base + i * nv + j; ind.push(a, a + nv, a + 1, a + 1, a + nv, a + nv + 1); }
+      const out = [0, 0, 0]; out[ax] = sg;
+      windOut(pos, ind, from, out);
+    }
+    const vd = new B.VertexData(); vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = ind;
+    _vdCache.set(key, vd);
+    return vd;
+  }
+  // 둥근 원기둥(위 · 아래 지름이 달라도 됨): 단면 선(바닥 가운데 → 아래 테두리 둥글기 → 옆면 → 위 테두리 둥글기 → 위 가운데)을 돌려 만든다
+  function roundCylVD(dt, db, h, b, tess) {
+    const key = `c${dt.toFixed(3)},${db.toFixed(3)},${h.toFixed(3)},${b.toFixed(3)},${tess}`;
+    if (_vdCache.has(key)) return _vdCache.get(key);
+    const rt = dt / 2, rb = db / 2, y0 = -h / 2, y1 = h / 2, al = Math.atan2(rb - rt, h), prof = [];   // [반지름, 높이, 면 방향 x, 면 방향 y]
+    const arc = (cx, cy, a0, a1, n) => { for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; prof.push([cx + Math.cos(a) * b, cy + Math.sin(a) * b, Math.cos(a), Math.sin(a)]); } };
+    prof.push([0, y0, 0, -1]);
+    if (rb > b * 1.1) arc(rb - b, y0 + b, -HALF, al, 3); else prof.push([rb, y0, Math.cos(al), Math.sin(al)]);
+    if (rt > b * 1.1) arc(rt - b, y1 - b, al, HALF, 3); else prof.push([rt, y1, Math.cos(al), Math.sin(al)]);
+    prof.push([0, y1, 0, 1]);
+    const pos = [], nor = [], uv = [], n = tess + 1;
+    prof.forEach(([r, y, nx, ny], i) => { for (let j = 0; j <= tess; j++) { const a = j / tess * TAU, c = Math.cos(a), s = Math.sin(a); pos.push(r * c, y, r * s); nor.push(nx * c, ny, nx * s); uv.push(j / tess, i / (prof.length - 1)); } });
+    // 감는 방향: 맨 앞에 옆면 삼각형 하나(바깥 = +x)를 두고 맞춘 뒤 떼어 낸다
+    const all = [n, 2 * n, n + 1];
+    for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < tess; j++) { const a = i * n + j; all.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+    windOut(pos, all, 0, [1, 0, 0]);
+    const vd = new B.VertexData(); vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = all.slice(3);
+    _vdCache.set(key, vd);
+    return vd;
+  }
+  // 캐시 원본은 그대로 두고 메시마다 사본(합치기 · 굽기가 꼭짓점을 고쳐 쓴다)
+  function vdCopy(v) { const o = new B.VertexData(); o.positions = v.positions.slice(); o.normals = v.normals.slice(); o.uvs = v.uvs.slice(); o.indices = v.indices.slice(); return o; }
+  // 상자: 둥글기 r(기본 = 짧은 변의 20%, 최대 0.09). 아주 얇으면 그냥 상자
+  function roundBox(scene, w, h, d, r) {
+    const rr = Math.min(r == null ? 0.09 : r, Math.min(w, h, d) * 0.22);
+    if (rr < 0.012) return MB.CreateBox('k', { width: w, height: h, depth: d }, scene);
+    const m = new B.Mesh('k', scene); vdCopy(roundBoxVD(w, h, d, rr, Math.max(w, h, d) > 2.2 ? 2 : 1)).applyToMesh(m); return m;
+  }
+  // 원기둥: 테두리 둥글기 b(기본 0.07, 높이 · 반지름의 18% 까지). 지름이 큰 것은 더 매끈하게(면 수 ↑) · 굵은 6 · 8각 기둥은 일부러 각진 것이라 그대로
+  function roundCyl(scene, dt, db, h, tess, b) {
+    const dmax = Math.max(dt, db), bb = Math.min(b == null ? 0.07 : b, h * 0.18, (Math.min(dt, db) > 0.05 ? Math.min(dt, db) : dmax) * 0.18);
+    let t = tess || 14;
+    if (t <= 8 && dmax < 1) t = 10; else if (t > 8) t = Math.max(t, dmax > 6 ? 40 : dmax > 2.5 ? 28 : t);
+    if (bb < 0.012 || t <= 8) return MB.CreateCylinder('k', { diameterTop: dt, diameterBottom: db, height: h, tessellation: t }, scene);
+    const m = new B.Mesh('k', scene); vdCopy(roundCylVD(dt, db, h, bb, t)).applyToMesh(m); return m;
+  }
+
   function shapeKit(I, name) {
     const scene = I.scene, parts = [];
     function paint(m, c) {
@@ -2029,9 +2306,14 @@ void main(void){
     }
     const put = (m, x, y, z, o) => { m.position.set(x, y, z); if (o) m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); return m; };
     return {
-      box: (w, h, d, x, y, z, c, o) => paint(put(MB.CreateBox('k', { width: w, height: h, depth: d }, scene), x, y, z, o), c),
-      cyl: (dt, db, h, x, y, z, c, o) => { o = o || {}; return paint(put(MB.CreateCylinder('k', { diameterTop: dt, diameterBottom: db, height: h, tessellation: o.tess || 14 }, scene), x, y, z, o), c); },
-      sph: (d, x, y, z, c, sx, sy, sz) => { const m = put(MB.CreateSphere('k', { diameter: d, segments: 7 }, scene), x, y, z); m.scaling.set(sx || 1, sy || 1, sz || 1); return paint(m, c); },
+      // 상자 · 원기둥은 모서리를 둥글게(o.r · o.bevel 로 둥글기, 0 이면 각진 그대로)
+      box: (w, h, d, x, y, z, c, o) => paint(put(roundBox(scene, w, h, d, o && o.r), x, y, z, o), c),
+      cyl: (dt, db, h, x, y, z, c, o) => { o = o || {}; return paint(put(roundCyl(scene, dt, db, h, o.tess || 14, o.bevel), x, y, z, o), c); },
+      sph: (d, x, y, z, c, sx, sy, sz) => { const m = put(MB.CreateSphere('k', { diameter: d, segments: d > 1.2 ? 14 : 10 }, scene), x, y, z); m.scaling.set(sx || 1, sy || 1, sz || 1); return paint(m, c); },
+      // 다른 도형(캡슐 등)을 칠해 같이 합치기
+      add: (m, c) => paint(m, c),
+      // 볼트 · 리벳 · 꼬마전구 줄: 점 여럿(pts = [[x, y, z], …]) 한 번에
+      dots: (pts, d, c) => { pts.forEach(p => paint(put(MB.CreateSphere('k', { diameter: d, segments: 6 }, scene), p[0], p[1], p[2]), c)); },
       ico: (r, x, y, z, c, sx, sy, sz, ry) => { const m = put(MB.CreateIcoSphere('k', { radius: r, subdivisions: 1, flat: true }, scene), x, y, z, { ry }); m.scaling.set(sx || 1, sy || 1, sz || 1); return paint(m, c); },
       tor: (dia, th, x, y, z, c, o) => { o = o || {}; return paint(put(MB.CreateTorus('k', { diameter: dia, thickness: th, tessellation: o.tess || 24 }, scene), x, y, z, o), c); },
       bar: (a, b, d, c) => paint(beam(scene, new V3(a[0], a[1], a[2]), new V3(b[0], b[1], b[2]), d, 6), c),
@@ -2065,18 +2347,23 @@ void main(void){
   const PLACE_BUILD = {
     'main-street'(I, c, K, G) {
       const foods = [['#F4A04A', '#D9A15A'], ['#F6B2C5', '#FFD0E0'], ['#FFD98C', '#FFF3C4'], ['#C9784A', '#E7A15E']];   // 츄러스 · 솜사탕 · 팝콘 · 도로치킨
+      // 노점 열 채: 찰흙 노점은 따로 한 메시(pl-main-street-stalls) — island-dress.js 가 같은 자리에 Kenney 노점(코스터 키트 먹거리 · 음료, 판타지 마을 빨강 · 초록 차양)을 놓고 숨긴다
+      const St = shapeKit(I, 'pl-main-street-stalls'), stalls = [];
       for (let i = 0; i < 10; i++) {
         const side = i % 2 ? 1 : -1, z = -48 - Math.floor(i / 2) * 9.2 - (side > 0 ? 4.6 : 0), x = side * 9.2, ry = side > 0 ? -HALF : HALF;
         const w = (lx, lz) => { const p = rotY(lx, lz, ry); return [x + p[0], z + p[1]]; };
         const col = PAL.gondola[i % PAL.gondola.length], fd = foods[i % 4];
-        let p = w(0, 0.4); K.box(3.2, 1.0, 1.4, p[0], 0.5, p[1], PAL.cream, { ry });
-        p = w(0, -0.6); K.box(3.2, 2.5, 0.3, p[0], 1.25, p[1], col, { ry });
-        for (let s = 0; s < 4; s++) { p = w(-1.2 + s * 0.8, 0.3); K.box(0.82, 0.12, 2.3, p[0], 2.75, p[1], s % 2 ? '#FFF6EA' : col, { ry, rx: -0.22 }); }
-        for (const sx of [-1.5, 1.5]) { p = w(sx, 1.15); K.cyl(0.12, 0.12, 2.6, p[0], 1.3, p[1], PAL.woodDark, { tess: 6 }); }
-        p = w(0, -0.65); K.box(2.2, 0.5, 0.1, p[0], 3.25, p[1], PAL.gold, { ry });
-        for (let f = 0; f < 3; f++) { p = w(-0.8 + f * 0.8, 0.5); K.sph(0.45, p[0], 1.25, p[1], f % 2 ? fd[1] : fd[0], 1, i % 4 === 0 ? 1.8 : 1, 1); }
+        let p = w(0, 0.4); St.box(3.2, 1.0, 1.4, p[0], 0.5, p[1], PAL.cream, { ry });
+        p = w(0, -0.6); St.box(3.2, 2.5, 0.3, p[0], 1.25, p[1], col, { ry });
+        for (let s = 0; s < 4; s++) { p = w(-1.2 + s * 0.8, 0.3); St.box(0.82, 0.12, 2.3, p[0], 2.75, p[1], s % 2 ? '#FFF6EA' : col, { ry, rx: -0.22 }); }
+        for (const sx of [-1.5, 1.5]) { p = w(sx, 1.15); St.cyl(0.12, 0.12, 2.6, p[0], 1.3, p[1], PAL.woodDark, { tess: 6 }); }
+        p = w(0, -0.65); St.box(2.2, 0.5, 0.1, p[0], 3.25, p[1], PAL.gold, { ry });
+        for (let f = 0; f < 3; f++) { p = w(-0.8 + f * 0.8, 0.5); St.sph(0.45, p[0], 1.25, p[1], f % 2 ? fd[1] : fd[0], 1, i % 4 === 0 ? 1.8 : 1, 1); }
         I.obstacles.push({ x: w(0, 0)[0], z: w(0, 0)[1], rx: 1.9, rz: 1.9 });
+        stalls.push([x, z, ry, i]);   // 자리 · 돌림(앞 = 길 쪽 local +z) · 번호
       }
+      const stM = freezeUnder(St.done(null, I.vcMat));
+      I.dress.stalls = { list: stalls, clay: [stM] };
       // 거리 등과 꼬마전구 줄
       for (let k = 0; k < 6; k++) {
         const z = -50 - k * 9;
@@ -2461,11 +2748,11 @@ void main(void){
       for (const [sx, sz] of [a, b]) {
         K.box(5, 3.2, 4, sx - ux * 2.4, 1.6, sz - uz * 2.4, PAL.cream, { ry: yawOf(ux, uz) }); K.box(5.6, 0.35, 4.6, sx - ux * 2.4, 3.3, sz - uz * 2.4, PAL.mint, { ry: yawOf(ux, uz) });
         for (const [ox, oz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) K.bar([sx + ox * 1.3, 0, sz + oz * 1.3], [sx + ox * 0.5, H, sz + oz * 0.5], 0.3, '#8A93AB');
-        K.box(1.6, 0.4, 1.6, sx, H, sz, '#5B6378'); K.tor(2.2, 0.2, sx, H + 0.6, sz, '#3A3F4D', { rx: HALF, ry: yawOf(ux, uz) });
+        K.box(1.6, 0.4, 1.6, sx, H, sz, '#5B6378'); K.tor(2.2, 0.2, sx, H + 0.6, sz, '#6B7390', { rx: HALF, ry: yawOf(ux, uz) });
         I.obstacles.push({ x: sx - ux * 1.2, z: sz - uz * 1.2, rx: 3.4, rz: 3.4 });
       }
       const cableAt = (u, side) => { const sag = Math.sin(u * Math.PI) * 4; return [a[0] + dir[0] * u + px * side * 0.9, H + 0.4 - sag, a[1] + dir[1] * u + pz * side * 0.9]; };
-      for (const side of [-1, 1]) { const pts = []; for (let k = 0; k <= 24; k++) pts.push(cableAt(k / 24, side)); K.tube(pts, 0.07, '#2B2F3A', 4); }
+      for (const side of [-1, 1]) { const pts = []; for (let k = 0; k <= 24; k++) pts.push(cableAt(k / 24, side)); K.tube(pts, 0.07, '#7A84A0', 6); }   // 케이블: 까만 선이 테두리 선과 겹쳐 두꺼운 검은 줄로 보이던 것 → 쇠빛 회색(기획/28 B 2차)
       const cabs = [];
       for (let k = 0; k < 6; k++) {
         const node = new B.TransformNode('cruise-cab' + k, I.scene), s = shapeKit(I, 'cruise-cab' + k);
@@ -2614,6 +2901,7 @@ void main(void){
       const fb = new Float32Array(F.length * 16), fc = new Float32Array(F.length * 4);
       F.forEach(([x, y, z, col], k) => { composeTo(fb, k, 1, 0.8, 1, 0, 0, 0, x, y, z); const cc = hex(col); fc.set([cc.r, cc.g, cc.b, 1], k * 4); });
       setThin(flower, fb, fc); flower.freezeWorldMatrix();
+      I.dress.wideFlowers = { list: F, clay: [flower] };   // [x, y, z, 색] — island-dress.js 가 꽃 키트(보라 · 빨강 · 노랑)로 바꾼다
     }
     // 길 · 정문 광장
     const edgeLines = [];
@@ -2735,7 +3023,7 @@ void main(void){
     if (av.M) {
       // 모델: 걷기 · 앉기 · 손짓은 동작(애니메이션)이 맡고, 몸은 뛰기(hop) · 의자 높이만
       av.walkK += ((moving ? 1 : 0) - av.walkK) * (1 - Math.exp(-dt * 0.012));
-      av.body.position.y = av.hopY + av.sitK * 0.12;
+      av.body.position.y = av.hopY + av.sitK * AV_SIT_Y;
       av.body.rotation.x = 0;
       animModel(av, dt, moving, speedK);
       return;
@@ -4093,7 +4381,7 @@ void main(void){
   /* ═════════════════════════════ 섬 장면 조립 ═════════════════════════════ */
   function newCtl(name, scene) {
     // dress = 찰흙 소품의 자리 · 원본 메시(기획/28 B): js/island-dress.js 가 같은 자리에 CC0 모델을 놓고 찰흙을 숨긴다(못 읽으면 찰흙 그대로)
-    return { name, scene, mats: {}, hot: [], points: {}, obstacles: [], walkables: [], waterMats: [], holos: [], camMode: 'follow', cineTarget: new V3(), returning: null, dress: {} };
+    return { name, scene, mats: {}, hot: [], points: {}, obstacles: [], walkables: [], waterMats: [], holos: [], toyAnim: [], camMode: 'follow', cineTarget: new V3(), returning: null, dress: {} };
   }
   function buildIslandScene() {
     const scene = new B.Scene(engine);
@@ -4451,6 +4739,8 @@ void main(void){
     });
     // 넓힌 섬의 놀이기구들
     if (ctl.wideAnim) for (const fn of ctl.wideAnim) fn(t, dt);
+    // 다시 빚은 우리 기구들의 잔잔한 움직임(전광판 전구 흐름 · 점검대 등 · 하모니아 숨쉬기 …)
+    for (const fn of ctl.toyAnim) fn(t, dt);
     // 전광판
     signTick(ctl.S, dt);
     // 포털 숨쉬기
@@ -5178,7 +5468,7 @@ void main(void){
     art: () => {
       const avs = I ? [I.me.av].concat([...G.bots.values()].map(b => b.av)) : [];
       return { models: avs.filter(a => a.M).length, clay: avs.filter(a => !a.M).length, bots: G.bots.size, room: !!(R && R.me && R.me.av.M),
-        anims: avs.map(a => (a.M ? a.anim : '')), dress: I && I.dressed ? Object.assign({}, I.dressed) : null };
+        anims: avs.map(a => (a.M ? a.anim : '')), dress: I && I.dressed ? Object.assign({}, I.dressed) : null, toyAnim: I ? I.toyAnim.length : 0 };
     },
     setSign: lines => { G.signLines = Array.isArray(lines) && lines.length ? lines.map(String) : null; G.needSync = true; lastSig = ''; },   // 전광판 기본 문구 바꾸기(null = 원래대로)
     signLines: () => (G.signLines ? G.signLines.slice() : null),   // 지금 전광판 기본 문구(시험용)
