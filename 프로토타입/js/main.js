@@ -1,6 +1,8 @@
-/* main.js — 부팅과 흐름 연결 (주인: C). 이벤트를 받아 World·Repair·Pages·UI·Sim을 부른다.
-   다른 사람 파일이 아직 없으면 건너뛰고(대신 화면), 있으면 계약(SPEC 5·7·9절)대로 부른다.
-   검사·시연용 쿼리: ?screen=title|dashboard|room|island|repair|result|banner|ride|season|answers|operator (&section=)  &stage=1~4  &done=1~3  &panel=R|T|I|faults|stages|menu|help  &demo=day|stage|season */
+/* main.js — 부팅과 흐름 연결 (주인: C). 이벤트를 받아 World·RaidFlow·Pages·UI 를 부른다.
+   12/4 토벌 이식(기획/28 A): 섬 = 토벌 흐름(raid-flow.js · island-raid.js), 조작 = 앱 전체 롤 방식(moba-controls.js, world.init controls:'moba').
+   섬 점검대의 옛 협동 판 · 아두이노 판 · 고장 · 전구 · 단계 배너는 섬 흐름에서 끊었다. 옛 함수는 ?board=arduino 시험 길(kits · live · handoff e2e)만 쓰고 E단계에서 지운다.
+   검사·시연용 쿼리: ?screen=title|dashboard|room|island|answers|operator (&section=)  &panel=R|T|I|mail|raid|menu|help  &demo=month  &present=1(발표 모드, raid-flow.js)
+   옛 시험 길: ?screen=repair|sit|result|banner|ride|season &board=arduino */
 (function () {
   'use strict';
   var DL = window.DL;
@@ -73,7 +75,8 @@
       resolveReady(false);
     }
     DL.once('world:ready', ok);
-    try { Promise.resolve(w.init(canvas, overlay)).then(ok, fail); }
+    // 앱 전체 롤 방식(영균 12/4): 키보드 이동 · 왼쪽 클릭 걷기 · E 를 world.js 가 받지 않고 moba-controls.js 가 받는다. 섬 카메라 = 쿼터뷰
+    try { Promise.resolve(w.init(canvas, overlay, { controls: 'moba', camera: 'quarter' })).then(ok, fail); }
     catch (e) { fail(e); }
   }
 
@@ -90,6 +93,19 @@
       return worldOK;
     });
   }
+
+  /* ───────── 마이룸 조작(롤 방식) · 마우스 가두기 풀기 ───────── */
+  var roomCtl = null;
+  function ensureRoomControls() {
+    if (roomCtl || !worldOK || !DL.IslandRaid) return;
+    roomCtl = DL.IslandRaid.roomControls({
+      enabled: function () { return S().screen === 'room' && !UI().panelOpen() && !Main.busy; },
+      holdCursor: function () { return S().screen === 'room' && !UI().panelOpen(); },
+      onUse: function (id) { DL.emit('world:use', { id: id }); }
+    });
+  }
+  function freeMouse() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* */ } }
+  function leaveIsland() { if (DL.RaidFlow) DL.RaidFlow.leave(); }
 
   /* ───────── 화면 이동 (nav) ───────── */
   var firstIsland = true;
@@ -116,6 +132,9 @@
       UI().clearToasts();
     }
 
+    if (to !== 'island') leaveIsland();
+    if (to === 'title' || to === 'dashboard') freeMouse();
+
     if (to === 'title') {
       leaveRide();
       DL.set('screen', 'title');
@@ -139,20 +158,21 @@
       }).then(function () {
         if (S().screen !== 'room') return;
         wcall('setInput', true);
-        if (worldOK) UI().tip('파란 포털로 걸어가면 가상의 섬이에요 · WASD·방향키·클릭');
+        ensureRoomControls();
+        if (worldOK) UI().tip('우클릭으로 걸어요 · 파란 포털로 가면 도로랜드 섬이에요');
         else UI().tip('3D 없이 보는 중이에요', [{ label: '가상의 섬으로', primary: true, onClick: function () { go('island'); } }]);
       });
     }
     if (to === 'island') {
       if (S().screen === 'island' || S().screen === 'repair') {
-        if (opts.focus && !repairOpen()) focusOn(opts.focus);
+        if (DL.RaidFlow && !DL.RaidFlow.active() && S().screen === 'island' && worldOK) DL.RaidFlow.enter();
         return Promise.resolve();
       }
       leaveRide();
       return ensureWorld().then(function () {
         DL.set('screen', 'island');
         UI().show('island');
-        return within(wcall('show', 'island', opts.focus ? { focus: opts.focus } : undefined), 8000);
+        return within(wcall('show', 'island', { noIntro: true }), 8000);
       }).then(function () {
         if (S().screen !== 'island') return;
         wcall('setInput', true);
@@ -160,27 +180,10 @@
         if (firstIsland) {
           firstIsland = false;
           DL.emit('chat:post', { from: 'sign', text: data().sign.welcome, kind: 'system' });
-          // 서버에 붙었으면 진짜 친구들 — 가상 친구(Sim)는 띄우지 않는다 (net.js)
-          (DL.Net ? DL.Net.ready : Promise.resolve(false)).then(function (online) {
-            if (!online && DL.Sim) DL.Sim.start();
-            setTimeout(function () {
-              if (S().screen !== 'island' || Main.sitting || Main.busy) return;
-              if (online) UI().toast(S().channel + ' · 지금 ' + S().online + '명', { sub: '점검대에 앉으면 같은 고장을 고르는 친구와 짝이 돼요. 전광판을 누르면 오늘의 고장이 보여요.', ms: 6000 });
-              else UI().toast('관람차 밑 점검대에서 민서가 짝을 찾고 있어요', { sub: '빈 컴퓨팅 자리(코드석)에 앉으면 함께 고쳐요. 막히면 힌트를 봐도 끝까지 고칠 수 있어요.', ms: 6000 });
-            }, short(4200));
-            // 처음 한 번: 섬 지도 · 광장 인포메이션 길잡이 (튜토리얼 — 중간발표 지적)
-            setTimeout(function () {
-              if (S().screen !== 'island' || Main.sitting || Main.busy) return;
-              UI().toast('M 섬 지도 · 광장 인포메이션', { sub: '오늘 고장이 어디 있는지, 내 능력치로 어느 자리에 앉을 수 있는지 보여요. 처음이면 ★1 롤러코스터부터!', ms: 6000 });
-            }, short(11500));
-          });
         }
-        if (!worldOK) {
-          UI().tip('3D 없이 보는 중이에요', [
-            { label: '관람차 코드석에 앉기', primary: true, onClick: function () { sitFlow('wheel-seat-code'); } },
-            { label: '오늘의 고장', onClick: function () { UI().openPanel('faults'); } }]);
-        }
-        if (opts.focus) focusOn(opts.focus);
+        if (!worldOK) { UI().tip('3D 없이 보는 중이에요 · 도로랜드 섬은 3D 가 있어야 열려요'); return; }
+        // 섬 = 토벌 흐름(raid-flow.js): 섬 층 · HUD · 단계를 연다
+        if (DL.RaidFlow) return DL.RaidFlow.enter();
       });
     }
     return Promise.resolve();
@@ -240,6 +243,7 @@
   /* ───────── 3D 이벤트 ───────── */
   function onHotspot(h) {
     if (!h || Main.riding || repairOpen() || Main.sitting) return;
+    if (S().screen === 'island' && DL.RaidFlow && DL.RaidFlow.active()) return;   // 섬 안내('E …')는 토벌 흐름이 그린다
     if (h.near) UI().hint({ id: h.id, label: h.label, enabled: h.enabled !== false });
     else if (UI().hintId() === h.id) UI().hint(null);
   }
@@ -249,12 +253,13 @@
     if (!id || Main.busy) return;
     var st = S();
     if (id === 'room-portal') { go('island'); return; }
+    // 섬의 장소(점검대 · 전광판 · 보스 포털 · 마이룸 포털)는 토벌 흐름(island-raid.js)이 받는다 — 옛 협동 판 · 아두이노 판으로 가지 않는다
+    if (st.screen === 'island' && DL.RaidFlow && DL.RaidFlow.active()) return;
     if (id === 'island-portal') { go('room'); return; }
     if (id === 'room-window') {
-      var w = st.machines.wheel;
-      var lit = w.stage >= 2 ? 120 : w.lines.reduce(function (a, b) { return a + b; }, 0);
+      var wb = st.worldBoss;
       wcall('focus', 'window', 1400);
-      UI().toast('창밖으로 가상의 섬이 보여요', { sub: '관람차 전구 ' + lit + '개가 켜져 있어요 · 친구들이 고칠 때마다 창밖도 같이 바뀌어요' });
+      UI().toast('창밖으로 도로랜드 섬이 보여요', { sub: wb.month + ' 월드 보스 「' + wb.boss + '」 남은 HP ' + Math.round(wb.hpLeft / wb.hpMax * 100) + '% · 섬의 모두가 같이 깎고 있어요' });
       return;
     }
     if (id === 'room-shelf') { UI().openPanel('I'); return; }
@@ -914,6 +919,8 @@
   function runDemo(kind) {
     if (kind === 'reset') return resetAll();
     if (Main.busy) { UI().toast('지금 연출이 끝나면 눌러 주세요'); return Promise.resolve(); }
+    // 토벌(12/4): 한 달 뒤 = 섬으로 가서 토벌 완료 · 딜 순위 보상 · 다음 달 예고 (raid-flow.js 8단계)
+    if (kind === 'month') { if (DL.RaidFlow) DL.RaidFlow.month(); return Promise.resolve(); }
     if (kind === 'day') {
       closeOpenThings();
       DL.update(function (s) { newMorning(s, 1); friendsOvernight(s, 3, 2); });
@@ -997,6 +1004,7 @@
   }
 
   function resetAll() {
+    leaveIsland();
     UI().closePanels();
     closeCoop();
     if (DL.Repair && DL.Repair.isOpen && DL.Repair.isOpen()) { try { DL.Repair.close(); } catch (e) { console.warn(e); } }
@@ -1105,6 +1113,7 @@
     DL.on('flow:sit', function (p) { if (p && p.seatId) sitFlow(p.seatId); });
     DL.on('demo', function (p) { if (p && p.kind) runDemo(p.kind); });
     initWorld();
+    ready.then(function (okW) { if (okW) ensureRoomControls(); });
     route();
   }
 

@@ -1,6 +1,6 @@
 // node 프로토타입/tests/e2e/gfx.e2e.mjs [사진폴더] — 그림 비교판(js/gfx.js) 이 켜지는지 · 안 붙이면 아무것도 안 하는지
 // ① 기본 = toon · ?gfx=off 면 DL.Gfx.mode = '' · apply 를 한 번도 안 부름(섬 · 토벌 예전 그대로)
-// ② demo.html?gfx=hi · ?gfx=toon: 섬이 뜨고 걸을 수 있고(우클릭) · 3겹 그림자 · (toon) 테두리 선 · 콘솔 오류 0
+// ② 앱 섬(index.html?screen=island)&gfx=hi · toon: 섬이 뜨고 걸을 수 있고(우클릭) · 3겹 그림자 · (toon) 테두리 선 · 콘솔 오류 0
 // ③ raid.html?gfx=hi · ?gfx=toon&cam=low: 토벌이 뜨고 시작 · 스킬이 나간다 · 콘솔 오류 0. 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
 import { mkdirSync } from 'node:fs';
@@ -20,16 +20,15 @@ const click = async (p, button) => { await mouse('mouseMoved', p.x, p.y); await 
 
 async function island(q) {
   b.errors.length = 0;
-  await b.goto(url('demo.html', q));
-  const up = await b.waitFor('!!window.DL && !!DL.demoDebug && DL.demoDebug.hub.ready() && !document.querySelector("[data-portal]").disabled', 60000, 200);
+  await b.goto(url('index.html', 'screen=island&' + q));   // 앱 섬(12/4 이식 — demo.html 은 앱 발표 모드로 넘긴다)
+  const up = await b.waitFor('!!window.DL && !!DL.appDebug && DL.state.screen === "island" && DL.RaidFlow.active() && DL.appDebug.hub.ready()', 60000, 200);
   if (!up) return { up };
-  await b.eval('document.querySelector("[data-portal]").click(); true');
-  await b.waitFor('DL.demoDebug.step() === 2', 6000);
+  await b.eval('DL.MobaControls.noLock = true');
   await b.sleep(1500);
-  const me0 = await b.eval('DL.demoDebug.hub.me()');
-  const t = await b.eval(`DL.demoDebug.hub.screen(${me0.x + 3}, ${me0.z + 2}, 0)`);
+  const me0 = await b.eval('DL.appDebug.hub.me()');
+  const t = await b.eval(`DL.appDebug.hub.screen(${me0.x + 3}, ${me0.z + 2}, 0)`);
   await click(t, 'right'); await b.sleep(1200);
-  const me1 = await b.eval('DL.demoDebug.hub.me()');
+  const me1 = await b.eval('DL.appDebug.hub.me()');
   const g = await b.eval('(function(){ var x = DL.Gfx.last.island; return x ? { csm: x.csm, ink: x.ink.length, shade: !!DL.World.scene()._dlShade } : null; })()');
   return { up, g, walked: Math.hypot(me1.x - me0.x, me1.z - me0.z), errors: b.errors.slice() };
 }

@@ -1,4 +1,4 @@
-// node 프로토타입/tests/e2e/hud.e2e.mjs [사진폴더] — 토벌 시연(demo.html) · 토벌 시험판(raid.html)의 오른쪽 아래 작은 지도(minimap.js) · 스킬북 K(skillbook.js).
+// node 프로토타입/tests/e2e/hud.e2e.mjs [사진폴더] — 앱(index.html 발표 모드, 12/4 이식) · 토벌 시험판(raid.html)의 오른쪽 아래 작은 지도(minimap.js) · 스킬북 K(skillbook.js).
 // 조작은 진짜 마우스 · 키 이벤트(CDP Input.*). 마우스 가두기(pointer lock)는 헤드리스에서 안 되니 DL.MobaControls.noLock = true 로 끈다(다른 크롬 시험과 같다).
 // ① 섬: 지도가 보이고 · 걸으면 내 화살표가 움직이고 · 지도 우클릭 = 거기로 걷기 · 지도 왼쪽 클릭 = 카메라를 거기로(free 일 때)
 // ② 섬: K = 스킬 도감(영균 12/4) — 놀이기구 다섯 줄(롤러코스터만 진짜 · 나머지 ???) · 수집 수 · 카드 → 설명 · 도감에서 Q W E R 로 끌어 넣기(진짜 마우스 끌기)
@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mkdirSync } from 'node:fs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PAGE = pathToFileURL(join(HERE, '..', '..', 'demo.html')).href;
+const PAGE = pathToFileURL(join(HERE, '..', '..', 'index.html')).href + '?present=1';
 const RAIDPAGE = pathToFileURL(join(HERE, '..', '..', 'raid.html')).href + '?auto&intro=0';
 const SHOTS = process.argv[2] || process.env.SHOTS || null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -38,7 +38,7 @@ const LOAD = () => D('D.loadout()');
 const bookMsg = () => b.eval('(document.querySelector("[data-sbmsg]") || {}).textContent || ""');
 // 마우스 가두기 요청을 센다(헤드리스는 진짜 가두기를 못 하니 requestPointerLock 을 바꿔 끼워 몇 번 불렸나만 본다)
 const lockSpy = () => b.eval('(function(){ window.__pl = 0; HTMLCanvasElement.prototype.requestPointerLock = function () { window.__pl++; return Promise.resolve(); }; DL.MobaControls.noLock = false; return true; })()');
-const D = (expr) => b.eval('(function(){ var D = DL.demoDebug, H = D.hub, W = DL.World; return ' + expr + '; })()');
+const D = (expr) => b.eval('(function(){ var D = DL.appDebug, H = D.hub, W = DL.World; return ' + expr + '; })()');
 const RD = (e) => D('(function(){ var G = D.raid(); return ' + e + '; })()');
 const size = async (w, h) => { await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await b.sleep(700); };
 // 보이는 판끼리 겹치나(1px 넘게) · 화면 밖으로 나가나 — 첫 줄 = 지도 쪽이 꼭 있어야 하는 판
@@ -46,30 +46,31 @@ const overlap = (sels) => b.eval(`(function(){ var R = ${JSON.stringify(sels)}.m
   for (var i = 0; i < R.length; i++) for (var j = i + 1; j < R.length; j++) { var a = R[i].r, c = R[j].r; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) out.push(R[i].s + '×' + R[j].s); }
   R.forEach(function (x) { if (x.r.left < -1 || x.r.right > innerWidth + 1 || x.r.top < -1 || x.r.bottom > innerHeight + 1) out.push(x.s + ' 밖'); });
   return { out: out, seen: R.map(function (x) { return x.s; }) }; })()`);
-const ISL_HUD = ['.d-hud .mm', '.d-skills', '.d-steps', '.d-me', '.d-boss', '.d-hint', '.d-month', ".d-skills [data-book]"];
+const ISL_HUD = ['.d-hud .mm', '.d-skills', '.d-steps', '.d-me', '.d-boss', '.d-hint', '.d-month', ".d-skills [data-book]", '.lbar', '.chat'];   // 앱 섬: 메뉴 줄(.lbar) · 채팅도 같이
 const RAID_HUD = ['.rd .mm', '.rd-skills', '.d-steps', '.rd-boss', '.rd-timer', '.rd-meter', '.rd-side', '.rd-me', '.rd-keys'];
 const islandMap = () => D('D.minimap().drawn()');
 const visible = (sel) => b.eval(`(function(){ var e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; var r = e.getBoundingClientRect(); return r.width > 50 && getComputedStyle(e).opacity !== '0' && !!e.offsetParent; })()`);
 
 async function toIsland() {
-  await D('D.go(2)');
-  await b.waitFor('DL.demoDebug.step() === 2 && !document.querySelector(".d-ov.on")', 4000);
+  await D('D.go(2)');   // 시작 화면이면 앱이 섬으로 데려간 뒤 2단계를 연다
+  await b.waitFor('DL.appDebug.step() === 2 && DL.state.screen === "island" && !document.querySelector(".d-ov.on")', 15000);
   await b.sleep(900);
 }
 async function toRaid() {
   await D('D.go(6)');
-  await b.waitFor('!!DL.demoDebug.raid() && DL.demoDebug.raid().inIntro()', 8000, 50);
+  await b.waitFor('!!DL.appDebug.raid() && DL.appDebug.raid().inIntro()', 8000, 50);
   await RD('G.skipIntro()');
-  await b.waitFor('DL.demoDebug.raid().state().phase === "fight" && !document.querySelector(".rd.intro")', 3000, 50);
+  await b.waitFor('DL.appDebug.raid().state().phase === "fight" && !document.querySelector(".rd.intro")', 3000, 50);
   await RD('(function(){ var s = G.state(); s.boss.idleT = 99; s.boss.move = null; s.boss.act = { kind: "hold", until: 1e9 }; s.boss.x = 8; s.boss.z = 8; s.teles = []; s.queue = []; s.players.forEach(function (p) { if (!p.me) { p.bot = false; p.moveTo = null; } }); return true; })()');
   await b.sleep(700);
 }
 
 try {
   await b.goto(PAGE);
-  ok('demo.html 이 뜬다 · 작은 지도 · 스킬북 모듈', await b.waitFor('!!window.DL && !!DL.Minimap && !!DL.SkillBook && !!DL.demoDebug && DL.demoDebug.hub.ready()', 40000, 200));
+  ok('index.html?present=1 이 뜬다 · 작은 지도 · 스킬북 모듈', await b.waitFor('!!window.DL && !!DL.Minimap && !!DL.SkillBook && !!DL.appDebug && DL.UI.worldReady', 40000, 200));
   await b.eval('DL.MobaControls.noLock = true');
   await toIsland();
+  ok('앱 섬으로 (시작 화면에서 발표 단계 2 = 섬)', await b.waitFor('DL.state.screen === "island" && DL.appDebug.hub.ready() && !!document.querySelector(".d-hud .mm")', 8000));
 
   // ① 섬 지도
   const m0 = await islandMap();
@@ -117,13 +118,13 @@ try {
   ok('도감: 롤러코스터 줄 = 물 스킬 넷, 레벨 = 시연 모델 · 잠긴 것은 「롤러코스터 과제」', coaster.cards.map((c) => c.id).join() === 'dash,bubble,whirl,tide' && coaster.cards.every((c) => c.lv === model[c.id] && c.lock === !(+c.lv > 0)) && coaster.cards.filter((c) => c.lock).every((c) => /롤러코스터 과제/.test(c.t)) && /물을 순환/.test(coaster.t), JSON.stringify(coaster.cards.map((c) => c.id + c.lv)));
   ok('도감: 다른 줄은 ??? 실루엣 · 「○○ 미니게임에서 열려요」(이름을 지어내지 않음)', book.fams.slice(1).every((f) => f.cards.every((c) => c.id === '?' && /\?\?\?/.test(c.t)) && new RegExp(['관람차', '하모니아', '전광판', '사파리'][book.fams.indexOf(f) - 1] + ' 미니게임에서 열려요').test(f.t)));
   ok('도감: 수집 ' + have + ' / 20 · 기본(물총 우클릭 · 구르기 D)은 따로', book.count.replace(/\s+/g, ' ').trim() === '수집 ' + have + ' / 20' && book.base.join() === 'basic:우클릭,dodge:D', book.count + ' · ' + book.base.join(' '));
-  const bookOv = await overlap(['.sb-card', '.d-me', '.d-boss', '.d-skills', '.d-steps', '.d-hud .mm']);
-  ok('도감 판이 1280×720 에서 위 HUD(나 · 보스 · 단계) · 아래 스킬 칸 · 작은 지도를 가리지 않는다', bookOv.out.length === 0 && bookOv.seen.length === 6, bookOv.out.join(', '));
+  const bookOv = await overlap(['.sb-card', '.d-me', '.d-boss', '.d-skills', '.d-steps', '.d-hud .mm', '.lbar']);   // 앱 메뉴 줄(.lbar)은 도감이 열린 동안 비킨다(보이면 겹침으로 센다)
+  ok('도감 판이 1280×720 에서 위 HUD(나 · 보스 · 단계) · 아래 스킬 칸 · 작은 지도를 가리지 않는다', bookOv.out.length === 0 && bookOv.seen.length === 6, bookOv.out.join(', ') || bookOv.seen.join(' '));
   ok('도감: 1280×720 에서 다섯 줄이 스크롤 없이 다 보인다', await b.eval('(function(){ var e = document.querySelector(".sb-body"); return e.scrollHeight <= e.clientHeight + 1; })()'));
   await shot('book-1280');
   // 카드 → 설명(숫자 = skills.js) → ← 도감
   await clickSel('[data-sbcard=bubble]');
-  const nums = await b.eval(`(function(){ var e = document.querySelector("[data-skillbook]"), d = e.querySelector("[data-sbdetail]"), lv = DL.demoDebug.model().level, S = DL.Skills;
+  const nums = await b.eval(`(function(){ var e = document.querySelector("[data-skillbook]"), d = e.querySelector("[data-sbdetail]"), lv = DL.appDebug.model().level, S = DL.Skills;
     return d && { id: d.getAttribute("data-sbdetail"), dmg: S.damage("bubble", lv).toLocaleString("ko-KR"), hp: S.hp(lv).toLocaleString("ko-KR"), xp: S.XP_MINIGAME, use: S.XP_USE, t: e.textContent }; })()`);
   ok('도감: 카드를 누르면 그 스킬 설명 — 피해 · 체력 = skills.js · 경험치 +' + (nums && nums.xp) + ' / +' + (nums && nums.use), !!nums && nums.id === 'bubble' && nums.t.includes(nums.dmg) && nums.t.includes(nums.hp) && nums.t.includes('+' + nums.xp) && nums.t.includes('+' + nums.use), nums && nums.id + ' 피해 ' + nums.dmg);
   await shot('book-detail-1280');
@@ -158,7 +159,7 @@ try {
   // 도감이 열린 동안은 마우스를 가두지 않는다(카드를 진짜 마우스로 끌어야 하니까) — 닫으면 다시 가둔다
   await lockSpy();
   const blank = { x: 70, y: 330 };
-  const onCanvas = await b.eval(`document.elementFromPoint(${blank.x}, ${blank.y}).classList.contains("di-canvas")`);
+  const onCanvas = await b.eval(`document.elementFromPoint(${blank.x}, ${blank.y}).id === "world-canvas"`);
   await click(blank); await b.sleep(150);
   const plOpen = await b.eval('window.__pl');
   await tap('KeyK'); await b.sleep(200);
@@ -170,7 +171,7 @@ try {
   const g = await D('H.screen(H.me().x + 4, H.me().z + 3)');
   await mouse('mouseMoved', g.x, g.y); await b.sleep(60);
   await tap('KeyQ'); await b.sleep(120);
-  const aimQ = await b.eval('document.querySelector(".di-canvas").getAttribute("data-aim")');
+  const aimQ = await b.eval('document.querySelector("#world-canvas").getAttribute("data-aim")');
   await tap('Escape'); await b.sleep(100);
   ok('섬: Q = 소용돌이 겨누기 (도감에서 고른 키)', aimQ === 'whirl', 'data-aim=' + aimQ);
   // 바꾸기: 물방울 폭탄(W) → Q(소용돌이) = 두 칸이 자리를 바꾼다
@@ -193,24 +194,24 @@ try {
   ok('도감: K 로 닫힘 · 책 단추로 열림 · Esc 로 닫힘', closedK && openedBtn && (await b.eval('document.querySelector("[data-skillbook]").hidden')));
 
   const isl1280 = await overlap(ISL_HUD);
-  ok('섬 1280×720: 지도 · 스킬 칸 · 단계 막대 · 안내 · 내 판 · 보스 판이 겹치지 않는다', isl1280.out.length === 0 && isl1280.seen.includes('.d-hud .mm'), isl1280.out.join(', ') || isl1280.seen.join(' '));
+  ok('섬 1280×720: 지도 · 스킬 칸 · 단계 막대 · 안내 · 내 판 · 보스 판 · 메뉴 줄 · 채팅이 겹치지 않는다', isl1280.out.length === 0 && isl1280.seen.includes('.d-hud .mm'), isl1280.out.join(', ') || isl1280.seen.join(' '));
 
   // ③ 토벌
   await toRaid();
   const rd0 = await RD('G.state().players[0]');
-  ok('토벌: 오른쪽 아래 작은 지도가 보인다', (await visible('.rd .mm')) && !!(await b.eval('DL.demoDebug.raid().minimap().drawn().me')));
+  ok('토벌: 오른쪽 아래 작은 지도가 보인다', (await visible('.rd .mm')) && !!(await b.eval('DL.appDebug.raid().minimap().drawn().me')));
   await b.eval(`window.__rm = { r: document.querySelector(".rd .mm canvas").getBoundingClientRect() }`);
   const tgtR = { x: +(rd0.x * 0.5).toFixed(2), z: +(rd0.z * 0.5).toFixed(2) };   // 나와 가운데 사이(경기장 안)
-  const rc = await b.eval(`DL.demoDebug.raid().minimap().toClient(${tgtR.x}, ${tgtR.z})`);
-  const pm0 = await b.eval('DL.demoDebug.raid().minimap().drawn().me');
+  const rc = await b.eval(`DL.appDebug.raid().minimap().toClient(${tgtR.x}, ${tgtR.z})`);
+  const pm0 = await b.eval('DL.appDebug.raid().minimap().drawn().me');
   await click(rc, 'right'); await b.sleep(1300);
-  const rd1 = await RD('G.state().players[0]'), pm1 = await b.eval('DL.demoDebug.raid().minimap().drawn().me');
+  const rd1 = await RD('G.state().players[0]'), pm1 = await b.eval('DL.appDebug.raid().minimap().drawn().me');
   ok('토벌: 지도를 우클릭하면 그 자리로 걷고 지도 위 화살표도 움직인다', Math.hypot(rd1.x - tgtR.x, rd1.z - tgtR.z) < 0.6 && Math.hypot(pm1.x - pm0.x, pm1.y - pm0.y) > 10, Math.hypot(rd1.x - tgtR.x, rd1.z - tgtR.z).toFixed(2) + 'm 앞 · 화살표 ' + Math.hypot(pm1.x - pm0.x, pm1.y - pm0.y).toFixed(1) + 'px');
   const rmode = await RD('G.view().mode');
   const lookT = { x: -6, z: 7 };
-  const lc = await b.eval(`DL.demoDebug.raid().minimap().toClient(${lookT.x}, ${lookT.z})`);
+  const lc = await b.eval(`DL.appDebug.raid().minimap().toClient(${lookT.x}, ${lookT.z})`);
   await click(lc, 'left'); await b.sleep(300);
-  const rv = await b.eval('DL.demoDebug.raid().minimap().drawn().view'), rvw = await b.eval('(function(){ var M = DL.demoDebug.raid().minimap(), v = M.drawn().view; return M.toWorld(window.__rm.r.left + v.x, window.__rm.r.top + v.y); })()'), rcam = await RD('G.view()');
+  const rv = await b.eval('DL.appDebug.raid().minimap().drawn().view'), rvw = await b.eval('(function(){ var M = DL.appDebug.raid().minimap(), v = M.drawn().view; return M.toWorld(window.__rm.r.left + v.x, window.__rm.r.top + v.y); })()'), rcam = await RD('G.view()');
   ok('토벌: 지도 왼쪽 클릭 = 카메라를 거기로 (카메라 틀도 따라감)', !!rv && Math.hypot(rcam.x - lookT.x, rcam.z - lookT.z) < 1.5 && Math.hypot(rvw.x - lookT.x, rvw.z - lookT.z) < 1.5, rmode + ' · 카메라 ' + Math.hypot(rcam.x - lookT.x, rcam.z - lookT.z).toFixed(2) + 'm · 틀 ' + Math.hypot(rvw.x - lookT.x, rvw.z - lookT.z).toFixed(2) + 'm 앞');
   await tap('KeyY'); await b.sleep(400);
   const raid1280 = await overlap(RAID_HUD);
@@ -220,7 +221,7 @@ try {
   const LI = await LOAD(), LR = await RD('G.loadout()');
   const rslots = await b.eval('[].map.call(document.querySelectorAll(".rd-skills [data-slot]"), function (e) { return e.getAttribute("data-slot") + ":" + e.querySelector("kbd").textContent; })');
   ok('토벌: 단축키 = 섬에서 고른 것 · 스킬 칸 차례 · 글자(Q W E R)도 따라감', JSON.stringify(LR) === JSON.stringify(LI) && rslots.join() === ['basic:우클릭', 'Q', 'W', 'E', 'R'].map((k, i) => i ? LI['Key' + k] + ':' + k : k).concat(['dodge:D']).join(), rslots.join(' '));
-  const rg = await b.eval('DL.demoDebug.raid().ground(0, 0)');
+  const rg = await b.eval('DL.appDebug.raid().ground(0, 0)');
   await mouse('mouseMoved', rg.x, rg.y); await b.sleep(60);
   await tap('KeyQ'); await b.sleep(120);
   const raQ = await b.eval('document.querySelector(".rd-canvas").getAttribute("data-aim")');
