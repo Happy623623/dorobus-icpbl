@@ -1384,12 +1384,10 @@
        파티 = KayKit 캐릭터(사람마다 정한 몸 + 그 사람 색으로 옷 물들이기 + 상태별 동작), 경기장 = Kenney 코스터 키트(나무 레일 · 기둥 · 열차 · 울타리 · 나무 · 꽃 · 가게).
        롤롤이 · 고장 정령은 우리 것 그대로(재질만 반질하게 — 모델 옆에서 찰흙처럼 안 보이게). 남는 찰흙 소품(등불 · 풍선 · 먼 관람차 · 테두리)은 각지게(로우폴리) 맞춘다.
        못 읽으면(로더 없음 · 오류) 찰흙 그대로 — 오류 없이. 규칙 · 크기 · 맞는 반지름 · 카메라 · HUD 는 그대로. */
-    // 파티 몸: 나 = 마법사(모자 · 옷이 내 색 — 쿼터뷰로 내려다봐도 큰 모자 원판이 나) · 1 = 도적 · 2 = 기사(투구 벗음, 망토가 그 사람 색) · 3 = 마법사(모자 벗음)
-    // 위에서 봐도 실루엣이 다르게. 바바리안은 수염 난 어른이라 안 씀(우리 파티는 아이들)
-    var CAST = [{ model: 'Mage' }, { model: 'Rogue' }, { model: 'Knight', hide: ['Knight_Helmet'] }, { model: 'Mage', hide: ['Mage_Hat'] }];
+    // 파티 몸 = DL.Models.CAST (나 = 마법사 · 1 = 도적 · 2 = 기사 투구 벗음 · 3 = 마법사 모자 벗음) — 섬(world.js)도 같은 표라 같은 아이가 같은 모습
     var MODEL_S = 0.72;   // 모델 키 ≈ 2.4 × 0.72 × 몸 1.22 ≈ 2.1 = 찰흙 꼬마 머리 끝과 같은 키(이름표 · 맞는 반지름 그대로)
     // 스킬 → 동작 [이름, 보여 줄 초, 빠르기]. 물살 돌진은 달리기(몸을 숙여)로
-    var ANIM = { basic: ['1H_Ranged_Shoot', 0.42, 1.6], bubble: ['Throw', 0.55, 1.4], whirl: ['2H_Melee_Attack_Spin', 0.8, 1.15], tide: ['Spellcast_Raise', 1.1, 1], hurt: ['Hit_A', 0.4, 1.4] };
+    var ANIM = (DL.Models && DL.Models.ACT) || {};   // 스킬 → 동작 표(섬과 같은 표, js/models.js)
     var fans = [], wonRun = false, modelState = { chars: 0, kit: false, fans: 0 };
     var kmats = {};
     function kmat(hex, gloss) {   // 키트와 같은 결의 재질(그늘이 너무 어둡지 않은 파스텔 · 프레넬 테두리 없음)
@@ -1399,15 +1397,7 @@
       return (kmats[k] = m);
     }
     function facet(m, hex, gloss) { if (!m || m.isDisposed()) return; try { m.convertToFlatShadedMesh(); } catch (e) { /* 인스턴스가 있는 원본 등 */ } if (hex) m.material = kmat(hex, gloss); }
-    function playAnim(c, name, loop, speed, restart) {
-      var g = c.M.anims[name]; if (!g) return;
-      if (c.animG === g && g.isStarted && !restart) { g.speedRatio = speed || 1; return; }
-      if (c.animG && c.animG !== g) c.animG.stop();
-      c.animG = g; c.anim = name;
-      if (g.isStarted) g.goToFrame(g.from); else g.start(loop, speed || 1, g.from, g.to, false);
-      g.loopAnimation = loop; g.speedRatio = speed || 1;
-      c.animLeft = loop ? 1e9 : (g.to - g.from) / 60 / (speed || 1);
-    }
+    function playAnim(c, name, loop, speed, restart) { DL.Models.play(c, name, loop, speed, restart); }   // 섬 아바타와 같은 동작 틀기(js/models.js)
     // 매 장면: 지금 상태에 맞는 동작 하나(쓰러짐 > 일어나기 > 구르기 > 스킬 > 이김 > 달리기 > 아야 > 쉬기)
     function modelAnim(c, p, sp, dt) {
       c.actT = Math.max(0, (c.actT || 0) - dt); c.animLeft = (c.animLeft || 0) - dt; c.reviveT = Math.max(0, (c.reviveT || 0) - dt);
@@ -1426,7 +1416,7 @@
       c.restart = false;
     }
     function wearModel(c, i) {
-      var cast = CAST[i % CAST.length];
+      var CAST = DL.Models.CAST, cast = CAST[i % CAST.length];
       return DL.Models.character(scene, cast.model, { color: c.p.color, hide: cast.hide }).then(function (M) {
         if (!alive) { M.dispose(); return; }
         var hold = new B.TransformNode('chm', scene); hold.parent = c.body; hold.scaling.setAll(MODEL_S);

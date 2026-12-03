@@ -534,7 +534,8 @@ void main(void){
     const S = [0, 0.07, 0.14, 0.21, 0.28, 0.35, 0.42, 0.49, 0.56, 0.62, 0.68, 0.73, 0.78, 0.82, 0.85, 0.875, 0.895, 0.915, 0.935, 0.955, 0.975, 0.99, 1.0, 1.015, 1.04, 1.08, 1.13, 1.2];
     const pos = [], col = [], uv = [], idx = [];
     const r = rng(5);
-    const g1 = hex('#94AD5F'), g2 = hex('#AAB868'), g3 = hex('#83A25A'), sand = hex('#E6CB9A'), wet = hex('#C4A87E'), under = hex('#9C8B6C');
+    // 잔디: 도로버스 화면(자료/화면 06~09)의 밝고 깨끗한 결 — 맑은 연두 셋을 낮은 주파수 얼룩으로 섞는다(기획/28 B, 예전 #94AD5F · #AAB868 · #83A25A)
+    const g1 = hex('#9CC266'), g2 = hex('#B3CC6E'), g3 = hex('#86B25E'), sand = hex('#EED3A2'), wet = hex('#C9AE84'), under = hex('#9C8B6C');
     const tmp = new C3();
     for (let k = 0; k < S.length; k++) {
       for (let j = 0; j <= SEG; j++) {
@@ -612,6 +613,43 @@ void main(void){
     return m;
   }
 
+  // 길 가장자리 돌 테두리(기획/28 B): 리본 양옆에 얇은 크림색 띠 — 잔디와 보도블록 사이가 또렷해진다
+  function offsetLine(pts, d) {
+    return pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      return new V3(p.x + tz * d, 0, p.z - tx * d);
+    });
+  }
+  // 갈림길 · 광장 · 둥근 판 안으로 들어간 테두리는 끊는다(다른 길을 가로지르는 줄이 안 생기게)
+  function pathEdges(I, lines, name) {
+    const parts = [], all = (I.edgeAll = (I.edgeAll || []).concat(lines.map(([pts, w]) => ({ pts, w }))));
+    const covered = (p, own) => {
+      if (Math.hypot(p.x - L.plaza[0], p.z - L.plaza[1]) < L.plazaR + 0.2) return true;
+      for (const c of I.edgeDiscs || []) if (Math.hypot(p.x - c[0], p.z - c[1]) < c[2]) return true;
+      for (const o of all) {
+        if (o.pts === own) continue;
+        const hw = o.w / 2 - 0.02;
+        for (let i = 0; i < o.pts.length; i++) { const q = o.pts[i]; if (Math.abs(q.x - p.x) < hw && Math.abs(q.z - p.z) < hw && Math.hypot(q.x - p.x, q.z - p.z) < hw) return true; }
+      }
+      return false;
+    };
+    lines.forEach(([pts, w]) => {
+      for (const sd of [-1, 1]) {
+        const off = offsetLine(pts, sd * (w / 2 - 0.05));
+        let run = [];
+        const flush = () => { if (run.length > 2) parts.push(ribbonStrip(I.scene, run, 0.34, 0.05, 2.4, 'edge')); run = []; };
+        off.forEach(p => { if (covered(p, pts)) flush(); else run.push(p); });
+        flush();
+      }
+    });
+    if (!parts.length) return null;
+    I.edgeMat = I.edgeMat || mat(I.scene, 'path-edge', '#F1E6D2', { spec: 0.03, zOffset: -3 });
+    const m = merge(parts, name, I.edgeMat); m.receiveShadows = true; m.freezeWorldMatrix(); m.isPickable = false;
+    I.glow.addExcludedMesh(m);
+    return m;
+  }
+
   function buildPlazaAndPaths(I) {
     const scene = I.scene;
     const tex = pavingTex(scene);
@@ -646,12 +684,14 @@ void main(void){
     // 포털 앞 둥근 판
     const pad = MB.CreateDisc('portal-pad', { radius: 3.1, tessellation: 48 }, scene); pad.rotation.x = HALF;
     pad.position.set(L.portal[0] + L.portalFace[0] * 1.2, 0.03, L.portal[1] + L.portalFace[1] * 1.2);
+    I.edgeDiscs = [[pad.position.x, pad.position.z, 3.1]];
     pad.bakeCurrentTransformIntoVertices();
     const padUV = pad.getVerticesData(B.VertexBuffer.PositionKind).reduce((a, v, i, arr) => { if (i % 3 === 0) a.push(arr[i] / 2.4, arr[i + 2] / 2.4); return a; }, []);
     pad.setVerticesData(B.VertexBuffer.UVKind, padUV);
     strips.push(pad);
     const allPaths = merge(strips, 'paths', mPave);
     allPaths.receiveShadows = true; allPaths.metadata = { walk: true }; allPaths.freezeWorldMatrix();
+    pathEdges(I, I.pathLines.map((pts, i) => [pts, i === 0 ? 5.2 : 4.0]), 'path-edges');
     I.walkables.push(plaza, allPaths);
   }
 
@@ -1028,6 +1068,7 @@ void main(void){
     const sm = new Float32Array(supIdx.length * 16);
     supIdx.forEach((i, k) => { const h = P[i].y - 0.36; composeTo(sm, k, 1, h, 1, 0, 0, 0, P[i].x, h / 2, P[i].z); });
     setThin(sup, sm); sup.freezeWorldMatrix(); I.sg.addShadowCaster(sup);
+    C.clay = [rails, sp, tie, sup];   // island-dress.js 가 Kenney 나무 레일 · 기둥으로 바꾼다(토벌 경기장과 같은 결)
 
     // 레일 아래 물길 + 돌 테두리
     const flat = P.map(p => new V3(p.x, 0, p.z));
@@ -1587,6 +1628,7 @@ void main(void){
     const blobs = [[0, 7.9, 0, 3.3], [2.2, 7.0, 0.8, 2.6], [-2.1, 7.2, -0.9, 2.7], [0.2, 9.4, 0.4, 2.4], [-0.4, 7.3, 2.0, 2.4], [0.9, 7.6, -1.9, 2.3]];
     blobs.forEach(([bx, by, bz, br]) => { const c = MB.CreateIcoSphere('tc', { radius: br, subdivisions: 2, flat: true }, scene); c.position.set(bx, by, bz); c.rotation.y = r() * TAU; crowns.push(c); });
     const crownM = merge(crowns, 'bt-crown', mat(scene, 'bt-crown', '#6EAA5C', { spec: 0.02 }), root); stat(crownM); I.sg.addShadowCaster(crownM);
+    I.dress.bigTree = { x, z, blobs, clay: [crownM] };   // 잎 덩어리 [x, y, z, 반지름] (뿌리 기준) — 줄기 · 홀로그램 잎 · 화분은 우리 것 그대로
     const pl = [];
     const ring = MB.CreateTorus('planter', { diameter: 4.2, thickness: 0.6, tessellation: 40 }, scene); ring.scaling.y = 0.9; ring.position.y = 0.3; pl.push(ring);
     const soil = MB.CreateCylinder('soil', { diameter: 3.8, height: 0.42, tessellation: 32 }, scene); soil.position.y = 0.2; pl.push(soil);
@@ -1692,6 +1734,7 @@ void main(void){
     lamps.forEach(([x, z], k) => { composeTo(pm, k, 1, 1, 1, 0, 0, 0, x, 1.7, z); composeTo(hm, k, 1, 1, 1, 0, 0, 0, x, 3.55, z); I.obstacles.push({ x, z, rx: 0.3, rz: 0.3 }); });
     setThin(post, pm); setThin(head, hm); post.freezeWorldMatrix(); head.freezeWorldMatrix();
     I.sg.addShadowCaster(post);
+    I.dress.lamps = { list: lamps, clay: [post, head] };
     // 벤치
     const bp = [];
     const benches = [[-15.5, -12, 0.95], [15.5, -11, -0.95], [-17.5, 4, 1.45], [16.5, 6, -1.55], [-6.2, -24, 0.2], [7.4, -36, 0]];
@@ -1703,6 +1746,7 @@ void main(void){
       I.obstacles.push({ x, z, rx: 1.1, rz: 1.1 });
     }
     const benchM = merge(bp, 'benches', mat(scene, 'bench', PAL.wood, { spec: 0.05 })); stat(benchM); I.sg.addShadowCaster(benchM);
+    I.dress.benches = { list: benches, clay: [benchM] };   // [x, z, 돌림] — 등받이가 +z(앞 = -z)
   }
 
   /* 전광판 점검대 — 전광판 도트 고장(디지털+컴퓨팅, 기획/24 7절)용. 다른 세 점검대와 같은 모양,
@@ -1820,9 +1864,11 @@ void main(void){
     setThin(trunk, tb); setThin(ball, bb, bc); setThin(cone, cb, cc);
     for (const m of [trunk, ball, cone]) { m.freezeWorldMatrix(); I.sg.addShadowCaster(m); }
     spots.forEach(s => I.obstacles.push({ x: s[0], z: s[1], rx: 0.8, rz: 0.8, tree: true }));
+    I.dress.trees = { list: spots, clay: [trunk, ball, cone] };   // [x, z, 크기, 0 둥근 | 1 뾰족, 돌림]
     // 꽃 — 큰 나무 둘레·하모니아 둘레·길가
     const fl = [];
-    const cluster = (cx, cz, n, spread) => { for (let k = 0; k < n; k++) { const a = r() * TAU, rr = Math.sqrt(r()) * spread; fl.push([cx + Math.cos(a) * rr, cz + Math.sin(a) * rr]); } };
+    const beds = [];
+    const cluster = (cx, cz, n, spread) => { beds.push([cx, cz, spread]); for (let k = 0; k < n; k++) { const a = r() * TAU, rr = Math.sqrt(r()) * spread; fl.push([cx + Math.cos(a) * rr, cz + Math.sin(a) * rr]); } };
     for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + 0.3; cluster(L.tree[0] + Math.cos(a) * 2.5, L.tree[1] + Math.sin(a) * 2.5, 9, 0.55); }
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; if (Math.abs(angDiff(a, -HALF)) < 0.4) continue; cluster(L.harm[0] + Math.cos(a) * 7.95, L.harm[1] + Math.sin(a) * 7.95, 8, 0.5); }
     for (const zz of [-30.5, -25]) for (const sx of [-1, 1]) cluster(sx * 4.6, zz, 10, 0.7);
@@ -1839,6 +1885,7 @@ void main(void){
     tufts.forEach(([x, z], k) => { composeTo(tb2, k, 0.9, 0.42, 0.9, 0, r() * TAU, 0, x, 0.1, z); const c = hex(PAL.leaf[k % PAL.leaf.length]); tc2.set([c.r, c.g, c.b, 1], k * 4); });
     setThin(tuft, tb2, tc2); tuft.freezeWorldMatrix();
     setThin(flower, fb, fc); flower.freezeWorldMatrix();
+    I.dress.flowers = { beds, clay: [flower, tuft] };   // 꽃밭 가운데 [x, z, 퍼짐]
     const bush = MB.CreateIcoSphere('bush', { radius: 0.7, subdivisions: 1, flat: true }, scene);
     bush.material = leafM; bush.isPickable = false;
     const bs = [];
@@ -1846,16 +1893,18 @@ void main(void){
     const bsb = new Float32Array(bs.length * 16), bsc = new Float32Array(bs.length * 4);
     bs.forEach(([x, z], k) => { const s = 0.8 + r() * 0.6; composeTo(bsb, k, s, s * 0.75, s, 0, r() * TAU, 0, x, 0.35 * s, z); const c = hex(PAL.leaf[(k + 1) % PAL.leaf.length]); bsc.set([c.r, c.g, c.b, 1], k * 4); });
     setThin(bush, bsb, bsc); bush.freezeWorldMatrix();
+    I.dress.bushes = { list: bs, clay: [bush] };
     // 바닷가 바위
-    const rocks = [];
+    const rocks = [], rockAt = [];
     for (let k = 0; k < Math.round(26 * ISL_R0 / 58); k++) {
       const a = r() * TAU, R = islandR(a), d = R - 2.5 + r() * 4;
       if (Math.abs(angDiff(a, -HALF)) < 0.25) continue;
-      const rk = MB.CreateIcoSphere('brk', { radius: 0.6 + r() * 1.3, subdivisions: 1, flat: true }, scene);
+      const rad = 0.6 + r() * 1.3, rk = MB.CreateIcoSphere('brk', { radius: rad, subdivisions: 1, flat: true }, scene);
       rk.scaling.set(1, 0.55 + r() * 0.3, 1 + r() * 0.4); rk.rotation.y = r() * TAU;
       rk.position.set(Math.cos(a) * d, groundY(Math.cos(a) * d, Math.sin(a) * d) - 0.1, Math.sin(a) * d); rocks.push(rk);
+      rockAt.push([rk.position.x, rk.position.y, rk.position.z, rad, rk.scaling.y, rk.scaling.z, rk.rotation.y]);
     }
-    stat(merge(rocks, 'beach-rocks', mat(scene, 'brock', '#B8AA95', { spec: 0.04 })));
+    I.dress.rocks = { list: rockAt, clay: [stat(merge(rocks, 'beach-rocks', mat(scene, 'brock', '#B8AA95', { spec: 0.04 })))] };   // [x, y, z, 반지름, 높이 배, 깊이 배, 돌림]
   }
 
   function buildBalloons(I) {
@@ -1864,7 +1913,7 @@ void main(void){
     const cart = [];
     const box = MB.CreateBox('cart', { width: 1.3, height: 0.8, depth: 0.8 }, scene); box.position.set(x, 0.75, z); cart.push(box);
     for (const sx of [-0.45, 0.45]) { const w = MB.CreateCylinder('cw', { diameter: 0.5, height: 0.12, tessellation: 12 }, scene); w.rotation.z = HALF; w.position.set(x + sx, 0.28, z + 0.45); cart.push(w); }
-    stat(merge(cart, 'cart', mat(scene, 'cart', PAL.cream, { spec: 0.05 })));
+    I.dress.cart = { x, z, clay: [stat(merge(cart, 'cart', mat(scene, 'cart', PAL.cream, { spec: 0.05 })))] };
     BL.node = new B.TransformNode('balloons', scene); BL.node.position.set(x, 1.2, z);
     const cols = ['#F6B2C5', '#FFD98C', '#9FD2F2', '#A7DDB2', '#FFBF8E', '#C9BAEE', '#F7A58C'];
     const r = rng(9);
@@ -2510,6 +2559,7 @@ void main(void){
   }
   function paveDisc(I, x, z, r) {
     const pad = MB.CreateDisc('wpave', { radius: r, tessellation: 48 }, I.scene); pad.rotation.x = HALF; pad.position.set(x, 0.03, z);
+    (I.edgeDiscs = I.edgeDiscs || []).push([x, z, r]);
     pad.bakeCurrentTransformIntoVertices();
     const uv = pad.getVerticesData(B.VertexBuffer.PositionKind).reduce((a, v, i, arr) => { if (i % 3 === 0) a.push(arr[i] / 2.4, arr[i + 2] / 2.4); return a; }, []);
     pad.setVerticesData(B.VertexBuffer.UVKind, uv);
@@ -2566,7 +2616,9 @@ void main(void){
       setThin(flower, fb, fc); flower.freezeWorldMatrix();
     }
     // 길 · 정문 광장
-    const strips = WIDE_PATHS.map(([pts, w], i) => { const p = smoothPath(pts, 0.8); I.pathLines.push(p); return ribbonStrip(scene, p, w, 0.034, 2.4, 'wpath' + i); });
+    const edgeLines = [];
+    const strips = WIDE_PATHS.map(([pts, w], i) => { const p = smoothPath(pts, 0.8); I.pathLines.push(p); edgeLines.push([p, w]); return ribbonStrip(scene, p, w, 0.034, 2.4, 'wpath' + i); });
+    pathEdges(I, edgeLines, 'wide-path-edges');
     paveDisc(I, 0, -110, 11);
     const paths = merge(strips.concat(I.widePaves), 'wide-paths', I.pathMat || mat(scene, 'wide-pave', '#FFFFFF', { spec: 0.02, tex: pavingTex(scene), zOffset: -2 }));
     paths.receiveShadows = true; paths.metadata = { walk: true }; paths.freezeWorldMatrix();
@@ -2582,7 +2634,7 @@ void main(void){
 
   /* ═════════════════════════════ 9. 아바타 · 오버레이 ═════════════════════════════
      도로버스 마이룸 아바타: 캡슐 몸 + 안테나 + 짧은 팔다리. 이름표·말풍선은 HTML(#world-overlay) */
-  function makeAvatar(ctl, id, color) {
+  function makeAvatar(ctl, id, color, castIdx) {
     const scene = ctl.scene;
     const root = new B.TransformNode('av-' + id, scene);
     const body = new B.TransformNode('avb-' + id, scene); body.parent = root;
@@ -2620,13 +2672,74 @@ void main(void){
     blob.position.y = 0.035; blob.parent = root; blob.material = ctl.mats.blob; blob.isPickable = false;
     [bodyMesh, seamMesh, visor, eyes].forEach(m => { m.isPickable = false; });
     ctl.sg.addShadowCaster(bodyMesh);
-    return { root, body, arms, feet, mats: [mBody, mDark], phase: Math.random() * 6, walkK: 0, sitK: 0, hopY: 0, seed: Math.random() * 10 };
+    const av = { root, body, arms, feet, mats: [mBody, mDark], phase: Math.random() * 6, walkK: 0, sitK: 0, hopY: 0, seed: Math.random() * 10,
+      clay: [bodyMesh, seamMesh, visor, eyes].concat(arms, feet), M: null, anim: '', act: null, actT: 0 };
+    wearModel(ctl, av, castIdx || 0, color || PAL.me);
+    return av;
+  }
+  /* KayKit 아이로 갈아입기 (기획/28 B · js/models.js · 출처 assets/cc0/CREDITS.md) — 토벌 파티와 같은 몸 표(DL.Models.CAST: 0 = 나 마법사 ·
+     1 도적 · 2 기사 · 3 모자 벗은 마법사)와 같은 옷 물들이기라, 섬에서 본 아이가 토벌에서도 같은 모습이다. 찰흙 몸은 모델이 뜨면 숨긴다
+     (못 읽으면 그대로 · 오류 없이). 키 ≈ 2.4 × 0.88 ≈ 2.1 = 찰흙 머리 끝 → 이름표 · 말풍선 자리(2.32) 그대로. 그림자 원판(blob)은 둔다.
+     ?models=off 면 찰흙 그대로(전후 비교 · 느린 컴퓨터) */
+  const AV_MODEL_S = 0.72 * 1.22;
+  const MODELS_OFF = typeof location !== 'undefined' && /[?&]models=off\b/.test(location.search);
+  function wearModel(ctl, av, castIdx, color) {
+    av.castIdx = castIdx; av.color = color;
+    if (MODELS_OFF || !DL.Models || !DL.Models.ok()) return;
+    const C = DL.Models.CAST, cast = C[castIdx % C.length], gen = av.wearGen = (av.wearGen || 0) + 1;
+    av.modelP = DL.Models.character(ctl.scene, cast.model, { color, hide: cast.hide }).then(M => {
+      if (av.gone || av.wearGen !== gen) { M.dispose(); return; }   // 그 사이 버려졌거나 다른 색으로 또 갈아입는 중
+      if (av.M) { try { av.M.dispose(); } catch (e) { /* */ } av.hold.dispose(); ctl.modelAvatars--; }
+      const hold = new B.TransformNode('avk', ctl.scene); hold.parent = av.body; hold.scaling.setAll(AV_MODEL_S);
+      M.root.parent = hold;
+      M.meshes.forEach(m => { m.receiveShadows = true; ctl.sg.addShadowCaster(m, false); });
+      av.clay.forEach(m => m.setEnabled(false));
+      av.M = M; av.hold = hold; av.anim = ''; av.animG = null;
+      DL.Models.play(av, 'Idle', true, 1);
+      ctl.modelAvatars = (ctl.modelAvatars || 0) + 1;
+    }).catch(() => { /* 이 아이는 찰흙 그대로 */ });
+  }
+  // 내 색이 바뀌면(로그인 · 시연 시작) 모델 옷도 다시 물들인다 — 같은 색이면 아무것도 안 함
+  function recolorModel(ctl, av, color) {
+    if (!av || av.color === color) return;
+    wearModel(ctl, av, av.castIdx || 0, color);
+  }
+  // 동작 한 번: kind = DL.Models.ACT 의 열쇠(basic · bubble · whirl · tide · hurt · dash · cheer · use)
+  function actAvatar(av, kind) {
+    const a = av && DL.Models && DL.Models.ACT[kind];
+    if (!a || !av.M) return false;
+    av.act = a; av.actKind = kind; av.actT = a[1]; av.restart = true;
+    return true;
+  }
+  // 모델 아이의 동작: 앉기 > 구르기 > 스킬 · 감정표현 > 달리기 > 쉬기 (토벌 raid-3d.js modelAnim 과 같은 순서)
+  function animModel(av, dt, moving, speedK) {
+    const s = dt / 1000;
+    av.actT = Math.max(0, av.actT - s); av.dodgeT = Math.max(0, (av.dodgeT || 0) - s);
+    let want = 'Idle', loop = true, speed = 1;
+    const act = av.actT > 0 ? av.act : null;
+    if (av.sitK > 0.5) want = 'Sit_Chair_Idle';
+    else if (av.dodgeT > 0) { want = 'Dodge_Forward'; loop = false; const g = av.M.anims.Dodge_Forward; speed = g ? (g.to - g.from) / 60 / Math.max(0.15, av.dodgeDur || 0.28) : 1; }
+    else if (act && !(av.actKind === 'basic' && moving) && !(av.actKind === 'dash' && !moving)) { want = act[0]; loop = av.actKind === 'dash'; speed = act[2]; }
+    else if (moving) { want = 'Running_A'; speed = clamp(0.8 + (speedK || 1) * 0.35, 0.8, 2.2); }
+    if (want !== av.anim || av.restart) DL.Models.play(av, want, loop, speed, av.restart && act && want === act[0]);
+    else if (av.animG) av.animG.speedRatio = speed;
+    av.restart = false;
   }
   function disposeAvatar(av) {
+    av.gone = true;
+    if (av.M) { try { av.M.dispose(); } catch (e) { /* 장면과 같이 사라짐 */ } av.M = null; }
     av.root.dispose(false, false);
     av.mats.forEach(m => m.dispose());
   }
-  function animAvatar(av, dt, moving, time) {
+  function animAvatar(av, dt, moving, time, speedK) {
+    if (av.M) {
+      // 모델: 걷기 · 앉기 · 손짓은 동작(애니메이션)이 맡고, 몸은 뛰기(hop) · 의자 높이만
+      av.walkK += ((moving ? 1 : 0) - av.walkK) * (1 - Math.exp(-dt * 0.012));
+      av.body.position.y = av.hopY + av.sitK * 0.12;
+      av.body.rotation.x = 0;
+      animModel(av, dt, moving, speedK);
+      return;
+    }
     const k = 1 - Math.exp(-dt * 0.012);
     av.walkK += ((moving ? 1 : 0) - av.walkK) * k;
     if (moving) av.phase += dt * 0.0115;
@@ -3173,6 +3286,7 @@ void main(void){
     if (!h || !inputActive()) return;
     if (h.visible && !h.visible()) return;
     if (!h.enabled()) { const c = ctlActive(); if (c) { c.me.av.hopY = 0; hop(c.me.av, 0.12); } return; }
+    { const c = ctlActive(); if (c && !SEATS[h.id]) actAvatar(c.me.av, 'use'); }   // 모델 아이: 손 뻗어 쓰는 동작(의자는 앉는 동작이 따로)
     emit('world:use', { id: h.id });
   }
   function hop(av, h) {
@@ -3905,6 +4019,7 @@ void main(void){
     const blanket = MB.CreateBox('blk', { width: 2.28, height: 0.16, depth: 2.3 }, scene); blanket.position.set(0, 0.78, -0.62); blanket.parent = bed; blanket.material = mat(scene, 'blk', '#9FC4E8', { spec: 0.02 });
     const pillow = MB.CreateBox('pil', { width: 1.5, height: 0.22, depth: 0.7 }, scene); pillow.position.set(0, 0.86, 1.3); pillow.parent = bed; pillow.material = matt.material;
     [bedF, head, matt, blanket, pillow].forEach(m => { stat(m); sg.addShadowCaster(m); m.receiveShadows = true; });
+    ctl.dress.bed = { x: -8.6, z: 2.2, clay: [bedF, head, matt, blanket, pillow] };   // 머리 = +z
     const desk = new B.TransformNode('desk', scene); desk.position.set(8.6, 0, 2.8);
     const dtop = MB.CreateBox('dtop', { width: 2.2, height: 0.12, depth: 1.3 }, scene); dtop.position.y = 1.1; dtop.parent = desk;
     const dl = [];
@@ -3916,13 +4031,18 @@ void main(void){
     const lb = MB.CreateSphere('lb', { diameter: 0.18, segments: 8 }, scene); lb.position.set(0.7, 1.76, 0.3); lb.parent = desk; lb.material = glowMat(scene, 'lb', '#FFE2A8', 1.0); markGlow(lb);
     const book = MB.CreateBox('dbook', { width: 0.7, height: 0.08, depth: 0.5 }, scene); book.position.set(-0.4, 1.2, 0); book.parent = desk; book.material = mat(scene, 'dbook', '#5B8DEF');
     [dtop, dlegs, lampStem, shade, book].forEach(m => { stat(m); sg.addShadowCaster(m); });
+    ctl.dress.desk = { x: 8.6, z: 2.8, top: 1.16, clay: [dtop, dlegs, lampStem, shade, book], bulb: lb };
     const stool = MB.CreateCylinder('stool', { diameter: 0.7, height: 0.6, tessellation: 18 }, scene); stool.position.set(8.4, 0.3, 1.5); stool.material = mat(scene, 'stool', '#F6B2C5'); stat(stool); sg.addShadowCaster(stool);
+    ctl.dress.stool = { x: 8.4, z: 1.5, clay: [stool] };
+    ctl.dress.plants = { list: [], clay: [] };
     const plants = [[-10.4, 5.6], [10.4, 5.8], [10.6, -4.5]];
     plants.forEach(([x, z], k) => {
       const pot = MB.CreateCylinder('pot', { diameterTop: 0.9, diameterBottom: 0.65, height: 0.8, tessellation: 16 }, scene); pot.position.set(x, 0.4, z); pot.material = mat(scene, 'pot', '#E6A27C'); stat(pot); sg.addShadowCaster(pot);
+      ctl.dress.plants.list.push([x, z]); ctl.dress.plants.clay.push(pot);
       const lv = [];
       for (let j = 0; j < 4; j++) { const s = MB.CreateIcoSphere('pl', { radius: 0.45 - j * 0.04, subdivisions: 1, flat: true }, scene); s.position.set(x + Math.cos(j * 2.1) * 0.22, 1.05 + j * 0.28, z + Math.sin(j * 2.1) * 0.22); lv.push(s); }
       const lm = merge(lv, 'plant', mat(scene, 'plant' + k, PAL.leaf[k], { spec: 0.02 })); stat(lm); sg.addShadowCaster(lm);
+      ctl.dress.plants.clay.push(lm);
       ctl.obstacles.push({ x, z, rx: 0.7, rz: 0.7 });
     });
     const rugTex = canvasTex(scene, 'rug', 256, 256, (c) => {
@@ -3972,7 +4092,8 @@ void main(void){
 
   /* ═════════════════════════════ 섬 장면 조립 ═════════════════════════════ */
   function newCtl(name, scene) {
-    return { name, scene, mats: {}, hot: [], points: {}, obstacles: [], walkables: [], waterMats: [], holos: [], camMode: 'follow', cineTarget: new V3(), returning: null };
+    // dress = 찰흙 소품의 자리 · 원본 메시(기획/28 B): js/island-dress.js 가 같은 자리에 CC0 모델을 놓고 찰흙을 숨긴다(못 읽으면 찰흙 그대로)
+    return { name, scene, mats: {}, hot: [], points: {}, obstacles: [], walkables: [], waterMats: [], holos: [], camMode: 'follow', cineTarget: new V3(), returning: null, dress: {} };
   }
   function buildIslandScene() {
     const scene = new B.Scene(engine);
@@ -4178,7 +4299,7 @@ void main(void){
     }
     if (ctl === I) vehicleUpdate(P, dt, moving, nowMs);
     placeAvatar(ctl, P);
-    animAvatar(P.av, dt, moving, nowMs);
+    animAvatar(P.av, dt, moving || !!P.dashing, nowMs, SPD / 6.2);
     // 카메라가 플레이어를 따라감 (덧붙임: controls:'moba' 에서 view.follow('free') 면 따라가지 않고 화면 밀기만 — moba-controls.js)
     if (ctl.scene.activeCamera === ctl.follow && !(ctl === I && G.camFree)) {
       const t = ctl.follow.target, k = 1 - Math.exp(-dt * 0.009);
@@ -4214,7 +4335,7 @@ void main(void){
         }
       }
       placeAvatar(I, b);
-      animAvatar(b.av, dt, moving, nowMs);
+      animAvatar(b.av, dt, moving, nowMs, 3.4 / 6.2);
     }
   }
   function updateIsland(dt, nowMs) {
@@ -4486,7 +4607,7 @@ void main(void){
     const pl = s.player || {};
     // 이름표: tag(앱 토벌 흐름이 '지안 Lv7' 처럼 붙임)가 있으면 그것, 없으면 이름
     if (pl.tag || pl.name) { I.me.ov.tag.textContent = pl.tag || pl.name; R.me.ov.tag.textContent = pl.tag || pl.name; }
-    if (pl.color) { const c = hex(pl.color); for (const P of [I.me, R.me]) { P.av.mats[0].diffuseColor.copyFrom(c); P.av.mats[0].emissiveColor.copyFrom(c.scale(0.12)); P.av.mats[1].diffuseColor.copyFrom(c.scale(0.8)); } }
+    if (pl.color) { const c = hex(pl.color); for (const P of [I.me, R.me]) { P.av.mats[0].diffuseColor.copyFrom(c); P.av.mats[0].emissiveColor.copyFrom(c.scale(0.12)); P.av.mats[1].diffuseColor.copyFrom(c.scale(0.8)); recolorModel(P === I.me ? I : R, P.av, pl.color); } }
     // 마이룸: 창밖 · 기념물 · 사진
     const wkey = JSON.stringify([m.wheel.stage, m.wheel.lines]);
     if (wkey !== lastWindow) {
@@ -4816,7 +4937,9 @@ void main(void){
       if (crowd) { const a = crowd * 2.4; x += Math.cos(a) * (1.1 + crowd * 0.25); z += Math.sin(a) * (1.1 + crowd * 0.25); }
       collide(I, x, z, 0.45, _cxz);
       const b = { id: d.id, name: d.name || d.id, color: d.color || '#F7A8B8', x: _cxz[0], z: _cxz[1], y: 0, yaw: Math.random() * TAU, path: null, resolve: null, seat: null };
-      b.av = makeAvatar(I, d.id, b.color);
+      // 몸: d.cast(0~3, DL.Models.CAST) 가 있으면 그것, 없으면 생긴 차례로 도적 · 기사 · 마법사를 돌아가며(0 = 나 마법사와 겹치지 않게)
+      const ci = Number.isInteger(d.cast) ? d.cast : (G.botN = (G.botN || 0) + 1) % 3 + 1;
+      b.av = makeAvatar(I, d.id, b.color, ci);
       b.av.root.setEnabled(G.active !== 'title');
       b.ov = ovEntity('island:' + d.id, 'island', b.name, out => out.set(b.x, b.y + 2.32 + b.av.body.position.y, b.z), () => helpBot(b));
       placeAvatar(I, b);
@@ -4907,6 +5030,8 @@ void main(void){
     const P = C.me, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
     if (P.seat) playerStand(C);
     P.target = null; P.path = null; P.pendingUse = null; P.yaw = yawOf(ux, uz); P.dashing = true;
+    // 모델 동작: 물살 돌진(스킬 동작 'dash' 를 막 틀었으면)은 숙여 달리기, 아니면 구르기 — 구르기 시간에 딱 맞춰 돈다
+    if (P.av && !(P.av.actKind === 'dash' && P.av.actT > 0)) { P.av.dodgeT = (ms || 260) / 1000; P.av.dodgeDur = P.av.dodgeT; P.av.restart = true; }
     const x0 = P.x, z0 = P.z, gen = P.dashGen = (P.dashGen || 0) + 1;   // 바로 세우기(place)가 끼면 남은 돌진은 버린다
     let done = 0, blocked = false;
     return tween(ms || 260, k => {
@@ -4961,6 +5086,24 @@ void main(void){
     for (const n of N) if (!n.dead && n.adj.length) n.adj = n.adj.filter(([j]) => !N[j].dead && !segHits(n.x, n.z, N[j].x, N[j].z, ob, 0.6));
   }
 
+  /* island-dress.js 에 넘기는 world 도우미: 땅 높이 · 빛 재질 · 글로우 표시 · 광장 · 섬 크기 · 잔디밭인가(풀 포기 흩기) · 봇 자리 */
+  function dressHelpers(ctl) {
+    // 잔디밭 판정 격자(1m): 길 · 광장 · 물 · 장애물 · 넓힌 섬 장소 · 바닷가는 막는다 — 한 번 찍어 두고 읽기만
+    const N = Math.ceil(ISL_R0 * 2 + 4), half = N / 2, grid = new Uint8Array(N * N);
+    const stamp = (x, z, r) => { const r2 = r * r; for (let gz = Math.floor(z - r); gz <= z + r; gz++) for (let gx = Math.floor(x - r); gx <= x + r; gx++) { const i = gx + half, j = gz + half; if (i < 0 || j < 0 || i >= N || j >= N) continue; if ((gx + 0.5 - x) ** 2 + (gz + 0.5 - z) ** 2 <= r2) grid[j * N + i] = 1; } };
+    (ctl.pathLines || []).forEach(pts => { for (let i = 0; i < pts.length; i += 2) stamp(pts[i].x, pts[i].z, 3.6); });
+    stamp(L.plaza[0], L.plaza[1], L.plazaR + 1.5);
+    ctl.obstacles.forEach(o => stamp(o.x, o.z, Math.max(o.rx, o.rz) + 0.6));
+    (ctl.clearZones || []).forEach(c => stamp(c.x, c.z, c.r));
+    if (ISL_R0 > 80) stamp(0, -110, 12.5);                              // 넓힌 섬 정문 광장(buildWideIsland paveDisc)
+    const lawn = (x, z) => {
+      if (Math.hypot(x, z) > islandR(Math.atan2(z, x)) - 7.5) return false;   // 모래밭 · 바닷가
+      const i = Math.floor(x) + half, j = Math.floor(z) + half;
+      return i >= 0 && j >= 0 && i < N && j < N && !grid[j * N + i];
+    };
+    ctl.dressBots = () => [...G.bots.values()].map(b => ({ id: b.id, x: b.x, z: b.z }));
+    return { groundY, glowMat, markGlow, plaza: L.plaza, plazaR: L.plazaR, radius: ISL_R0, lawn };
+  }
   function init(canvasEl, overlayEl, opts) {
     if (G.readyPromise) return G.readyPromise;
     opts = opts || {};
@@ -4975,6 +5118,8 @@ void main(void){
       ovInit(overlay);
       buildIslandScene();
       buildRoomScene();
+      // 소품 · 롤러코스터를 CC0 모델로(js/island-dress.js, 기획/28 B). 섬을 보이기 전에 끝내 찰흙이 잠깐도 안 보이게 — 늦으면 6초에서 끊고 뒤에서 마저
+      const dressP = DL.IslandDress && !MODELS_OFF ? Promise.all([DL.IslandDress.dress(I, dressHelpers(I)), DL.IslandDress.room ? DL.IslandDress.room(R, { glowMat, markGlow }) : null]).catch(e => { console.warn('[World] 소품 모델', e); return null; }) : null;
       if (CAM_PRESETS[opts.camera]) { const p = CAM_PRESETS[opts.camera]; I.follow.beta = p.beta; I.follow.radius = p.radius; I.follow.fov = p.fov; I.follow.lowerBetaLimit = p.betaMin; I.follow.upperBetaLimit = p.betaMax; I.follow.lowerRadiusLimit = p.rMin || 6; I.follow.upperRadiusLimit = p.rMax || 34; }
       if (G.moba) I.follow.inputs.removeByType('ArcRotateCameraPointersInput');   // 고정 쿼터뷰: 끌어서 돌리지 않는다(휠 확대만)
       if (VEH.kind) vehicleBuild(VEH.kind);            // init 전에 setVehicle 을 불렀으면 여기서 붙인다
@@ -4995,7 +5140,7 @@ void main(void){
       sync(true);
       engine.runRenderLoop(frame);
       // 셰이더를 미리 준비한다. 느린 기기에서 영원히 기다리지 않게 8초에서 끊는다
-      await Promise.race([Promise.all([I.scene.whenReadyAsync(), R.scene.whenReadyAsync()]), new Promise(r => setTimeout(r, 8000))]);
+      await Promise.race([Promise.all([I.scene.whenReadyAsync(), R.scene.whenReadyAsync(), dressP]), new Promise(r => setTimeout(r, 8000))]);
       G.ready = true;
       if (document.fonts && document.fonts.load) {
         document.fonts.load(`64px ${FONT_DISPLAY}`).then(() => { textRedraws.forEach(f => f()); if (I.S.cur) I.S.cur = signStrip(I.S.cur.text); I.S.dirty = true; }).catch(() => {});
@@ -5029,6 +5174,12 @@ void main(void){
     },
     pause: on => { G.paused = !!on; if (on) { clearKeys(); hotEmitOff(); } return G.paused; },   // 다른 엔진의 전체 화면(미니게임 · 레이드) 동안 섬을 안 그림
     scene: () => (I ? I.scene : null),                 // 스킬 이펙트(DL.SkillFX) · 시연 물건을 섬 장면에 그리려고
+    // 덧붙임(기획/28 B 섬 그림): 모델 아이 · 소품 갈아입기 상태(시험 · 진단용) — clay = 아직 찰흙인 아이 수
+    art: () => {
+      const avs = I ? [I.me.av].concat([...G.bots.values()].map(b => b.av)) : [];
+      return { models: avs.filter(a => a.M).length, clay: avs.filter(a => !a.M).length, bots: G.bots.size, room: !!(R && R.me && R.me.av.M),
+        anims: avs.map(a => (a.M ? a.anim : '')), dress: I && I.dressed ? Object.assign({}, I.dressed) : null };
+    },
     setSign: lines => { G.signLines = Array.isArray(lines) && lines.length ? lines.map(String) : null; G.needSync = true; lastSig = ''; },   // 전광판 기본 문구 바꾸기(null = 원래대로)
     signLines: () => (G.signLines ? G.signLines.slice() : null),   // 지금 전광판 기본 문구(시험용)
     findPath: (ax, az, bx, bz) => (I ? findPath(I, ax, az, bx, bz).map(p => [p[0], p[1]]) : []),   // 길찾기 결과(시험용): 걷기가 밟을 점들
@@ -5091,7 +5242,9 @@ void main(void){
       stop: () => { const c = ctlActive() || I; if (c && c.me) { c.me.target = null; c.me.path = null; c.me.pendingUse = null; } },   // 덧붙임 (12/4: 지금 장면 — 마이룸도)
       place: (x, z, yaw) => playerPlace(x, z, yaw),     // 덧붙임: 바로 세우기
       face: yaw => { const c = ctlActive() || I; if (c && c.me) c.me.yaw = yaw; },  // 덧붙임 (12/4: 지금 장면)
-      dash: (dx, dz, dist, ms, ease) => playerDash(dx, dz, dist, ms, ease)   // 덧붙임: 물살 돌진 · 구르기 → Promise<{ x, z, moved, blocked } | null(구르는 중)>
+      dash: (dx, dz, dist, ms, ease) => playerDash(dx, dz, dist, ms, ease),   // 덧붙임: 물살 돌진 · 구르기 → Promise<{ x, z, moved, blocked } | null(구르는 중)>
+      act: kind => { const c = ctlActive() || I; return !!(c && c.me && actAvatar(c.me.av, kind)); },   // 덧붙임(기획/28 B): 모델 동작 한 번(basic · bubble · whirl · tide · hurt · dash · cheer · use)
+      anim: () => { const c = ctlActive() || I; return c && c.me && c.me.av.M ? c.me.av.anim : null; }   // 덧붙임: 지금 동작 이름(시험용) — 찰흙이면 null
     },
     bots: {
       spawn: botSpawn,
@@ -5100,7 +5253,8 @@ void main(void){
       sit: botSit,
       stand: id => botStand(id),
       say: (id, text, ms) => ovSay(entOf(id), text, ms),
-      emote: (id, symbol) => { const e = entOf(id); ovEmote(e, symbol); const b = G.bots.get(id) || (id === 'me' && (ctlActive() || I).me); if (b && b.av) hop(b.av, 0.32); },
+      emote: (id, symbol) => { const e = entOf(id); ovEmote(e, symbol); const b = G.bots.get(id) || (id === 'me' && (ctlActive() || I).me); if (b && b.av) { hop(b.av, 0.32); actAvatar(b.av, 'cheer'); } },
+      act: (id, kind) => { const b = G.bots.get(id); return !!(b && actAvatar(b.av, kind)); },   // 덧붙임(기획/28 B): 모델 동작 한 번 — kind = DL.Models.ACT 열쇠
       setHelp: (id, on) => { const e = entOf(id); if (e) e.help.style.display = on ? '' : 'none'; },
       pos: id => { const b = G.bots.get(id); return b ? { x: b.x, z: b.z, y: b.y, yaw: b.yaw, moving: !!(b.path && b.path.length) } : null; }   // 덧붙임
     }
