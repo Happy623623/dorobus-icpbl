@@ -1416,7 +1416,7 @@
     }
     function facet(m, hex, gloss) { if (!m || m.isDisposed()) return; try { m.convertToFlatShadedMesh(); } catch (e) { /* 인스턴스가 있는 원본 등 */ } if (hex) m.material = kmat(hex, gloss); }
     function playAnim(c, name, loop, speed, restart) { DL.Models.play(c, name, loop, speed, restart); }   // 섬 아바타와 같은 동작 틀기(js/models.js)
-    // 매 장면: 지금 상태에 맞는 동작 하나(쓰러짐 > 일어나기 > 구르기 > 스킬 > 이김 > 달리기 > 아야 > 쉬기)
+    // 매 장면: 지금 상태에 맞는 동작 하나(쓰러짐 > 일어나기 > 구르기 > 이김 > 스킬 > 달리기 > 아야 > 쉬기)
     function modelAnim(c, p, sp, dt) {
       c.actT = Math.max(0, (c.actT || 0) - dt); c.animLeft = (c.animLeft || 0) - dt; c.reviveT = Math.max(0, (c.reviveT || 0) - dt);
       if (c.wasDown && !p.down) c.reviveT = 0.85; c.wasDown = p.down;
@@ -1424,8 +1424,8 @@
       if (p.down) { want = (c.anim === 'Death_A' && c.animLeft <= 0) || c.anim === 'Death_A_Pose' ? 'Death_A_Pose' : 'Death_A'; loop = want === 'Death_A_Pose'; }
       else if (c.reviveT > 0) { want = 'Lie_StandUp'; loop = false; speed = 1.6; }
       else if (p.dodge) { want = 'Dodge_Forward'; loop = false; var dg = c.M.anims.Dodge_Forward; speed = dg ? (dg.to - dg.from) / 60 / Math.max(0.15, p.dodge.dur) : 1; }   // 구르기 시간(규칙)에 딱 맞게
+      else if (ended && wonRun) want = 'Cheer';   // 이기면 하던 스킬 동작보다 환호가 먼저(느린 컴퓨터에서 주문 동작이 끝날 때까지 혼자 서 있지 않게)
       else if (act && !(act === ANIM.basic && sp > 0.5) && act !== ANIM.hurt) { want = act[0]; loop = false; speed = act[2]; }
-      else if (ended && wonRun) want = 'Cheer';
       else if (p.dash) { want = 'Running_A'; speed = 1.8; }
       else if (sp > 0.5) { want = 'Running_A'; speed = clamp(sp / 5.2, 0.75, 1.5); }
       else if (act === ANIM.hurt) { want = act[0]; loop = false; speed = act[2]; }
