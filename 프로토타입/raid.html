@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="css/raid.css">
 <link rel="stylesheet" href="css/minimap.css">
 <link rel="stylesheet" href="css/skillbook.css">
+<link rel="stylesheet" href="css/raid-net.css">
 <style>
 /* 시험판 한 장: 토벌 판이 화면 대부분, 위에 한 줄 설명. 맑은 파스텔 바탕 */
 :root { --bg: #f3e9ff; --ink: #4a3f5c; --muted: #8a7f9c; color-scheme: light; }
@@ -24,6 +25,7 @@ header p { margin: 0; color: var(--muted); font-size: 13px; }
     <h1>월드 보스 토벌</h1>
     <p>도로랜드 12월 월드 보스 「롤롤이」 · 시험판 · 파티는 가상 친구 셋 · 우클릭 이동 · 우클릭으로 공격 · Q W E R 스킬(누르고 클릭) · D 구르기 · Space 카메라 나에게 · 소리를 켜 주세요</p>
   </header>
+  <div id="lobby" hidden></div>
   <div id="raid"></div>
 </div>
 
@@ -41,17 +43,39 @@ header p { margin: 0; color: var(--muted); font-size: 13px; }
 <script src="js/raid-core.js"></script>
 <script src="js/moba-controls.js"></script>
 <script src="js/raid-3d.js"></script>
+<script src="js/raid-net.js"></script>
 <script>
 (function () {
   'use strict';
   // 주소 뒤 ?auto 면 시작 카드 없이 바로 · ?intro=0 이면 보스 등장 오프닝 없이 (시험 · 발표용)
   var q = new URLSearchParams(location.search);
-  var game = DL.Raid.mount(document.getElementById('raid'), {   // 나 · 파티 · 보스는 시연 기본값(DL.Raid.DEMO)
-    autostart: q.has('auto'),
-    intro: q.get('intro') !== '0',
-    seed: q.has('seed') ? +q.get('seed') : undefined,
-    onEnd: function (r) { window.__raidResult = r; }
+  var box = document.getElementById('raid');
+  function solo() {
+    var game = DL.Raid.mount(box, {   // 나 · 파티 · 보스는 시연 기본값(DL.Raid.DEMO)
+      autostart: q.has('auto'),
+      intro: q.get('intro') !== '0',
+      seed: q.has('seed') ? +q.get('seed') : undefined,
+      onEnd: function (r) { window.__raidResult = r; }
+    });
+    DL.raidDebug = { game: function () { return game; } };   // 크롬 시험용
+  }
+  if (!q.has('net')) { solo(); return; }
+  // ?net=1 — 진짜 파티 시험: 서버(node server/index.mjs)로 열면 방 화면 → 파티장이 시작하면 모두 같은 판. ?name=지안 · ?lv=9 로 아이를 고른다
+  var lobbyEl = document.getElementById('lobby'), play = null;
+  lobbyEl.hidden = false;
+  if (q.has('lv')) DL.RaidNet.profile(function () { var p = DL.Raid.DEMO.player; return { level: +q.get('lv') || p.level, skills: p.skills }; });
+  var lobby = DL.RaidNet.lobby(lobbyEl, {
+    title: '월드 보스 토벌 파티',
+    onSolo: function () { lobby.destroy(); lobbyEl.hidden = true; solo(); },
+    onStart: function (m) {
+      if (play) return;   // 파티장이 다시 시작한 판은 play 가 스스로 바꿔 띄운다
+      lobbyEl.hidden = true;
+      play = DL.RaidNet.play(box, m, {
+        intro: q.get('intro') !== '0',
+        onEnd: function (r) { window.__raidResult = r; },
+        onQuit: function () { play = null; lobbyEl.hidden = false; lobby.refresh(); }
+      });
+    }
   });
-  DL.raidDebug = { game: function () { return game; } };   // 크롬 시험용
 })();
 </script>

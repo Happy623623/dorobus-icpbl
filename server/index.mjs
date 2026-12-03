@@ -12,6 +12,7 @@ import { Server } from 'socket.io';
 import { loadEngine, PROTO_DIR } from './engine.mjs';
 import { Game } from './game.mjs';
 import { openStore } from './store.mjs';
+import { Parties } from './party.mjs';
 
 export async function startServer({ port = Number(process.env.PORT ?? 5173), matchWaitMs, quiet = false, db = process.env.DATABASE_URL || null, dbDir = process.env.DB_DIR || null } = {}) {
   const { faults } = loadEngine();
@@ -38,14 +39,30 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
       else io.emit(ev, payload);
     }
   });
+  // 월드 보스 토벌 진짜 파티 (party.mjs) — 이름 · 색은 hello 때 정리된 game 것을 쓴다
+  const parties = new Parties({
+    profileOf: (pid) => { const p = game.players.get(pid); return p ? { name: p.name, color: p.color } : {}; },
+    emit(to, ev, payload) {
+      if (to.player) io.to('p:' + to.player).emit(ev, payload);
+      else if (to.players && to.players.length) io.to(to.players.map((p) => 'p:' + p)).emit(ev, payload);
+    }
+  });
   if (restored) { game.machines = restored.machines; game.bulbNames = restored.bulbNames || {}; game.bulbGrades = restored.bulbGrades || {}; game.handoffs = restored.handoffs || []; }
 
   // 1초에 한 사람이 보낼 수 있는 이벤트 수 (장난 막기)
   const LIMIT = 20;
+  // 토벌 중계는 따로 센다: 파티장 상태 1초 15번 + 친구 명령(걷기 누르고 있기 1초 10번 · 물총 · 스킬)
+  const RAID_LIMIT = 40;
 
   io.on('connection', (sock) => {
     let pid = null;
-    let count = 0, windowStart = Date.now();
+    let count = 0, windowStart = Date.now(), rcount = 0, rwindow = Date.now();
+    const raidGuard = () => {
+      const t = Date.now();
+      if (t - rwindow > 1000) { rwindow = t; rcount = 0; }
+      rcount += 1;
+      return rcount <= RAID_LIMIT;
+    };
     const guard = () => {
       const t = Date.now();
       if (t - windowStart > 1000) { windowStart = t; count = 0; }
@@ -89,12 +106,25 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
     on('help:ask', (m) => game.helpAsk(pid, m.faultId));
     on('board:hint', (m) => game.hint(pid, m.sessionId, m.n));
     on('report', (m) => game.report(pid, m.targetId, m.messageId, m.reason));
+    // 토벌 파티: 방 만들기(코드) · 코드로 들어가기 · 빠른 매칭 · 나가기 · 시작(파티장) · 끝(파티장 판이 끝남)
+    on('party:create', (m) => parties.create(pid, m.profile, { open: !!m.open }));
+    on('party:join', (m) => parties.join(pid, m.code, m.profile));
+    on('party:quick', (m) => parties.quick(pid, m.profile));
+    on('party:open', (m) => parties.setOpen(pid, m.open));
+    on('party:leave', () => parties.leave(pid, 'leave'));
+    on('party:start', (m) => parties.start(pid, { bots: m.bots }));
+    on('party:finish', () => parties.finish(pid));
+    // 싸우는 중 중계 — 답(ack) 없이 자주 오니 한도를 따로 센다
+    const onRaid = (ev, fn) => sock.on(ev, (m) => { if (!pid || !raidGuard()) return; try { fn(m || {}); } catch (e) { console.error('[서버] ' + ev, e); } });
+    onRaid('raid:order', (m) => parties.order(pid, m));
+    onRaid('raid:snap', (m) => parties.snap(pid, m));
     sock.on('disconnect', () => {
       if (!pid) return;
       const pl = game.players.get(pid);
       if (pl && sock.data.since) store.visit({ id: pid, name: pl.name }, sock.data.since, Date.now());
       // 다른 탭이 같은 아이로 이미 들어왔으면 그대로 둔다
       for (const s of io.sockets.sockets.values()) if (s.data.pid === pid) return;
+      parties.leave(pid, 'disconnect');
       game.leave(pid);
     });
   });
@@ -114,7 +144,7 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
     ips.forEach((ip) => console.log('  같은 와이파이: http://' + ip + ':' + actual));
   }
   return {
-    port: actual, game, io, store,
+    port: actual, game, parties, io, store,
     async close() { io.close(); await new Promise((r) => http.close(() => r())); await store.close(); }
   };
 }

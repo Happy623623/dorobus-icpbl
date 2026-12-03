@@ -51,9 +51,33 @@ npm start                       # → http://localhost:5173
 5. **안전:** 처음 만난 아이끼리 음성 없음. 채팅은 서버가 전화번호 · 메일 · 링크 · 연락처 아이디 · 욕을 가린 뒤 보낸다. 판 안의 말은 정해진 빠른 말만. 신고하면 남고 그 아이 글은 내 화면에서 가린다. 1초 20개 넘게 보내면 거절.
 6. **과몰입:** 보상(셀 · 기여도)은 하루 3판까지.
 
+## 월드 보스 토벌 진짜 파티 (server/party.mjs · 화면 프로토타입/js/raid-net.js)
+
+파티장 중계: **서버는 방 · 자리 · 파티장만 안다.** 토벌 규칙(raid-core.js)은 파티장 브라우저가 돌리고, 친구 명령을 받아 넣고, 1초 15번 상태를 보낸다. 친구 화면은 판을 돌리지 않고 받은 상태를 그린다. 빈자리 · 나간 친구 자리는 파티장 판의 봇.
+
+| 화면 → 서버 | 답 | 하는 일 |
+|---|---|---|
+| `party:create {open, profile}` | `{ok, party, seat}` | 방 만들기 · 코드 4글자(헷갈리는 0 O 1 I 뺌). open = 빠른 매칭으로 아무나 |
+| `party:join {code, profile}` | `{ok, party, seat}` · why: bad-code · none · full · started | 코드로 들어가기 (넷까지, 싸우는 중엔 못 들어감) |
+| `party:quick {profile}` | `{ok, party, seat}` | 열린 방 중 사람 많은 곳, 없으면 열린 방을 새로 |
+| `party:open {open}` · `party:leave` · `party:start {bots}` · `party:finish` | `{ok}` | 파티장만: 열기 · 시작(빈자리 = bots) · 판 끝(다시 시작 가능) |
+| `raid:order {type, x, z, id}` | 없음 | 친구 → 파티장 (move · stop · basic · cast · dodge, 좌표 ±60 · 스킬 넷만) |
+| `raid:snap {r, n, t, ph, b, p, m, te, e}` | 없음 | 파티장 → 친구 (서버는 열어 보지 않고 나름, 지난 판 r 은 버림) |
+
+| 서버 → 화면 | 언제 |
+|---|---|
+| `party:update` | 방이 바뀔 때 (자리 · 파티장 · 열림 · 싸우는 중) |
+| `party:start {code, run, seed, leader, roster}` | 파티장이 시작 — 모두 같은 자리표(0 = 파티장, 빈자리 = 봇) |
+| `raid:order {run, seat, o}` | 파티장에게만 |
+| `raid:snap` | 파티장 빼고 모두 |
+| `raid:left {seat, run}` | 싸우는 중 친구가 나감 → 파티장 판의 그 자리 = 봇 |
+| `party:ended {why:'host-left'}` | 싸우는 중 파티장이 나감 → 판 끝 |
+
+상태(`raid:snap`) 한 묶음 = 보스 `b[12]` · 사람마다 `p[22]`(자리 · 체력 · 쓰러짐 · 구르기 · 쿨타임) · 정령 `m` · 지금 범위 id `te` · 그 사이 사건 `e`(cast · hit · tele · slam …). 평균 약 0.5KB · 가장 커도 1KB 안팎(소켓 한도 16KB). 토벌 중계는 1초 40개 한도를 따로 센다(다른 이벤트 20개 한도를 안 먹음). 시험: `test/party.test.mjs` · 크롬 `프로토타입/tests/e2e/party.e2e.mjs` · 손으로 `http://localhost:5173/raid.html?net=1&name=지안` (창마다 다른 이름).
+
 ## 시험
 
 ```bash
-node --test test/                     # 규칙 22 · 소켓 통합 3 · 부하(30명 · 14쌍) 2
+node --test test/                     # 규칙 22 · 소켓 통합 3 · 부하(30명 · 14쌍) 2 · 토벌 파티 7
 node ../check.mjs                     # 저장소 전체 빠른 검사 (브라우저 시험 빼고)
 ```

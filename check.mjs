@@ -22,7 +22,7 @@ const steps = [
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
   ['섬 접속점 32가지 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
   ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],
-  ['서버 (규칙 · 소켓 · 부하)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs')]],
+  ['서버 (규칙 · 소켓 · 부하 · 토벌 파티)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs'), join(R, 'server/test/party.test.mjs')]],
   ['고장공방 (파이썬)', 'python3', ['-c', "import os,sys,unittest; os.chdir(sys.argv[1]); sys.path.insert(0,sys.argv[1]); r=unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.discover('tests')); sys.exit(0 if r.wasSuccessful() else 1)", join(R, '고장공방')]]
 ];
 if (process.argv.includes('--e2e')) {
@@ -32,6 +32,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 협동 판 시안', 'node', [join(P, 'tests/e2e/coop.e2e.mjs')]]);
   steps.push(['크롬: 롤러코스터 레일 나르기', 'node', [join(P, 'tests/e2e/coaster.e2e.mjs')]]);
   steps.push(['크롬: 월드 보스 토벌', 'node', [join(P, 'tests/e2e/raid.e2e.mjs')]]);
+  steps.push(['크롬: 서버 + 토벌 진짜 파티 (파티장 중계 · 빈자리 봇)', 'node', [join(P, 'tests/e2e/party.e2e.mjs')]]);
   steps.push(['크롬: 앱 토벌 흐름 (시작 → 마이룸 → 섬 → 점검대 → 토벌 → 셀 · 우편함 · 랭킹)', 'node', [join(P, 'tests/e2e/app.e2e.mjs')]]);
   steps.push(['크롬: 앱 보통 모드 · 마우스 가두기 · 진짜 토벌 끝 (검수 12/5)', 'node', [join(P, 'tests/e2e/app-normal.e2e.mjs')]]);
   steps.push(['크롬: 작은 지도 · 스킬북', 'node', [join(P, 'tests/e2e/hud.e2e.mjs')]]);

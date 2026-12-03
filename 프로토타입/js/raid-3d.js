@@ -163,6 +163,10 @@
   function mountOnce(box, opts, again) {
     var B = window.BABYLON, R = DL.RaidCore, SK = DL.Skills, FX = DL.SkillFX, V3 = B.Vector3, MB = B.MeshBuilder, C3 = B.Color3;
     var o = Object.assign({}, opts || {});
+    /* ── 진짜 파티(raid-net.js, 기획/28 D) ── opts.net 이 있으면 규칙 R 을 감싼 것을 쓴다:
+       파티장 = 진짜 규칙 + 친구 명령 넣기 · 상태 보내기 / 친구 = 받은 상태로 그리는 거울 판(명령은 파티장에게). 그리기 · 입력 · 소리는 아래 그대로.
+       net 이 있으면 창을 떠나도 멈추지 않고(남이 같이 싸운다), '다시 도전'은 파티장이 모두 함께 다시 시작한다. 없으면(혼자 · 봇 파티) 지금과 똑같다. */
+    if (o.net) R = o.net.core(R);
     var player = o.player ? Object.assign({ name: '나', color: '#ff9f43', level: 1, skills: {} }, o.player) : DEMO.player;   // 안 주면 시연 기본값
     var party = (o.party || DEMO.party).slice(0, 3);
     var world = Object.assign({}, DEMO.world, o.world || {});
@@ -1294,7 +1298,7 @@
       introPlayed = true;
       q('[data-over]').hidden = true; R.start(st); last = performance.now(); sfx.go(); big('시작!', 900, 'good');
       keysT = 10; box.classList.add('keys-on');   // 조작 안내는 처음 10초만
-      if (awayBeforeFight || document.hidden) { awayBeforeFight = false; setPaused(true, true); }
+      if (!o.net && (awayBeforeFight || document.hidden)) { awayBeforeFight = false; setPaused(true, true); }
     }
     function doSkip() {   // 발표자 '시연: 넘기기' — 오프닝이면 오프닝째로
       if (ended) return false;
@@ -1328,8 +1332,8 @@
           '<ol class="rd-rank">' + res.ranking.map(function (r) { return '<li class="' + (r.me ? 'me' : '') + '" style="--pc:' + r.color + '"><span class="n">' + esc(r.me ? '나' : r.name) + ' <small>Lv' + r.level + '</small></span><span class="bar"><i style="width:' + (r.damage / top * 100).toFixed(1) + '%"></i></span><b>' + fmt(r.damage) + '</b></li>'; }).join('') + '</ol>' +
           '<div class="rd-wsum"><div class="rd-wbar"><i class="was" style="width:' + wk0.toFixed(2) + '%"></i><i class="now" style="--from:' + wk0.toFixed(2) + '%;width:' + wk1.toFixed(2) + '%"></i></div>' +
           '<span>섬 전체 HP <b>' + fmt(before) + '</b> → <b class="after">' + fmt(after) + '</b> <small>(우리 파티 −' + fmt(res.partyDamage) + ')</small></span></div>' +
-          '<div class="rd-row"><button type="button" class="rd-btn main" data-again>다시 도전</button>' + (o.onQuit ? '<button type="button" class="rd-btn" data-q>' + esc(o.quitLabel || '나가기') + '</button>' : '') + '</div></div>', function (el) {
-          el.querySelector('[data-again]').onclick = function () { again(); };
+          '<div class="rd-row"><button type="button" class="rd-btn main" data-again' + (o.net && o.net.role !== 'host' ? ' disabled>파티장을 기다려요' : '>다시 도전') + '</button>' + (o.onQuit ? '<button type="button" class="rd-btn" data-q>' + esc(o.quitLabel || '나가기') + '</button>' : '') + '</div></div>', function (el) {
+          el.querySelector('[data-again]').onclick = function () { if (o.net) o.net.again(); else again(); };
           var qq = el.querySelector('[data-q]'); if (qq) qq.onclick = function () { o.onQuit(); };
           try { el.querySelector('[data-again]').focus({ focusVisible: false }); } catch (e) { /* 옛 브라우저 */ }
         });
@@ -1345,7 +1349,7 @@
       if (paused) ctl.clear();
       last = performance.now();
     }
-    function canAutoPause() { return st.phase === 'fight' && !ended && !intro && !paused; }
+    function canAutoPause() { return !o.net && st.phase === 'fight' && !ended && !intro && !paused; }
     // 오프닝 · 시작 카드 동안 창을 떠났으면 기억해 두었다가, 싸움이 시작될 때 멈춘 채로 시작한다(뒤에서 혼자 싸우지 않게). 돌아오면(focus) 잊는다
     var awayBeforeFight = false;
     on(window, 'blur', function () { if (canAutoPause()) setPaused(true, true); else if (st.phase === 'ready') awayBeforeFight = true; });

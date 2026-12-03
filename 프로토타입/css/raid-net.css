@@ -1,0 +1,68 @@
+/* raid-net.css — 토벌 진짜 파티: 작은 방 화면(.rn) · 판 위 알림(.rn-toast · .rn-over). raid.css 와 같은 결: 하얀 말랑 판 · 통통한 글자(Jua) · 파스텔.
+   방 화면은 어디에 끼워도(raid.html?net=1 · 섬 파티 찾기) 제 글꼴 · 색을 가진다 — 바깥 변수에 기대지 않는다. */
+.rn {
+  --rn-ink: #4a3f5c; --rn-muted: #8a7f9c; --rn-card: rgba(255, 252, 247, .96); --rn-line: rgba(74, 63, 92, .12);
+  --rn-pink: #ff7e9c; --rn-sky: #5fb8f0; --rn-orange: #ff8f5a; --rn-ok: #4cc970;
+  --rn-display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --rn-body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  box-sizing: border-box; width: min(440px, 100%); margin: 0 auto; padding: 18px 18px 14px; display: grid; gap: 12px;
+  background: var(--rn-card); color: var(--rn-ink); border-radius: 22px; font: 15px/1.45 var(--rn-body); word-break: keep-all;
+  box-shadow: 0 0 0 4px #fff, 0 6px 0 rgba(74, 63, 92, .08), 0 16px 40px rgba(160, 120, 200, .2);
+}
+.rn[hidden] { display: none; }   /* 끼워 둔 쪽이 hidden 으로 숨길 수 있게 (위 display: grid 가 덮지 않게) */
+.rn * { box-sizing: border-box; }
+.rn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rn-head > b { font: 22px/1.1 var(--rn-display); font-weight: normal; color: var(--rn-pink); }
+.rn-code { margin-left: auto; font: 14px var(--rn-display); color: var(--rn-muted); }
+.rn-code kbd { font: 20px/1 var(--rn-display); letter-spacing: .12em; color: var(--rn-ink); background: #fff3c4; border-radius: 10px; padding: 4px 10px; box-shadow: 0 3px 0 #f2d98a; user-select: all; -webkit-user-select: all; }
+.rn-note { margin: 0; color: var(--rn-muted); font-size: 14px; }
+.rn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.rn-row .rn-btn { flex: 1 1 140px; }
+.rn-btn { background: #fff; color: var(--rn-ink); border: 0; border-radius: 16px; padding: 10px 18px; font: 17px var(--rn-display); cursor: pointer; box-shadow: 0 4px 0 rgba(74, 63, 92, .15); }
+.rn-btn.main { background: var(--rn-orange); color: #fff; box-shadow: 0 5px 0 #e0703c; }
+.rn-btn.ghost { background: #f4effa; color: var(--rn-muted); box-shadow: 0 3px 0 #e2d9ee; font-size: 15px; }
+.rn-btn:disabled { opacity: .5; cursor: default; }
+.rn-btn:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(74, 63, 92, .15); }
+.rn-btn:focus-visible, .rn-join input:focus-visible, .rn-open input:focus-visible { outline: 3px solid var(--rn-sky); outline-offset: 2px; }
+.rn-join { display: flex; gap: 8px; }
+.rn-join input { flex: 1; min-width: 0; border: 2px solid var(--rn-line); border-radius: 14px; padding: 8px 12px; font: 20px var(--rn-display); letter-spacing: .14em; text-transform: uppercase; color: var(--rn-ink); background: #fff; }
+.rn-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rn-seat { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: #fff; box-shadow: 0 2px 0 rgba(74, 63, 92, .08); font: 16px var(--rn-display); }
+.rn-seat .av { width: 26px; height: 26px; border-radius: 50%; background: var(--pc, #d8cfe6); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12); flex: none; }
+.rn-seat .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rn-seat small { font: 12px var(--rn-body); color: var(--rn-muted); }
+.rn-seat em { font: 12px var(--rn-display); font-style: normal; color: #fff; background: var(--rn-pink); padding: 2px 8px; border-radius: 10px; }
+.rn-seat.me { box-shadow: 0 0 0 2px var(--pc, var(--rn-sky)), 0 2px 0 rgba(74, 63, 92, .08); }
+.rn-seat.empty { background: transparent; box-shadow: inset 0 0 0 2px var(--rn-line); color: var(--rn-muted); }
+.rn-seat.empty .av { background: repeating-linear-gradient(45deg, #efe8f4 0 4px, #fff 4px 8px); box-shadow: none; }
+.rn-open { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--rn-muted); cursor: pointer; }
+.rn-msg { margin: 0; min-height: 1.4em; font-size: 14px; color: #e2405a; }
+
+/* 판 위: 친구가 나감 알림 · 파티장이 나감 덮개 (토벌 판 .rd 안에 붙는다) */
+.rn-toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 30; pointer-events: none;
+  background: rgba(255, 252, 247, .96); color: #4a3f5c; font: 16px/1.3 'Jua', 'Apple SD Gothic Neo', sans-serif; padding: 8px 16px; border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(74, 63, 92, .1), 0 8px 18px rgba(74, 63, 92, .12); animation: rn-pop .25s ease-out; max-width: calc(100% - 32px); text-align: center; }
+.rn-over { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(74, 63, 92, .35); }
+.rn-card { width: min(360px, 100%); padding: 20px; border-radius: 22px; background: rgba(255, 252, 247, .98); color: #4a3f5c; text-align: center; display: grid; gap: 10px;
+  font: 15px/1.45 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif; box-shadow: 0 0 0 4px #fff, 0 16px 40px rgba(74, 63, 92, .25); }
+.rn-card b { font: 22px/1.2 'Jua', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; color: #ff7e9c; }
+.rn-card p { margin: 0; color: #8a7f9c; }
+.rn-card .rn-btn { justify-self: center; min-width: 140px; }
+@keyframes rn-pop { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .rn-toast { animation: none; } }
+
+/* 앱 파티 찾기(raid-flow 네 칸) 아래 '친구랑 하기' 줄 — 앱 카드 안에 들어가니 글꼴 · 색을 직접 가진다 */
+.rn-bar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: #f7f2fb;
+  color: #4a3f5c; font: 14px/1.4 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif; }
+.rn-bar[hidden] { display: none; }
+.rn-bar .rn-bt { font: 15px 'Jua', 'Apple SD Gothic Neo', sans-serif; color: #ff7e9c; }
+.rn-bar .rn-btn { padding: 6px 14px; font-size: 15px; box-shadow: 0 3px 0 rgba(74, 63, 92, .15); }
+.rn-bar .rn-btn.ghost { background: #fff; color: #8a7f9c; }
+.rn-bar .rn-join { display: flex; gap: 6px; }
+.rn-bar .rn-join input { width: 92px; border: 2px solid rgba(74, 63, 92, .12); border-radius: 12px; padding: 4px 8px; font: 17px 'Jua', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #4a3f5c; background: #fff; }
+.rn-bar .rn-join input:focus-visible { outline: 3px solid #5fb8f0; outline-offset: 2px; }
+.rn-bar .rn-code { font: 14px 'Jua', sans-serif; color: #8a7f9c; }
+.rn-bar .rn-code kbd { font: 18px/1 'Jua', sans-serif; letter-spacing: .12em; color: #4a3f5c; background: #fff3c4; border: 0; border-radius: 9px; padding: 3px 9px; box-shadow: 0 3px 0 #f2d98a; user-select: all; -webkit-user-select: all; }
+.rn-bar .rn-note { color: #8a7f9c; }
+.rn-bar .rn-msg { color: #e2405a; }
+.rn-bar .rn-msg:empty { display: none; }
