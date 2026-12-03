@@ -881,7 +881,7 @@ void main(void){
     for (const sx of [-1, 1]) {
       for (let k = 0; k < 5; k++) { D.cyl(0.11, 0.11, 0.95, sx * 3.6, 1.42, -2.5 + k * 1.05, PAL.coral, { tess: 10 }); D.sph(0.2, sx * 3.6, 1.94, -2.5 + k * 1.05, PAL.gold); }
       D.box(0.14, 0.12, 4.4, sx * 3.6, 1.9, -0.35, PAL.coral, { r: 0.05 });
-      around(1, 0, () => Dl.sph(0.16, sx * 3.6, 2.12, -2.5, '#FFE3A8'));
+      Dl.sph(0.16, sx * 3.6, 2.12, -2.5, '#FFE3A8');   // 계단 쪽 난간 머리 작은 등
     }
     // 매표소: 둥근 상자 · 창틀 · 줄무늬 차양 · 지붕 꼭지
     D.box(1.8, 2.1, 1.6, 6.4, 1.05, -6.4, PAL.cream, { r: 0.12 });
@@ -2751,7 +2751,7 @@ void main(void){
       const dir = [b[0] - a[0], b[1] - a[1]], len = Math.hypot(dir[0], dir[1]), ux = dir[0] / len, uz = dir[1] / len, px = -uz, pz = ux;
       for (const [sx, sz] of [a, b]) {
         K.box(5, 3.2, 4, sx - ux * 2.4, 1.6, sz - uz * 2.4, PAL.cream, { ry: yawOf(ux, uz) }); K.box(5.6, 0.35, 4.6, sx - ux * 2.4, 3.3, sz - uz * 2.4, PAL.mint, { ry: yawOf(ux, uz) });
-        for (const [ox, oz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) K.bar([sx + ox * 1.3, 0, sz + oz * 1.3], [sx + ox * 0.5, H, sz + oz * 0.5], 0.3, '#8A93AB');
+        for (const [ox, oz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) K.bar([sx + ox * 1.3, 0, sz + oz * 1.3], [sx + ox * 0.5, H, sz + oz * 0.5], 0.62, '#C3CADB');   // 철탑 다리: 가늘면 테두리 선 둘이 붙어 검은 줄 → 굵고 밝게(기획/28 B 2차)
         K.box(1.6, 0.4, 1.6, sx, H, sz, '#5B6378'); K.tor(2.2, 0.2, sx, H + 0.6, sz, '#6B7390', { rx: HALF, ry: yawOf(ux, uz) });
         I.obstacles.push({ x: sx - ux * 1.2, z: sz - uz * 1.2, rx: 3.4, rz: 3.4 });
       }
