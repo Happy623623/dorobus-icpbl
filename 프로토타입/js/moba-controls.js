@@ -229,6 +229,7 @@
       var w = canvas.clientWidth, h = canvas.clientHeight, m = locked() ? 3 : 14;
       var ex = mouse.sx <= m ? -1 : mouse.sx >= w - 1 - m ? 1 : 0, ey = mouse.sy <= m ? 1 : mouse.sy >= h - 1 - m ? -1 : 0;   // ey 1 = 화면 위 = 앞
       if (!ex && !ey) return;
+      var u = uiUnder(); if (u && u.el.closest('[data-ui]')) return;   // 미니맵 같은 화면 판 위에서는 밀지 않는다(모서리에 앉은 판을 누르다 화면이 도망가지 않게)
       var c = cam(); if (!c) return;
       var f = c.getDirection(B.Axis.Z), r = c.getDirection(B.Axis.X), fl = Math.hypot(f.x, f.z) || 1, rl = Math.hypot(r.x, r.z) || 1;
       var dx = r.x / rl * ex + f.x / fl * ey, dz = r.z / rl * ex + f.z / fl * ey, l = Math.hypot(dx, dz) || 1;
