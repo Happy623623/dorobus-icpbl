@@ -1,7 +1,7 @@
 // node 프로토타입/tests/e2e/raid.e2e.mjs [사진폴더] — 월드 보스 토벌 시험판(raid.html)을 크롬에서
 // ⓪ 보스 등장 오프닝: 시작하면 오프닝(HUD 숨김 · 조작 안 받음 · 이름 카드) → Space 로 건너뛰기 → 싸움 · 조작 안내 10초
 // ① 뜬다 · 시작 ② 우클릭한 자리로 걷는다(바로 출발 — 장면마다 재서 100ms 안 · 넘치지 않고 멈춤 · 왼쪽 클릭은 안 걷는다)
-// ③ Q W E R = 겨누기 표시 → 왼쪽 클릭으로 스킬 → 보스 체력이 줄고 딜 숫자가 뜬다 · 우클릭 · Esc 취소 ④ Space 구르기 ⑤ 우클릭 롤롤이 = 물총 계속
+// ③ Q W E R = 겨누기 표시 → 왼쪽 클릭으로 스킬 → 보스 체력이 줄고 딜 숫자가 뜬다 · 우클릭 · Esc 취소 ④ D 구르기 · 카메라(가장자리 밀기 · Space 나에게 · Y 고정 · 마우스 가두기) ⑤ 우클릭 롤롤이 = 물총 계속
 // ⑥ 새 명령 규칙(섬과 같다): 구르기 · 스킬은 공격 대상 · 쫓기를 끊는다 · 걷다가 스킬 = 그 자리에 선다 · 구르는 중 누른 스킬은 끝나고 나간다
 // ⑦ 버그 다시 안 나게: 시험이 지운 범위 그림이 바닥에 남지 않음 · 딜 숫자 16개 넘게 안 쌓임 · 쓰러지면 흑백 · 조작 안 받음 · 창을 떠나면 멈춤
 // ⑧ '시연: 넘기기' → 승리 → 결과 카드 · onEnd ⑨ 다시 도전 세 번 해도 창 이벤트 · 캔버스가 쌓이지 않음 ⑩ 시간 0 = 도망 결과 ⑪ 1440×900 겹침 없음 ⑫ 콘솔 오류 0.
@@ -32,7 +32,7 @@ await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){ va
   window.clearInterval = function (id) { ivs.delete(id); return CI.call(window, id); };
   window.__liveTimers = function () { return tos.size + ivs.size; }; })();` });
 const G = 'DL.raidDebug.game()';
-const VK = { KeyQ: 81, KeyW: 87, KeyE: 69, KeyR: 82, KeyA: 65, Space: 32, Escape: 27 };
+const VK = { KeyQ: 81, KeyW: 87, KeyE: 69, KeyR: 82, KeyA: 65, KeyD: 68, KeyY: 89, Space: 32, Escape: 27 };
 const key = async (code) => {
   const k = code === 'Space' ? ' ' : code === 'Escape' ? 'Escape' : code.slice(3).toLowerCase();
   await b.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k, windowsVirtualKeyCode: VK[code] }); await b.sleep(40);
@@ -84,6 +84,67 @@ try {
   if (SHOTS) await b.shot(join(SHOTS, 'raid-fight-1280.png'));
   const ov1 = await visiblePanelsOverlap();
   ok('1280×720: 보스 막대 · 시간 · 딜 순위 · 파티 · 내 체력 · 스킬 칸 · 조작 안내가 겹치지 않는다', ov1.length === 0, ov1.join(', '));
+
+  // ①' 카메라(롤 방식, 영균 12/3): 보통은 안 따라감 · 커서를 가장자리에 대면 화면만 민다 · Space 누르는 동안 나를 가운데 · Y = 따라가기 고정
+  await b.eval('DL.MobaControls.noLock = true');
+  await calm();
+  const v0 = await b.eval(`${G}.view()`), cv0 = await st();
+  ok('카메라: 싸움이 시작되면 풀린 카메라(free)', v0.mode === 'free', JSON.stringify(v0));
+  const wgo = await at(cv0.me[0] + (v0.x - cv0.me[0]) * 0.8, cv0.me[1] + (v0.z - cv0.me[1]) * 0.8);   // 화면 가운데 쪽으로 걷는다(가장자리 HUD 를 피해서)
+  await click(wgo, 'right'); await b.sleep(900);
+  const v1 = await b.eval(`${G}.view()`), cv1 = await st();
+  ok('카메라: 걸어가도 화면은 그 자리 (나만 움직임)', Math.hypot(cv1.me[0] - cv0.me[0], cv1.me[1] - cv0.me[1]) > 2 && Math.hypot(v1.x - v0.x, v1.z - v0.z) < 0.05, JSON.stringify({ wgo, me: cv0.me, walked: Math.hypot(cv1.me[0] - cv0.me[0], cv1.me[1] - cv0.me[1]).toFixed(1), cam: Math.hypot(v1.x - v0.x, v1.z - v0.z).toFixed(3) }));
+  const cvs = await b.eval(`(function(){ var r = document.querySelector('.rd-canvas').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; })()`);
+  const lp0 = await at(v1.x, v1.z);
+  await mouse('mouseMoved', cvs.l + 4, cvs.t + cvs.h / 2); await b.sleep(500);
+  await mouse('mouseMoved', cvs.l + cvs.w / 2, cvs.t + cvs.h / 2);
+  const v2 = await b.eval(`${G}.view()`), lp1 = await at(v1.x, v1.z);
+  ok('카메라: 커서를 왼쪽 가장자리에 대면 화면이 왼쪽으로 밀린다 (보던 땅이 화면 오른쪽으로)', Math.hypot(v2.x - v1.x, v2.z - v1.z) > 3 && lp1.x - lp0.x > 100 && Math.abs(lp1.y - lp0.y) < 60, JSON.stringify({ moved: Math.hypot(v2.x - v1.x, v2.z - v1.z).toFixed(1), screenDx: Math.round(lp1.x - lp0.x), screenDy: Math.round(lp1.y - lp0.y) }));
+  await b.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 }); await b.sleep(120);
+  const vSp = await b.eval(`${G}.view()`), cSp = await st();
+  await click(await at(cSp.me[0] - 3, cSp.me[1] + 3), 'right'); await b.sleep(500);
+  const vSp2 = await b.eval(`${G}.view()`), cSp2 = await st();
+  await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 }); await b.sleep(80);
+  ok('카메라: Space 누르면 바로 나에게 · 누르는 동안은 걸어도 따라온다 · 구르지 않는다', vSp.mode === 'me' && Math.hypot(vSp.x - cSp.me[0], vSp.z - cSp.me[1]) < 0.3 && Math.hypot(vSp2.x - cSp2.me[0], vSp2.z - cSp2.me[1]) < 0.6 && !cSp.dodge, JSON.stringify({ mode: vSp.mode, off: Math.hypot(vSp.x - cSp.me[0], vSp.z - cSp.me[1]).toFixed(2), offWalk: Math.hypot(vSp2.x - cSp2.me[0], vSp2.z - cSp2.me[1]).toFixed(2) }));
+  ok('카메라: Space 를 떼면 다시 풀린 카메라', (await b.eval(`${G}.view().mode`)) === 'free');
+  await key('KeyY');
+  const vY = await b.eval(`${G}.view().mode`); await key('KeyY');
+  const vY2 = await b.eval(`${G}.view().mode`);
+  ok('카메라: Y = 따라가기 고정 켜고 끄기', vY === 'auto' && vY2 === 'free', vY + ' → ' + vY2);
+  // 마우스 가두기: 크롬이 허락하면 화면을 누를 때 가두고, 그린 커서는 화면 끝에서 멈춘다. 헤드리스가 안 주면 그렇다고만 적는다(그땐 가장자리 띠로 민다 — 위에서 잼)
+  await b.eval('DL.MobaControls.noLock = false');
+  await click({ x: cvs.l + cvs.w / 2, y: cvs.t + cvs.h / 2 }, 'right'); await b.sleep(300);
+  const lk = await b.eval(`document.pointerLockElement === document.querySelector('.rd-canvas')`);
+  if (lk) {
+    for (let i = 0; i < 6; i++) await mouse('mouseMoved', cvs.l + cvs.w / 2 + 300 * (i + 1), cvs.t + cvs.h / 2);
+    await b.sleep(150);
+    const sc = await b.eval(`${G}.controls().screen()`), curOn = await b.eval(`[].some.call(document.body.children, function (e) { return e.getAttribute('aria-hidden') === 'true' && /translate/.test(e.style.transform) && e.style.display !== 'none'; })`);
+    ok('마우스 가두기: 화면을 누르면 갇히고 그린 커서가 오른쪽 끝에서 멈춘다', sc.x >= cvs.w - 2 && sc.x <= cvs.w && curOn, JSON.stringify({ sc, curOn }));
+    await b.eval('document.exitPointerLock(); true'); await b.sleep(100);
+  } else console.log('  · 마우스 가두기: 헤드리스 크롬이 Pointer Lock 을 주지 않음 — 아래에서 갇힌 상태를 흉내 내 잰다');
+  // 갇힌 상태 흉내(헤드리스용): pointerLockElement = 토벌 캔버스, 움직임은 movementX · Y 로만 온다
+  const fake = await b.eval(`(async function(){
+    var cv = document.querySelector('.rd-canvas'), c = ${G}.controls(), rc = cv.getBoundingClientRect(), out = {};
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: function () { return cv; } });
+    var mv = function (dx, dy) { window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: dx, movementY: dy, clientX: 5, clientY: 5 })); };
+    var frame = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };
+    mv(-99999, 0); out.left = c.screen().x;
+    mv(99999, 99999); out.right = c.screen(); out.w = rc.width; out.h = rc.height;
+    var v0 = ${G}.view(); mv(-99999, -400); for (var i = 0; i < 20; i++) await frame(); var v1 = ${G}.view(); out.pan = Math.hypot(v1.x - v0.x, v1.z - v0.z);
+    var cur = [].filter.call(document.body.children, function (e) { return e.getAttribute('aria-hidden') === 'true' && /translate/.test(e.style.transform); })[0];
+    out.cursor = !!cur && cur.style.display !== 'none';
+    // 그린 커서 아래의 화면 단추는 대신 눌린다 (게임은 그 클릭을 안 받음)
+    var btn = document.createElement('button'); btn.textContent = '시험'; btn.style.cssText = 'position:fixed;left:' + (rc.left + rc.width / 2 - 40) + 'px;top:' + (rc.top + rc.height / 2 - 20) + 'px;width:80px;height:40px;z-index:99'; var hits = 0, ctx = 0; btn.onclick = function () { hits++; }; btn.oncontextmenu = function () { ctx++; }; document.body.appendChild(btn);
+    mv(-99999, -99999); mv(Math.round(rc.width / 2), Math.round(rc.height / 2));
+    var ord0 = cv.getAttribute('data-order');
+    cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1 }));
+    cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 2, pointerId: 1 }));
+    out.hits = hits; out.ctx = ctx; out.orderSame = cv.getAttribute('data-order') === ord0; btn.remove();
+    delete document.pointerLockElement; await frame(); out.cursorAfter = cur && cur.style.display;
+    return out; })()`);
+  ok('마우스 가두기(흉내): 커서가 화면 끝에서 멈추고 · 끝에 대면 화면이 밀리고 · 그린 커서가 보이고 · 화면 단추는 그린 커서로 눌린다(왼쪽 = click · 오른쪽 = contextmenu, 땅 명령으로 새지 않음)', fake.left === 0 && fake.right.x === fake.w - 1 && fake.right.y === fake.h - 1 && fake.pan > 2 && fake.cursor && fake.hits === 1 && fake.ctx === 1 && fake.orderSame && fake.cursorAfter === 'none', JSON.stringify(fake));
+  await b.eval('DL.MobaControls.noLock = true');
+  await key('KeyY');   // 아래 옛 시험은 따라가는 카메라에서 화면 자리를 잰다
 
   // ② 우클릭으로 걷기 — 왼쪽 클릭은 안 걷고, 우클릭은 바로(100ms 안) 출발해 그 자리에 딱 멈춘다
   // 길이 보스 몸을 스치지 않게: 보스는 가운데, 나는 보스에서 (+x, -z) 쪽 6칸 — 가는 쪽(+3.5, -3.5)이 보스에서 멀어진다
@@ -165,11 +226,11 @@ try {
   const sb1 = await st();
   ok('겨누기 표시 = 실제 움직임: 발밑 뒤를 겨누면 표시 · 돌진 모두 바라보는 쪽으로 1m', ap && Math.abs(ap.x - sb.x) < 0.02 && Math.abs(ap.z - (sb.z + 1)) < 0.02 && Math.abs(ap.d - 1) < 1e-6 && Math.abs(sb1.me[0] - sb.x) < 0.03 && Math.abs(sb1.me[1] - (sb.z + 1)) < 0.03, JSON.stringify({ aim: ap && [ap.x.toFixed(2), ap.z.toFixed(2), ap.d], moved: sb1.me.map((v) => v.toFixed(2)) }));
 
-  // ④ Space 구르기
+  // ④ D 구르기 (Space 는 카메라)
   await calm();
-  await key('Space');
+  await key('KeyD');
   const s4 = await st();
-  ok('Space 로 구르기(쿨타임이 돈다)', s4.dodge);
+  ok('D 로 구르기(쿨타임이 돈다)', s4.dodge);
 
   // ⑤ 우클릭 롤롤이 = 사거리까지 걸어가 물총을 계속 (다른 명령 전까지)
   await calm();
@@ -184,7 +245,7 @@ try {
   // ⑥ 새 명령 규칙: 공격 중 구르기 → 공격 대상이 풀리고 다시 쫓지 않는다
   const sh0 = (await st()).use.basic || 0;
   const away = await at(after.me[0] - 4, after.me[1] - 4);
-  await mouse('mouseMoved', away.x, away.y); await key('Space');
+  await mouse('mouseMoved', away.x, away.y); await key('KeyD');
   await b.sleep(1200);
   const sAfterDodge = await st();
   ok('공격 중 구르기 = 새 명령: 공격 대상 · 쫓기를 끊는다 (다시 쫓아가 쏘지 않음)', (await orderOf()) === 'dodge' && (sAfterDodge.use.basic || 0) - sh0 <= 1 && !sAfterDodge.moveTo, '물총 +' + ((sAfterDodge.use.basic || 0) - sh0));
@@ -200,7 +261,7 @@ try {
   await calm();
   const sq = await st(), sqb = await at(sq.boss[0], sq.boss[1]);
   await mouse('mouseMoved', sqb.x, sqb.y);
-  await key('Space'); await key('KeyQ'); await click(sqb, 'left');
+  await key('KeyD'); await key('KeyQ'); await click(sqb, 'left');
   const pend = await b.eval(`({ p: ${G}.state().players[0].dodge ? 'dodging' : 'done' })`);
   await b.sleep(500);
   const sq2 = await st();
