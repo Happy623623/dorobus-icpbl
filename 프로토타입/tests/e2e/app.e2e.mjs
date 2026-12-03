@@ -180,9 +180,7 @@ try {
   ok('왼쪽 클릭만으로는 걷지 않는다', Math.hypot(pl.x - p0.x, pl.z - p0.z) < 0.05);
   await traceStart();
   await click(gs, 'right');
-  await b.sleep(60);
-  await shot('2-move-marker');
-  await b.sleep(2090);
+  await b.sleep(2150);   // 재는 동안엔 사진을 찍지 않는다(화면 캡처가 장면 하나를 늦춰 걸음 빠르기 창이 흔들린다 — 사진은 재고 난 뒤)
   const tr = await b.eval('window.__tr'), tPress = (await b.eval('(window.__in.filter(function (x) { return x[1] === "pointerdown:2"; })[0] || [0])'))[0];
   const dist = (q) => Math.hypot(goal.x - q[1], goal.z - q[2]);
   const first = tr.findIndex((q) => Math.hypot(q[1] - tr[0][1], q[2] - tr[0][2]) > 0.05);
@@ -192,6 +190,7 @@ try {
   ok('섬: 우클릭한 자리에 넘치지 않고 딱 멈춘다', dist(tr[tr.length - 1]) < 0.3 && over < 0.03 && still, dist(tr[0]).toFixed(1) + ' → ' + dist(tr[tr.length - 1]).toFixed(2) + ' · 넘침 ' + over.toFixed(3));
   // 걷는 속도가 고르다 (가속 · 미끄러짐 없음): 장면마다 잰 자리로 100ms 창마다 빠르기 — 토벌과 같은 6.2m/s 근처
   const moving = []; for (let i = first; i < tr.length; i++) { if (Math.hypot(tr[i][1] - tr[i - 1][1], tr[i][2] - tr[i - 1][2]) < 1e-4) break; moving.push(tr[i]); }
+  moving.pop();   // 닿는 장면은 '그 점에 딱 선다'라 한 걸음이 짧다(설계) — 그 장면이 낀 창은 빼고 잰다(12/5: 닿는 때에 따라 창 하나가 5.0 안팎으로 흔들렸다)
   const vs = []; for (let i = 0, j = 0; i < moving.length; i++) { while (j < moving.length && moving[j][0] - moving[i][0] < 100) j++; if (j >= moving.length) break; vs.push(Math.hypot(moving[j][1] - moving[i][1], moving[j][2] - moving[i][2]) / ((moving[j][0] - moving[i][0]) / 1000)); }
   const vmin = Math.min(...vs), vmax = Math.max(...vs);
   ok('섬: 걷는 속도가 고르다 (처음부터 같은 빠르기 · 100ms 창)', vs.length >= 4 && vmin > 5.2 && vmax < 7.2, vs.length + '창 · ' + vmin.toFixed(1) + '~' + vmax.toFixed(1) + 'm/s');
@@ -464,9 +463,13 @@ try {
   // ⑭ 새 명령 규칙: 이상 현상을 우클릭(공격) → D(구르기) = 공격 대상 · 쫓기가 끊긴다 (다시 쫓아가지 않음)
   const mobT = await D(`(function(){ var m = H.mobs().filter(function (x) { return !x.dead; })[0]; H.teleport(m.x - 9, m.z - 2, 0); return m; })()`);
   await b.sleep(300);
-  const mobS = await D(`(function(){ var me = H.me(), m = H.mobs().filter(function (x) { return !x.dead; }).sort(function (a, c) { return Math.hypot(a.x-me.x,a.z-me.z) - Math.hypot(c.x-me.x,c.z-me.z); })[0]; return H.screen(m.x, m.z, 1); })()`);
-  await click(mobS, 'right'); await b.sleep(150);
-  const tgtA = await D('!!H.controls.target()');
+  // 이상 현상은 떠다니며 흔들린다 — 누르는 순간 비켜 갔으면 다시 겨눠 누른다(최대 3번, 시험 준비)
+  let tgtA = false;
+  for (let k = 0; k < 3 && !tgtA; k++) {
+    const mobS = await D(`(function(){ var me = H.me(), m = H.mobs().filter(function (x) { return !x.dead; }).sort(function (a, c) { return Math.hypot(a.x-me.x,a.z-me.z) - Math.hypot(c.x-me.x,c.z-me.z); })[0]; return H.screen(m.x, m.z, 1); })()`);
+    await click(mobS, 'right'); await b.sleep(150);
+    tgtA = await D('!!H.controls.target()');
+  }
   const awayS = await D('(function(){ var me = H.me(); return H.screen(me.x - 4, me.z - 3); })()');
   await mouse('mouseMoved', awayS.x, awayS.y); await tap('KeyD'); await b.sleep(400);
   const dz0 = await D('H.me()'); await b.sleep(800); const dz1 = await D('H.me()');
