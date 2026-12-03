@@ -4,38 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>도로랜드 토벌 시연</title>
-<meta name="description" content="마이룸 포털 → 도로랜드 섬(회사 지도 섬) → 롤러코스터 점검대 미니게임으로 스킬 해금 → 나무 터널 보스 포털에서 파티로 월드 보스 토벌 → 한 달 뒤 토벌 완료까지 한 흐름 시연">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
-<link rel="stylesheet" href="css/coaster-3d.css">
-<link rel="stylesheet" href="css/raid.css">
-<link rel="stylesheet" href="css/demo.css">
-<link rel="stylesheet" href="css/minimap.css">
-<link rel="stylesheet" href="css/skillbook.css">
+<meta name="description" content="토벌 시연은 진짜 앱(index.html) 발표 모드로 옮겼어요 — 이 주소는 index.html?present=1 로 넘겨요">
+<!-- 12/4 기획/28 A: 시연 흐름은 앱 하나로(한 길). 주소 뒤 값(gfx 등)은 그대로 넘긴다 -->
+<script>
+(function () {
+  var q = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && !/^present=/.test(p); });
+  q.push('present=1');
+  location.replace('index.html?' + q.join('&') + location.hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=index.html?present=1"></noscript>
 </head>
 <body>
-<div id="demo" class="demo"></div>
-
-<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
-<!-- 진짜 섬(world.js)과 그 재료: 상태 · 장소 카드 · 섬 배치 — index.html 과 같은 섬 -->
-<script src="js/core.js"></script>
-<script src="js/data.js"></script>
-<script src="js/faults-data.js"></script>
-<script src="js/island.js"></script>
-<script src="js/world.js"></script>
-<script src="js/coaster-run.js"></script>
-<script src="js/coaster-3d.js"></script>
-<!-- 스킬 · 레이드. 섬과 토벌이 같은 조작(moba-controls.js)을 쓴다 -->
-<script src="js/skills.js"></script>
-<script src="js/skill-fx.js"></script>
-<!-- 오른쪽 아래 작은 지도 · 스킬북(K) — 섬과 토벌이 같이 쓴다 -->
-<script src="js/minimap.js"></script>
-<script src="js/skillbook.js"></script>
-<script src="js/raid-core.js"></script>
-<script src="js/moba-controls.js"></script>
-<script src="js/raid-3d.js"></script>
-<script src="js/demo-island.js"></script>
-<script src="js/demo-flow.js"></script>
+<p><a href="index.html?present=1">도로랜드 토벌 시연 (발표 모드)</a></p>
 </body>
 </html>

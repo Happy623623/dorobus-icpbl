@@ -1,16 +1,19 @@
-/* demo-island.js — 토벌 시연(demo.html)의 섬 층. 섬 자체는 진짜 섬 DL.World(world.js · index.html 과 같은 회사 지도 섬)를 그대로 쓰고,
-   그 위에 시연에 필요한 것만 얹는다: 같은 조작(moba-controls.js) · 물 스킬 그림(DL.SkillFX) · 작은 이상 현상 · 다른 아이들(봇) 움직임 ·
-   글자 튀기 · 롤러코스터 나무 터널의 이상 현상 구역과 보스 포털.
+/* island-raid.js — 앱(index.html) 섬의 토벌 층 (12/4 demo-island.js 를 앱 모듈로 옮김 · 섬 층은 이 파일 하나).
+   섬 자체는 진짜 섬 DL.World(world.js · 회사 지도 섬)를 그대로 쓰고, main.js 가 init({ controls: 'moba', camera: 'quarter' }) 한 같은 캔버스(#world-canvas) 위에
+   토벌 흐름(raid-flow.js)에 필요한 것만 얹는다: 같은 조작(moba-controls.js) · 물 스킬 그림(DL.SkillFX) · 작은 이상 현상 · 다른 아이들(봇) 움직임 ·
+   글자 튀기 · 롤러코스터 나무 터널의 이상 현상 구역과 보스 포털. 마이룸 장면에도 같은 조작(우클릭 걷기 · D 구르기 · E)을 붙인다(roomControls).
    자리는 모두 섬의 진짜 자리: 마이룸 포털 받침(island-spawn) · 분수 광장 · 전광판 · 롤러코스터 점검대 의자(coaster-seat-*) · 나무 터널.
 
-   DL.DemoIsland.mount(box, opts) → api
-     opts = { me: { name, color, level }, bots: [{ name, color, level }], chat: [문장], fx: DL.SkillFX, skillColor?(id),
-              enabled() → bool, canCast(id) → 'ok'|'locked'|'cd', onSkill(id, { x, z }), onDeny(id, why), onBasic() → bool(쿨타임 지남),
-              onKey(code) → bool, onNear(id | null), onUse(id), onMobPop({ x, z, by }) }
-     id(가까운 곳) = 'sign' | 'coaster' | 'gate'(보스 포털) | 'portal'(마이룸)
+   DL.IslandRaid.mount(box, opts) → api   (box = 글자 튀기 층을 붙일 곳. 캔버스는 opts.canvas 또는 #world-canvas)
+     opts = { canvas?, me: { name, color, level }, bots: [{ name, color, level }], chat: [문장], fx: DL.SkillFX, skillColor?(id),
+              enabled() → bool, holdCursor?() → bool, canCast(id) → 'ok'|'locked'|'cd', onSkill(id, { x, z }), onDeny(id, why), onBasic() → bool(쿨타임 지남),
+              onKey(code) → bool, onNear(id | null), onUse(id), onMobPop({ x, z, by }), onBotChat?(name, text),
+              loadout?() → { KeyQ: 스킬 id, KeyW, KeyE, KeyR }(단축키 칸 — 매번 읽어 도감에서 바꾸면 바로 따른다. 없으면 skills.js 처음 칸) }
+     id(가까운 곳) = 'sign' | 'coaster' | 'gate'(보스 포털) | 'portal'(마이룸) | 'info'(광장 인포메이션) | 'soon-wheel' · 'soon-harmonia'(아직 안 연 점검대)
      api  = { ready() → bool, whenReady: Promise, places, near(), me(), mobs(), cast(id, tier, o?), attack(target?), aim(id), setInput(on), pause(on),
               setLevel(lv), setBoard(d), teleport(x, z, yaw?), faceTo(x, z), faceScreen(sx), clearAim(), cinematic(on), say(i | 'me', text, ms),
-              pop(text, cls), fireworks(), screen(x, z) → { x, y }(화면 자리, 시험용), controls } */
+              pop(text, cls), fireworks(), screen(x, z) → { x, y }(화면 자리, 시험용), controls }
+   DL.IslandRaid.roomControls({ enabled(), holdCursor?(), onUse(id) }) → 조작 — 마이룸: 우클릭 걷기(포털 · 창문 · 선반 위를 누르면 걸어가 씀) · D 구르기 · E 가까운 곳 */
 (function () {
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
@@ -26,24 +29,25 @@
   function mount(box, opts) {
     var B = window.BABYLON, V3 = B.Vector3, MB = B.MeshBuilder, C3 = B.Color3;
     var o = Object.assign({ me: { name: '나', color: '#ff9f43', level: 7 }, bots: [], chat: [] }, opts || {});
-    box.innerHTML = '<canvas class="di-canvas" aria-label="도로랜드 섬"></canvas><div class="di-ov"></div><div class="di-pops"></div>';
-    var canvas = box.querySelector('canvas'), wov = box.querySelector('.di-ov'), popLayer = box.querySelector('.di-pops');
+    box.innerHTML = '<div class="di-pops"></div>';
+    var canvas = o.canvas || document.getElementById('world-canvas'), wov = document.getElementById('world-overlay'), popLayer = box.querySelector('.di-pops');
     var isReady = false, inputOn = true, paused = false, scene = null, ctl = null, aim = null, lastNear = null, level = o.me.level || 7;
     var api = { places: {} };
 
-    // 섬의 이름표 = DL.state.player (world.js 가 sync 때 읽는다)
+    // 섬의 이름표 = DL.state.player.tag (world.js 가 sync 때 읽는다 — 이름은 앱 이름 그대로 두고 레벨만 붙인다)
     DL.state = DL.state || {};
-    DL.state.player = Object.assign({}, DL.state.player || {}, { name: o.me.name + ' Lv' + level, color: o.me.color });
-    DL.state.faultsToday = [];
+    DL.state.player = DL.state.player || {};
+    DL.state.player.tag = o.me.name + ' Lv' + level;
 
+    // 섬은 main.js 가 이미 init(같은 옵션) 했다 — init 은 두 번째부터 처음 준비를 그대로 돌려준다. 섬을 보여 주는 일(show)은 main.js 몫
     api.whenReady = W().init(canvas, wov, { camera: 'quarter', controls: 'moba' })
-      .then(function () { return W().show('island', { noIntro: true }); })
-      .then(function () { return W().camera('quarter', 0); })
       .then(build)
-      .catch(function (e) { console.warn('[DemoIsland] 섬을 못 열었어요', e); });
+      .catch(function (e) { console.warn('[IslandRaid] 섬 층을 못 얹었어요', e); });
 
     /* ───────── 진짜 자리 ───────── */
-    var HOT_MAP = { sign: 'sign', 'coaster-seat-circuit': 'coaster', 'coaster-seat-code': 'coaster', 'boss-portal': 'gate', 'island-portal': 'portal' };
+    // 점검대 의자: 롤러코스터만 열려 있다(영균 12/4 — 옛 협동 · 아두이노 판은 새 코스터로 완전히). 관람차 · 하모니아는 '곧 열려요'
+    var HOT_MAP = { sign: 'sign', 'coaster-seat-circuit': 'coaster', 'coaster-seat-code': 'coaster', 'boss-portal': 'gate', 'island-portal': 'portal', 'info-desk': 'info',
+      'wheel-seat-circuit': 'soon-wheel', 'wheel-seat-code': 'soon-wheel', 'harmonia-seat-circuit': 'soon-harmonia', 'harmonia-seat-code': 'soon-harmonia' };
     function hotList() { return W().hotspots(); }
     function hot(id) { return hotList().filter(function (h) { return h.id === id; })[0]; }
 
@@ -270,6 +274,11 @@
     // 사거리 · 겨눈 자리 · 돌진 · 구르기 숫자는 토벌과 같은 곳(skills.js: LIST · BASIC · MOVE · aimAt) 하나에서 읽는다
     var SK = DL.Skills, MV = SK.MOVE;
     function skillInfo(id) { return SK.get(id); }
+    // 단축키 칸: 쓰는 쪽(시연 모델)이 주는 것을 매번 읽는다. 조작에는 키마다 읽어 오는 물체 하나를 준다(모델이 새로 바뀌어도 따라가게)
+    var ownLoad = Object.assign({}, SK.DEFAULT_LOADOUT);
+    function loadout() { return (o.loadout && o.loadout()) || ownLoad; }
+    var keys = {};
+    SK.SLOTS.forEach(function (code) { Object.defineProperty(keys, code, { enumerable: true, get: function () { return loadout()[code]; } }); });
     function aimFor(ent, id, to) {
       var tgt = to || (ent.me ? aim : null), face = ent.yaw || 0;
       var a = tgt ? SK.aimAt(id, ent.x, ent.z, face, tgt.x, tgt.z) : SK.aimAt(id, ent.x, ent.z, face, ent.x + Math.sin(face) * 99, ent.z + Math.cos(face) * 99);
@@ -292,7 +301,7 @@
       }
       var res = { duration: 0.5 };
       try { res = (o.fx && o.fx.cast(scene, { id: id, tier: tier, from: from, to: to, color: o.skillColor ? o.skillColor(id) : undefined, scale: ent.me ? 1 : 0.8, noLens: !ent.me, onHit: function () { doHit(); } })) || res; }
-      catch (e) { console.warn('[DemoIsland] 스킬 이펙트', e); }
+      catch (e) { console.warn('[IslandRaid] 스킬 이펙트', e); }
       var dur = Math.max(0.2, +res.duration || 0.5);
       setTimeout(doHit, Math.min(dur, 1.2) * 1000 + 60);               // 이펙트가 onHit 을 안 불러도 맞는다
       if (id === 'dash' && ent.me && !co.noMove) W().player.dash(t.dx, t.dz, t.d, S.impact * 1000, function (k) { return SK.moveEase('dash', k); });
@@ -330,7 +339,7 @@
       buildZone();
       for (var i = 0; i < 7; i++) mobs.push(makeMob(i));
       (o.bots || []).forEach(function (b, i) {
-        var sp = botSpot(), id = 'demo-bot-' + i;
+        var sp = botSpot(), id = 'isl-bot-' + i;
         W().bots.spawn({ id: id, name: b.name + ' Lv' + b.level, color: b.color, x: sp.x, z: sp.z });
         bots.push({ id: id, wait: 1 + botR() * 3, b: b });
       });
@@ -358,7 +367,7 @@
         },
         onStop: function () { pendMove = null; W().player.stop(); },
         onAttack: function (m) { if (o.onBasic && !o.onBasic()) return; aim = { x: m.x, z: m.z }; attack(m); lockFor(SK.BASIC.lock); },
-        skills: { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' },
+        skills: keys,   // 단축키 칸: 조작이 키를 누를 때마다 읽는다 → 도감에서 바꾸면 바로 따른다
         shape: function (id) { var S = skillInfo(id) || {}; return { kind: S.shape === 'circle' ? 'circle' : (S.width || 0) >= 4 ? 'wave' : 'line', range: S.range, width: S.width || 2, radius: S.radius || 2.8, color: S.color, toCursor: !!S.toCursor }; },
         canCast: function (id) { return o.canCast ? o.canCast(id) : 'ok'; },
         // 걷기를 멈추는 건 조작(moba-controls)이 onStop 으로 한다 — 토벌과 같은 규칙. 구르는 · 돌진하는 중이면 'busy' (조작이 잠깐 기억했다가 쓴다)
@@ -379,7 +388,8 @@
         onKey: function (code, e) { return !!(o.onKey && o.onKey(code, e)); },
         // 카메라(롤 방식): 가장자리 밀기 · Space 나에게 · Y 고정 — 섬 카메라는 world.js view
         view: { follow: function (m) { W().view.follow(m); }, pan: function (dx, dz) { W().view.pan(dx, dz); }, center: function () { W().view.center(); } },
-        holdCursor: function () { return isReady && !paused; }    // 전광판 판 · 안내 카드 동안에도 가둬 둔다(단추는 그린 커서로 누름). 미니게임 · 토벌이 덮으면 풂
+        // 전광판 판 · 안내 카드 동안에도 가둬 둔다(단추는 그린 커서로 누름). 미니게임 · 토벌이 덮으면 풂 · 스킬 도감이 열리면 풂(진짜 마우스로 카드를 끌어야 해서)
+        holdCursor: function () { return isReady && !paused && (!o.holdCursor || o.holdCursor()) && !(DL.SkillBook && DL.SkillBook.isOpen()); }
       });
       api.controls = ctl;
       scene.onBeforeRenderObservable.add(tick);
@@ -404,7 +414,12 @@
       zoneMood(dt);
       // 봇: 광장 둘레를 걷다 서고, 말하고, 가끔 만렙 스킬을 뽐낸다
       bots.forEach(function (bt) { bt.wait -= dt; if (bt.wait <= 0) { var p = W().bots.pos(bt.id); if (p && !p.moving) { W().bots.walkTo(bt.id, botSpot()); bt.wait = 3 + botR() * 4; } else bt.wait = 0.5; } });
-      chatT -= dt; if (chatT <= 0 && bots.length && o.chat.length) { chatT = 3 + Math.random() * 3; W().bots.say(bots[Math.floor(Math.random() * bots.length)].id, o.chat[Math.floor(Math.random() * o.chat.length)], 3200); }
+      chatT -= dt; if (chatT <= 0 && bots.length && o.chat.length) {
+        chatT = 3 + Math.random() * 3;
+        var cb = bots[Math.floor(Math.random() * bots.length)], line = o.chat[Math.floor(Math.random() * o.chat.length)];
+        W().bots.say(cb.id, line, 3200);
+        if (o.onBotChat && !paused && inputOn) o.onBotChat(cb.b.name, line);   // 앱 채팅 창에도 (말풍선과 같은 말)
+      }
       castT -= dt; if (castT <= 0) { castT = 3.5 + Math.random() * 3.5; botCast(); }
       // 작은 이상 현상
       var cam = scene.activeCamera;
@@ -443,10 +458,10 @@
       cast: function (id, tier, co) { if (!isReady) return 0; return cast(id, tier, Object.assign({}, co || {}, co && co.to ? {} : { to: aim })); },
       board: function () { return boardSig; },   // 시험용: 전광판에 실제로 그린 문구
       attack: function (t) { return isReady ? attack(t) : false; },
-      aim: function (id) { var code = { dash: 'KeyQ', bubble: 'KeyW', whirl: 'KeyE', tide: 'KeyR' }[id]; return ctl && code ? ctl.press(code) : 'off'; },
+      aim: function (id) { var code = SK.keyOf(loadout(), id); return ctl && code ? ctl.press(code) : 'off'; },
       setInput: function (v) { inputOn = !!v; if (isReady) W().setInput(!!v); if (!v && ctl) ctl.clear(); },
       pause: function (v) { paused = !!v; if (isReady) W().pause(!!v); if (v && ctl) ctl.clear(); },   // 준비 전엔 기억만(섬이 첫 장면을 그려야 init · show 가 끝난다)
-      setLevel: function (lv) { level = lv; DL.state.player.name = o.me.name + ' Lv' + lv; if (isReady) W().sync(); },
+      setLevel: function (lv) { level = lv; DL.state.player.tag = (DL.state.player.name || o.me.name) + ' Lv' + lv; if (isReady) W().sync(); },
       setBoard: function (d) {
         if (!d) return;
         var pct = Math.round(d.hpLeft / d.hpMax * 100), lines = d.done
@@ -478,5 +493,37 @@
     return api;
   }
 
-  DL.DemoIsland = { mount: mount, ZONE: ZONE };
+  /* ───────── 마이룸: 같은 조작(우클릭 걷기 · D 구르기 · E) ───────── */
+  function roomControls(o) {
+    var MV = DL.Skills && DL.Skills.MOVE, dodgeT = 0;
+    var canvas = document.getElementById('world-canvas'), scene = W().roomScene && W().roomScene();
+    if (!canvas || !scene || !DL.MobaControls) return null;
+    function me() { var p = W().roomPos() || { x: 0, z: 0, y: 0, yaw: 0 }; return { x: p.x, z: p.z, y: p.y, face: p.yaw }; }
+    return DL.MobaControls.attach({
+      canvas: canvas, scene: scene, player: me,
+      enabled: function () { return W().active() === 'room' && (!o.enabled || o.enabled()); },
+      holdCursor: function () { return W().active() === 'room' && (!o.holdCursor || o.holdCursor()); },
+      attackRange: 1,
+      // 포털 · 창문 · 선반 위를 우클릭하면 거기까지 걸어가 쓴다(섬과 같은 규칙)
+      onMove: function (x, z, info) {
+        if (info && info.click) {
+          var h = W().hotspots('room').filter(function (hh) { return Math.hypot(hh.x - x, hh.z - z) < Math.max(1.4, hh.r * 0.75); })[0];
+          if (h && W().player.goUse(h.id)) return;
+        }
+        W().player.walkTo(x, z);
+      },
+      onStop: function () { W().player.stop(); },
+      onAttack: function () { /* 마이룸엔 싸울 것이 없다 */ },
+      skills: {}, shape: function () { return { kind: 'line', range: 1 }; }, canCast: function () { return 'no'; }, onCast: function () { return 'no'; },
+      onDodge: function (x, z) {
+        var now = performance.now(), p = me(); if (!MV || now < dodgeT) return false;
+        var a = DL.Skills.aimAt('dodge', p.x, p.z, p.face, x, z); dodgeT = now + MV.dodge.cd * 1000;
+        W().player.dash(a.dx, a.dz, MV.dodge.dist * 0.6, MV.dodge.time * 1000, function (k) { return DL.Skills.moveEase('dodge', k); });   // 방이 좁아 조금만
+        return true;
+      },
+      onKey: function (code) { if (code === 'KeyE') { var h = W().hotspot(); if (h && o.onUse) { o.onUse(h); return true; } } return false; }
+    });
+  }
+
+  DL.IslandRaid = { mount: mount, roomControls: roomControls, ZONE: ZONE };
 })();

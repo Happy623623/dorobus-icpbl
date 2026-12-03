@@ -15,6 +15,7 @@ const steps = [
   ['고장 묶음 = JSON', 'node', [join(P, 'tools/pack-faults.mjs'), '--check']],
   ['수업 정보 0 (커리큘럼 분리)', 'node', [join(P, 'tools/check-no-curriculum.mjs')]],
   ['장소 이름 = 회사 지도', 'node', [join(P, 'tools/check-places.mjs')]],
+  ['CC0 모델 묶음 = glb (cc0-models.js)', 'node', [join(P, 'tools/pack-models.mjs'), '--check']],
   ['협동 판 넷 (빛길 · 레일 · 소리 · 도트)', 'node', [join(P, 'tests/coop.test.js')]],
   ['롤러코스터 레일 나르기', 'node', [join(P, 'tests/coaster-run.test.js')]],
   ['월드 보스 토벌 (스킬 · 레이드 규칙)', 'node', [join(P, 'tests/raid-core.test.js')]],
@@ -29,12 +30,13 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 서버 + 셋', 'node', [join(P, 'tests/e2e/live.e2e.mjs')]]);
   steps.push(['크롬: 이어 하기', 'node', [join(P, 'tests/e2e/handoff.e2e.mjs')]]);
   steps.push(['크롬: 협동 판 시안', 'node', [join(P, 'tests/e2e/coop.e2e.mjs')]]);
-  steps.push(['크롬: 섬 점검대 → 협동 판', 'node', [join(P, 'tests/e2e/island-coop.e2e.mjs')]]);
   steps.push(['크롬: 롤러코스터 레일 나르기', 'node', [join(P, 'tests/e2e/coaster.e2e.mjs')]]);
   steps.push(['크롬: 월드 보스 토벌', 'node', [join(P, 'tests/e2e/raid.e2e.mjs')]]);
   steps.push(['크롬: 서버 + 토벌 진짜 파티 (파티장 중계 · 빈자리 봇)', 'node', [join(P, 'tests/e2e/party.e2e.mjs')]]);
-  steps.push(['크롬: 토벌 시연 한 흐름', 'node', [join(P, 'tests/e2e/demo.e2e.mjs')]]);
+  steps.push(['크롬: 앱 토벌 흐름 (시작 → 마이룸 → 섬 → 점검대 → 토벌 → 셀 · 우편함 · 랭킹)', 'node', [join(P, 'tests/e2e/app.e2e.mjs')]]);
   steps.push(['크롬: 작은 지도 · 스킬북', 'node', [join(P, 'tests/e2e/hud.e2e.mjs')]]);
+  steps.push(['크롬: 그림(toon 기본 · hi · off)', 'node', [join(P, 'tests/e2e/gfx.e2e.mjs')]]);
+  steps.push(['크롬: CC0 모델(토벌 파티 · 경기장 · 실패 시 예전 그림)', 'node', [join(P, 'tests/e2e/models.e2e.mjs')]]);
   steps.push(['크롬: three.js GLB → Babylon (합치기 기술 확인)', 'node', [join(P, 'tests/e2e/glb-bridge.e2e.mjs')]]);
 }
 

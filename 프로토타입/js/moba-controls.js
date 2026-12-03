@@ -213,6 +213,8 @@
       return t ? { el: el, x: x, y: y } : null;
     }
     function forward(u, button) {
+      // 글자 칸(채팅 입력 등)이면 마우스를 풀고 그 칸에 바로 쓰게 한다(가짜 클릭으로는 글자 칸이 잡히지 않는다)
+      if (/^(INPUT|TEXTAREA)$/.test(u.el.tagName)) { try { document.exitPointerLock(); } catch (er) { /* */ } u.el.focus(); return; }
       var init = { bubbles: true, cancelable: true, composed: true, clientX: u.x, clientY: u.y, button: button, buttons: button === 2 ? 2 : 1, pointerId: 1, pointerType: 'mouse', isPrimary: true, view: window };
       var PE = window.PointerEvent || MouseEvent;
       u.el.dispatchEvent(new PE('pointerdown', init)); u.el.dispatchEvent(new MouseEvent('mousedown', init));

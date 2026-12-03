@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>도로랜드 가상의 섬</title>
-<meta name="description" content="도로버스 마이룸 포털 너머 가상의 섬에서 둘이 고장을 고쳐 관람차에 불을 켜는 완성본 프로토타입">
+<meta name="description" content="도로버스 마이룸 포털 너머 도로랜드 섬 — 롤러코스터 점검대 미니게임으로 스킬을 얻고, 나무 터널 보스 포털에서 파티로 이달의 월드 보스를 토벌하는 완성본 프로토타입">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Jua&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
@@ -12,43 +12,60 @@
 <link rel="stylesheet" href="css/repair.css">
 <link rel="stylesheet" href="css/pages.css">
 <link rel="stylesheet" href="css/flow.css">
-<link rel="stylesheet" href="css/coop.css">
+<!-- 섬의 토벌 흐름(12/4): 미니게임 · 토벌 · 섬 HUD · 작은 지도 · 스킬 도감 -->
+<link rel="stylesheet" href="css/coaster-3d.css">
+<link rel="stylesheet" href="css/raid.css">
+<link rel="stylesheet" href="css/raid-flow.css">
+<link rel="stylesheet" href="css/minimap.css">
+<link rel="stylesheet" href="css/skillbook.css">
 </head>
 <body>
 <div id="app">
-  <canvas id="world-canvas" aria-label="가상의 섬 3D 화면"></canvas>
+  <canvas id="world-canvas" aria-label="도로랜드 섬 3D 화면"></canvas>
   <div id="world-overlay"></div>
   <div id="hud"></div>
+  <div id="raid-root"></div>
   <div id="screen-root"></div>
   <div id="repair-root" hidden></div>
-  <div id="coop-root" hidden></div>
   <div id="page-root" hidden></div>
   <div id="modal-root"></div>
+  <div id="present-root"></div>
   <div id="toast-root" aria-live="polite"></div>
   <div id="demo-root"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
+<script src="js/gfx.js"></script><!-- 그림: 기본 toon(만화 명암 + 테두리) · ?gfx=off 예전 그대로 · ?gfx=hi -->
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.29.0/babylon.glTF2FileLoader.min.js"></script>
+<!-- 무료(CC0) 3D 모델(KayKit 캐릭터 · Kenney 코스터 키트) — 토벌 경기장 · 파티. 출처 assets/cc0/CREDITS.md (12/4 demo.html 에서 앱으로) -->
+<script src="assets/cc0/cc0-models.js"></script>
+<script src="js/models.js"></script>
 <script src="js/core.js"></script>
+<script src="js/skills.js"></script>
 <script src="js/data.js"></script>
-<script src="js/coop-core.js"></script>
-<script src="js/coop-lightpath.js"></script>
-<script src="js/coop-rail.js"></script>
-<script src="js/coop-melody.js"></script>
-<script src="js/coop-dots.js"></script>
-<script src="js/coop-view.js"></script>
-<script src="js/faults-data.js"></script>
+<script src="js/faults-data.js"></script><!-- 섬 배치(DL.ISLAND) · 규칙 — world.js 가 읽는다 -->
 <script src="js/faults.js"></script>
 <script src="js/kits.js"></script>
 <script src="js/island.js"></script>
 <script src="js/world.js"></script>
+<!-- 토벌 흐름(기획/27 · 28): 미니게임(Coaster3D) · 스킬 · 작은 지도 · 스킬 도감 · 토벌(Raid) · 같은 조작(moba-controls) · 섬 층 · 흐름 -->
+<script src="js/coaster-run.js"></script>
+<script src="js/coaster-3d.js"></script>
+<script src="js/skill-fx.js"></script>
+<script src="js/minimap.js"></script>
+<script src="js/skillbook.js"></script>
+<script src="js/raid-core.js"></script>
+<script src="js/moba-controls.js"></script>
+<script src="js/raid-3d.js"></script>
+<!-- 옛 아두이노 판: ?board=arduino 시험 길(kits · live · handoff e2e)만 — E단계에서 지운다 -->
 <script src="js/repair.js"></script>
 <script src="js/kitboard.js"></script>
-<script src="js/sim.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/pages.js"></script>
 <script src="js/net.js"></script>
+<script src="js/island-raid.js"></script>
+<script src="js/raid-flow.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
