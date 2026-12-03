@@ -246,13 +246,14 @@
   }
 
   /* ═════════ 가까운 곳 · E ═════════ */
+  var DONE_MSG = '이번 달 토벌은 끝났어요! 순위 보상은 우편함에 · 다음 달 새 보스를 기다려요';
   var PROMPTS = { sign: '전광판 · 이번 달 토벌', coaster: '롤러코스터 점검대 · 과제', gate: '보스 포털 · 토벌 입장', portal: '마이룸 포털', info: '광장 인포메이션 · 이번 달 토벌',
     'soon-wheel': '관람차 점검대 · 곧 열려요', 'soon-harmonia': '하모니아 점검대 · 곧 열려요' };
   var SOON = { 'soon-wheel': { ride: '관람차', fam: 'wheel' }, 'soon-harmonia': { ride: '하모니아', fam: 'harmonia' } };
   function showPrompt(id) {
     var p = $('[data-prompt]', root);
     if (!id || !islandOn()) { p.hidden = true; return; }
-    p.innerHTML = '<kbd>E</kbd> ' + PROMPTS[id]; p.hidden = false;
+    p.innerHTML = '<kbd>E</kbd> ' + (id === 'gate' && M.island.done ? '보스 포털 · 이번 달 토벌 끝' : PROMPTS[id]); p.hidden = false;
   }
   function interact(at) {
     var id = at || hub.near(); if (!id) return false;
@@ -266,6 +267,7 @@
       return true;
     }
     if (id === 'coaster') { goStep(3); return true; }
+    if (id === 'gate' && M.island.done) { toast(DONE_MSG, 2600); return true; }   // 정산이 끝난 달은 포털이 닫힌다(검수 12/5 #5)
     if (id === 'gate') { if (!(M.skills.dash.level > 0)) { toast('먼저 롤러코스터 점검대 과제로 새 스킬을 받아 와요!', 2400); return true; } goStep(5); return true; }
     return false;
   }
@@ -322,7 +324,14 @@
     b.hidden = S.step === 8 && S.pi === S.phases.length - 1 && seq && seq.done;
     [].forEach.call(steps.querySelectorAll('[data-go]'), function (el) { var n = +el.getAttribute('data-go'); el.parentNode.className = n === S.step ? 'on' : n < S.step ? 'past' : ''; });
   }
+  var timers = [];
+  function later(seq, fn, ms) {
+    if (seq && seq.stale) return;
+    var t = setTimeout(function () { timers = timers.filter(function (x) { return x !== t; }); if (!(seq && seq.stale)) fn(); }, ms);
+    timers.push(t);
+  }
   function clearStage() {
+    timers.forEach(clearTimeout); timers = [];
     if (S.seq) S.seq.stale = true;
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
     if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; }
@@ -346,7 +355,8 @@
   }
   function goStep(n) {
     if (n === 1) { leaveStage(); roomIdle(); if (onIsland() && MAIN()) MAIN().go('room'); return; }
-    if (!onIsland() || !S.on) { S.pend = n; if (MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면 enter() 가 이어서 연다
+    if ((n === 5 || n === 6) && M.island.done) { toast(DONE_MSG, 2600); n = islandStep(); }   // 끝난 달엔 파티 · 토벌로 못 간다 — 순위 보상(우편함)과 이달 순위가 어긋나지 않게
+    if (!onIsland() || !S.on || !S.ready) { S.pend = n; if (!S.on && MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면(준비까지) enter() 가 이어서 연다 — 그사이 요청은 마지막 것 하나만
     clearStage(); ensure(n);
     S.step = n; S.phases = STEPS[n](); renderSkills(); renderMe();
     bgm();
@@ -371,7 +381,7 @@
     }];
   }
   function leaveStage() {
-    clearStage(); S.on = false; hud.hidden = true;
+    clearStage(); S.on = false; S.ready = false; S.entering = null; hud.hidden = true;
     bgm();
   }
   // 배경음 = 화면마다: 시작 · 대시보드 · 마이룸 = lobby · 섬 = island · 결과 = result. 코스터 · 토벌은 그 판(coaster-3d · raid-3d)이 제 음악을 튼다
@@ -420,7 +430,7 @@
       renderTasks();
       var passed = forced || newly.length || tasks.some(function (t) { return taskPass(t, sc); });
       if (!passed) return false;
-      if (done) { var d = done; done = null; setTimeout(d, forced ? 200 : 1400); }
+      if (done) { var d = done; done = null; later(S.seq, d, forced ? 200 : 1400); }
       return true;
     }
     function renderTasks() {
@@ -560,7 +570,8 @@
   /* ═════════ 6. 토벌 ═════════ */
   function stepRaid() {
     var resolveRaid = null;
-    function end(res) { if (!resolveRaid) return; M.raid = Object.assign({}, FAKE_RAID, res || {}); M.applied = false; var r = resolveRaid; resolveRaid = null; r(); }
+    // 끝난 판의 결과는 그 판이 아직 살아 있을 때만 받는다 — 예약한 뒤 처음부터 · 섬 떠나기가 끼면 버린다(검수 12/5 #4)
+    function end(res, seq) { if (!resolveRaid || (seq && seq.stale)) return; M.raid = Object.assign({}, FAKE_RAID, res || {}); M.applied = false; var r = resolveRaid; resolveRaid = null; r(); }
     return [{
       label: '토벌 넘기기',
       run: function (seq) {
@@ -580,7 +591,7 @@
             player: { name: ME().name, color: ME().color, level: M.level, skills: skills }, party: party.slice(),
             loadout: Object.assign({}, M.loadout),   // 섬에서 도감으로 고른 단축키 그대로(싸우는 동안은 안 바뀜)
             world: { bossName: M.island.boss, hpMax: M.island.hpMax, hpLeft: M.island.hpLeft },
-            onEnd: function (res) { if (net && net.role === 'host') DL.RaidNet.finish(); if (!seq.stale) setTimeout(function () { end(res); }, 300); },
+            onEnd: function (res) { if (net && net.role === 'host') DL.RaidNet.finish(); later(seq, function () { end(res, seq); }, 300); },
             onQuit: function () { goStep(islandStep()); }, quitLabel: '섬으로', autostart: true,
             resultCard: false   // 결과는 7단계 화면이 보여 준다(토벌 안 결과 카드가 잠깐 떴다 사라지지 않게)
           });
@@ -589,7 +600,7 @@
       // N: 보스 등장 오프닝 중이면 오프닝만 넘기고(싸움을 보여 줄 수 있게), 싸우는 중이면 토벌째로 넘긴다
       skip: function () {
         if (S.raid && S.raid.inIntro && S.raid.inIntro()) { S.raid.skipIntro(); return; }
-        if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; } end(null);
+        if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; } end(null, S.seq);
       },
       auto: true
     }];
@@ -696,7 +707,8 @@
       run: function (seq) {
         var p = hub.places.sign; if (p) hub.teleport(p.x, p.z - 3); hud.classList.add('final');
         overlay('month', '<div class="d-month-card d-card" data-mc><div class="d-cal"><span>' + esc(M.island.month) + '</span><b data-day>13</b></div><p data-mt>한 달 뒤… 섬의 모두가 ' + esc(M.island.boss) + '를 토벌했어요</p>' +
-          '<div class="d-bar boss big"><i data-mhp style="width:' + (M.island.hpLeft / M.island.hpMax * 100) + '%"></i><span data-mhpt>' + fmt(M.island.hpLeft) + '</span></div></div>');
+          '<div class="d-bar boss big"><i data-mhp style="width:' + (M.island.hpLeft / M.island.hpMax * 100) + '%"></i><span data-mhpt>' + fmt(M.island.hpLeft) + '</span></div>' + contHTML('순위 보상 보기') + '</div>');
+        wireCont();
         hub.setInput(false);
         var hp0 = M.island.hpLeft, d0 = M.island.days, s0 = M.scale;
         return seq.tween(1000, function (k) { $('[data-day]', ov).textContent = Math.round(13 + (31 - 13) * k); })
@@ -722,7 +734,8 @@
           '<div class="d-podium">' + [1, 0, 2].map(function (i) { var r = rk[i]; return '<div class="d-pod p' + (i + 1) + '" data-pod><b>' + r.rank + '위</b><span>' + esc(r.name) + '</span><small>' + fmt(r.dmg) + '</small></div>'; }).join('') + '</div>' +
           '<ol class="d-rlist" start="4">' + rk.slice(3, 10).map(function (r) { return '<li class="' + (r.me ? 'me' : '') + '"><b>' + r.rank + '위</b><span>' + esc(r.name) + '</span><small>' + fmt(r.dmg) + '</small></li>'; }).join('') + '</ol>' +
           '<div class="d-rewtab">' + T.map(function (t) { var tt = DL.data.raid.titles.filter(function (x) { return x.id === t.title; })[0]; return '<div class="' + t.id + (t.id === tier.id ? ' mine' : '') + '"><b>' + t.name + '</b>' + (tt ? '칭호 「' + esc(tt.name) + '」 · ' : '참여 보상 · ') + esc(t.item) + '</div>'; }).join('') + '</div>' +
-          '<p class="d-myrew">나는 <b>' + me.rank + '위</b> — ' + (tier.id === 'gold' ? '1~3위 보상!' : tier.id === 'silver' ? '4~10위 보상 + 참여 보상을 받아요' : '참여 보상을 받아요') + ' · <b>우편함</b>으로 왔어요</p></div>');
+          '<p class="d-myrew">나는 <b>' + me.rank + '위</b> — ' + (tier.id === 'gold' ? '1~3위 보상!' : tier.id === 'silver' ? '4~10위 보상 + 참여 보상을 받아요' : '참여 보상을 받아요') + ' · <b>우편함</b>으로 왔어요</p>' + contHTML('다음 달 예고') + '</div>');
+        wireCont();
         sfx.fan(); confetti.start();
         return seq.wait(2000);
       },
@@ -732,7 +745,8 @@
       run: function (seq) {
         confetti.stop();
         overlay('teaser', '<div class="d-teaser"><div class="d-eyebrow dark">다음 달 월드 보스 예고</div><div class="d-sil" aria-hidden="true"><i></i><i></i><i></i><b></b>' + [0, 1, 2, 3, 4, 5].map(function (k) { var a = k / 6 * Math.PI * 2 + 0.5; return '<s style="left:' + (117 + Math.cos(a) * 118) + 'px;top:' + (102 + Math.sin(a) * 118) + 'px"></s>'; }).join('') + '</div>' +
-          '<h2>1월 · <em>???</em></h2><p>관람차 쪽에서 이상한 빛이 새어 나와요…<br>새 미니게임 · 새 스킬 계열 · 새 보스</p></div>');
+          '<h2>1월 · <em>???</em></h2><p>관람차 쪽에서 이상한 빛이 새어 나와요…<br>새 미니게임 · 새 스킬 계열 · 새 보스</p>' + contHTML('한 바퀴 정리') + '</div>');
+        wireCont();
         return seq.wait(1800);
       },
       auto: false
@@ -753,6 +767,10 @@
       auto: false
     }];
   }
+
+  // 카드 안 '다음' 단추: 연출 중이면 연출을 끝까지 보여 주고(N 과 같다), 끝났으면 다음 장면으로
+  function contHTML(label) { return '<div class="d-prow"><button type="button" class="d-btn main" data-cont>' + esc(label) + ' ▶</button></div>'; }
+  function wireCont() { var b = $('[data-cont]', ov); if (b) b.onclick = function () { next(); }; }
 
   var STEPS = { 2: stepIsland, 3: stepCoaster, 4: stepTry, 5: stepParty, 6: stepRaid, 7: stepResult, 8: stepMonth };
 
@@ -846,20 +864,23 @@
 
   /* ═════════ 앱과 잇기 (main.js 가 부른다) ═════════ */
   // 섬 화면이 열린 뒤: 섬 층을 얹고 · 카메라 쿼터뷰 · HUD · 단계(발표자가 고른 단계 또는 섬 단계)
+  // 한 번 들어가면 같은 약속을 돌려준다(두 번 불려도 단계를 두 번 열지 않는다 — 검수 12/5 #2)
   function enter() {
+    if (S.on && S.entering) return S.entering;
     var h = mountHub();
-    S.on = true; hud.hidden = false;
+    S.on = true; S.ready = false; hud.hidden = false;
     if (q('board') !== 'arduino') ST().faultsToday = [];   // 옛 고장 표시는 섬에 안 그린다(옛 ?board=arduino 시험 길만 남김 — E단계에서 지움)
     P().tag = P().name + ' Lv' + M.level;
     renderSkills(); renderMe();
-    return h.whenReady.then(function () {
+    return (S.entering = h.whenReady.then(function () {
       if (!S.on) return;
+      S.ready = true;
       mountMini();
       DL.World.camera('quarter', 0);
       var n = S.pend || 0; S.pend = 0;
       if (!n) n = (S.step === 2 || S.step === 4) && S.phases.length ? 0 : islandStep();   // 섬 단계면 그대로 이어 가고, 덮개 단계였으면 섬 단계로
       if (n) goStep(n); else { clearStage(); runPhase(S.pi); }
-    });
+    }));
   }
   // 섬을 떠날 때(마이룸 · 대시보드 · 시작): 덮개 · 미니게임 · 토벌을 닫고 HUD 를 숨긴다
   function leave() {
@@ -881,6 +902,7 @@
     presenting: PRESENT,
     enter: enter, leave: leave, reset: reset, month: month,
     active: function () { return S.on; },
+    ready: function () { return S.on && !!S.ready; },   // 섬 층까지 다 준비됨(섬 조작이 마우스를 받아 쥘 수 있음)
     blocksKeys: function () { return S.on && (ov.children.length > 0 || !!S.raid); },
     ranking: ranking, myRank: myRank, boardData: boardData, openBoard: openBoard, titleProgress: titleProgress, tierOf: tierOfRank,
     step: function () { return S.step; }

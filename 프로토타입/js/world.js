@@ -4301,7 +4301,7 @@ void main(void){
     placeAvatar(ctl, P);
     animAvatar(P.av, dt, moving || !!P.dashing, nowMs, SPD / 6.2);
     // 카메라가 플레이어를 따라감 (덧붙임: controls:'moba' 에서 view.follow('free') 면 따라가지 않고 화면 밀기만 — moba-controls.js)
-    if (ctl.scene.activeCamera === ctl.follow && !(ctl === I && G.camFree)) {
+    if (ctl.scene.activeCamera === ctl.follow && !ctl.viewFree) {
       const t = ctl.follow.target, k = 1 - Math.exp(-dt * 0.009);
       let tx = P.x, tz = P.z;
       if (ctl === R) { tx = clamp(tx, -4.5, 4.5); tz = clamp(tz, -3.5, 1.5); }
@@ -5048,6 +5048,7 @@ void main(void){
   // 이 자리에 바로 세우기(페이드 없음 · 카메라 각도 그대로)
   function viewSet(x, z) {
     if (!I) return;
+    if (ctlActive() === R) { R.follow.target.set(clamp(x, -4.5, 4.5), 1.5, clamp(z, -3.5, 1.5)); return; }   // 덧붙임(12/5): 마이룸은 방 안쪽으로만(따라가기와 같은 틀)
     const r = Math.hypot(x, z), max = islandR(Math.atan2(z, x)) - 3;
     if (r > max) { x *= max / r; z *= max / r; }
     I.follow.target.set(x, Math.max(0, groundY(x, z)) + FOLLOW.lift, z);
@@ -5165,11 +5166,15 @@ void main(void){
     // ── 덧붙임(토벌 기획/27 → 12/4 앱 index.html 섬 · 마이룸): 카메라 틀 · 멈춤 · 장면 · 전광판 문구 · 핫스폿 · 장애물 · 땅 높이 ──
     camera: (name, ms) => setCamera(name, ms),        // 'level' | 'quarter' | 'close'
     // 덧붙임(controls:'moba' 카메라): follow(mode) 'free' = 나를 안 따라감(화면 밀기만) · 그 밖 = 따라감 / pan = 섬 끝 안쪽으로만 밀기 / center = 나에게 바로 / look = 지금 보는 땅 / lookAt = 그 자리로 바로
+    // 12/5: 모두 '지금 보이는 장면'(섬 · 마이룸) 기준 — 마이룸에서도 Space · Y · 가장자리 밀기가 섬과 같다
     view: {
-      follow: mode => { G.camFree = mode === 'free'; },
-      pan: (dx, dz) => { if (I) viewSet(I.follow.target.x + dx, I.follow.target.z + dz); },
-      center: () => { if (!I || !I.me) return; const P = I.me; P.leadX = P.leadZ = 0; I.follow.target.set(P.x, P.y + FOLLOW.lift, P.z); },
-      look: () => (I ? { x: I.follow.target.x, z: I.follow.target.z } : null),
+      follow: mode => { const c = ctlActive(); if (c) c.viewFree = mode === 'free'; },
+      pan: (dx, dz) => { const c = ctlActive(); if (c) viewSet(c.follow.target.x + dx, c.follow.target.z + dz); },
+      center: () => {
+        const c = ctlActive(); if (!c || !c.me) return; const P = c.me; P.leadX = P.leadZ = 0;
+        if (c === R) R.follow.target.set(clamp(P.x, -4.5, 4.5), 1.5, clamp(P.z, -3.5, 1.5)); else c.follow.target.set(P.x, P.y + FOLLOW.lift, P.z);
+      },
+      look: () => { const c = ctlActive() || I; return c ? { x: c.follow.target.x, z: c.follow.target.z } : null; },
       lookAt: (x, z) => viewSet(x, z)
     },
     pause: on => { G.paused = !!on; if (on) { clearKeys(); hotEmitOff(); } return G.paused; },   // 다른 엔진의 전체 화면(미니게임 · 레이드) 동안 섬을 안 그림

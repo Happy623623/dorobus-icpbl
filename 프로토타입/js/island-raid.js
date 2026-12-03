@@ -13,7 +13,7 @@
      api  = { ready() → bool, whenReady: Promise, places, near(), me(), mobs(), cast(id, tier, o?), attack(target?), aim(id), setInput(on), pause(on),
               setLevel(lv), setBoard(d), teleport(x, z, yaw?), faceTo(x, z), faceScreen(sx), clearAim(), cinematic(on), say(i | 'me', text, ms),
               pop(text, cls), fireworks(), screen(x, z) → { x, y }(화면 자리, 시험용), controls }
-   DL.IslandRaid.roomControls({ enabled(), holdCursor?(), onUse(id) }) → 조작 — 마이룸: 우클릭 걷기(포털 · 창문 · 선반 위를 누르면 걸어가 씀) · D 구르기 · E 가까운 곳 */
+   DL.IslandRaid.roomControls({ enabled(), holdCursor?(), onUse(id) }) → 조작 — 마이룸: 우클릭 걷기(포털 · 창문 · 선반 위를 누르면 걸어가 씀) · D 구르기 · E 가까운 곳 · Space · Y · 가장자리 밀기(섬과 같다) */
 (function () {
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
@@ -502,7 +502,7 @@
     return DL.MobaControls.attach({
       canvas: canvas, scene: scene, player: me,
       enabled: function () { return W().active() === 'room' && (!o.enabled || o.enabled()); },
-      holdCursor: function () { return W().active() === 'room' && (!o.holdCursor || o.holdCursor()); },
+      holdCursor: function () { return o.holdCursor ? o.holdCursor() : W().active() === 'room'; },   // 언제 쥘지는 쓰는 쪽(main)이 정한다(섬으로 넘어가는 동안 포함)
       attackRange: 1,
       // 포털 · 창문 · 선반 위를 우클릭하면 거기까지 걸어가 쓴다(섬과 같은 규칙)
       onMove: function (x, z, info) {
@@ -521,7 +521,9 @@
         W().player.dash(a.dx, a.dz, MV.dodge.dist * 0.6, MV.dodge.time * 1000, function (k) { return DL.Skills.moveEase('dodge', k); });   // 방이 좁아 조금만
         return true;
       },
-      onKey: function (code) { if (code === 'KeyE') { var h = W().hotspot(); if (h && o.onUse) { o.onUse(h); return true; } } return false; }
+      onKey: function (code) { if (code === 'KeyE') { var h = W().hotspot(); if (h && o.onUse) { o.onUse(h); return true; } } return false; },
+      // 카메라도 섬과 같은 규칙(가장자리 밀기 · Space 나에게 · Y 고정) — world.js view 는 지금 보이는 장면(마이룸)을 움직인다 (검수 12/5 #7)
+      view: { follow: function (m) { W().view.follow(m); }, pan: function (dx, dz) { W().view.pan(dx, dz); }, center: function () { W().view.center(); } }
     });
   }
 
