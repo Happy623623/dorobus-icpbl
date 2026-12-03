@@ -3,10 +3,11 @@
    DL.Raid.mount(box, opts) → { destroy, state, ... }
      opts = { player: { name, color, level, skills: { dash:{level}, bubble:{level}, whirl:{level}, tide:{level} } },   // 없거나 0 = 잠김
               party: [{ name, color, level }], world: { bossName, hpMax, hpLeft }, onEnd(result), onQuit?, quitLabel?, autostart?, seed?,
+              loadout?({ KeyQ: 스킬 id, KeyW, KeyE, KeyR } — 단축키 칸, 스킬 도감에서 고른 것. 들어올 때 한 번 읽고 싸우는 동안은 그대로. 없으면 skills.js 처음 칸),
               intro?(기본 true — 시작할 때 보스 등장 오프닝 약 5초, 클릭 · Space · Esc 로 건너뜀. 시험은 false),
               resultCard?(기본 true — false 면 끝 연출 뒤 결과 카드 없이 onEnd 만: 시연 흐름이 자기 결과 화면을 쓸 때) }
      result = { damage, partyDamage(파티 전체 — 내 것 포함), seconds, cleared, skillUse: { id: 횟수 }, ranking, rank, skipped }
-     api = { destroy, state, start, skip, skipIntro, inIntro, result, ground, stats, fx, pause, press, scene, zoom, controls, timers, minimap, inner }
+     api = { destroy, state, start, skip, skipIntro, inIntro, result, ground, stats, fx, pause, press, scene, zoom, controls, timers, minimap, loadout, inner }
    조작(노트북) = 섬과 같은 moba-controls.js: 우클릭 = 걷기(누르고 있으면 계속) · 우클릭 롤롤이 · 정령 = 물총을 계속 · Q W E R = 겨누기 표시 → 왼쪽 클릭(또는 같은 키)으로 쓰기 ·
    우클릭 · Esc = 겨누기 취소 · D = 구르기(잠깐 무적) · Space = 카메라를 나에게 · Y = 카메라 고정 · 가장자리 = 화면 밀기. e.code 라 한글 자판도 된다.
    생김새는 도로랜드 것(파스텔 놀이공원 · 나무 레일 · 풍선 · 도로랜드 롤러코스터 차가 괴물이 된 「롤롤이」). 다른 게임의 생김새 · 이름은 쓰지 않는다. */
@@ -140,7 +141,7 @@
       destroy: function () { if (outer.inner) outer.inner.destroy(); },
       state: function () { return outer.inner.state(); }
     };
-    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom', 'controls', 'timers', 'view', 'look', 'minimap'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
+    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom', 'controls', 'timers', 'view', 'look', 'minimap', 'loadout'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
     return api;
   }
 
@@ -160,7 +161,9 @@
     function unlater(id) { if (id != null) { clearTimeout(id); timers.delete(id); } }
 
     box.classList.add('rd');
-    var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.LIST.map(function (s) { return { id: s.id, key: s.key, S: s }; })).concat([{ id: 'dodge', key: 'D', S: { name: '구르기', cd: R.CFG.dodgeCd, color: '#9fb4d8' } }]);
+    // 단축키 칸(스킬 도감에서 고른 것): 키 → 스킬. 스킬 칸 차례 · 글자와 조작 키가 모두 이것 하나를 읽는다
+    var LOAD = {}; SK.SLOTS.forEach(function (c) { var id = (o.loadout || {})[c]; LOAD[c] = SK.get(id) ? id : SK.DEFAULT_LOADOUT[c]; });
+    var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.SLOTS.map(function (c) { return { id: LOAD[c], key: SK.keyName(c), S: SK.get(LOAD[c]) }; })).concat([{ id: 'dodge', key: 'D', S: { name: '구르기', cd: R.CFG.dodgeCd, color: '#9fb4d8' } }]);
     // 잠긴 스킬이 어디서 열리나(롤러코스터 과제) — 섬 스킬 칸과 같은 말
     function lockHint(id) { var t = (SK.coasterTasks || []).filter(function (x) { return x.unlock === id; })[0]; return t ? { short: '롤러코스터 과제', long: t.text } : { short: '다른 기구 과제', long: '' }; }
     box.innerHTML =
@@ -716,7 +719,7 @@
     // 커서 자리는 조작(moba-controls)이 읽은 것 하나 — 마우스가 갇혔으면 그린 커서 자리
     function updateMouseGround() { var sc = ctl.screen(); mouse.x = sc.x; mouse.y = sc.y; mouse.in = sc.inside; if (mouse.x < 0) return; var g = groundAt(mouse.x, mouse.y); if (g) { mouse.gx = g.x; mouse.gz = g.z; } }
     var cursorKick = 0;
-    var KEYS = { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' };
+    var KEYS = LOAD;
     function shakeSlot(id) { var el = q('[data-slot="' + id + '"]'); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
     var ctl = DL.MobaControls.attach({
       canvas: canvas, scene: scene, camera: function () { return cam; },
@@ -745,7 +748,7 @@
       onDeny: function (id, why) { if (why === 'locked') tip('아직 잠긴 스킬이에요 — ' + lockHint(id).short + '로 열어요'); shakeSlot(id); },
       onDodge: function (x, z) { var r = R.order(st, 0, { type: 'dodge', x: x, z: z }); if (r === 'cd') shakeSlot('dodge'); return r === 'ok'; },
       view: { follow: function (m) { camMode = m; }, pan: function (dx, dz) { camLook(camT.x + dx, camT.z + dz); }, center: function () { camT.x = me.x; camT.z = me.z; } },
-      holdCursor: function () { return !ended && !paused && st.phase === 'fight'; }   // 쓰러진 동안도 가둬 둔다 · 멈춤 · 결과 화면이면 풂
+      holdCursor: function () { return !ended && !paused && st.phase === 'fight' && !(DL.SkillBook && DL.SkillBook.isOpen()); }   // 쓰러진 동안도 가둬 둔다 · 멈춤 · 결과 화면 · 스킬 도감이 열리면 풂
     });
     offs.push(function () { ctl.destroy(); });
     function press(code) { return ctl.press(code); }   // 시험 · 발표 도구용: 키를 누른 것과 같다(겨누기가 열린다)
@@ -1336,7 +1339,8 @@
     }
     if (DL.SkillBook) {
       // 시연(demo-flow)이 이미 스킬북을 묶었으면 그것(경험치까지 있는 모델)을 쓰고, 토벌 시험판(raid.html) 혼자면 이 판의 레벨로 묶는다
-      if (!DL.SkillBook.bound()) unbindBook = DL.SkillBook.bind({ skills: function () { return me.skills; }, personLevel: function () { return me.level; } });
+      // 혼자일 때 단축키 칸은 보기만(바꾸기 equip 을 주지 않는다) — 싸우는 동안은 키가 그대로
+      if (!DL.SkillBook.bound()) unbindBook = DL.SkillBook.bind({ skills: function () { return me.skills; }, personLevel: function () { return me.level; }, loadout: function () { return LOAD; } });
       q('.rd-skills').insertAdjacentHTML('beforeend', DL.SkillBook.buttonHTML());
       q('.rd-skills [data-book]').onclick = function (e) { e.stopPropagation(); DL.SkillBook.toggle(); };
       offs.push(function () { if (unbindBook) unbindBook(); });
@@ -1350,7 +1354,7 @@
 
     if (o.autostart) start();
     else {
-      var skillList = SK.LIST.map(function (s) { var lv = me.skills[s.id]; return '<li class="' + (lv ? '' : 'off') + '"><kbd>' + s.key + '</kbd> <b>' + esc(s.name) + '</b> ' + (lv ? '<span class="lv" style="--tc:' + SK.TIERS[SK.tier(lv)].color + '">Lv' + lv + '</span>' : '<span class="lv off">잠김</span>') + '</li>'; }).join('');
+      var skillList = SK.SLOTS.map(function (c) { var s = SK.get(LOAD[c]), lv = me.skills[s.id]; return '<li class="' + (lv ? '' : 'off') + '"><kbd>' + SK.keyName(c) + '</kbd> <b>' + esc(s.name) + '</b> ' + (lv ? '<span class="lv" style="--tc:' + SK.TIERS[SK.tier(lv)].color + '">Lv' + lv + '</span>' : '<span class="lv off">잠김</span>') + '</li>'; }).join('');
       over('<div class="rd-card">' +
         '<div class="rd-eyebrow">월드 보스 토벌 · 파티 ' + st.players.length + '명</div>' +
         '<h2>폭주 코스터 「' + esc(world.bossName) + '」를 막아요!</h2>' +
@@ -1385,6 +1389,7 @@
       controls: function () { return ctl; },   // 시험용: 겨누기 자리(aimPoint) · 기억해 둔 스킬
       timers: function () { return timers.size; },   // 시험용: 이 판이 걸어 둔 타이머 수
       scene: function () { return scene; },
+      loadout: function () { return Object.assign({}, LOAD); },   // 시험용: 이 판의 단축키 칸
       minimap: function () { return mini; },   // 시험용: 오른쪽 아래 작은 지도(minimap.js api — toClient · toWorld · drawn)
       destroy: function () {
         if (!alive) return;
