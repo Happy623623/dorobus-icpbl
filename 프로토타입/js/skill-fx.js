@@ -370,6 +370,7 @@
       if (crest) {
         var grow = tt < imp ? ease(Math.min(1, tt / (imp * 0.6))) : Math.max(0, 1 - (tt - imp) / 0.35);
         crest.scaling.set(crestW * sc, crestH * sc * grow, (T === 3 ? 2.0 : 1.2) * sc);
+        crest.setEnabled(grow > 0.01);   // 납작(높이 0)하면 면 방향 계산이 0 으로 나눠져 까만 띠가 된다(12/4 섬 광장 검은 호) — 다 줄면 숨긴다
         crest.position.set(hx, y0, hz);
         crest.visibility = 0.95;
       }
@@ -532,6 +533,7 @@
       var hx = f.x + ux * pos, hz = f.z + uz * pos;
       var grow = tt < build ? ease(tt / build) * 0.45 : k < 1 ? 0.45 + 0.55 * ease(Math.min(1, k * 2.2)) : Math.max(0, 1 - (tt - build - travel) / 0.45);
       wave.position.set(hx, y0, hz); wave.scaling.set(W * (0.85 + 0.15 * grow), H * grow, H * 0.9);
+      wave.setEnabled(grow > 0.01); if (back) back.setEnabled(grow > 0.01);   // 높이 0 으로 납작해진 파도 · 거품 띠는 까맣게 그려진다(면 방향 = 0 으로 나눔) — 다 줄면 숨긴다
       if (back) { back.position.set(hx - ux * 1.2 * sc, y0, hz - uz * 1.2 * sc); back.scaling.set(W * 1.08, H * 0.72 * grow, H * 0.8); }
       var sl = Math.max(0.5, pos + 1.5 * sc);
       streak.scaling.set(W * 1.05, 1, sl); streak.position.set(f.x + ux * (pos - sl / 2), y0 + 0.04, f.z + uz * (pos - sl / 2));

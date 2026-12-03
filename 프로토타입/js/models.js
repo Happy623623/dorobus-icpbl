@@ -211,7 +211,9 @@
       return {
         names: names, material: m,
         // 새 메시 한 벌(꼴은 원본과 공유 — 가벼움). 여러 개를 놓을 땐 받은 메시에 thinInstanceAdd
-        make: function (name, id) { var o = src[name]; if (!o) return null; var x = o.clone(id || name); x.setEnabled(true); x.isPickable = false; return x; }
+        make: function (name, id) { var o = src[name]; if (!o) return null; var x = o.clone(id || name); x.setEnabled(true); x.isPickable = false; return x; },
+        // 원본 크기(땅 기준으로 구운 꼭짓점의 경계 상자) — 자리 맞추기 · 크기 맞추기용
+        size: function (name) { var o = src[name]; if (!o) return null; var bb = o.getBoundingInfo().boundingBox; return { min: bb.minimum.clone(), max: bb.maximum.clone() }; }
       };
     });
   }

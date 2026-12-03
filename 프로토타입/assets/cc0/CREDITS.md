@@ -1,16 +1,17 @@
 # 무료 3D 모델 출처 (모두 CC0)
 
 토벌(raid.html · demo.html 안 토벌)의 파티 캐릭터 · 경기장 소품, 그리고 섬(world.js · js/island-dress.js, 기획/28 B)의 아이 · 소품 · 롤러코스터 · 마이룸 가구. 영균 12/4 "CC0 팩 OK"(시연은 팔지 않음).
-롤롤이 · 고장 정령 · 하모니아 · 전광판 · 관람차 · 회전목마 · 인포메이션 · 나무 터널 아치는 도로랜드에만 있는 것이라 우리가 만든 그대로 둔다.
+롤롤이 · 고장 정령 · 하모니아 · 전광판 · 관람차 · 회전목마 · 인포메이션 · 점검대 · 롤러코스터 승강장 · 마이룸 포털 · 나무 터널 아치는 도로랜드에만 있는 것이라 팩 모델로 바꾸지 않고 우리가 코드로 다시 빚었다(기획/28 B 2차 — `js/world.js` 의 둥근 도형 `roundBox` · `roundCyl` · `shapeKit`, 팩 모델 0).
 고르고 줄이는 방법 = `../../tools/pack-models.mjs` (받은 팩 → 여기 glb → `cc0-models.js` 묶음). 화면은 `../../js/models.js` 가 읽는다.
 
 | 팩 | 만든 이 | 받은 곳 | 사용 허락 | 받은 날 | 여기 있는 파일 |
 |---|---|---|---|---|---|
 | KayKit : Adventurers Character Pack 1.0 (75개 동작 포함) | Kay Lousberg (www.kaylousberg.com) | https://kaylousberg.itch.io/kaykit-adventurers · 같은 판 GitHub 원본 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (`addons/kaykit_character_pack_adventures/Characters/gltf/*.glb`) | CC0 1.0 — 팩의 `LICENSE.txt`("License: (Creative Commons Zero, CC0) … free to use in personal, educational and commercial projects"), 사본 `kaykit-adventurers/LICENSE.txt` | 2026-12-04 | `kaykit-adventurers/Knight.glb` · `Mage.glb` · `Rogue.glb`(몸만 · 무기 · 방패 뺌) · `anims.glb`(뼈 + 쓰는 동작 16개) |
 | Kenney Coaster Kit 1.0 | Kenney (www.kenney.nl) | https://kenney.nl/assets/coaster-kit (`kenney_coaster-kit.zip` 의 `Models/GLB format`) | CC0 1.0 — 팩 페이지 "CC0 License", 팩의 `License.txt`("License: (Creative Commons Zero, CC0) … personal, educational, and commercial purposes"), 사본 `kenney-coaster/License.txt` | 2026-12-04 | `kenney-coaster/coaster-kit.glb`(18개 모델 + `colormap.png` 를 한 파일로) |
-| Kenney Fantasy Town Kit 2.0 | Kenney (www.kenney.nl) | https://kenney.nl/assets/fantasy-town-kit (`kenney_fantasy-town-kit` 의 `Models/GLB format`) | CC0 1.0 — 팩 페이지 "CC0 License"(creativecommons.org/publicdomain/zero/1.0), 팩의 `License.txt`("License: (Creative Commons Zero, CC0)"), 사본 `kenney-town/License.txt` | 2026-12-04 | `kenney-town/town-kit.glb`(바위 셋 · 수레 = 4개 + `colormap.png`) |
+| Kenney Fantasy Town Kit 2.0 | Kenney (www.kenney.nl) | https://kenney.nl/assets/fantasy-town-kit (`kenney_fantasy-town-kit` 의 `Models/GLB format`) | CC0 1.0 — 팩 페이지 "CC0 License"(creativecommons.org/publicdomain/zero/1.0), 팩의 `License.txt`("License: (Creative Commons Zero, CC0)"), 사본 `kenney-town/License.txt` | 2026-12-04 | `kenney-town/town-kit.glb`(바위 셋 · 수레 · 빨강 · 초록 차양 노점 = 6개 + `colormap.png`) |
 | Kenney Graveyard Kit 5.0 | Kenney (www.kenney.nl) | https://kenney.nl/assets/graveyard-kit (`Models/GLB format`) | CC0 1.0 — 팩 페이지 "CC0 License", 팩의 `License.txt`("License: (Creative Commons Zero, CC0)"), 사본 `kenney-graveyard/License.txt` | 2026-12-04 | `kenney-graveyard/graveyard-kit.glb`(층층 소나무 · 가을 소나무 · 굽은 가을 소나무 · 가로등 둘 · 그루터기 · 나무 잔해 · 부서진 울타리 · 바위 = 9개 + `colormap.png`) |
 | Kenney Holiday Kit 2.0 | Kenney (www.kenney.nl) | https://kenney.nl/assets/holiday-kit (`Models/GLB format`) | CC0 1.0 — 팩 페이지 "CC0 License", 팩의 `License.txt`("License: (Creative Commons Zero, CC0)"), 사본 `kenney-holiday/License.txt` | 2026-12-04 | `kenney-holiday/holiday-kit.glb`(꼬마전구 줄 1개 + `colormap.png`) |
+| Kenney Nature Kit 2.1 | Kenney (www.kenney.nl) | https://kenney.nl/assets/nature-kit (`Models/GLTF format/*.glb`) | CC0 1.0 — 팩 페이지 "CC0 licensed!" · "CC0 License", 팩의 `License.txt`("License: (Creative Commons Zero, CC0) http://creativecommons.org/publicdomain/zero/1.0/ … free to use in personal, educational and commercial projects"), 사본 `kenney-nature/License.txt` | 2026-12-04 | `kenney-nature/nature-kit.glb`(보라 · 빨강 · 노랑 꽃 두 모양씩 · 덤불 · 버섯 무더기 = 8개, 재질 색 → 꼭짓점 색) |
 | Kenney Furniture Kit 2.0 | Kenney (www.kenney.nl) | https://kenney.nl/assets/furniture-kit (`Models/GLTF format/*.glb`) | CC0 1.0 — 팩 페이지 "CC0 License", 팩의 `License.txt`("License: (Creative Commons Zero, CC0)"), 사본 `kenney-furniture/License.txt` | 2026-12-04 | `kenney-furniture/furniture-kit.glb`(침대 · 책상 · 의자 · 탁상등 · 화분 둘 · 책 · 곰 인형 = 8개, 재질 색 → 꼭짓점 색) |
 
 - KayKit Character Animations 팩은 따로 쓰지 않았다: Adventurers 1.0 glb 에 같은 뼈대의 동작 75개가 이미 들어 있다.
@@ -19,6 +20,8 @@
 - 섬(기획/28 B): 같은 Kenney 새 키트 계열(Coaster · Fantasy Town · Graveyard · Holiday — 모두 colormap 그림 한 장 방식)만 골라 그림체를 하나로 맞췄다. 팩마다 그림이 달라 팩마다 glb 한 파일.
   마이룸 가구(Furniture Kit)는 그림 없이 재질 색만 쓰는 옛 키트라 재질 색을 꼭짓점 색으로 구워 재질 하나로 합쳤다. 섬 아이(나 · 봇)는 토벌과 같은 KayKit 몸 표(`js/models.js` CAST)를 쓰고, 동작에 앉기(Sit_Chair_Idle) · 쓰기(Interact) 둘을 더했다.
   받은 압축 파일은 데이터로만 읽었다(실행 없음). 쓰는 모델만 골라 `tools/pack-models.mjs --from <받은 폴더>`(팩 이름 = `KEN_PACKS`)로 줄였다.
+- 섬 2차(기획/28 B 2차, 12/4): 꽃밭이 모두 같은 파란 꽃이던 것 → Nature Kit 꽃 6종(옛 키트라 Furniture 처럼 재질 색을 꼭짓점 색으로 구움). 정문 거리 먹거리 노점 → Coaster Kit `stall-food` · `stall-drinks`(이미 묶여 있던 것) + Fantasy Town `stall-red` · `stall-green`.
+  받은 압축 파일은 1차에서 받은 것을 데이터로만 다시 썼다(scratchpad `dl-island2/`, 실행 없음). 다른 팩 glb 는 다시 묶어도 바이트가 같다(--check).
 - 출처 표기는 모든 팩이 의무가 아니지만(CC0) 고마움으로 남긴다.
 - 출처 표기는 두 팩 모두 의무가 아니지만(CC0) 고마움으로 남긴다.
 
