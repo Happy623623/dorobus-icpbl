@@ -1655,7 +1655,11 @@ void main(void){
     }
     SF.trunk = MB.CreateCylinder('sf-trunk', { diameterTop: 0.32, diameterBottom: 0.5, height: 2.8, tessellation: 7 }, scene);
     SF.trunk.material = mat(scene, 'sf-trunk', '#8A6A4E', { spec: 0 });
-    SF.crown = MB.CreateIcoSphere('sf-crown', { radius: 1.75, subdivisions: 1, flat: true }, scene);
+    // 나무 머리: 공 하나 → 납작한 잎 덩어리 넷(사바나 나무처럼 넓게 퍼짐, 기획/28 B 2차). 말랐다 → 초록은 safariGrow 가 재질 색으로
+    const lobes = [[0, 0.1, 0, 1.45], [1.15, -0.15, 0.35, 1.0], [-1.05, -0.1, 0.5, 1.05], [0.1, -0.2, -1.1, 0.95]].map(([lx, ly, lz, r]) => {
+      const m = MB.CreateIcoSphere('k', { radius: r, subdivisions: 1, flat: true }, scene); m.scaling.y = 0.62; m.position.set(lx, ly, lz); return m;
+    });
+    SF.crown = B.Mesh.MergeMeshes(lobes, true, true); SF.crown.name = 'sf-crown';
     SF.crownMat = mat(scene, 'sf-crown', '#B3A764', { spec: 0.02 });
     SF.crown.material = SF.crownMat;
     for (const m of [SF.trunk, SF.crown]) { m.isPickable = false; m.alwaysSelectAsActiveMesh = true; I.sg.addShadowCaster(m); }
@@ -2752,7 +2756,11 @@ void main(void){
         I.obstacles.push({ x: sx - ux * 1.2, z: sz - uz * 1.2, rx: 3.4, rz: 3.4 });
       }
       const cableAt = (u, side) => { const sag = Math.sin(u * Math.PI) * 4; return [a[0] + dir[0] * u + px * side * 0.9, H + 0.4 - sag, a[1] + dir[1] * u + pz * side * 0.9]; };
-      for (const side of [-1, 1]) { const pts = []; for (let k = 0; k <= 24; k++) pts.push(cableAt(k / 24, side)); K.tube(pts, 0.07, '#7A84A0', 6); }   // 케이블: 까만 선이 테두리 선과 겹쳐 두꺼운 검은 줄로 보이던 것 → 쇠빛 회색(기획/28 B 2차)
+      // 케이블: 가는 관에 테두리 선(toon)이 양쪽으로 붙어 두꺼운 검은 줄로 보이던 것 → 빛을 안 받는 쇠빛 한 메시(테두리 선 대상에서 빠짐, 기획/28 B 2차)
+      const cab = shapeKit(I, 'sky-cable');
+      for (const side of [-1, 1]) { const pts = []; for (let k = 0; k <= 24; k++) pts.push(cableAt(k / 24, side)); cab.tube(pts, 0.07, '#FFFFFF', 6); }
+      const cm = new B.StandardMaterial('sky-cable', I.scene); cm.disableLighting = true; cm.diffuseColor = C3.Black(); cm.specularColor = C3.Black(); cm.emissiveColor = hex('#9AA3BA');
+      freezeUnder(cab.done(null, cm));
       const cabs = [];
       for (let k = 0; k < 6; k++) {
         const node = new B.TransformNode('cruise-cab' + k, I.scene), s = shapeKit(I, 'cruise-cab' + k);
