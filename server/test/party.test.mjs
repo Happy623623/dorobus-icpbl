@@ -196,23 +196,67 @@ test('#2 null 프로필로 들어와도 자리 · 가입 목록이 함께 — �
 });
 
 test('#3 · #6 상태 묶음은 서버가 다시 만든다: 글(말풍선 · 공격 이름 · 링크)은 하나도 안 지나가고, 모양이 틀리면 통째로 버림', () => {
-  const bad = { r: 1, n: 1, t: 0.1, ph: 'fight', b: Array(12).fill(0), p: [Array(22).fill(0)], m: [], te: [],
+  const CAST = { type: 'cast', who: 0, id: 'tide', fx: 1, fz: 2, tx: 3, tz: 4, ang: 0.5 };
+  const bad = { r: 1, n: 1, t: 0.1, ph: 'fight', b: Array(12).fill(0), p: [Array(22).fill(0), Array(22).fill(0)], m: [], te: [],
     e: [{ type: 'say', who: 1, text: '내 번호 010-1234-5678 www.x.com', s: 2 }, { type: 'say', who: 1, text: '링크 www.x.com' },
-      { type: 'pattern', kind: 'charge', name: '카톡 abc123' }, { type: 'cast', who: 0, id: 'tide', note: '연락해' }, { type: 'evil', x: 1 },
-      { type: 'tele', tele: { id: 3, shape: 'circle', kind: 'stomp', x: 1, z: 2, r: 2.7, label: 'www.x.com', react: { 0: 0.2 } } }] };
+      { type: 'pattern', kind: 'charge', name: '카톡 abc123' }, Object.assign({ note: '연락해' }, CAST), { type: 'evil', x: 1 },
+      { type: 'tele', tele: { id: 3, shape: 'circle', kind: 'stomp', x: 1, z: 2, r: 2.7, t0: 1, fill: 0.9, label: 'www.x.com', react: { 0: 0.2 } } }] };
   const c = cleanSnap(bad, 1);
   assert.ok(c);
   assert.equal(JSON.stringify(c).match(/[가-힣]|www|010/), null, '한글 · 링크 · 번호 글자가 남지 않음: ' + JSON.stringify(c.e));
   assert.deepEqual(c.e.map((e) => e.type), ['say', 'pattern', 'cast', 'tele'], '말풍선 번호 없는 say · 모르는 사건은 버림');
   assert.deepEqual(c.e[0], { type: 'say', who: 1, s: 2 });
-  assert.deepEqual(c.e[3].tele, { id: 3, shape: 'circle', kind: 'stomp', x: 1, z: 2, r: 2.7 });
+  assert.deepEqual(c.e[3].tele, { id: 3, kind: 'stomp', shape: 'circle', x: 1, z: 2, r: 2.7, t0: 1, fill: 0.9 });
   // 모양이 틀린 묶음 (Codex 재현: { r, t:0.1, e:[] })
   assert.equal(cleanSnap({ r: 1, t: 0.1, e: [] }, 1), null);
   assert.equal(cleanSnap(snapOf(1, 1, { p: [Array(21).fill(0)] }), 1), null);
   assert.equal(cleanSnap(snapOf(1, 1, { b: Array(12).fill('x') }), 1), null);
   assert.equal(cleanSnap(snapOf(1, 1, { p: Array(5).fill(Array(22).fill(0)) }), 1), null, '사람 넷까지');
   assert.equal(cleanSnap(snapOf(1, 1, { e: Array(161).fill({ type: 'go' }) }), 1), null, '사건 160개까지');
-  assert.equal(cleanSnap(snapOf(1, 1, { e: Array(150).fill({ type: 'hit', x: 1, z: 2, a: 3, b: 4, c: 5, d: 6, f: 7, g: 8, h: 9, i: 10, j: 11, k: 12, l: 13, m2: 14, n: 15, o: 16 }) }), 1), null, '합친 크기 12KB 까지');
+  const BIG = { type: 'cast', who: 0, id: 'bubble', fx: 1.2345678901, fz: 2.2345678901, tx: 3.2345678901, tz: 4.2345678901, ang: 0.2345678901, tier: 1.2345678901 };
+  assert.equal(cleanSnap(snapOf(1, 1, { e: Array(150).fill(BIG) }), 1), null, '합친 크기 12KB 까지');
+});
+
+test('G #5 사건마다 꼭 있어야 할 칸 · 자료형 · 자리 번호 범위 (Codex 재현: { type:"slam", hit:1 } 이 친구 화면에서 터짐)', () => {
+  const tele = { id: 3, shape: 'circle', x: 1, z: 2, r: 2.7, t0: 1, fill: 0.9 };
+  const keep = (e) => cleanSnap(snapOf(1, 1, { e: [e] }), 1).e;
+  assert.deepEqual(keep({ type: 'slam', hit: 1, tele }), [], 'hit 가 배열이 아니면 버림');
+  assert.deepEqual(keep({ type: 'slam', hit: [0, 1], tele }).length, 1);
+  assert.deepEqual(keep({ type: 'slam', hit: [0, 7], tele }), [], '없는 자리 번호');
+  assert.deepEqual(keep({ type: 'slam', hit: [0] }), [], 'tele 없음');
+  assert.deepEqual(keep({ type: 'tele', tele: { id: 3 } }), [], 'tele 속 칸 모자람');
+  assert.deepEqual(keep({ type: 'cancel', tele: { id: 3 } }).length, 1, '지우기는 id 만이면 됨');
+  assert.deepEqual(keep({ type: 'cast', who: 5, id: 'tide', fx: 0, fz: 0, tx: 0, tz: 0 }), [], '사람은 둘뿐');
+  assert.deepEqual(keep({ type: 'hurt', who: 0, amount: '9', x: 0, z: 0 }), [], '숫자 자리에 글');
+  assert.deepEqual(keep({ type: 'minion', m: { uid: 1, x: 0, z: 0, target: 1 } })[0].m, { uid: 1, x: 0, z: 0, target: 1 });
+  assert.deepEqual(keep({ type: 'minion', m: [1, 2] }), []);
+  assert.deepEqual(keep({ type: 'revive', who: 1, by: null }), [{ who: 1, type: 'revive' }], '혼자 일어남(by 없음)');
+  assert.deepEqual(keep({ type: 'end', cleared: 'yes' }), []);
+});
+
+test('G #6 잘못된 봇 정보로 시작해도 방이 "싸우는 중"에 갇히지 않음 (자리표를 먼저 만들고 바꿈)', () => {
+  const { P, last } = rules();
+  const code = P.create('A', {}).party.code;
+  for (const bots of [[null], ['x', 7, []], null, 'abc', [{ name: '<b>', level: 'z' }]]) {
+    assert.equal(P.start('A', { bots }).ok, true, JSON.stringify(bots));
+    assert.equal(last('party:start').p.roster.filter((r) => r.bot).length, 3);
+    assert.equal(P.finish('A').ok, true);
+  }
+  assert.equal(P.parties.get(code).started, false);
+});
+
+test('G #7 준비 · 시작 때 받은 지금 프로필이 다음 판 자리표에 (처음 들어올 때 값이 남지 않음)', () => {
+  const { P, last } = rules();
+  const code = P.create('A', { level: 7, skills: { dash: { level: 5 } } }).party.code;
+  P.join('B', code, { level: 7, skills: { dash: { level: 5 } } });
+  P.start('A'); P.finish('A');
+  P.setReady('B', true, { level: 8, skills: { dash: { level: 6 } } });
+  P.start('A', { profile: { level: 9, skills: { tide: { level: 2 } } } });
+  const r = last('party:start').p.roster;
+  assert.equal(r[1].level, 8); assert.equal(r[1].skills.dash.level, 6);
+  assert.equal(r[0].level, 9); assert.equal(r[0].skills.tide.level, 2);
+  P.setReady('B', true, { level: 30 });
+  assert.equal(P.parties.get(code).profiles.B.level, 8, '싸우는 중인 판의 자리표는 그대로');
 });
 
 test('#7 명령은 판 번호가 지금 판과 같을 때만 (지난 판 명령을 새 판으로 붙이지 않음)', () => {

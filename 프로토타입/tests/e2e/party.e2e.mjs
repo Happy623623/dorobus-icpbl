@@ -159,6 +159,13 @@ try {
   for (const b of [X, Y]) { await b.eval('(function(){ var r = DL.appDebug.raid(); if (r.inIntro && r.inIntro()) r.skipIntro(); return true; })()'); }
   ok('하준 화면이 파티장 판을 받는다(보스 체력이 같이 준다)', await Y.waitFor('DL.appDebug.raid().state().phase === "fight" && DL.appDebug.raid().state().boss.hp < DL.appDebug.raid().state().boss.hpMax', 15000));
   await shot(Y, 'party-app-member.png');
+  // Codex G #3: 파티장이 N(발표자 넘기기)을 누르면 진짜 끝으로 — 친구도 같은 결과로 가고 '파티장이 나갔어요'가 안 뜬다
+  await Y.eval('DL.appDebug.next(); true');   // 친구의 N 은 아무것도 안 함
+  ok('친구가 N 을 눌러도 판은 그대로', (await Y.eval('DL.appDebug.step() === 6 && DL.appDebug.raid().state().phase === "fight"')));
+  await X.eval('DL.appDebug.next(); true');
+  ok('파티장 N → 두 앱 모두 결과(7단계) · 친구 화면에 "파티장이 나갔어요" 없음', await X.waitFor('DL.appDebug.step() === 7', 30000) && await Y.waitFor('DL.appDebug.step() === 7', 30000) && !(await Y.eval('!!document.querySelector(".rn-over")')));
+  ok('둘 다 같은 판의 결과(파티 딜이 같다)', (await X.eval('DL.appDebug.model().raid.partyDamage')) === (await Y.eval('DL.appDebug.model().raid.partyDamage')), JSON.stringify([await X.eval('DL.appDebug.model().raid'), await Y.eval('DL.appDebug.model().raid.partyDamage')]).slice(0, 200));
+  ok('서버: 파티는 그대로(파티장이 떠나지 않음)', [...srv.parties.parties.values()].some((p) => p.seats.filter(Boolean).length === 2));
   const errs = [...X.errors, ...Y.errors].filter((e) => !/favicon|404/.test(e));
   ok('두 앱 콘솔 오류 0', errs.length === 0, errs.slice(0, 5).join('\n       '));
 } catch (e) {

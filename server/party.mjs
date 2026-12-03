@@ -47,7 +47,8 @@ export function cleanProfile(info, base = {}) {
   };
 }
 // 빈자리 봇 (파티장이 시작할 때 보낸 것). 이름은 가린 글자만
-function cleanBot(b = {}, k) {
+function cleanBot(b, k) {
+  if (!b || typeof b !== 'object') b = {};   // null · 글자 봇도 기본 봇으로 (G #6)
   const name = cleanName(b.name);
   return {
     name: name || ['민서', '하준', '도윤'][k % 3],
@@ -78,18 +79,50 @@ export function cleanOrder(o) {
    친구 화면은 말풍선을 번호(s)로, 공격 이름을 kind 로 자기 표에서 찾는다. */
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const nums = (a, len) => Array.isArray(a) && a.length === len && a.every(num);
-function cleanEventObj(e, depth) {
-  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
-  const out = {}; let n = 0;
-  for (const k of Object.keys(e)) {
-    if (++n > SNAP_MAX.keys || !/^[A-Za-z0-9]{1,12}$/.test(k)) continue;
-    const v = e[k];
-    if (num(v) || typeof v === 'boolean') out[k] = v;
-    else if (typeof v === 'string' && WORDS[k] && WORDS[k].has(v)) out[k] = v;
-    else if (Array.isArray(v) && v.length <= 8 && v.every(num)) out[k] = v.slice();
-    else if (depth === 0 && (k === 'tele' || k === 'm')) { const c = cleanEventObj(v, 1); if (c) out[k] = c; }
+/* 사건 안의 칸마다 자료형 하나 (G #5: 전엔 아무 칸이나 숫자면 지나가 { type:'slam', hit:1 } 이 친구 화면에서 터졌다).
+   idx = 자리 번호(0 ~ 사람 수-1) · num · bool · word(정해진 낱말) · idxs = 자리 번호 배열 · tele · m = 아래 속 칸표. 표에 없는 칸은 버린다 */
+const F = {
+  who: 'idx', by: 'idx', target: 'idx', hit: 'idxs', id: 'word', kind: 'word', shape: 'word',
+  amount: 'num', x: 'num', z: 'num', fx: 'num', fz: 'num', tx: 'num', tz: 'num', ang: 'num', tier: 'num', uid: 'int', s: 'int',
+  crit: 'bool', weak: 'bool', dizzy: 'bool', big: 'bool', cleared: 'bool', tele: 'tele', m: 'm'
+};
+const TELE_F = { id: 'int', kind: 'word', shape: 'word', x: 'num', z: 'num', ang: 'num', len: 'num', width: 'num', r: 'num', r0: 'num', r1: 'num', spread: 'num', t0: 'num', fill: 'num', dmg: 'num', i: 'num', done: 'bool' };
+const M_F = { uid: 'int', x: 'num', z: 'num', hp: 'num', hpMax: 'num', target: 'idx', hitCd: 'num', hitT: 'num', t: 'num' };
+// 사건마다 꼭 있어야 하는 칸 (raid-core.js ev(...) · raid-3d.js react 가 읽는 칸)
+const NEED = {
+  cast: ['who', 'id', 'fx', 'fz', 'tx', 'tz'], hit: ['who', 'id', 'amount', 'x', 'z'], tele: ['tele'], slam: ['tele', 'hit'], cancel: ['tele'],
+  pattern: ['kind'], hurt: ['who', 'amount', 'x', 'z'], down: ['who'], revive: ['who'], dodge: ['who', 'fx', 'fz', 'tx', 'tz'],
+  minion: ['m'], minionHit: ['uid', 'x', 'z', 'amount'], minionDie: ['uid', 'x', 'z'], minionBite: ['uid', 'who'], say: ['who', 's'], left: ['who'], end: ['cleared']
+};
+const TELE_NEED = ['id', 'shape', 'x', 'z', 't0', 'fill'], M_NEED = ['uid', 'x', 'z'];
+function cleanFields(e, table, nPeople) {
+  const out = {};
+  for (const k of Object.keys(table)) {
+    if (!(k in e)) continue;
+    const v = e[k], ty = table[k];
+    let ok = false;
+    if (ty === 'num') ok = num(v);
+    else if (ty === 'int') ok = Number.isInteger(v);
+    else if (ty === 'bool') ok = typeof v === 'boolean';
+    else if (ty === 'word') ok = typeof v === 'string' && WORDS[k] && WORDS[k].has(v);
+    else if (ty === 'idx') ok = Number.isInteger(v) && v >= 0 && v < nPeople;
+    else if (ty === 'idxs') ok = Array.isArray(v) && v.length <= SNAP_MAX.players && v.every((x) => Number.isInteger(x) && x >= 0 && x < nPeople);
+    else if (ty === 'tele' || ty === 'm') {
+      const c = v && typeof v === 'object' && !Array.isArray(v) ? cleanFields(v, ty === 'tele' ? TELE_F : M_F, nPeople) : null;
+      ok = !!c && (ty === 'tele' ? (e.type === 'cancel' ? ['id'] : TELE_NEED) : M_NEED).every((q) => q in c);
+      if (ok) { out[k] = c; continue; }
+    }
+    if (ok) out[k] = Array.isArray(v) ? v.slice() : v;
   }
   return out;
+}
+// 사건 하나: 종류가 정해진 것이고, 꼭 있어야 할 칸이 모두 맞는 자료형으로 있을 때만 (아니면 null = 버림)
+export function cleanEvent(x, nPeople) {
+  if (!x || typeof x !== 'object' || Array.isArray(x) || !EVENT_TYPES.has(x.type)) return null;
+  const c = cleanFields(x, F, nPeople);
+  if (!(NEED[x.type] || []).every((k) => k in c)) return null;
+  c.type = x.type;
+  return c;
 }
 export function cleanSnap(s, run) {
   if (!s || typeof s !== 'object' || s.r !== run || !Number.isInteger(s.n) || !num(s.t) || !PHASES.has(s.ph)) return null;
@@ -98,14 +131,7 @@ export function cleanSnap(s, run) {
   if (!Array.isArray(s.m) || s.m.length > SNAP_MAX.minions || !s.m.every((m) => nums(m, SNAP_MAX.mLen))) return null;
   if (!Array.isArray(s.te) || s.te.length > SNAP_MAX.teles || !s.te.every(Number.isInteger)) return null;
   if (!Array.isArray(s.e) || s.e.length > SNAP_MAX.events) return null;
-  const e = [];
-  for (const x of s.e) {
-    if (!x || !EVENT_TYPES.has(x.type)) continue;
-    const c = cleanEventObj(x, 0);
-    c.type = x.type;
-    if (c.type === 'say' && !Number.isInteger(c.s)) continue;
-    e.push(c);
-  }
+  const e = s.e.map((x) => cleanEvent(x, s.p.length)).filter(Boolean);
   const out = { r: s.r, n: s.n, t: s.t, ph: s.ph, b: s.b.slice(), p: s.p.map((p) => p.slice()), m: s.m.map((m) => m.slice()), te: s.te.slice(), e };
   if (JSON.stringify(out).length > SNAP_MAX.bytes) return null;   // 합친 크기도 본다
   return out;
@@ -200,10 +226,15 @@ export class Parties {
     return { ok: true };
   }
   // 파티 찾기 화면에 있나(다음 판에 사람으로 넣어도 되나). 화면이 열리면 true, 떠나면 false. 시작하면 모두 false 로 돌아간다
-  setReady(pid, on) {
+  // 준비할 때 지금 프로필(레벨 · 스킬)도 받는다 — 같은 파티로 다시 할 때 처음 들어올 때 값이 남지 않게 (G #7)
+  setReady(pid, on, info) {
     const party = this.of(pid);
     if (!party) return { ok: false, why: 'no-party' };
-    if (!!on === party.ready.has(pid)) return { ok: true };
+    let profile = info && typeof info === 'object' ? cleanProfile(info, this.profileOf(pid)) : null;
+    if (profile && party.started && party.inRun.has(pid)) profile = null;   // 싸우는 중인 판의 자리표는 그대로
+    if (profile && JSON.stringify(profile) === JSON.stringify(party.profiles[pid])) profile = null;
+    if (!!on === party.ready.has(pid) && !profile) return { ok: true };   // 바뀐 게 없으면 알리지도 않는다(화면 → 준비 → 알림 → 화면 … 돌지 않게)
+    if (profile) party.profiles[pid] = profile;
     if (on) party.ready.add(pid); else party.ready.delete(pid);
     this.update(party);
     return { ok: true };
@@ -245,20 +276,24 @@ export class Parties {
 
   /* ───────── 시작 · 끝 ─────────
      시작: 파티장만. 빈자리는 파티장이 보낸 봇으로 채워 모두에게 같은 자리표(roster)를 보낸다 → 모든 화면이 같은 순서로 판을 만든다. */
-  start(pid, { bots = [] } = {}) {
+  start(pid, { bots = [], profile } = {}) {
     const party = this.of(pid);
     if (!party) return { ok: false, why: 'no-party' };
     if (party.leader !== pid) return { ok: false, why: 'not-leader' };
     if (party.started) return { ok: false, why: 'started' };
+    // 먼저 다 만들고(자리표 · 파티장 프로필) 그다음에 상태를 바꾼다 — 중간에 터져 '싸우는 중'에 갇히지 않게 (G #6, D #2 와 같은 원인)
+    // 사람 자리 = 파티장 + 파티 찾기 화면에 있는 친구(ready). 화면 밖 친구(결과 · 섬)는 이번 판엔 봇 — 판을 못 받는 사람 자리가 생기지 않게 (D #10)
+    const lead = profile && typeof profile === 'object' ? cleanProfile(profile, this.profileOf(pid)) : party.profiles[pid];
+    const list = Array.isArray(bots) ? bots : [];
+    const inRun = new Set(party.seats.filter((p) => p && (p === party.leader || party.ready.has(p))));
+    let k = 0;
+    const roster = party.seats.map((p) => (p && inRun.has(p) ? { id: p, ...(p === pid ? lead : party.profiles[p]), bot: false } : cleanBot(list[k], k++)));
+    party.profiles[pid] = lead;
+    party.inRun = inRun;
     party.started = true;
     this.runs += 1;
     party.run = this.runs;
     party.seed = Math.floor(this.rnd() * 1e9);
-    // 사람 자리 = 파티장 + 파티 찾기 화면에 있는 친구(ready). 화면 밖 친구(결과 · 섬)는 이번 판엔 봇 — 판을 못 받는 사람 자리가 생기지 않게 (#10)
-    let k = 0;
-    const list = Array.isArray(bots) ? bots : [];
-    party.inRun = new Set(party.seats.filter((p) => p && (p === party.leader || party.ready.has(p))));
-    const roster = party.seats.map((p) => (p && party.inRun.has(p) ? { id: p, ...party.profiles[p], bot: false } : cleanBot(list[k], k++)));
     party.ready = new Set();
     const msg = { code: party.code, run: party.run, seed: party.seed, leader: party.leader, roster };
     this.emit({ players: [...party.inRun] }, 'party:start', msg);
