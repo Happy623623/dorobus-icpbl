@@ -8,6 +8,10 @@
         KayKit 캐릭터(Knight · Mage · Rogue) 한 벌 + 같이 쓰는 동작(anims.glb)을 뼈 이름으로 옮겨 단다.
         opt.color = '#rrggbb' 면 옷 색(캐릭터마다 정해 둔 칸)을 그 색 쪽으로 바꾼다. opt.hide = ['Knight_Helmet', …]
    DL.Models.kit(scene, path)             → Promise<{ make(name), names }>   Kenney 키트(한 glb 에 여럿): make('tree') = 새 메시(같은 꼴 공유) — 반복은 thin instance 로
+   DL.Models.CAST[i]                      → { model, hide }   파티 i 번째 몸(0 = 나). 토벌 · 섬이 같은 표를 써서 같은 아이가 같은 모습
+   DL.Models.ACT[id]                      → [동작 이름, 보여 줄 초, 빠르기]   스킬 · 맞음 · 환호 · 쓰기 → 동작 (토벌 · 섬 공용)
+   DL.Models.play(c, name, loop, speed, restart)   c = { M, animG, anim, animLeft } 에 동작 하나를 튼다(섞어 바꿈). 토벌 · 섬 공용
+   DL.Models.ok()                         → bool   glb 로더가 있어 모델을 읽을 수 있나(없으면 부르는 쪽이 찰흙 그대로)
    DL.Models.status()                     → { loaded: [...], failed: [...] }   시험 · 진단용
    장면마다 한 번 읽어(AssetContainer) 그 장면이 버려질 때 같이 버린다. 바이트(디코드한 glb)는 장면이 바뀌어도 그대로 둔다(다시 도전이 빠르게). */
 (function () {
@@ -212,8 +216,30 @@
     });
   }
 
+  /* ───────── 공용: 파티 몸 표 · 동작 틀기 ─────────
+     나 = 마법사(모자 · 옷이 내 색 — 쿼터뷰로 내려다봐도 큰 모자 원판이 나) · 1 = 도적 · 2 = 기사(투구 벗음, 망토가 그 사람 색) · 3 = 마법사(모자 벗음)
+     위에서 봐도 실루엣이 다르게. 바바리안은 수염 난 어른이라 안 씀(우리 파티는 아이들) */
+  var CAST = [{ model: 'Mage' }, { model: 'Rogue' }, { model: 'Knight', hide: ['Knight_Helmet'] }, { model: 'Mage', hide: ['Mage_Hat'] }];
+  // 스킬 → 동작 [이름, 보여 줄 초, 빠르기]. 물살 돌진은 달리기(몸을 숙여) · cheer = 감정표현 · use = 핫스폿 · 점검대 쓰기
+  var ACT = { basic: ['1H_Ranged_Shoot', 0.42, 1.6], bubble: ['Throw', 0.55, 1.4], whirl: ['2H_Melee_Attack_Spin', 0.8, 1.15], tide: ['Spellcast_Raise', 1.1, 1], hurt: ['Hit_A', 0.4, 1.4],
+    dash: ['Running_A', 0.3, 2.2], cheer: ['Cheer', 1.5, 1.1], use: ['Interact', 0.9, 1.3] };
+  function play(c, name, loop, speed, restart) {
+    var g = c.M && c.M.anims[name]; if (!g) return false;
+    if (c.animG === g && g.isStarted && !restart) { g.speedRatio = speed || 1; return true; }
+    if (c.animG && c.animG !== g) c.animG.stop();
+    c.animG = g; c.anim = name;
+    if (g.isStarted) g.goToFrame(g.from); else g.start(loop, speed || 1, g.from, g.to, false);
+    g.loopAnimation = loop; g.speedRatio = speed || 1;
+    c.animLeft = loop ? 1e9 : (g.to - g.from) / 60 / (speed || 1);
+    return true;
+  }
+  function ok() {
+    var B = window.BABYLON;
+    return !!(B && B.SceneLoader && (B.SceneLoader.IsPluginForExtensionAvailable ? B.SceneLoader.IsPluginForExtensionAvailable('.glb') : true));
+  }
+
   DL.Models = {
-    BASE: BASE, CLOTH: CLOTH,
+    BASE: BASE, CLOTH: CLOTH, CAST: CAST, ACT: ACT, play: play, ok: ok,
     bytes: bytes, load: load, character: character, kit: kit,
     tint: tintCanvas,
     status: function () { return { loaded: stat.loaded.slice(), failed: stat.failed.slice(), embedded: Object.keys(DL.ModelData || {}).length }; }

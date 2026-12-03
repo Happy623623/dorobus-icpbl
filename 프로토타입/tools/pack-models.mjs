@@ -8,10 +8,10 @@
  * 왜 묶나: 화면은 file:// 로 열려서 glb 를 fetch 할 수 없다(pack-faults.mjs 와 같은 까닭). 그래서 glb 를 base64 로 js 한 파일에 담고,
  *          js/models.js 가 그걸 먼저 읽는다(없으면 http 로 glb 를 받는다). glb 는 그대로 두어 다른 도구로도 열어 볼 수 있게.
  * 받은 폴더 모양(--from):  <폴더>/kaykit-adventurers/{Knight,Mage,Rogue}.glb + LICENSE.txt (GitHub KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0)
- *                          <폴더>/kenney-coaster/x/Models/GLB format/*.glb + Textures/colormap.png, x/License.txt
+ *                          <폴더>/kenney-<팩>/x/Models/GLB format/*.glb + Textures/colormap.png, x/License.txt   (KEN_PACKS 의 팩마다 · 없는 팩은 건너뜀)
  * 출처 · 사용 허락(CC0)은 assets/cc0/CREDITS.md. 받은 파일은 데이터로만 읽는다(실행하지 않음).
  */
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,11 +23,24 @@ const BUNDLE = join(OUTDIR, 'cc0-models.js');
 const KAY_CHARS = ['Knight', 'Mage', 'Rogue'];   // Barbarian 은 수염 난 어른이라 뺌(우리 파티는 아이들)
 const KAY_KEEP_MESH = /_(ArmLeft|ArmRight|Body|Head|LegLeft|LegRight|Cape|Hat|Helmet)$/;
 export const KAY_ANIMS = ['Idle', 'Running_A', 'Walking_A', '1H_Ranged_Shoot', 'Spellcast_Shoot', 'Spellcast_Raise', 'Spellcast_Long', 'Throw',
-  '2H_Melee_Attack_Spin', 'Dodge_Forward', 'Hit_A', 'Death_A', 'Death_A_Pose', 'Lie_StandUp', 'Cheer', 'Jump_Full_Short'];
-// ── Kenney Coaster Kit: 경기장 둘레 나무 레일 · 기둥 · 열차 · 울타리 · 나무 · 꽃 · 가게 — 한 glb 로 합치고 그림(colormap) 하나를 같이 쓴다 ──
+  '2H_Melee_Attack_Spin', 'Dodge_Forward', 'Hit_A', 'Death_A', 'Death_A_Pose', 'Lie_StandUp', 'Cheer', 'Jump_Full_Short',
+  'Sit_Chair_Idle', 'Interact'];   // 섬(기획/28 B): 의자에 앉기 · 점검대 · 핫스폿 쓰기
+// ── Kenney 키트: 팩마다 쓰는 모델만 한 glb 로 합치고 그 팩의 그림(colormap) 하나를 같이 쓴다. 팩끼리 그림이 달라 팩마다 한 파일 ──
+//    coaster = 토벌 경기장 + 섬 롤러코스터 · 나무 · 꽃 · 의자 / town · graveyard · holiday = 섬 소품(기획/28 B — 같은 Kenney 새 키트 계열이라 한 그림체)
 export const KEN_MODELS = ['coaster-wood-track', 'coaster-wood-straight', 'coaster-wood-segment', 'coaster-wood-looping', 'support-small', 'support-small-bottom',
   'coaster-train-front', 'coaster-train', 'station-fence', 'tree', 'tree-large', 'flowers', 'grass', 'bench', 'trash',
   'stall-food', 'stall-drinks', 'stall-information'];
+export const KEN_PACKS = {
+  'kenney-coaster': { file: 'coaster-kit.glb', name: 'Kenney Coaster Kit', models: KEN_MODELS },
+  // Fantasy Town Kit: 바닷가 바위 · 풍선 수레
+  'kenney-town': { file: 'town-kit.glb', name: 'Kenney Fantasy Town Kit', models: ['rock-large', 'rock-small', 'rock-wide', 'cart'] },
+  // Graveyard Kit: 층층 소나무(가을빛 포함) · 가로등 · 나무 그루터기 · 부서진 울타리 · 쇠 울타리 · 바위 — 나무 터널(이상 현상) 구역의 쓰러진 나무 · 부서진 것들
+  'kenney-graveyard': { file: 'graveyard-kit.glb', name: 'Kenney Graveyard Kit', models: ['pine', 'pine-fall', 'pine-fall-crooked', 'lightpost-single', 'lightpost-double', 'trunk', 'debris-wood', 'fence-damaged', 'rocks-tall'] },
+  // Holiday Kit: 광장 둘레 꼬마전구 줄
+  'kenney-holiday': { file: 'holiday-kit.glb', name: 'Kenney Holiday Kit', models: ['lights-colored'] },
+  // Furniture Kit(마이룸): 그림 없이 재질 색만 쓰는 옛 키트 → 재질 색을 꼭짓점 색(COLOR_0)으로 구워 재질 하나로. 받은 폴더는 'GLTF format'(안은 glb)
+  'kenney-furniture': { file: 'furniture-kit.glb', name: 'Kenney Furniture Kit', colors: true, dir: 'GLTF format', models: ['bedSingle', 'desk', 'chair', 'lampRoundTable', 'pottedPlant', 'plantSmall2', 'books', 'bear'] }
+};
 
 /* ───────── glb 읽기 · 쓰기 ───────── */
 export function readGlb(buf) {
@@ -102,8 +115,8 @@ export function slimKayKit(buf, mode) {
 }
 
 /* Kenney 모델 여럿 → 한 glb (모델마다 맨 위 노드 이름 = 모델 이름 · 재질 · 그림 하나) */
-export function mergeKenney(dir, names, pngBuf) {
-  const out = { asset: { version: '2.0', generator: 'pack-models.mjs (Kenney Coaster Kit, CC0)' }, scene: 0, scenes: [{ nodes: [] }],
+export function mergeKenney(dir, names, pngBuf, label) {
+  const out = { asset: { version: '2.0', generator: 'pack-models.mjs (' + (label || 'Kenney Coaster Kit') + ', CC0)' }, scene: 0, scenes: [{ nodes: [] }],
     nodes: [], meshes: [], accessors: [], bufferViews: [], materials: [], textures: [{ sampler: 0, source: 0 }], samplers: [{ magFilter: 9729, minFilter: 9987 }], images: [{ name: 'colormap', mimeType: 'image/png', bufferView: 0 }] };
   const bins = [pad4(pngBuf, 0)]; let off = bins[0].length;
   out.bufferViews.push({ buffer: 0, byteLength: pngBuf.length });
@@ -119,6 +132,39 @@ export function mergeKenney(dir, names, pngBuf) {
     j.nodes.forEach((n) => { const nn = Object.assign({}, n); if (nn.mesh != null) nn.mesh += meshBase; if (nn.children) nn.children = nn.children.map((x) => x + nodeBase); out.nodes.push(nn); });
     const roots = j.scenes[j.scene || 0].nodes.map((x) => x + nodeBase);
     // 모델마다 이름 붙은 묶음 노드 하나 — 화면이 이름으로 찾는다
+    out.nodes.push({ name: 'kit:' + name, children: roots }); out.scenes[0].nodes.push(out.nodes.length - 1);
+  });
+  return writeGlb(out, Buffer.concat(bins));
+}
+
+/* 그림 없는 Kenney 모델 여럿 → 한 glb: 프리미티브마다 재질 기본색(baseColorFactor, 선형)을 감마로 바꿔 꼭짓점 색(COLOR_0)으로 굽고 재질 하나를 같이 쓴다 */
+export function mergeKenneyColors(dir, names, label) {
+  const out = { asset: { version: '2.0', generator: 'pack-models.mjs (' + label + ', CC0)' }, scene: 0, scenes: [{ nodes: [] }],
+    nodes: [], meshes: [], accessors: [], bufferViews: [], materials: [{ name: 'vertexcolor', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 } }] };
+  const bins = []; let off = 0;
+  const push = (buf) => { const b = pad4(buf, 0), at = off; bins.push(b); off += b.length; return at; };
+  names.forEach((name) => {
+    const { json, bin } = readGlb(readFileSync(join(dir, name + '.glb')));
+    const mats = json.materials || [];
+    const c = compact(json, bin), j = c.json;
+    const bvBase = out.bufferViews.length, accBase = out.accessors.length, meshBase = out.meshes.length, nodeBase = out.nodes.length;
+    const at = push(c.bin);
+    j.bufferViews.forEach((bv) => { out.bufferViews.push(Object.assign({}, bv, { buffer: 0, byteOffset: at + (bv.byteOffset || 0) })); });
+    j.accessors.forEach((a) => { out.accessors.push(Object.assign({}, a, { bufferView: a.bufferView + bvBase })); });
+    j.meshes.forEach((m) => {
+      m.primitives.forEach((p) => {
+        const mt = mats[p.material] || {}, f = (mt.pbrMetallicRoughness && mt.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
+        const g = f.slice(0, 3).map((v) => Math.pow(Math.max(0, v), 1 / 2.2)), n = j.accessors[p.attributes.POSITION].count;
+        const cb = Buffer.alloc(n * 12); for (let i = 0; i < n; i++) { cb.writeFloatLE(g[0], i * 12); cb.writeFloatLE(g[1], i * 12 + 4); cb.writeFloatLE(g[2], i * 12 + 8); }
+        out.bufferViews.push({ buffer: 0, byteOffset: push(cb), byteLength: cb.length });
+        out.accessors.push({ bufferView: out.bufferViews.length - 1, componentType: 5126, count: n, type: 'VEC3' });
+        Object.keys(p.attributes).forEach((k) => { p.attributes[k] += accBase; }); if (p.indices != null) p.indices += accBase;
+        p.attributes.COLOR_0 = out.accessors.length - 1; p.material = 0;
+      });
+      out.meshes.push(m);
+    });
+    j.nodes.forEach((n) => { const nn = Object.assign({}, n); if (nn.mesh != null) nn.mesh += meshBase; if (nn.children) nn.children = nn.children.map((x) => x + nodeBase); out.nodes.push(nn); });
+    const roots = j.scenes[j.scene || 0].nodes.map((x) => x + nodeBase);
     out.nodes.push({ name: 'kit:' + name, children: roots }); out.scenes[0].nodes.push(out.nodes.length - 1);
   });
   return writeGlb(out, Buffer.concat(bins));
@@ -142,16 +188,21 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = process.argv.slice(2), fi = args.indexOf('--from');
   if (fi >= 0) {
     const from = resolve(args[fi + 1]);
-    const kd = join(OUTDIR, 'kaykit-adventurers'), nd = join(OUTDIR, 'kenney-coaster');
-    mkdirSync(kd, { recursive: true }); mkdirSync(nd, { recursive: true });
+    const kd = join(OUTDIR, 'kaykit-adventurers');
+    mkdirSync(kd, { recursive: true });
     KAY_CHARS.forEach((n) => { const o = slimKayKit(readFileSync(join(from, 'kaykit-adventurers', n + '.glb')), 'body'); writeFileSync(join(kd, n + '.glb'), o); console.log('  ' + n + '.glb ' + (o.length / 1024).toFixed(0) + 'KB'); });
     const an = slimKayKit(readFileSync(join(from, 'kaykit-adventurers', 'Knight.glb')), 'anims');
     writeFileSync(join(kd, 'anims.glb'), an); console.log('  anims.glb ' + (an.length / 1024).toFixed(0) + 'KB');
     copyFileSync(join(from, 'kaykit-adventurers', 'LICENSE.txt'), join(kd, 'LICENSE.txt'));
-    const kx = join(from, 'kenney-coaster', 'x');
-    const kit = mergeKenney(join(kx, 'Models', 'GLB format'), KEN_MODELS, readFileSync(join(kx, 'Models', 'GLB format', 'Textures', 'colormap.png')));
-    writeFileSync(join(nd, 'coaster-kit.glb'), kit); console.log('  coaster-kit.glb ' + (kit.length / 1024).toFixed(0) + 'KB');
-    copyFileSync(join(kx, 'License.txt'), join(nd, 'License.txt'));
+    for (const [pack, P] of Object.entries(KEN_PACKS)) {
+      const kx = join(from, pack, 'x');
+      if (!existsSync(kx)) { console.log('  (' + pack + ' 없음 — 건너뜀)'); continue; }
+      const nd = join(OUTDIR, pack); mkdirSync(nd, { recursive: true });
+      const md = join(kx, 'Models', P.dir || 'GLB format');
+      const kit = P.colors ? mergeKenneyColors(md, P.models, P.name) : mergeKenney(md, P.models, readFileSync(join(md, 'Textures', 'colormap.png')), P.name);
+      writeFileSync(join(nd, P.file), kit); console.log('  ' + pack + '/' + P.file + ' ' + (kit.length / 1024).toFixed(0) + 'KB');
+      copyFileSync(join(kx, 'License.txt'), join(nd, 'License.txt'));
+    }
   }
   const text = bundleText();
   if (args.includes('--check')) {

@@ -75,27 +75,40 @@
   function boardData() { var rk = ranking(), w = M.island; return { month: w.month, boss: w.boss, hpMax: w.hpMax, hpLeft: w.hpLeft, days: w.days, done: w.done, top: rk.slice(0, 5), me: myRank(), runs: P().raid.runs }; }
   function tierOfRank(r) { var T = DL.data.raid.tiers; for (var i = 0; i < T.length; i++) if (r <= T[i].max) return T[i]; return T[T.length - 1]; }
 
-  /* ═════════ 소리 (작게) — 이름(unlock · cast · hit · pop · lvl · fan · tick · nope)은 소리 작업(sound.js)이 그대로 잇는다 ═════════ */
+  /* ═════════ 소리: CC0 효과음(sound.js)을 먼저, 파일이 없으면(file:// 등) 예전 합성음 — 이름(unlock · cast · hit · pop · lvl · fan · tick · nope)은 그대로 ═════════ */
+  var SND = DL.Sound;
   var sfx = (function () {
     var ac = null;
-    function ctx() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } if (ac && ac.state === 'suspended') ac.resume(); return ac; }
+    function ctx() {
+      if (!ac) { try { ac = (SND && SND.ctx()) || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+      if (ac && ac.state === 'suspended' && !document.hidden) ac.resume();
+      return ac;
+    }
     function tone(f, dur, type, peak, at, to) {
       if (DL.audio && DL.audio.muted) return;
       var c = ctx(); if (!c) return; var t = c.currentTime + (at || 0), o = c.createOscillator(), g = c.createGain();
       o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak || 0.15, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+      o.connect(g); g.connect(SND && c === SND.ctx() ? SND.sfxBus() : c.destination); o.start(t); o.stop(t + dur + 0.05);
     }
+    function S(name, o) { return !!(SND && SND.play(name, o)); }   // 진짜 소리를 냈으면 true → 합성음은 건너뛴다
     function safe(fn) { return function () { try { fn.apply(null, arguments); } catch (e) { /* 소리가 막혀도 흐름은 돈다 */ } }; }
+    // 섬에서 쓰는 스킬 소리 = 토벌(raid-3d)과 같은 소리
+    var CAST = {
+      dash: function () { return S('whoosh') && (S('splash', { vol: 0.4, rate: 1.2 }) || true); },
+      bubble: function () { return S('plop'); },
+      whirl: function () { return S('swirl'); },
+      tide: function () { return S('whoosh') && (S('splashBig', { at: 0.5 }) || true); }
+    };
     return {
-      unlock: safe(function () { ctx(); }),
-      cast: safe(function (tier) { tone(320, 0.25, 'triangle', 0.12, 0, 900 + tier * 200); tone(80, 0.2, 'sine', 0.3, 0, 40); }),
-      hit: safe(function () { tone(180, 0.08, 'square', 0.08, 0, 90); }),
-      pop: safe(function () { tone(660, 0.1, 'sine', 0.16, 0, 1320); tone(990, 0.08, 'sine', 0.1, 0.05); }),
-      lvl: safe(function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.13, i * 0.07); }); }),
-      fan: safe(function () { [392, 523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.12, i * 0.09); }); }),
-      tick: safe(function () { tone(1200, 0.03, 'square', 0.04); }),
-      nope: safe(function () { tone(240, 0.12, 'triangle', 0.1, 0, 180); })
+      unlock: safe(function () { if (SND) SND.unlock(); ctx(); }),
+      cast: safe(function (tier, id) { if ((CAST[id] || function () { return S('splash'); })()) return; tone(320, 0.25, 'triangle', 0.12, 0, 900 + tier * 200); tone(80, 0.2, 'sine', 0.3, 0, 40); }),
+      hit: safe(function () { if (S('pew')) return; tone(180, 0.08, 'square', 0.08, 0, 90); }),   // 물총 · 토벌 화면의 딜 숫자
+      pop: safe(function () { if (S('pop')) return; tone(660, 0.1, 'sine', 0.16, 0, 1320); tone(990, 0.08, 'sine', 0.1, 0.05); }),
+      lvl: safe(function () { if (S('jLvl')) return; [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.13, i * 0.07); }); }),
+      fan: safe(function () { if (S('jFan')) return; [392, 523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.12, i * 0.09); }); }),
+      tick: safe(function () { if (S('tick')) return; tone(1200, 0.03, 'square', 0.04); }),
+      nope: safe(function () { if (S('nope')) return; tone(240, 0.12, 'triangle', 0.1, 0, 180); })
     };
   })();
 
@@ -210,7 +223,7 @@
     var tr = tierOf(s.level);
     hub.cast(id, tr);
     cds[id] = now + (info(id).cd || 3) * 1000; lastSkill = id;
-    sfx.cast(tr); flashSlot(id);
+    sfx.cast(tr, id); flashSlot(id);
     gainSkillXp(id, XP_USE, false);
     if (S.step === 4 && id === 'dash') hint('좋아요! 물살 돌진은 <b>이동 + 물보라</b>예요.<br>이제 롤러코스터 <b>나무 터널</b>의 <b>보스 포털</b>로 가요 (우클릭)');
     return true;
@@ -341,6 +354,7 @@
     if (!onIsland() || !S.on || !S.ready) { S.pend = n; if (!S.on && MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면(준비까지) enter() 가 이어서 연다 — 그사이 요청은 마지막 것 하나만
     clearStage(); ensure(n);
     S.step = n; S.phases = STEPS[n](); renderSkills(); renderMe();
+    bgm();
     runPhase(0);
   }
   function overlay(cls, html, full) {
@@ -363,7 +377,15 @@
   }
   function leaveStage() {
     clearStage(); S.on = false; S.ready = false; S.entering = null; hud.hidden = true;
+    bgm();
   }
+  // 배경음 = 화면마다: 시작 · 대시보드 · 마이룸 = lobby · 섬 = island · 결과 = result. 코스터 · 토벌은 그 판(coaster-3d · raid-3d)이 제 음악을 튼다
+  function bgm() {
+    if (!SND || S.coaster || S.raid) return;
+    var scr = ST().screen;
+    SND.music(scr === 'island' && S.on ? (S.step === 7 ? 'result' : 'island') : scr === 'island' || scr === 'repair' ? 'island' : scr === 'result' ? 'result' : 'lobby');
+  }
+  DL.on('state', function (p) { if (p && (p.path === 'screen' || p.path === '*')) bgm(); });
   // 1단계에 앉혀 두기만(화면은 옮기지 않는다 — 화면을 옮기는 중에 불려도 엇갈리지 않게). N 이 그때 화면의 다음으로 간다
   function roomIdle() {
     if (S.seq) S.seq.stale = true;
@@ -465,7 +487,7 @@
     hub.setInput(false); hud.hidden = false; hub.pause(false);
     var ulv = $('[data-ulv]', ov), uxp = $('[data-uxp]', ov), ut = $('[data-utier]', ov), un = $('[data-unote]', ov);
     function show() { ulv.textContent = 'Lv' + st.level; uxp.style.width = Math.round(xpFrac(st) * 100) + '%'; ut.textContent = tierOf(st.level) + '단계 모양'; }
-    function fx(tr) { hub.cast(id, tr, { noMove: true, noHit: true }); sfx.cast(tr); }
+    function fx(tr) { hub.cast(id, tr, { noMove: true, noHit: true }); sfx.cast(tr, id); }
     show(); sfx.fan();
     S.from3 = true;
     return seq.wait(500).then(function () { fx(tierOf(st.level)); return seq.wait(1300); })
