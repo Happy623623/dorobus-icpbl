@@ -32,6 +32,7 @@
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
 
+  var ALL = [];   // 붙어 있는 조작들(같은 캔버스를 누가 쥐고 있나 보려고)
   function attach(o) {
     var B = window.BABYLON, V3 = B.Vector3, MB = B.MeshBuilder, C3 = B.Color3;
     var canvas = o.canvas, scene = o.scene, offs = [], alive = true;
@@ -196,8 +197,9 @@
       enemy: '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M3 2 L3 23 L8.6 17.6 L12.4 26.4 L16.2 24.8 L12.5 16.2 L20 16.2 Z" fill="#ff8a9a" stroke="#6b1f2e" stroke-width="2" stroke-linejoin="round"/></svg>',
       aim: '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="9" fill="none" stroke="#fffaf2" stroke-width="2.4"/><circle cx="15" cy="15" r="9" fill="none" stroke="#4a3f5c" stroke-width="1" stroke-dasharray="3 3"/><path d="M15 1 V8 M15 22 V29 M1 15 H8 M22 15 H29" stroke="#fffaf2" stroke-width="2.4"/><circle cx="15" cy="15" r="1.8" fill="#fffaf2"/></svg>'
     };
+    // 그린 커서는 이 조작이 마우스를 쥐고 있을 때(hold)만 — 장면을 떠났거나 덮였으면 바로 숨는다(마이룸 → 섬에서 커서 둘이 되지 않게, 검수 12/5 #6)
     function drawCursor() {
-      if (!locked()) { if (cur.style.display !== 'none') cur.style.display = 'none'; return; }
+      if (!locked() || !hold()) { if (cur.style.display !== 'none') cur.style.display = 'none'; return; }
       var k = aim ? 'aim' : (o.enemyAt && mouse.ok && o.enemyAt(mouse.x, mouse.z)) ? 'enemy' : 'arrow';
       if (k !== curKind) { cur.innerHTML = CUR[k]; curKind = k; }
       var rc = canvas.getBoundingClientRect(), ox = k === 'aim' ? 15 : 3, oy = k === 'aim' ? 15 : 2;
@@ -266,16 +268,27 @@
       if (o.skills && o.skills[e.code]) { e.preventDefault(); if (!e.repeat) press(e.code); }
     });
 
+    /* ───────── 장면과 따로 도는 지킴이: 마우스 풀기 · 그린 커서 ─────────
+       장면이 멈추거나(미니게임 · 토벌이 섬을 덮음) 다른 장면이 그려지면(마이룸 ↔ 섬) 그 장면의 onBeforeRender 는 안 돈다.
+       그래서 '못 쥐면 놓기'와 커서 그리기는 브라우저 장면(requestAnimationFrame)에서 따로 한다(검수 12/5 #1 · #6). */
+    var watchRaf = 0, me = { canvas: canvas, hold: function () { return hold(); } };
+    ALL.push(me);
+    (function watch() {
+      if (!alive) return;
+      // 같은 캔버스를 쓰는 조작(섬 · 마이룸)이 여럿이라, 그중 누구도 쥐지 않을 때만 놓는다
+      if (locked() && !ALL.some(function (x) { return x.canvas === canvas && x.hold(); })) { try { document.exitPointerLock(); } catch (er) { /* */ } }
+      drawCursor();
+      watchRaf = requestAnimationFrame(watch);
+    })();
+
     /* ───────── 매 장면: 누르고 있는 걷기 · 공격 쫓기 · 표시 ───────── */
     var lastT = performance.now();
     var obs = scene.onBeforeRenderObservable.add(function () {
       var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
       refreshMouse();
       if (!en()) { order.holdMove = false; pend = null; spaceHeld = false; if (aim) closeAim(); }
-      if (locked() && !hold()) { try { document.exitPointerLock(); } catch (er) { /* */ } }
       var vm = viewMode(); if (o.view && vm !== lastMode) { lastMode = vm; o.view.follow(vm); }
       if (en()) edgePan(dt);
-      drawCursor();
       // 기억해 둔 스킬: 되는 순간(구르기 · 돌진이 끝나면) 쓴다
       if (pend && en()) { if (now > pend.until) pend = null; else { var pr = o.onCast(pend.id, pend.x, pend.z); if (pr !== 'busy') pend = null; } }
       if (en() && order.holdMove) { order.holdT -= dt; if (order.holdT <= 0) { order.holdT = 0.1; move(mouse.x, mouse.z, { hold: true }); } }
@@ -315,7 +328,7 @@
       camLock: function () { return camLock; },
       locked: locked,
       destroy: function () {
-        if (!alive) return; alive = false;
+        if (!alive) return; alive = false; cancelAnimationFrame(watchRaf); ALL.splice(ALL.indexOf(me), 1);
         if (locked()) { try { document.exitPointerLock(); } catch (er) { /* */ } }
         cur.remove();
         offs.forEach(function (f) { f(); }); scene.onBeforeRenderObservable.remove(obs);
