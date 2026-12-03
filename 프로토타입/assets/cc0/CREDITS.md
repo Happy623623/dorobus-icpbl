@@ -20,3 +20,19 @@
   마이룸 가구(Furniture Kit)는 그림 없이 재질 색만 쓰는 옛 키트라 재질 색을 꼭짓점 색으로 구워 재질 하나로 합쳤다. 섬 아이(나 · 봇)는 토벌과 같은 KayKit 몸 표(`js/models.js` CAST)를 쓰고, 동작에 앉기(Sit_Chair_Idle) · 쓰기(Interact) 둘을 더했다.
   받은 압축 파일은 데이터로만 읽었다(실행 없음). 쓰는 모델만 골라 `tools/pack-models.mjs --from <받은 폴더>`(팩 이름 = `KEN_PACKS`)로 줄였다.
 - 출처 표기는 모든 팩이 의무가 아니지만(CC0) 고마움으로 남긴다.
+- 출처 표기는 두 팩 모두 의무가 아니지만(CC0) 고마움으로 남긴다.
+
+## 소리 · 음악 (모두 CC0, 기획/28 C — `js/sound.js` 가 읽는다)
+
+한 줄에 한 묶음 — 새 묶음은 맨 아래에 한 줄씩 더한다.
+
+- 소리 · assets/cc0/audio/kenney-impact-sounds/ — Kenney "Impact Sounds" 1.0 · CC0 · https://kenney.nl/assets/impact-sounds (묶음 안 License.txt: Creative Commons Zero, CC0)
+- 소리 · assets/cc0/audio/kenney-interface-sounds/ — Kenney "Interface Sounds" · CC0 · https://kenney.nl/assets/interface-sounds
+- 소리 · assets/cc0/audio/kenney-rpg-audio/ — Kenney "RPG Audio" · CC0 · https://kenney.nl/assets/rpg-audio
+- 소리 · assets/cc0/audio/kenney-music-jingles/ — Kenney "Music Jingles" · CC0 · https://kenney.nl/assets/music-jingles
+- 소리 · assets/cc0/audio/oga-rubberduck-water/ — rubberduck "40 CC0 water / splash / slime SFX" · CC0 · https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+- 음악 · assets/cc0/audio/music/island-happy-vibes.m4a — Ruskerdax "Happy Vibes" · CC0 · https://opengameart.org/content/happy-vibes (mp3 → AAC 128kbps 로 다시 묶음)
+- 음악 · assets/cc0/audio/music/coaster-flowerbed-fields.ogg — Zane Little Music "Flowerbed Fields [Loop]" · CC0 · https://opengameart.org/content/flowerbed-fields-loop
+- 음악 · assets/cc0/audio/music/raid-junkala-level2.m4a — Juhani Junkala (SubspaceAudio) "5 Chiptunes (Action)" 중 Level 2 · CC0 · https://opengameart.org/content/5-chiptunes-action (wav → AAC 128kbps)
+- 음악 · assets/cc0/audio/music/result-party-happy-theme.ogg — gilzoide "Party and Gameover loop" 중 happy theme · CC0 · https://opengameart.org/content/party-and-gameover-loop
+- 음악 · assets/cc0/audio/music/lobby-qubodup-menu.ogg — qubodup "Two Simple Game Music Loops" 중 menumusicloop-tiggo · CC0 · https://opengameart.org/content/two-simple-game-music-loops
