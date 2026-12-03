@@ -55,9 +55,9 @@
   };
   var MUSIC = {
     lobby: { file: 'music/lobby-qubodup-menu.ogg', vol: 0.5 },             // 시작 · 대시보드 · 마이룸: 잔잔하고 귀여운 대기 음악
-    island: { file: 'music/island-happy-vibes.m4a', vol: 0.55 },           // 섬: 밝은 섬 분위기
+    island: { file: 'music/island-happy-vibes.mp4', vol: 0.55 },           // 섬: 밝은 섬 분위기
     coaster: { file: 'music/coaster-flowerbed-fields.ogg', vol: 0.5 },     // 코스터 미니게임: 통통 튀는 칩튠
-    raid: { file: 'music/raid-junkala-level2.m4a', vol: 0.45 },            // 토벌: 빠른 칩튠(이음매 없이 돈다)
+    raid: { file: 'music/raid-junkala-level2.mp4', vol: 0.45 },            // 토벌: 빠른 칩튠(이음매 없이 돈다)
     result: { file: 'music/result-party-happy-theme.ogg', vol: 0.5 }       // 결과 · 보상
   };
 
