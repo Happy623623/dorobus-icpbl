@@ -32,12 +32,14 @@ export const KEN_MODELS = ['coaster-wood-track', 'coaster-wood-straight', 'coast
   'stall-food', 'stall-drinks', 'stall-information'];
 export const KEN_PACKS = {
   'kenney-coaster': { file: 'coaster-kit.glb', name: 'Kenney Coaster Kit', models: KEN_MODELS },
-  // Fantasy Town Kit: 바닷가 바위 · 풍선 수레
-  'kenney-town': { file: 'town-kit.glb', name: 'Kenney Fantasy Town Kit', models: ['rock-large', 'rock-small', 'rock-wide', 'cart'] },
+  // Fantasy Town Kit: 바닷가 바위 · 풍선 수레 · 정문 거리 먹거리 노점(빨강 · 초록 차양, 기획/28 B 2차)
+  'kenney-town': { file: 'town-kit.glb', name: 'Kenney Fantasy Town Kit', models: ['rock-large', 'rock-small', 'rock-wide', 'cart', 'stall-red', 'stall-green'] },
   // Graveyard Kit: 층층 소나무(가을빛 포함) · 가로등 · 나무 그루터기 · 부서진 울타리 · 쇠 울타리 · 바위 — 나무 터널(이상 현상) 구역의 쓰러진 나무 · 부서진 것들
   'kenney-graveyard': { file: 'graveyard-kit.glb', name: 'Kenney Graveyard Kit', models: ['pine', 'pine-fall', 'pine-fall-crooked', 'lightpost-single', 'lightpost-double', 'trunk', 'debris-wood', 'fence-damaged', 'rocks-tall'] },
   // Holiday Kit: 광장 둘레 꼬마전구 줄
   'kenney-holiday': { file: 'holiday-kit.glb', name: 'Kenney Holiday Kit', models: ['lights-colored'] },
+  // Nature Kit(기획/28 B 2차 — 꽃밭이 모두 같은 파란 꽃이던 것): 보라 · 빨강 · 노랑 꽃 두 종씩 · 덤불 · 버섯 무더기. Furniture 처럼 재질 색만 쓰는 옛 키트라 꼭짓점 색으로 굽는다
+  'kenney-nature': { file: 'nature-kit.glb', name: 'Kenney Nature Kit', colors: true, dir: 'GLTF format', models: ['flower_purpleA', 'flower_purpleC', 'flower_redA', 'flower_redC', 'flower_yellowA', 'flower_yellowC', 'plant_bush', 'mushroom_tanGroup'] },
   // Furniture Kit(마이룸): 그림 없이 재질 색만 쓰는 옛 키트 → 재질 색을 꼭짓점 색(COLOR_0)으로 구워 재질 하나로. 받은 폴더는 'GLTF format'(안은 glb)
   'kenney-furniture': { file: 'furniture-kit.glb', name: 'Kenney Furniture Kit', colors: true, dir: 'GLTF format', models: ['bedSingle', 'desk', 'chair', 'lampRoundTable', 'pottedPlant', 'plantSmall2', 'books', 'bear'] }
 };
