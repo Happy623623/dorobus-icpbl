@@ -131,9 +131,12 @@
   function start(st) { if (st.phase === 'ready') { st.phase = 'fight'; ev(st, 'go', {}); } }
   function ev(st, type, o) { o = o || {}; o.type = type; st.events.push(o); return o; }
   function alive(st) { return st.players.filter(function (p) { return !p.down; }); }
+  // 봇 말풍선은 이 표의 말만 (진짜 파티에선 글 대신 번호 s 가 오간다 — 서버가 글을 하나도 나르지 않게, Codex 12/5 D #3). 새 말은 여기에 더한다
+  var SAYS = ['약점!', '기절했다! 지금이야!', '등에 톱니 약점!', '폭주한다! 조심!', '내가 일으켜 줄게!', '아야!', '가운데로!', '피해!', '일어나!'];
   function say(st, p, text, force) {
     if (!force && (p.sayCd > 0 || p.me || p.human)) return;   // 사람(나 · 진짜 친구) 머리 위엔 봇 말을 띄우지 않는다
-    p.say = text; p.sayT = 1.8; p.sayCd = 2.6 + st.rnd() * 1.5; ev(st, 'say', { who: p.i, text: text });
+    var s = SAYS.indexOf(text); if (s < 0) return;
+    p.say = text; p.sayT = 1.8; p.sayCd = 2.6 + st.rnd() * 1.5; ev(st, 'say', { who: p.i, text: text, s: s });
   }
   function someBot(st, fn) {
     var bots = st.players.filter(function (p) { return !p.me && !p.human && !p.down && p.sayCd <= 0; });
@@ -592,7 +595,7 @@
   }
 
   DL.RaidCore = {
-    CFG: CFG, PATTERNS: PATTERNS, create: create, start: start, step: step, order: order, toBot: toBot, skip: skip, result: result, runHp: runHp, estDps: estDps,
+    CFG: CFG, PATTERNS: PATTERNS, SAYS: SAYS, create: create, start: start, step: step, order: order, toBot: toBot, skip: skip, result: result, runHp: runHp, estDps: estDps,
     hitTest: hitTest, inLine: inLine, inCircle: inCircle, inCone: inCone, inDonut: inDonut, weakPos: weakPos, shapeTouches: shapeTouches, impactPoint: impactPoint
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DL.RaidCore;

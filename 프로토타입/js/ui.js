@@ -180,7 +180,7 @@
   function leftBar(space) {
     var soundBtn;
     function soundIcon() { soundBtn.innerHTML = ''; soundBtn.appendChild(icon(DL.audio.muted ? 'mute' : 'gear')); }
-    var bar = el('nav', { 'class': 'lbar', 'aria-label': '마이룸 메뉴' },
+    var bar = el('nav', { 'class': 'lbar', 'aria-label': '마이룸 메뉴', 'data-ui': '' },
       el('div', { 'class': 'avatar', title: S().player.name, html: KID }),
       el('button', { type: 'button', 'aria-label': space === 'island' ? '마이룸으로' : '마이룸', 'data-tip': space === 'island' ? '마이룸으로' : '마이룸', onclick: function () {
         if (space === 'island') DL.emit('nav', { to: 'room' }); else UI.toast('지금 마이룸이에요');
@@ -299,7 +299,7 @@
       space === 'island' ? el('button', { type: 'button', 'class': 'chat-emote', 'aria-label': '감정표현 (V)', title: '감정표현 (V)', onclick: function () { chat.pop.hidden = !chat.pop.hidden; } }, icon('smileLine', 's')) : null,
       el('button', { type: 'button', 'class': 'chat-send', 'aria-label': '보내기', onclick: sendChat }, icon('send', 's'))
     );
-    chat.root = el('section', { 'class': 'chat', 'aria-label': '채팅' }, chat.log, row, chat.pop);
+    chat.root = el('section', { 'class': 'chat', 'aria-label': '채팅', 'data-ui': '' }, chat.log, row, chat.pop);
     chat.root.hidden = !chat.open;
     setTimeout(function () { if (chat.log) chat.log.scrollTop = chat.log.scrollHeight; }, 0);
     return chat.root;

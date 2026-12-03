@@ -100,7 +100,8 @@
     if (roomCtl || !worldOK || !DL.IslandRaid) return;
     roomCtl = DL.IslandRaid.roomControls({
       enabled: function () { return S().screen === 'room' && !UI().panelOpen() && !Main.busy; },
-      holdCursor: function () { return S().screen === 'room' && !UI().panelOpen(); },
+      // 마이룸 → 섬으로 가는 동안(포털을 지나 섬이 준비될 때까지)은 마이룸이 계속 쥔다 — 섬 조작이 받아 쥘 때까지 마우스가 풀리지 않게
+      holdCursor: function () { return !UI().panelOpen() && (S().screen === 'room' || (!!islandGo && !(DL.RaidFlow && DL.RaidFlow.ready()))); },
       onUse: function (id) { DL.emit('world:use', { id: id }); }
     });
   }
@@ -109,6 +110,7 @@
 
   /* ───────── 화면 이동 (nav) ───────── */
   var firstIsland = true;
+  var islandGo = null;   // 섬으로 가는 중인 전환(한 번만)
   var pageReturn = null;
   var navClosing = false;   // nav로 페이지를 닫는 중이면 관찰자는 손대지 않는다
 
@@ -164,12 +166,14 @@
       });
     }
     if (to === 'island') {
+      // 섬으로 가는 중이면 그 길을 같이 쓴다 — 전환 중에 또 눌러도(발표자 N 연타) 들어가기 마무리(RaidFlow.enter)는 한 번 (검수 12/5 #2)
+      if (islandGo) return islandGo;
       if (S().screen === 'island' || S().screen === 'repair') {
-        if (DL.RaidFlow && !DL.RaidFlow.active() && S().screen === 'island' && worldOK) DL.RaidFlow.enter();
+        if (DL.RaidFlow && !DL.RaidFlow.active() && S().screen === 'island' && worldOK) return DL.RaidFlow.enter();
         return Promise.resolve();
       }
       leaveRide();
-      return ensureWorld().then(function () {
+      var myGo = islandGo = ensureWorld().then(function () {
         DL.set('screen', 'island');
         UI().show('island');
         return within(wcall('show', 'island', { noIntro: true }), 8000);
@@ -185,6 +189,9 @@
         // 섬 = 토벌 흐름(raid-flow.js): 섬 층 · HUD · 단계를 연다
         if (DL.RaidFlow) return DL.RaidFlow.enter();
       });
+      var done = function () { if (islandGo === myGo) islandGo = null; };
+      myGo.then(done, done);
+      return myGo;
     }
     return Promise.resolve();
   }
@@ -1123,6 +1130,7 @@
   Main.runDemo = runDemo;
   Main.startRide = startRide;
   Main.worldOK = function () { return worldOK; };
+  Main.roomControls = function () { return roomCtl; };   // 시험용: 마이룸 조작(카메라 모드 등)
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

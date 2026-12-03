@@ -49,7 +49,7 @@
   function rnum(v) { return typeof v === 'number' ? r2(v) : Array.isArray(v) ? v.map(rnum) : v; }
   function lerp(a, b, k) { return a + (b - a) * k; }
   function lerpAng(a, b, k) { var d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; }
-  function now() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }
+  function now() { if (DL.RaidNet && DL.RaidNet._clock) return DL.RaidNet._clock(); return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }   // _clock = 시험용 시계
 
   /* ───────── 서버에 붙기 ───────── */
   var sock = null, conn = null;
@@ -97,6 +97,8 @@
     conn = viaApp.then(function (N) {
       if (!N) return ownSocket();
       bind(N.sock); RN.state.me = N.me; RN.state.online = true;
+      // 앱 소켓이 끊겼다 다시 붙으면(net.js 가 다시 hello) 파티 쪽도 다시 온라인 — 전엔 처음 한 번만 켜서 다시 붙어도 '서버에 안 붙었어요'였다 (#9)
+      if (DL.on) DL.on('net:online', function (m) { RN.state.me = (m && m.me) || DL.Net.me; RN.state.online = true; fire('update', RN.state.party); });
       return { ok: true, me: N.me };
     });
     return conn;
@@ -113,6 +115,13 @@
   RN.join = function (code) { return call('party:join', { code: String(code || '').trim().toUpperCase(), profile: profileFn() }).then(took); };
   RN.quick = function () { return call('party:quick', { profile: profileFn() }).then(took); };
   RN.setOpen = function (open) { return call('party:open', { open: !!open }); };
+  // 파티 찾기 화면에 있나 — 서버는 시작할 때 이 사람들만 사람 자리로 넣는다(화면 밖 친구 자리는 그 판만 봇, #10)
+  RN.setReady = function (on) {
+    var p = RN.state.party, me = RN.state.me, x = p && me && p.seats.filter(function (q) { return q && q.id === me.id; })[0];
+    if (!x || !!x.ready === !!on) return Promise.resolve({ ok: true });
+    x.ready = !!on;
+    return call('party:ready', { on: !!on });
+  };
   RN.leave = function () { return call('party:leave', {}).then(function (r) { RN.state.party = null; RN.state.seat = -1; fire('update', null); return r; }); };
   RN.start = function (bots) { return call('party:start', { bots: bots || defaultBots() }); };
   RN.finish = function () { return call('party:finish', {}); };
@@ -154,7 +163,15 @@
     };
     // 친구가 나감 → 파티장: 그 자리를 봇으로 · 친구들: 거울 판 자리에 봇 표시
     function leftName(s) { var r = msg.roster[s]; return r ? r.name : '친구'; }
-    listen('party:ended', function (m) { if (net.state) net.state.phase = 'over'; if (hooks.onEnded) hooks.onEnded(m); }, keep);
+    // 판이 끝나는 둘: 파티장이 나감(party:ended) · 내 연결이 끊김(disconnect). 둘 다 판을 멈추고(명령도 안 보냄) 돌아가기 덮개 (#8)
+    function stopRun(m) {
+      var st = net.state;
+      if (!st || st.phase === 'over' || st.phase === 'won' || st.phase === 'timeup') return;
+      st.phase = 'over'; detach();
+      if (hooks.onEnded) hooks.onEnded(m);
+    }
+    listen('party:ended', stopRun, keep);
+    listen('disconnect', function () { stopRun({ why: 'offline' }); }, keep);
 
     /* 파티장: 진짜 규칙 + 친구 명령 넣기 + 상태 보내기 */
     function hostCore(R) {
@@ -185,6 +202,7 @@
         var t = now();
         if (!force && lastSend >= 0 && t - lastSend < SNAP_DT - 0.004) return;
         lastSend = t;
+        if (out.length > 150) out = out.filter(function (e) { return !COSMETIC[e.type]; }).slice(-150);   // 서버 한도(160) 안으로: 그림용 사건부터 버림
         var s = encode(st, out);
         out = [];
         var json = JSON.stringify(s);
@@ -243,7 +261,7 @@
         var ref = R.create({ seed: msg.seed, world: o.world, player: profileOfSeat(msg.roster[0]), party: msg.roster.slice(1).map(profileOfSeat) });
         st.players.forEach(function (p) { var h = order[p.i], q = ref.players[h]; p.bot = !!msg.roster[h].bot; p.x = q.x; p.z = q.z; p.face = q.face; });
         listen('raid:snap', function (s) {
-          if (!s || s.r !== msg.run) return;
+          if (!okSnap(s) || s.r !== msg.run) { stats.bad = (stats.bad || 0) + 1; return; }   // 모양이 틀린 묶음은 버린다(서버도 거르지만 한 번 더, #6)
           var json = stats.snaps < 400 ? JSON.stringify(s).length : 0;   // 크기는 처음 400개만 잰다(시험 · 보고용)
           stats.snaps += 1; if (json) { stats.bytes += json; stats.maxBytes = Math.max(stats.maxBytes, json); }
           stats.lastAt = now();
@@ -261,7 +279,7 @@
       W.start = function (st2) { if (st2.phase === 'ready') st2.phase = 'fight'; };
       W.skip = function () { return false; };   // 넘기기는 파티장만
       W.toBot = function () { return false; };
-      function sendOrder(o) { stats.orders += 1; if (sock) sock.emit('raid:order', o); }
+      function sendOrder(o) { if (st && st.phase === 'over') return; o.r = msg.run; stats.orders += 1; if (sock) sock.emit('raid:order', o); }   // 판 번호를 붙여 보낸다(#7)
       W.order = function (st2, who, cmd) {
         if (st2.phase !== 'fight' || !cmd) return 'off';
         var me = st2.players[0], o = { type: cmd.type };
@@ -295,6 +313,8 @@
       // 받은 사건 → 내 화면 자리로 바꿔 끼우고, 범위(tele)는 거울 판의 같은 물건으로
       function localEvent(e) {
         var o = {}; for (var k in e) o[k] = e[k];
+        if (o.type === 'say') { o.text = R.SAYS[o.s]; if (!o.text) return null; }                     // 말풍선 = 번호 → 내 표의 말 (#3)
+        if (o.type === 'pattern') { var P = R.PATTERNS[o.kind]; if (!P) return null; o.name = P.name; }   // 공격 이름도 내 표에서
         if (o.who != null) o.who = L(o.who);
         if (o.by != null) o.by = L(o.by);
         if (o.hit) o.hit = o.hit.map(L);
@@ -383,6 +403,7 @@
             if (late && COSMETIC[e.type]) return;
             if (e.type === 'left') return;
             var le = localEvent(e);
+            if (!le) return;
             if (le.type === 'cast' && le.who === 0) { var me = st2.players[0]; me.skillUse[le.id] = (me.skillUse[le.id] || 0) + 1; }
             st2.events.push(le);
           });
@@ -412,7 +433,7 @@
   function wire(e) {
     var o = {};
     for (var k in e) {
-      if (k === 'me') continue;
+      if (k === 'me' || k === 'text' || k === 'name') continue;   // 글은 보내지 않는다 — 말풍선은 번호(s), 공격 이름은 kind 로 (서버도 글을 버린다)
       var v = e[k];
       if ((k === 'tele' || k === 'm') && v && typeof v === 'object') { var c = {}; for (var j in v) if (j !== 'react') c[j] = rnum(v[j]); v = c; }
       else v = rnum(v);
@@ -421,19 +442,30 @@
     return o;
   }
   RN._wire = wire;
+  // 친구 화면이 받는 상태 묶음의 모양 (서버 party.mjs cleanSnap 과 같은 수)
+  function isNums(a, n) { if (!Array.isArray(a) || a.length !== n) return false; for (var i = 0; i < n; i++) if (typeof a[i] !== 'number' || !isFinite(a[i])) return false; return true; }
+  function okSnap(s) {
+    return !!s && typeof s === 'object' && typeof s.t === 'number' && isFinite(s.t) && typeof s.ph === 'string' && isNums(s.b, 12) &&
+      Array.isArray(s.p) && s.p.length >= 1 && s.p.length <= 4 && s.p.every(function (x) { return isNums(x, 22); }) &&
+      Array.isArray(s.m) && s.m.every(function (x) { return isNums(x, 6); }) && Array.isArray(s.te) && Array.isArray(s.e) &&
+      s.e.every(function (e) { return e && typeof e.type === 'string'; });
+  }
+  RN._okSnap = okSnap;
+  // 시험용(node tests/raid-net.test.js): 가짜 소켓을 붙인다
+  RN._useSocket = function (s, me) { bind(s); RN.state.me = me; RN.state.online = true; };
 
   /* ───────── 파티 판 하나 띄우기 ─────────
      mountOpts = DL.Raid.mount 의 opts(player · party · world · intro · onEnd(result, net) · onQuit() …). 파티장이 '다시 도전'하면 모두 새 판. */
   RN.play = function (box, msg, mountOpts) {
     var mo = mountOpts || {}, cur = null, net = null, stopped = false;
     function toast(text) { RN.toast(box, text); }
-    function ended() { RN.endedCard(box, quit); }
+    function ended(m) { RN.endedCard(box, quit, m); }
     function mountRun(m) {
       if (cur) cur.destroy(); if (net) net.destroy();
       net = RN.adapter(m, { onEnded: ended, onLeft: function (name) { toast(name + ' 나갔어요 — 그 자리는 봇이 이어 싸워요'); } });
       cur = DL.Raid.mount(box, Object.assign({}, mo, {
         net: net, autostart: true, seed: m.seed, quitLabel: mo.quitLabel || '파티로', onQuit: quit,
-        onEnd: function (r) { if (net && net.role === 'host') RN.finish(); if (mo.onEnd) mo.onEnd(r, net); }
+        onEnd: function (r) { if (net && net.role === 'host') RN.finish(); RN.setReady(true); if (mo.onEnd) mo.onEnd(r, net); }   // 결과 화면은 다음 판을 받는다(play 가 다시 띄움)
       }));
       DL.raidDebug = { game: function () { return cur; }, net: function () { return net; } };   // 크롬 시험용
     }
@@ -497,14 +529,16 @@
       el.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
       return pr.then(function (r) { if (r && !r.ok) say(WHY[r.why] || '안 됐어요'); else say(''); render(); return r; });
     }
-    offs.push(RN.on('update', function () { render(); }));
+    // 이 화면이 보이는 동안 = 다음 판에 사람으로 들어갈 준비 (raid.html 은 판이 뜨면 이 화면을 hidden 으로 숨긴다)
+    function readyNow() { var p = RN.state.party; if (p && !p.started && !el.hidden) RN.setReady(true); }
+    offs.push(RN.on('update', function () { render(); readyNow(); }));
     offs.push(RN.on('offline', function () { say('서버와 끊겼어요'); render(); }));
     offs.push(RN.on('ended', function (m) { say(m && m.why === 'host-left' ? '파티장이 나갔어요' : '파티가 끝났어요'); render(); }));
     offs.push(RN.on('start', function (m) { if (opts.onStart) opts.onStart(m); }));
     render();
     RN.connect().then(function () { render(); });
     return {
-      refresh: render,
+      refresh: function () { render(); readyNow(); },
       enter: function () { return false; },
       destroy: function () { offs.forEach(function (f) { f(); }); offs = []; el.innerHTML = ''; el.classList.remove('rn'); }
     };
@@ -524,7 +558,9 @@
       if (!p) return botsFor(3, []);
       var humans = p.seats.filter(Boolean), taken = humans.map(function (x) { return x.name; }), fill = botsFor(4, taken), k = 0;
       return p.seats.filter(function (x) { return !x || x.id !== myId; }).slice(0, 3).map(function (x) {
-        return x ? { name: x.name, color: x.color, level: x.level, bot: false } : fill[k++] || { name: '친구', color: '#7fd6a7', level: me.level, bot: true };
+        // 파티장 · 이 화면에 있는 친구만 사람 자리. 결과 · 섬에 있는 친구는 이번 판엔 봇이 대신한다(서버 start 와 같은 규칙)
+        var inNext = x && (x.id === p.leader || x.ready);
+        return inNext ? { name: x.name, color: x.color, level: x.level, bot: false } : fill[k++] || { name: '친구', color: '#7fd6a7', level: me.level, bot: true };
       });
     }
     var shown = false;
@@ -544,6 +580,7 @@
       if (!p) { soloBots(); }
       else {
         clearTimeout(botTimer); shown = true;
+        if (!p.started) RN.setReady(true);
         var L = list();
         opts.onParty(L);
         if (RN.isLeader()) opts.onReady(L);
@@ -601,9 +638,9 @@
   }
 
   /* 앱(raid-flow)이 토벌을 띄울 때: 파티장이 나가면 판 위에 덮개 · 친구가 나가면 알림 */
-  RN.endedCard = function (box, onBack) {
-    var el = document.createElement('div'); el.className = 'rn-over';
-    el.innerHTML = '<div class="rn-card"><b>파티장이 나갔어요</b><p>이번 토벌은 여기까지예요.</p><button type="button" class="rn-btn main" data-back>돌아가기</button></div>';
+  RN.endedCard = function (box, onBack, m) {
+    var el = document.createElement('div'), off = !!(m && m.why === 'offline'); el.className = 'rn-over';
+    el.innerHTML = '<div class="rn-card"><b>' + (off ? '연결이 끊겼어요' : '파티장이 나갔어요') + '</b><p>이번 토벌은 여기까지예요.</p><button type="button" class="rn-btn main" data-back>돌아가기</button></div>';
     box.appendChild(el);
     el.querySelector('[data-back]').onclick = function () { el.remove(); if (onBack) onBack(); };
     return el;

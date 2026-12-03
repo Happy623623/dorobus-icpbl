@@ -2,8 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { io as connect } from 'socket.io-client';
-import { Parties, cleanOrder, cleanProfile } from '../party.mjs';
-import { startServer } from '../index.mjs';
+import { Parties, cleanOrder, cleanProfile, cleanSnap } from '../party.mjs';
+import { startServer, publicId } from '../index.mjs';
+
+// 모양이 맞는 상태 묶음 (raid-net.js encode 와 같은 수: 보스 12 · 사람마다 22 · 정령 6)
+function snapOf(r, n = 1, extra = {}) {
+  return Object.assign({ r, n, t: n / 15, ph: 'fight', b: Array(12).fill(0), p: [Array(22).fill(0), Array(22).fill(0)], m: [], te: [], e: [] }, extra);
+}
 
 function rules() {
   const sent = [];
@@ -64,16 +69,16 @@ test('중계 규칙: 친구 명령 → 파티장에 자리 번호 붙여서 · �
   const { P, sent, last } = rules();
   const code = P.create('A', {}).party.code;
   P.join('B', code); P.join('C', code);
-  assert.equal(P.order('B', { type: 'move', x: 1, z: 2 }).why, 'not-started');
+  assert.equal(P.order('B', { type: 'move', x: 1, z: 2, r: 0 }).why, 'not-started');
   P.start('A');
-  assert.equal(P.order('B', { type: 'move', x: 1.23456, z: -999 }).ok, true);
+  assert.equal(P.order('B', { type: 'move', x: 1.23456, z: -999, r: 1 }).ok, true);
   assert.deepEqual(last('raid:order'), { to: { player: 'A' }, ev: 'raid:order', p: { run: 1, seat: 1, o: { type: 'move', x: 1.23, z: -60 } } });
-  assert.equal(P.order('B', { type: 'cast', id: 'nuke', x: 0, z: 0 }).why, 'bad-order');
-  assert.equal(P.order('B', { type: 'move', x: 'a', z: 0 }).why, 'bad-order');
-  assert.equal(P.order('A', { type: 'stop' }).why, 'host');
-  assert.equal(P.snap('B', { r: 1 }).why, 'not-host');
-  assert.equal(P.snap('A', { r: 99 }).why, 'bad-snap', '지난 판 상태는 안 나름');
-  assert.equal(P.snap('A', { r: 1, t: 1 }).to, 2);
+  assert.equal(P.order('B', { type: 'cast', id: 'nuke', x: 0, z: 0, r: 1 }).why, 'bad-order');
+  assert.equal(P.order('B', { type: 'move', x: 'a', z: 0, r: 1 }).why, 'bad-order');
+  assert.equal(P.order('A', { type: 'stop', r: 1 }).why, 'host');
+  assert.equal(P.snap('B', snapOf(1)).why, 'not-host');
+  assert.equal(P.snap('A', snapOf(99)).why, 'bad-snap', '지난 판 상태는 안 나름');
+  assert.equal(P.snap('A', snapOf(1)).to, 2);
   assert.deepEqual(last('raid:snap').to.players.sort(), ['B', 'C']);
   P.leave('C', 'disconnect');
   assert.deepEqual(last('raid:left').p, { seat: 2, run: 1, why: 'disconnect' });
@@ -87,6 +92,7 @@ test('중계 규칙: 친구 명령 → 파티장에 자리 번호 붙여서 · �
 
 test('정리: 명령 · 내 정보 숫자만', () => {
   assert.equal(cleanOrder({ type: 'eval' }), null);
+  assert.equal(cleanProfile(null, { name: '지안' }).name, '지안', 'null 도 빈 정보로');
   assert.deepEqual(cleanOrder({ type: 'dodge' }), { type: 'dodge' });
   assert.deepEqual(cleanOrder({ type: 'cast', id: 'tide', x: 1, z: 1, extra: 'x' }), { type: 'cast', id: 'tide', x: 1, z: 1 });
   assert.equal(cleanOrder({ type: 'move', x: 1 }), null);
@@ -132,11 +138,11 @@ test('진짜 서버: 파티장 중계 한 바퀴 (만들기 → 코드로 들어
     assert.deepEqual(sm.roster.map((r) => r.bot), [false, false, true, true], '빈자리 둘 = 봇');
     assert.equal((await k.call('party:join', { code: made.party.code })).why, 'started');
     // 친구 명령 → 파티장
-    m.s.emit('raid:order', { type: 'move', x: 3, z: 4 });
+    m.s.emit('raid:order', { type: 'move', x: 3, z: 4, r: sm.run });
     const o = await h.wait('raid:order');
     assert.deepEqual(o, { run: sm.run, seat: 1, o: { type: 'move', x: 3, z: 4 } });
     // 파티장 상태 → 친구 (1초에 15번 보내도 다 간다)
-    for (let i = 0; i < 15; i++) h.s.emit('raid:snap', { r: sm.run, n: i, t: i / 15 });
+    for (let i = 0; i < 15; i++) h.s.emit('raid:snap', snapOf(sm.run, i));
     await m.wait('raid:snap', 2000, (p) => p.n === 14);
     assert.equal(m.seen.filter((x) => x.ev === 'raid:snap').length, 15);
     assert.equal(h.seen.filter((x) => x.ev === 'raid:snap').length, 0, '파티장에겐 안 돌아옴');
@@ -166,13 +172,113 @@ test('진짜 서버: 토벌 중계 한도는 따로 (상태 · 명령이 잦아�
     await m.call('party:join', { code });
     await h.call('party:start', {});
     const run = (await m.wait('party:start')).run;
-    for (let i = 0; i < 60; i++) h.s.emit('raid:snap', { r: run, n: i });
+    for (let i = 0; i < 60; i++) h.s.emit('raid:snap', snapOf(run, i));
     await new Promise((r) => setTimeout(r, 300));
     const got = m.seen.filter((x) => x.ev === 'raid:snap').length;
     assert.ok(got >= 30 && got <= 40, '1초 40개까지만: ' + got);
     assert.equal((await h.call('party:finish', {})).ok, true, '다른 이벤트는 그대로 됨');
   } finally {
     for (const c of [h, m]) c.s.disconnect();
+    await srv.close();
+  }
+});
+
+/* ───────── Codex 12/5 D 검수 회귀 시험 ───────── */
+test('#2 null 프로필로 들어와도 자리 · 가입 목록이 함께 — 나가면 자리가 빈다(유령 자리 없음)', () => {
+  const { P } = rules();
+  const code = P.create('A', {}).party.code;
+  for (const who of ['X1', 'X2', 'X3']) assert.equal(P.join(who, code, null).ok, true);
+  for (const who of ['X1', 'X2', 'X3']) P.leave(who);
+  const party = P.parties.get(code);
+  assert.deepEqual(party.seats, ['A', null, null, null]);
+  for (const v of [null, 'x', 7, []]) { P.join('Y', code, v); assert.equal(P.of('Y'), party); P.leave('Y'); }
+  assert.deepEqual(party.seats, ['A', null, null, null], '어떤 입력에도 자리 = 가입 목록');
+});
+
+test('#3 · #6 상태 묶음은 서버가 다시 만든다: 글(말풍선 · 공격 이름 · 링크)은 하나도 안 지나가고, 모양이 틀리면 통째로 버림', () => {
+  const bad = { r: 1, n: 1, t: 0.1, ph: 'fight', b: Array(12).fill(0), p: [Array(22).fill(0)], m: [], te: [],
+    e: [{ type: 'say', who: 1, text: '내 번호 010-1234-5678 www.x.com', s: 2 }, { type: 'say', who: 1, text: '링크 www.x.com' },
+      { type: 'pattern', kind: 'charge', name: '카톡 abc123' }, { type: 'cast', who: 0, id: 'tide', note: '연락해' }, { type: 'evil', x: 1 },
+      { type: 'tele', tele: { id: 3, shape: 'circle', kind: 'stomp', x: 1, z: 2, r: 2.7, label: 'www.x.com', react: { 0: 0.2 } } }] };
+  const c = cleanSnap(bad, 1);
+  assert.ok(c);
+  assert.equal(JSON.stringify(c).match(/[가-힣]|www|010/), null, '한글 · 링크 · 번호 글자가 남지 않음: ' + JSON.stringify(c.e));
+  assert.deepEqual(c.e.map((e) => e.type), ['say', 'pattern', 'cast', 'tele'], '말풍선 번호 없는 say · 모르는 사건은 버림');
+  assert.deepEqual(c.e[0], { type: 'say', who: 1, s: 2 });
+  assert.deepEqual(c.e[3].tele, { id: 3, shape: 'circle', kind: 'stomp', x: 1, z: 2, r: 2.7 });
+  // 모양이 틀린 묶음 (Codex 재현: { r, t:0.1, e:[] })
+  assert.equal(cleanSnap({ r: 1, t: 0.1, e: [] }, 1), null);
+  assert.equal(cleanSnap(snapOf(1, 1, { p: [Array(21).fill(0)] }), 1), null);
+  assert.equal(cleanSnap(snapOf(1, 1, { b: Array(12).fill('x') }), 1), null);
+  assert.equal(cleanSnap(snapOf(1, 1, { p: Array(5).fill(Array(22).fill(0)) }), 1), null, '사람 넷까지');
+  assert.equal(cleanSnap(snapOf(1, 1, { e: Array(161).fill({ type: 'go' }) }), 1), null, '사건 160개까지');
+  assert.equal(cleanSnap(snapOf(1, 1, { e: Array(150).fill({ type: 'hit', x: 1, z: 2, a: 3, b: 4, c: 5, d: 6, f: 7, g: 8, h: 9, i: 10, j: 11, k: 12, l: 13, m2: 14, n: 15, o: 16 }) }), 1), null, '합친 크기 12KB 까지');
+});
+
+test('#7 명령은 판 번호가 지금 판과 같을 때만 (지난 판 명령을 새 판으로 붙이지 않음)', () => {
+  const { P, last } = rules();
+  const code = P.create('A', {}).party.code;
+  P.join('B', code);
+  P.start('A'); P.finish('A'); P.setReady('B', true); P.start('A');
+  const run = P.parties.get(code).run;
+  assert.equal(P.order('B', { type: 'move', x: 1, z: 2, r: run - 1 }).why, 'stale');
+  assert.equal(P.order('B', { type: 'move', x: 1, z: 2 }).why, 'stale', '번호 없는 명령도');
+  assert.equal(P.order('B', { type: 'move', x: 1, z: 2, r: run }).ok, true);
+  assert.equal(last('raid:order').p.o.r, undefined, '파티장에겐 판 번호를 run 으로 따로');
+});
+
+test('#10 파티 찾기 화면에 있는 친구만 사람 자리 · 화면 밖 친구 자리는 그 판만 봇 · 시작 소식 · 명령도 판에 든 사람만', () => {
+  const { P, last } = rules();
+  const code = P.create('A', {}).party.code;
+  P.join('B', code); P.join('C', code);
+  P.start('A'); P.finish('A');                     // 첫 판 끝 → 모두 결과 화면(아직 화면에 없음)
+  P.setReady('C', true);                           // C 만 파티 찾기로 돌아옴
+  P.start('A', { bots: [{ name: '도윤' }] });
+  const s = last('party:start');
+  assert.deepEqual(s.to.players.sort(), ['A', 'C'], '시작 소식은 판에 든 사람만');
+  assert.deepEqual(s.p.roster.map((r) => (r.bot ? 'bot' : r.id)), ['A', 'bot', 'C', 'bot'], 'B 자리는 이번 판 봇');
+  assert.equal(P.order('B', { type: 'stop', r: s.p.run }).why, 'not-in-run');
+  P.snap('A', snapOf(s.p.run));
+  assert.deepEqual(last('raid:snap').to.players, ['C']);
+  assert.equal(P.view(P.parties.get(code)).seats[1].inRun, false);
+  P.leave('B');
+  assert.notEqual(last('raid:left') && last('raid:left').p.seat, 1, '판에 없던 친구가 나가도 raid:left 없음');
+});
+
+test('#1 · #4 · #5 진짜 서버: 공개 id ≠ 토큰 · 남의 공개 id 로 hello 해도 그 아이를 못 끊음 · 한 연결 한 아이 · 바이너리 거절', async () => {
+  const srv = await startServer({ port: 0, quiet: true });
+  const [h, m, x] = ['지안', '민서', '하준'].map((n) => client(srv.port, n));
+  try {
+    const tokH = 'tok-leader-0001', tokM = 'tok-member-0002';
+    const rh = await h.call('hello', { name: '지안', token: tokH });
+    await m.call('hello', { name: '민서', token: tokM });
+    assert.equal(rh.token, tokH, '토큰은 나만');
+    assert.equal(rh.me.id, publicId(tokH)); assert.notEqual(rh.me.id, tokH);
+    const code = (await h.call('party:create', {})).party.code;
+    const j = await m.call('party:join', { code });
+    const leaderId = j.party.leader;
+    assert.notEqual(leaderId, tokH, '파티에 보이는 파티장 id 는 토큰이 아니다');
+    assert.ok(j.party.seats.every((x2) => !x2 || !/^tok-/.test(x2.id)));
+    // 민서가 본 파티장 id 로 다른 연결에서 hello → 새 아이가 될 뿐, 지안은 그대로
+    const rx = await x.call('hello', { name: '하준', token: leaderId.replace(/[^a-z0-9-]/gi, '').padEnd(8, 'x') });
+    assert.equal(rx.ok, true);
+    assert.notEqual(rx.me.id, leaderId);
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(h.s.connected, true, '지안 연결이 살아 있다');
+    assert.equal(srv.parties.parties.has(code), true, '방도 그대로');
+    // 한 연결 한 아이 (#4)
+    assert.equal((await m.call('hello', { name: '민서', token: 'tok-other-0003' })).why, 'identity');
+    assert.equal((await m.call('hello', { name: '민서', token: tokM })).ok, true, '같은 아이 다시 hello 는 괜찮음');
+    // 바이너리 거절 (#5)
+    assert.equal((await x.call('party:create', { profile: { blob: Buffer.alloc(15000) } })).why, 'binary');
+    await h.call('party:start', {});
+    const run = (await m.wait('party:start')).run;
+    h.s.emit('raid:snap', Object.assign(snapOf(run, 1), { pad: Buffer.alloc(15000) }));
+    h.s.emit('raid:snap', snapOf(run, 2));
+    await m.wait('raid:snap', 2000, (p) => p.n === 2);
+    assert.equal(m.seen.filter((y) => y.ev === 'raid:snap' && y.p.n === 1).length, 0, '바이너리가 낀 상태는 안 나름');
+  } finally {
+    for (const c of [h, m, x]) c.s.disconnect();
     await srv.close();
   }
 });
