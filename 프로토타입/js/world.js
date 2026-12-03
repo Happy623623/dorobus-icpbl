@@ -5017,7 +5017,7 @@ void main(void){
     setVehicle: kind => setVehicle(kind),             // null | 'cart' | 'drone' | 'bot' | 'board'
     places: () => placesList(),                       // [{id, name, x, z, seat, kind}] 섬 지도용
     playerPos: () => (I && I.me ? { x: I.me.x, z: I.me.z, y: I.me.y, yaw: I.me.yaw, moving: !!(I.me.target || I.me.path), dashing: !!I.me.dashing } : { x: L.spawn[0], z: L.spawn[1], y: 0, yaw: 0, moving: false, dashing: false }),   // y · yaw · moving · dashing 은 덧붙임
-    // ── 덧붙임(토벌 시연 기획/27, demo.html 만): 카메라 틀 · 멈춤 · 장면 · 전광판 문구 · 핫스폿 · 장애물 · 땅 높이 ──
+    // ── 덧붙임(토벌 기획/27 → 12/4 앱 index.html 섬 · 마이룸): 카메라 틀 · 멈춤 · 장면 · 전광판 문구 · 핫스폿 · 장애물 · 땅 높이 ──
     camera: (name, ms) => setCamera(name, ms),        // 'level' | 'quarter' | 'close'
     // 덧붙임(controls:'moba' 카메라): follow(mode) 'free' = 나를 안 따라감(화면 밀기만) · 그 밖 = 따라감 / pan = 섬 끝 안쪽으로만 밀기 / center = 나에게 바로 / look = 지금 보는 땅 / lookAt = 그 자리로 바로
     view: {

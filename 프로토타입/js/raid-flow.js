@@ -247,7 +247,8 @@
     if (id === 'sign' || id === 'info') { openBoard(); return true; }
     if (SOON[id]) {   // 다른 기구 점검대: 미니게임은 다음 시즌 — 그 계열 스킬 줄을 도감에서 보여 준다
       var fam = (SK.FAMILIES || []).filter(function (f) { return f.id === SOON[id].fam; })[0];
-      toast('곧 열려요 — ' + SOON[id].ride + ' 미니게임 · ' + (fam ? fam.name : '') + ' 계열 스킬 (도감에서 보기)', 2600);
+      // 앱 알림(맨 위 층)으로 — 바로 여는 도감 판 위에서도 읽히게
+      if (UI()) UI().toast('곧 열려요 — ' + SOON[id].ride + ' 미니게임', { sub: (fam ? fam.name + ' 계열 스킬 · ' : '') + '도감(K)에서 그 줄을 보세요', ms: 3200 });
       if (DL.SkillBook && !DL.SkillBook.isOpen()) DL.SkillBook.open();
       return true;
     }
@@ -326,7 +327,7 @@
     if (n >= 8 && !M.applied) applyRaid();
   }
   function goStep(n) {
-    if (n === 1) { leaveStage(); S.step = 1; S.phases = stepRoom(); runPhase(0); return; }
+    if (n === 1) { leaveStage(); roomIdle(); if (onIsland() && MAIN()) MAIN().go('room'); return; }
     if (!onIsland() || !S.on) { S.pend = n; if (MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면 enter() 가 이어서 연다
     clearStage(); ensure(n);
     S.step = n; S.phases = STEPS[n](); renderSkills(); renderMe();
@@ -345,13 +346,19 @@
   function stepRoom() {
     return [{
       label: function () { var n = ROOM_NEXT[ST().screen]; return n ? n[0] : '섬으로'; },
-      run: function () { if (ST().screen === 'island' && MAIN()) MAIN().go('room'); return new Promise(function () {}); },
+      run: function () { return new Promise(function () {}); },
       // N = 지금 화면의 다음 화면으로(시작 → 대시보드 → 마이룸 → 섬). 섬에 들어가면 enter() 가 2단계를 연다
       skip: function () { var n = ROOM_NEXT[ST().screen] || ['', 'island']; if (MAIN()) MAIN().go(n[1]); }
     }];
   }
   function leaveStage() {
     clearStage(); S.on = false; hud.hidden = true;
+  }
+  // 1단계에 앉혀 두기만(화면은 옮기지 않는다 — 화면을 옮기는 중에 불려도 엇갈리지 않게). N 이 그때 화면의 다음으로 간다
+  function roomIdle() {
+    if (S.seq) S.seq.stale = true;
+    S.step = 1; S.phases = stepRoom(); S.pi = 0; S.seq = newSeq();
+    updateNext();
   }
 
   /* ═════════ 2 · 4. 섬 ═════════ */
@@ -819,14 +826,14 @@
   function leave() {
     if (!S.on) return;
     leaveStage();
-    if (PRESENT) { S.step = 1; S.phases = stepRoom(); runPhase(0); }
+    if (PRESENT) roomIdle();
   }
   function reset() {
     leaveStage();
     for (var k in cds) cds[k] = 0;
     S.step = 0; S.pi = 0; S.phases = []; S.pend = 0;
     if (MAIN()) MAIN().runDemo('reset');   // 앱 상태 처음으로(DL.resetState) · 시작 화면
-    if (PRESENT) setTimeout(function () { goStep(1); }, 0);
+    if (PRESENT) roomIdle();
   }
   // 시연 도구 '한 달 뒤': 섬으로 가서 8단계(토벌 완료 · 순위 보상 · 예고)
   function month() { if (!M.raid) { M.raid = Object.assign({}, FAKE_RAID); M.applied = true; } goStep(8); }
@@ -849,5 +856,8 @@
     raid: function () { return S.raid; }, minimap: function () { return mini; }, loadout: function () { return Object.assign({}, M.loadout); },
     resetCooldowns: function () { for (var k in cds) cds[k] = 0; return true; }   // 시험용: 섬 스킬 쿨타임을 0 으로(같은 입력 재기를 기다림 없이)
   };
-  if (PRESENT) { S.step = 1; S.phases = stepRoom(); runPhase(0); }
+  if (PRESENT) {
+    roomIdle();
+    DL.on('state', function (p) { if (S.step === 1 && p && (p.path === 'screen' || p.path === '*')) updateNext(); });   // 1단계 '다음 ▶' 글자 = 지금 화면의 다음 화면
+  }
 })();

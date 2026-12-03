@@ -262,7 +262,7 @@ try {
   await D(`(function(){ H.teleport(${wseat.x} + 3, ${wseat.z} - 3); return true; })()`);
   await b.sleep(500);
   await click(await scr(wseat.x, wseat.z), 'right');
-  ok('관람차 점검대 우클릭 → 걸어가 → "곧 열려요 — 관람차 미니게임 · 햇빛 · 숲 계열 스킬" + 도감이 열림 (옛 협동 · 아두이노 판은 안 열림)', await b.waitFor('/곧 열려요/.test(document.querySelector(".d-toast").textContent) && /관람차/.test(document.querySelector(".d-toast").textContent) && !document.querySelector("[data-skillbook]").hidden', 6000) && !(await b.eval('!!document.querySelector(".rp.is-in, .coop, #coop-root:not([hidden])")')) && (await D('D.step()')) === 2, await text('.d-toast'));
+  ok('관람차 점검대 우클릭 → 걸어가 → "곧 열려요 — 관람차 미니게임 · 햇빛 · 숲 계열 스킬" + 도감이 열림 (옛 협동 · 아두이노 판은 안 열림)', await b.waitFor('/곧 열려요/.test((document.querySelector(".toast") || {}).textContent) && /관람차/.test((document.querySelector(".toast") || {}).textContent) && /햇빛/.test((document.querySelector(".toast") || {}).textContent) && !document.querySelector("[data-skillbook]").hidden', 6000) && !(await b.eval('!!document.querySelector(".rp.is-in, .coop, #coop-root:not([hidden])")')) && (await D('D.step()')) === 2, await text('.toast'));
   await shot('2-soon');
   await tap('Escape'); await b.sleep(200);
 
