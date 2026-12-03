@@ -106,9 +106,9 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), qui
     on('party:join', (m) => parties.join(pid, m.code, m.profile));
     on('party:quick', (m) => parties.quick(pid, m.profile));
     on('party:open', (m) => parties.setOpen(pid, m.open));
-    on('party:ready', (m) => parties.setReady(pid, m.on));
+    on('party:ready', (m) => parties.setReady(pid, m.on, m.profile));
     on('party:leave', () => parties.leave(pid, 'leave'));
-    on('party:start', (m) => parties.start(pid, { bots: m.bots }));
+    on('party:start', (m) => parties.start(pid, { bots: m.bots, profile: m.profile }));
     on('party:finish', () => parties.finish(pid));
     // 싸우는 중 중계 — 답(ack) 없이 자주 오니 한도를 따로 센다
     const onRaid = (ev, fn) => sock.on(ev, (m, ...rest) => { if (!pid || !raidGuard() || rest.length || hasBin(m)) return; try { fn(m || {}); } catch (e) { console.error('[서버] ' + ev, e); } });

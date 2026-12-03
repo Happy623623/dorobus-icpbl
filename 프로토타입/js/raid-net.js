@@ -110,20 +110,23 @@
       sock.emit(ev, payload || {}, function (r) { if (done) return; done = true; clearTimeout(t); res(r || { ok: true }); });
     });
   }
-  function took(r) { if (r && r.ok && r.party) { RN.state.party = r.party; RN.state.seat = r.seat; fire('update', r.party); } return r; }
+  function took(r) { if (r && r.ok && r.party) { RN.state.party = r.party; RN.state.seat = r.seat; lastProfile = JSON.stringify(profileFn()); fire('update', r.party); } return r; }
   RN.create = function (open) { return call('party:create', { open: !!open, profile: profileFn() }).then(took); };
   RN.join = function (code) { return call('party:join', { code: String(code || '').trim().toUpperCase(), profile: profileFn() }).then(took); };
   RN.quick = function () { return call('party:quick', { profile: profileFn() }).then(took); };
   RN.setOpen = function (open) { return call('party:open', { open: !!open }); };
   // 파티 찾기 화면에 있나 — 서버는 시작할 때 이 사람들만 사람 자리로 넣는다(화면 밖 친구 자리는 그 판만 봇, #10)
+  // 준비할 때 지금 프로필(레벨 · 스킬)도 — 같은 파티로 다시 할 때 처음 들어올 때 값이 남지 않게 (G #7). 바뀐 게 없으면 보내지 않는다
+  var lastProfile = '';
   RN.setReady = function (on) {
     var p = RN.state.party, me = RN.state.me, x = p && me && p.seats.filter(function (q) { return q && q.id === me.id; })[0];
-    if (!x || !!x.ready === !!on) return Promise.resolve({ ok: true });
-    x.ready = !!on;
-    return call('party:ready', { on: !!on });
+    var prof = on ? profileFn() : null, pj = prof ? JSON.stringify(prof) : '';
+    if (!x || (!!x.ready === !!on && (!on || pj === lastProfile))) return Promise.resolve({ ok: true });
+    x.ready = !!on; if (on) lastProfile = pj;
+    return call('party:ready', on ? { on: true, profile: prof } : { on: false });
   };
   RN.leave = function () { return call('party:leave', {}).then(function (r) { RN.state.party = null; RN.state.seat = -1; fire('update', null); return r; }); };
-  RN.start = function (bots) { return call('party:start', { bots: bots || defaultBots() }); };
+  RN.start = function (bots) { return call('party:start', { bots: bots || defaultBots(), profile: profileFn() }); };   // 파티장 지금 프로필도 (G #7)
   RN.finish = function () { return call('party:finish', {}); };
   RN.seats = function () { return RN.state.party ? RN.state.party.seats.slice() : []; };
   RN.isLeader = function () { return !!(RN.state.party && RN.state.me && RN.state.party.leader === RN.state.me.id); };
@@ -317,8 +320,10 @@
         if (o.type === 'pattern') { var P = R.PATTERNS[o.kind]; if (!P) return null; o.name = P.name; }   // 공격 이름도 내 표에서
         if (o.who != null) o.who = L(o.who);
         if (o.by != null) o.by = L(o.by);
-        if (o.hit) o.hit = o.hit.map(L);
-        if (o.m) { o.m = Object.assign({}, o.m); o.m.target = L(o.m.target); }
+        if (o.hit != null) { if (!Array.isArray(o.hit)) return null; o.hit = o.hit.map(L); }   // 서버가 거르지만 한 번 더(G #5)
+        if (o.m != null) { if (typeof o.m !== 'object') return null; o.m = Object.assign({}, o.m); o.m.target = L(o.m.target); }
+        if (o.tele != null && (typeof o.tele !== 'object' || o.tele.id == null)) return null;
+        if (o.who != null && !st.players[o.who]) return null;
         if (o.tele) {
           var tt = teleById[o.tele.id];
           if (!tt) { tt = teleById[o.tele.id] = Object.assign({ react: {} }, o.tele); }
@@ -609,7 +614,11 @@
     }
     function act(pr) {
       bar.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
-      return pr.then(function (r) { msg = r && !r.ok ? (WHY[r.why] || '안 됐어요') : ''; sync(); return r; });
+      return pr.then(function (r) {
+        // 답이 오기 전에 화면을 떠났으면(섬으로 등) 방금 든 파티에서 바로 나간다 — 화면 밖 사람이 ready 로 남지 않게 (G #4)
+        if (!alive) { if (r && r.ok && RN.state.party && !starting) RN.leave(); return r; }
+        msg = r && !r.ok ? (WHY[r.why] || '안 됐어요') : ''; sync(); return r;
+      });
     }
     offs.push(RN.on('update', sync));
     offs.push(RN.on('offline', function () { msg = '서버와 끊겼어요 — 봇 친구와 해요'; sync(); }));
@@ -619,6 +628,7 @@
     RN.connect().then(function () { if (alive) render(); });
     return {
       refresh: sync,
+      create: function () { return act(RN.create(false)); }, join: function (code) { return act(RN.join(code)); }, quick: function () { return act(RN.quick()); },   // 단추와 같은 길(시험 · 앱용)
       // '입장!': 진짜 파티의 파티장이면 시작을 보내고(모두 onStart 로 들어감) true, 아니면 false = 앱이 봇 파티로 바로 들어감
       enter: function () {
         if (!RN.state.party) return false;

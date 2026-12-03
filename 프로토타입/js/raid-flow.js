@@ -610,6 +610,9 @@
       // N: 보스 등장 오프닝 중이면 오프닝만 넘기고(싸움을 보여 줄 수 있게), 싸우는 중이면 토벌째로 넘긴다
       skip: function () {
         if (S.raid && S.raid.inIntro && S.raid.inIntro()) { S.raid.skipIntro(); return; }
+        // 진짜 파티: 판을 지우고 가짜 결과를 만들면 파티를 떠나 친구는 '파티장이 나갔어요'가 된다(Codex G #3) →
+        // 파티장은 진짜 넘기기(남은 체력을 깎고 끝은 판이 내서 친구에게도 감), 친구는 아무것도 안 함(넘기기는 파티장만)
+        if (S.raid && S.raidNet) { if (S.raidNet.role === 'host') S.raid.skip(); return; }
         if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; } end(null, S.seq);
       },
       auto: true

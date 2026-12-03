@@ -66,6 +66,15 @@ t('#3 말풍선은 번호(s) → 내 표의 말 · 글이 와도 쓰지 않음 �
   assert.strictEqual(evs.filter((e) => e.type === 'pattern')[0].name, R.PATTERNS.charge.name);
 });
 
+t('G #5 꼴이 틀린 사건({ type:"slam", hit:1 } · 없는 자리 · tele 없는 범위)은 친구 화면이 버리고 오류가 없다', () => {
+  const { s, W, st } = member();
+  s.fire('raid:snap', snapOf(1, { e: [{ type: 'slam', hit: 1, tele: { id: 1 } }, { type: 'cast', who: 9, id: 'tide' }, { type: 'tele', tele: 5 }, { type: 'down', who: 1 }] }));
+  s.fire('raid:snap', snapOf(2));
+  let evs = [];
+  for (let i = 0; i < 30; i++) { W.step(st, 1 / 30); evs = evs.concat(st.events); }
+  assert.deepStrictEqual(evs.map((e) => e.type), ['down'], '맞는 사건만');
+});
+
 t('#7 친구 명령에 판 번호(r)가 붙는다', () => {
   const { s, W, st } = member();
   s.fire('raid:snap', snapOf(1)); s.fire('raid:snap', snapOf(2));
@@ -126,6 +135,53 @@ t('#9 앱 소켓이 끊겼다 다시 붙으면(net:online) 파티도 다시 온�
   assert.strictEqual(RN.state.online, true);
   assert.notStrictEqual((await RN.create(false)).why, 'offline');
   assert.ok(s.sent.some((x) => x.ev === 'party:create'));
+});
+
+// 앱 파티 찾기(네 칸) 시험용 아주 작은 화면 흉내: 줄(bar) 하나만 붙였다 뗀다
+function fakeDoc() {
+  const el = () => ({ className: '', innerHTML: '', hidden: false, querySelector: () => null, querySelectorAll: () => [], remove() { this.gone = true; } });
+  globalThis.document = { createElement: el };
+  return { insertAdjacentElement() {} };
+}
+// 답(ack)을 붙잡아 두었다가 나중에 돌려주는 소켓 — '요청 → 화면 떠남 → 늦은 답' 재현용
+function slowSock() {
+  const s = fakeSock(), held = [];
+  s.emit = (ev, p, ack) => { s.sent.push({ ev, p }); if (typeof ack === 'function') held.push({ ev, p, ack }); };
+  s.held = held;
+  return s;
+}
+
+t('G #4 파티에 들어가는 답이 화면을 떠난 뒤에 와도 바로 나간다 (화면 밖 사람이 ready 로 남지 않음)', async () => {
+  const s = slowSock();
+  RN._useSocket(s, { id: 'uLATE' }); RN.state.party = null;
+  const slots = fakeDoc();
+  const lobby = RN.lobby(slots, { me: { name: '하준', color: '#7c9cff', level: 7 }, bots: [], onParty() {}, onReady() {} });
+  const pr = lobby.join('ABCD');
+  lobby.destroy();                                   // 답 오기 전에 섬으로
+  assert.ok(!s.sent.some((x) => x.ev === 'party:leave'), '아직 파티가 아니니 나가기도 없음');
+  const j = s.held.find((x) => x.ev === 'party:join');
+  j.ack({ ok: true, seat: 1, party: { code: 'ABCD', leader: 'uHOST', started: false, seats: [{ id: 'uHOST', name: '지안' }, { id: 'uLATE', name: '하준', ready: true }, null, null] } });
+  await pr; await new Promise((r) => setTimeout(r, 0));
+  assert.ok(s.sent.some((x) => x.ev === 'party:leave'), '늦은 답 → 나가기를 보냄');
+});
+
+t('G #7 준비할 때 지금 프로필(레벨 · 스킬)을 같이 보낸다 · 같으면 다시 안 보냄 · 시작 때도', async () => {
+  const s = fakeSock();
+  RN._useSocket(s, { id: 'uMEMB' });
+  let prof = { level: 7, skills: { dash: { level: 5 } } };
+  RN.profile(() => prof);
+  RN.state.party = { code: 'ABCD', leader: 'uHOST', started: false, seats: [{ id: 'uHOST' }, { id: 'uMEMB', ready: true }, null, null] };
+  await RN.setReady(true);
+  prof = { level: 8, skills: { dash: { level: 6 } } };
+  await RN.setReady(true);
+  const sent = s.sent.filter((x) => x.ev === 'party:ready');
+  assert.strictEqual(sent.length >= 1, true);
+  assert.deepStrictEqual(sent[sent.length - 1].p, { on: true, profile: prof }, '이미 준비였어도 바뀐 프로필은 보냄');
+  const n = sent.length;
+  await RN.setReady(true);
+  assert.strictEqual(s.sent.filter((x) => x.ev === 'party:ready').length, n, '같으면 안 보냄(알림이 돌지 않게)');
+  await RN.start([]);
+  assert.deepStrictEqual(s.sent.filter((x) => x.ev === 'party:start').pop().p.profile, prof);
 });
 
 (async () => {
