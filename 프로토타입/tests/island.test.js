@@ -36,7 +36,7 @@ t('자리가 빠진 장소 카드는 크게 알린다', () => {
   delete copy.places.find((p) => p.id === 'coaster').at;
   assert.throws(() => DL.Island.layout(copy), /coaster/);
 });
-t('섬 접속점 11가지 (12/4 E단계: 옛 점검대 부탁을 걷고 토벌 흐름이 쓰는 것만)', () => assert.deepStrictEqual(DL.Island.HOST, ['init', 'show', 'setInput', 'sync', 'focus', 'scene', 'camera', 'mapGeometry', 'bots.pos', 'bots.say', 'bots.emote']));
+t('섬 접속점 12가지 (12/4 E단계: 옛 점검대 부탁을 걷고 토벌 흐름이 쓰는 것만 · 12/5 F: 대시보드 동안 pause)', () => assert.deepStrictEqual(DL.Island.HOST, ['init', 'show', 'setInput', 'sync', 'focus', 'pause', 'scene', 'camera', 'mapGeometry', 'bots.pos', 'bots.say', 'bots.emote']));
 
 console.log('\n결과: ' + pass + '개 통과, ' + fail + '개 실패');
 process.exit(fail ? 1 : 0);

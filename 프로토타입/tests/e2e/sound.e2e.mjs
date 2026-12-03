@@ -3,22 +3,14 @@
 // ③ Q(물살 돌진) · W(물방울 감옥)를 진짜 키 · 클릭으로 쓰면 그 이름의 진짜 소리가 나간다(합성음이 아니라 파일 — DL.Sound.stats 로 센다)
 // ④ M = 소리 끄기/켜기 ⑤ 코스터 판(coaster.html)은 코스터 배경음 · 앱(index.html) 화면마다 배경음 · 앱 소리 단추 ⑥ file:// 이면 아무것도 읽지 않고(합성음으로) 오류 없음 ⑦ 콘솔 오류 0.
 // 정적 파일 서버는 이 시험이 띄운다(프로토타입/ 폴더 그대로). 바빌론은 CDN(인터넷 필요).
-import { launch } from './cdp.mjs';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { join, dirname, extname, normalize } from 'node:path';
+import { launch, serve } from './cdp.mjs';
+import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
-const server = createServer(async (req, res) => {
-  const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  try { const body = await readFile(join(ROOT, p)); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(body); }
-  catch (e) { res.writeHead(404); res.end(); }
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const BASE = 'http://127.0.0.1:' + server.address().port + '/';
+const server = await serve();
+const BASE = server.base;
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? ' — ' + extra : '')); };

@@ -3,7 +3,7 @@
    위에서부터: 머리(수집 수) · 단축키 칸(Q W E R + 기본) · 몸(도감 줄 또는 한 스킬 설명). */
 .sb {
   --ink: #4a3f5c; --muted: #8a7f9c; --card: rgba(255, 252, 245, .97); --line: rgba(74, 63, 92, .12); --soft: #faf6ff;
-  --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; --body: 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif;
+  --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; --body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   position: fixed; inset: 0; z-index: 44; display: grid; place-items: center; padding: 92px 16px 122px; pointer-events: none;
   color: var(--ink); font: 14px/1.45 var(--body); word-break: keep-all;
 }
@@ -108,7 +108,7 @@
 .sb.dragging .sb-c.own { cursor: grabbing; }
 /* 끄는 동안 커서를 따라오는 카드 */
 .sb-ghost { position: fixed; left: 0; top: 0; z-index: 2147483646; pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 16px; background: #fff; transform-origin: 22px 22px;
-  box-shadow: 0 0 0 2px var(--sc), 0 10px 24px rgba(74, 63, 92, .3); font: 14px 'Jua', sans-serif; color: #4a3f5c; rotate: -4deg; }
+  box-shadow: 0 0 0 2px var(--sc), 0 10px 24px rgba(74, 63, 92, .3); font: 14px 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: #4a3f5c; rotate: -4deg; }
 .sb-ghost .sb-cic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--sc); }
 .sb-ghost svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .sb-ghost b { font-weight: normal; }
@@ -177,7 +177,7 @@ body:has(.rd:not(.intro)) .sb { padding-top: 146px; }   /* 토벌 중엔 위 보
 .d-skills .sb-btn { position: absolute; left: calc(100% + 10px); bottom: 18px; }
 .sb-btn { position: relative; align-self: center; width: 46px; height: 46px; border: 0; border-radius: 15px; cursor: pointer; display: grid; place-items: center; background: #fff3e8; box-shadow: inset 0 0 0 3px #ffd9c2, 0 3px 0 rgba(74, 63, 92, .12); padding: 0; }
 .sb-btn svg { width: 26px; height: 26px; fill: none; stroke: #ff8f5a; stroke-width: 2.2; stroke-linejoin: round; }
-.sb-btn kbd { position: absolute; top: -8px; right: -8px; font: 11px/1 'Jua', sans-serif; color: #4a3f5c; background: #fff; border: 0; border-radius: 7px; padding: 3px 5px; box-shadow: 0 2px 0 rgba(74, 63, 92, .18); }
+.sb-btn kbd { position: absolute; top: -8px; right: -8px; font: 11px/1 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: #4a3f5c; background: #fff; border: 0; border-radius: 7px; padding: 3px 5px; box-shadow: 0 2px 0 rgba(74, 63, 92, .18); }
 .sb-btn:hover { background: #ffe9d6; }
 .sb-btn.on { background: #ff8f5a; box-shadow: inset 0 0 0 3px #ff8f5a, 0 3px 0 #e0703c; } .sb-btn.on svg { stroke: #fff; }
 .sb-btn:focus-visible { outline: 3px solid #5fb8f0; outline-offset: 2px; }

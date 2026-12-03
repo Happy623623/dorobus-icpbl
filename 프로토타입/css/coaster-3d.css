@@ -93,7 +93,7 @@
 .c3-card { background: #fffcf5; border-radius: 28px; padding: 22px 28px; max-width: 560px; display: grid; gap: 12px; justify-items: center; text-align: center; box-shadow: 0 0 0 5px #fff, 0 10px 0 rgba(74, 63, 92, .1), 0 24px 50px rgba(74, 63, 92, .18); }
 .c3-card h2 { font: 26px/1.3 var(--c3-display); margin: 0; text-wrap: balance; color: var(--c3-ink); }
 .c3-eyebrow { font-size: 13px; color: #fff; background: var(--c3-sky); padding: 3px 12px; border-radius: 12px; }
-.c3-rules { text-align: left; margin: 0; padding-left: 18px; display: grid; gap: 5px; font-family: 'Gowun Dodum', sans-serif; font-size: 14px; color: #5e5370; }
+.c3-rules { text-align: left; margin: 0; padding-left: 18px; display: grid; gap: 5px; font-family: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 14px; color: #5e5370; }
 .c3-rules b { font-family: var(--c3-display); font-weight: normal; color: var(--c3-ink); }
 .c3-rules .gold { color: var(--c3-gold); }
 .c3-rules .rail { color: #ff6f7d; }

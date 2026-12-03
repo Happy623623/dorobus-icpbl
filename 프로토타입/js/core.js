@@ -323,7 +323,7 @@
     } catch (e) { /* 없음 */ }
   }
 
-  var DEF = { rows: 12, on: '#FFC24B', off: 'rgba(255,194,75,.10)', font: '"Do Hyeon"' };
+  var DEF = { rows: 12, on: '#FFC24B', off: 'rgba(255,194,75,.10)', font: '"Do Hyeon", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif' };   // 인터넷이 없어 웹 글꼴이 안 오면 시스템 한글 글꼴로(F 12/5)
 
   function geometry(opts, ctx) {
     var x = opts.x || 0, y = opts.y || 0;

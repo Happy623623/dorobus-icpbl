@@ -25,6 +25,7 @@
   // 12/4 E단계(기획/29): 옛 점검대 부탁(전구 · 신호등 · 단계 연출 · 관람차 타기 · 탈것 · 앉기 · 가상 친구 앉히기)은 걷고 지금 쓰는 것만
   var HOST = [
     'init', 'show', 'setInput', 'sync', 'focus',
+    'pause',                            // F 성능(12/5): 흰 대시보드가 3D 를 덮는 동안 그리지 않는다(main.js)
     'scene', 'camera', 'mapGeometry',   // 토벌 흐름(raid-flow.js): 섬 층 · 쿼터뷰 카메라 · 작은 지도
     'bots.pos', 'bots.say', 'bots.emote'
   ];

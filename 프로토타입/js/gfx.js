@@ -183,18 +183,117 @@
           pp.onApply = function (eff) {
             eff.setTexture('depthSampler', dT); eff.setTexture('normalSampler', nT);
             eff.setFloat2('texel', 1 / pp.width, 1 / pp.height);
-            eff.setFloat4('ink', T.ink[0], T.ink[1], T.ink[2], T.ink[3]);
+            eff.setFloat4('ink', T.ink[0], T.ink[1], T.ink[2], T.ink[3] * (out.inkOn === false ? 0 : 1));   // 자동 품질이 끄면 진하기 0(그냥 지나감)
             eff.setFloat4('edgeP', 0.12, 0.8, T.inkFade, Math.max(1, pp.height / 720));   // 깊이 문턱 · 면 문턱 · 흐려지는 거리 · 선 굵기(720 줄 기준 1px)
           };
           out.ink.push(pp);
         });
       } catch (e) { out.ink = []; /* 안 되는 컴퓨터면 선 없이 */ }
     }
-    // 노트북이 느리면(world.js 자동 품질 2단) 테두리 선부터 끈다(가장 비싼 것: 깊이 · 면 방향을 한 번 더 그림)
-    out.degrade = function () { out.ink.forEach(function (pp) { pp.dispose(); }); out.ink = []; if (scene.geometryBufferRenderer) scene.disableGeometryBufferRenderer(); };
+    // 노트북이 느리면(아래 자동 품질) 테두리 선을 끈다 — 가장 비싼 것: 깊이 · 면 방향 한 장을 더 그림(섬 330 · 토벌 270 그리기 호출)
+    // 되돌릴 수 있게: 깊이 · 면 방향 그리기만 멈추고(refreshRate 0) 선 덧칠은 진하기 0 으로 그냥 지나간다(후처리 차례가 바뀌지 않게)
+    out.inkOn = out.ink.length > 0;
+    out.setInk = function (on) {
+      on = !!on && out.ink.length > 0;
+      if (on === out.inkOn) return;
+      out.inkOn = on;
+      var gbr = scene.geometryBufferRenderer; if (gbr) gbr.getGBuffer().refreshRate = on ? 1 : 0;
+    };
+    out.inkK = function () { return out.inkOn ? 1 : 0; };
+    out.degrade = function () { out.setInk(false); };   // 예전 이름(한 단계로 끄기)
     DL.Gfx.last[kind] = out;
     return out;
   }
 
-  DL.Gfx = { mode: mode, camLow: !!mode && /[?&]cam=low\b/.test(q), CAM_LOW: CAM_LOW, TUNE: TUNE, off: OFF, apply: apply, last: {} };
+  /* ───────── 화면 밝기 번쩍(exposure)을 재질과 떼기 ─────────
+     기본 후처리(DefaultRenderingPipeline)의 밝기 · 대비 · 비네트는 장면 공용 설정(scene.imageProcessingConfiguration)을 같이 쓴다.
+     그 값을 장면마다 바꾸면(토벌 · 코스터의 맞을 때 번쩍) 장면의 모든 재질이 '다시 준비'로 표시돼 매 장면 다시 검사한다
+     — 12/5 잼: 토벌 싸움 CPU 의 약 45%(_markAllSubMeshesAsImageProcessingDirty · isReadyForSubMesh). 후처리에만 따로 설정을 주면 재질은 모른다.
+     후처리를 다시 지을 때(블룸 끄기 등)마다 새 후처리가 공용 설정을 다시 잡으므로 그때마다 다시 뗀다. 값은 그대로 옮겨 보이는 것은 같다. */
+  var IPC_KEYS = ['isEnabled', 'exposure', 'contrast', 'toneMappingEnabled', 'toneMappingType', 'vignetteEnabled', 'vignetteWeight', 'vignetteStretch', 'vignetteCentreX', 'vignetteCentreY',
+    'vignetteCameraFov', 'vignetteBlendMode', 'colorCurvesEnabled', 'colorCurves', 'colorGradingEnabled', 'colorGradingTexture', 'colorGradingWithGreenDepth', 'colorGradingBGR', 'ditheringEnabled', 'ditheringIntensity', 'skipFinalColorClamp'];
+  function soloImageProcessing(pipe, scene) {
+    if (!pipe || !scene || !B || !B.ImageProcessingConfiguration) return;
+    function own() {
+      var ip = pipe.imageProcessing, shared = scene.imageProcessingConfiguration;
+      if (!ip || ip.imageProcessingConfiguration !== shared) return;
+      var c = new B.ImageProcessingConfiguration();
+      IPC_KEYS.forEach(function (k) { if (k in shared) { var v = shared[k]; c[k] = v && v.clone ? v.clone() : v; } });
+      ip.imageProcessingConfiguration = c;    // 이 줄부터 ip.exposure = … 는 c 만 바꾼다
+      shared.applyByPostProcess = true;       // 재질은 계속 '후처리가 한다'로 안다(두 번 칠하지 않게)
+    }
+    own();
+    if (pipe.onBuildObservable) pipe.onBuildObservable.add(own);
+  }
+
+  /* ───────── 자동 품질 (섬 · 토벌 · 코스터 같은 규칙 하나) ─────────
+     2초씩 잰다. 장면 사이 시간(dt) 가운데값이 21ms 를 넘으면(초당 ~48 아래) 한 칸 내린다 — 칸 = steps 차례(위 칸이 덜 티 나는 것).
+     다시 올리기: 세 번 잇달아 장면 사이가 18ms 안(화면 주사율에 붙음)이고 우리 일 시간(work)이 7ms 안이면 한 칸 올린다.
+     올렸는데 바로 느려지면 내리고, 다음 올리기는 30초 → 60초 → 120초 뒤(왔다 갔다 깜빡이지 않게).
+     칸을 바꾼 뒤 첫 2초는 버린다(셰이더를 다시 짓는 동안 재지 않게). 시험 · 사진은 ?quality=fixed 로 끈다.
+     o.key 가 있으면 고른 칸을 기억해 다음 판(다시 도전 · 다음 토벌)은 그 칸에서 시작한다 — 판마다 처음 몇 초를 느리게 다시 재지 않게.
+     steps = [{ name, down(), up() }] · 돌려줌 = { tick(dtMs, workMs), level(), names(), stats() } */
+  var MEM = {};
+  var QFIXED = /[?&]quality=fixed\b/.test(q);
+  var Q = { WIN: 2000, SLOW: 21, FAST_DT: 18, FAST_WORK: 7, UP_WINS: 3, COOL: 30000 };
+  function median(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }); return s[s.length >> 1]; }
+  function autoQuality(o) {
+    var steps = o.steps || [], level = 0, dts = [], works = [], acc = 0, skip = true, fastWins = 0, cool = Q.COOL, coolUntil = 0, justUp = false, log = [];
+    function change(d, why) {
+      if (d > 0) { steps[level].down(); level++; } else { level--; steps[level].up(); }
+      log.push({ t: Math.round(performance.now()), level: level, why: why });
+      skip = true; fastWins = 0;
+      if (o.key) MEM[o.key] = level;
+      if (o.onChange) try { o.onChange(level); } catch (e) { /* */ }
+    }
+    if (o.key && MEM[o.key] && !QFIXED) { var start = Math.min(MEM[o.key], steps.length); while (level < start) change(1, 'remembered'); }
+    function tick(dt, work) {
+      if (QFIXED || !steps.length || (o.enabled && !o.enabled())) { dts.length = 0; works.length = 0; acc = 0; return; }
+      if (!(dt > 0) || dt > 250) return;   // 탭을 떠났다 돌아옴 · 멈춤 = 재지 않음
+      dts.push(dt); works.push(work || 0); acc += dt;
+      if (acc < Q.WIN) return;
+      var mDt = median(dts), mWork = median(works);
+      dts.length = 0; works.length = 0; acc = 0;
+      if (skip) { skip = false; return; }
+      if (mDt > Q.SLOW) {
+        if (justUp) { coolUntil = performance.now() + cool; cool = Math.min(cool * 2, 120000); }
+        justUp = false;
+        if (level < steps.length) change(1, 'slow ' + mDt.toFixed(1) + 'ms');
+        return;
+      }
+      justUp = false;
+      if (level > 0 && mDt <= Q.FAST_DT && mWork <= Q.FAST_WORK && performance.now() >= coolUntil) {
+        if (++fastWins >= Q.UP_WINS) { change(-1, 'fast ' + mWork.toFixed(1) + 'ms'); justUp = true; }
+      } else fastWins = 0;
+    }
+    return {
+      tick: tick,
+      level: function () { return level; },
+      names: function () { return steps.slice(0, level).map(function (s) { return s.name; }); },
+      stats: function () { return { level: level, of: steps.length, down: steps.slice(0, level).map(function (s) { return s.name; }), log: log.slice(-8), fixed: QFIXED }; },
+      set: function (n) { n = Math.max(0, Math.min(steps.length, n | 0)); while (level < n) change(1, 'set'); while (level > n) change(-1, 'set'); return level; }   // 시험용
+    };
+  }
+  /* 섬 · 토벌 · 코스터가 같이 쓰는 칸 넷(차례 = 덜 티 나는 것부터):
+     ① msaa: 계단 펴기 4 → 1 + FXAA · 레티나면 픽셀 수를 1배로 ② ink: 테두리 선 끄기 ③ fx: 블룸 끄기 · 글로우 흐림 줄이기 · 그림자를 두 장면에 한 번
+     ④ res(아주 느린 컴퓨터): 화면을 조금 낮은 해상도로(1.5) · 그림자 지도 절반 */
+  function qualitySteps(o) {
+    var engine = o.engine, pipe = o.pipe, g = o.gfx, glow = o.glow, keep = {};
+    function sg() { return typeof o.sg === 'function' ? o.sg() : o.sg; }
+    var S = [
+      { name: 'msaa', down: function () { keep.hw = engine.getHardwareScalingLevel(); if (pipe) { keep.samples = pipe.samples; keep.fxaa = pipe.fxaaEnabled; pipe.samples = 1; pipe.fxaaEnabled = true; } if (keep.hw < 1) engine.setHardwareScalingLevel(1); },
+        up: function () { if (pipe) { pipe.samples = keep.samples; pipe.fxaaEnabled = keep.fxaa; } engine.setHardwareScalingLevel(keep.hw); } }
+    ];
+    if (g && g.ink && g.ink.length) S.push({ name: 'ink', down: function () { g.setInk(false); }, up: function () { g.setInk(true); } });
+    S.push({ name: 'fx',
+      down: function () { if (pipe) { keep.bloom = pipe.bloomEnabled; pipe.bloomEnabled = false; } if (glow) { keep.blur = glow.blurKernelSize; glow.blurKernelSize = Math.min(24, keep.blur); } var s = sg(); if (s) s.getShadowMap().refreshRate = 2; },
+      up: function () { if (pipe) pipe.bloomEnabled = keep.bloom; if (glow) glow.blurKernelSize = keep.blur; var s = sg(); if (s) s.getShadowMap().refreshRate = 1; } });
+    S.push({ name: 'res',
+      down: function () { keep.hw2 = engine.getHardwareScalingLevel(); engine.setHardwareScalingLevel(Math.max(keep.hw2, 1.5)); var s = sg(); if (s && s.mapSize) { keep.map = s.mapSize; s.mapSize = Math.max(512, keep.map / 2); s.getShadowMap().refreshRate = 2; } },
+      up: function () { engine.setHardwareScalingLevel(keep.hw2); var s = sg(); if (s && keep.map) { s.mapSize = keep.map; s.getShadowMap().refreshRate = 2; } } });
+    return S;
+  }
+
+  DL.Gfx = { mode: mode, camLow: !!mode && /[?&]cam=low\b/.test(q), CAM_LOW: CAM_LOW, TUNE: TUNE, off: OFF, apply: apply, last: {},
+    soloImageProcessing: soloImageProcessing, autoQuality: autoQuality, qualitySteps: qualitySteps, Q: Q };
 })();

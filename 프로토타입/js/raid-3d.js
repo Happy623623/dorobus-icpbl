@@ -246,7 +246,10 @@
       pipe.imageProcessing.vignetteEnabled = true; pipe.imageProcessing.vignetteWeight = 1.2; pipe.imageProcessing.vignetteColor = new B.Color4(0.4, 0.25, 0.4, 0);
       pipe.chromaticAberrationEnabled = true; pipe.chromaticAberration.aberrationAmount = 0;
     } catch (e) { pipe = null; /* 효과가 안 되는 컴퓨터면 그냥 그린다 */ }
-    if (GFX) GFX.apply(scene, { kind: 'raid', sun: sun, hemi: hemi, sg: shadows, cameras: [cam] });   // 그림 비교판일 때만
+    var gfxOut = GFX ? GFX.apply(scene, { kind: 'raid', sun: sun, hemi: hemi, sg: shadows, cameras: [cam] }) : null;   // 그림 비교판일 때만
+    // 맞을 때 화면 번쩍(밝기)이 모든 재질을 다시 준비시키지 않게 · 느린 노트북이면 품질을 차례로 내리고 빨라지면 되돌린다(js/gfx.js — 섬과 같은 규칙)
+    if (DL.Gfx && DL.Gfx.soloImageProcessing) DL.Gfx.soloImageProcessing(pipe, scene);
+    var aq = DL.Gfx && DL.Gfx.autoQuality ? DL.Gfx.autoQuality({ key: 'raid', steps: DL.Gfx.qualitySteps({ engine: engine, pipe: pipe, gfx: gfxOut, sg: shadows }), enabled: function () { return alive && !paused; } }) : null;
     var GLOWK = GFX ? GFX.TUNE.raid.glowK : 1;   // 그림 비교판: 재질이 스스로 빛나는 기운을 줄여 빛 · 그림자가 모양을 그리게
 
     var mats = {};
@@ -964,7 +967,7 @@
     }
 
     /* ───────── 매 프레임 ───────── */
-    var last = performance.now(), beat = 0, fpsAvg = 60, runT = 0;
+    var last = performance.now(), prevNow = last, beat = 0, fpsAvg = 60, runT = 0;
     var music = { on: false };
     function frame() {
       if (!alive) return;
@@ -994,6 +997,8 @@
       animate(dt, now / 1000, stopT > 0);
       hud(dt);
       scene.render();
+      if (aq) aq.tick(now - prevNow, performance.now() - now);
+      prevNow = now;
     }
     var bossT = 0, blinkT = 2, lastBossX = boss.x, lastBossZ = boss.z, wheelSpin = 0, endT = 0, runAway = null;
     function animate(dt, T, hs) {
@@ -1580,7 +1585,7 @@
       view: camView, look: camLook,          // 카메라 · 미니맵: 지금 보는 땅 { x, z, mode } · 그 자리로 옮기기
       result: function () { return R.result(st); },
       ground: function (x, z) { var s = project(new V3(x, 0, z)), r = canvas.getBoundingClientRect(); return { x: r.left + s.x, y: r.top + s.y }; },
-      stats: function () { return { models: modelState, anim: chars.map(function (c) { return c.anim || ''; }), fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused }; },
+      stats: function () { return { models: modelState, anim: chars.map(function (c) { return c.anim || ''; }), fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused, quality: aq ? aq.stats() : null }; },
       fx: function (id, tier) {   // 시험 · 사진용: 규칙 없이 그림만 (물살 돌진은 게임처럼 보스 몸 앞에서 멈춤)
         var b = new V3(boss.x, 0, boss.z), m = new V3(me.x, 0, me.z), d = b.subtract(m); d.y = 0; var L = d.length();
         var to = id === 'dash' ? m.add(d.scale(Math.max(0, L - R.CFG.bossR - 0.7) / (L || 1))) : b;

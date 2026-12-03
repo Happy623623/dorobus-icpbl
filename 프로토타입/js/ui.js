@@ -730,11 +730,24 @@
     clearToasts: clearToasts,
     confirm: confirmBox,
 
+    // 불러오는 중(F 12/5): 파스텔 카드 · 통통 튀는 세 점 · 모델 받기 진행 막대. 0.2초 안에 끝나면 아예 안 보인다(깜빡임 없음 — CSS 늦게 나타나기),
+    // 끝나면 짧게 사라진다. 진행 = 받기 시작한 모델 파일 중 끝난 수(DL.Models.progress) — 모델이 다 오면 '마무리 중'(셰이더 준비)
     loading: function (on, text) {
-      var old = U.$('.loading-veil');
-      if (old) old.remove();
+      U.$$('.loading-veil').forEach(function (old) {
+        if (old._raf) cancelAnimationFrame(old._raf);
+        if (!old.classList.contains('out')) { old.classList.add('out'); setTimeout(function () { old.remove(); }, 220); }
+      });
       if (!on) return;
-      R.screen.appendChild(el('div', { 'class': 'veil loading-veil' }, el('div', { 'class': 'title-load', style: { position: 'static', fontSize: '15px' } }, el('i'), text || '불러오는 중이에요')));
+      var bar = el('i'), note = el('small', null, ''), veil = el('div', { 'class': 'veil loading-veil', role: 'status', 'aria-live': 'polite' },
+        el('div', { 'class': 'load-card' }, el('div', { 'class': 'load-dots', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')), el('b', null, text || '불러오는 중이에요'), el('div', { 'class': 'load-bar' }, bar), note));
+      R.screen.appendChild(veil);
+      (function tick() {
+        if (!veil.isConnected || veil.classList.contains('out')) return;
+        var p = DL.Models && DL.Models.progress ? DL.Models.progress() : null, k = p && p.total ? p.done / p.total : 0;
+        bar.style.width = Math.round(12 + 80 * k) + '%';
+        note.textContent = p && p.total ? (p.done < p.total ? '모델 ' + p.done + ' / ' + p.total : '마무리 중이에요') : '';
+        veil._raf = requestAnimationFrame(tick);
+      })();
     },
 
     chatClear: function () { chatHistory.length = 0; if (chat.log) chat.log.innerHTML = ''; },

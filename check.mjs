@@ -21,6 +21,7 @@ const steps = [
   ['월드 보스 토벌 (스킬 · 레이드 규칙)', 'node', [join(P, 'tests/raid-core.test.js')]],
   ['토벌 진짜 파티 어댑터 (가짜 소켓 · 서버 검사와 같은 모양)', 'node', [join(P, 'tests/raid-net.test.js')]],
   ['운영 숫자 한 곳 (보스 · 보상표 · 스킬 · 안전 — 운영자 화면)', 'node', [join(P, 'tests/ops.test.js')]],
+  ['자동 품질 규칙 (느리면 내리고 · 빠르면 되돌리고 · 깜빡임 막기)', 'node', [join(P, 'tests/gfx-quality.test.js')]],
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
   ['섬 접속점 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
   ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],
@@ -40,6 +41,8 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 그림(toon 기본 · hi · off)', 'node', [join(P, 'tests/e2e/gfx.e2e.mjs')]]);
   steps.push(['크롬: CC0 모델(토벌 파티 · 경기장 · 실패 시 예전 그림)', 'node', [join(P, 'tests/e2e/models.e2e.mjs')]]);
   steps.push(['크롬: 섬 그림(아이 · 소품 · 코스터 · 마이룸 CC0 모델, 실패 시 찰흙)', 'node', [join(P, 'tests/e2e/island-art.e2e.mjs')]]);
+  steps.push(['크롬: 인터넷 없음 (CDN · 글꼴 막고 vendor/ 바빌론 → 섬 · 모델 · 오류 0)', 'node', [join(P, 'tests/e2e/offline.e2e.mjs')]]);
+  steps.push(['크롬: 노트북 성능 (CPU 4배 느리게: 섬 준비 · 토벌 장면 시간 · 대시보드 멈춤)', 'node', [join(P, 'tests/e2e/perf.e2e.mjs')]]);
   steps.push(['크롬: three.js GLB → Babylon (합치기 기술 확인)', 'node', [join(P, 'tests/e2e/glb-bridge.e2e.mjs')]]);
 }
 

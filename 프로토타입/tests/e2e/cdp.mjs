@@ -1,6 +1,10 @@
 // 크롬 원격 조종(CDP) 최소 도구 — 라이브러리 0개, Node 24 의 fetch · WebSocket 만 쓴다.
 // launch() 가 띄운 크롬은 process 가 끝날 때 반드시 끈다 (남은 헤드리스 크롬이 맥 크롬을 막는다).
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, normalize, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -69,4 +73,17 @@ export async function launch({ port: _fixed, width = 1280, height = 720 } = {}) 
     close() { try { ws.close(); } catch (e) { /* */ } kill(); }
   };
   return api;
+}
+
+// 프로토타입/ 폴더를 http 로 내주는 정적 서버(시연 = 로컬 서버와 같은 길: glb · 소리를 fetch 로 읽는다) — sound · offline · perf 시험이 같이 쓴다
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
+export async function serve(root = ROOT) {
+  const server = createServer(async (req, res) => {
+    const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    try { const body = await readFile(join(root, p)); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(body); }
+    catch (e) { res.writeHead(404); res.end(); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { base: 'http://127.0.0.1:' + server.address().port + '/', close: () => server.close() };
 }

@@ -99,7 +99,12 @@
       .catch(function () { failed++; return null; });   // 없거나 못 읽는 파일 = 합성음으로(오류를 던지지 않는다)
     return loading[file];
   }
-  var ready = Promise.all(Object.keys(SFX).reduce(function (a, k) { return a.concat(SFX[k].files.map(load)); }, []));
+  // 효과음 54개는 첫 화면이 다 그려지고 손이 빌 때 받는다(F 12/5 — 예전엔 스크립트를 읽자마자 받아 섬 셰이더 · 모델 받기와 겹쳤다).
+  // 첫 클릭 · 키가 먼저 오면 그때 바로. 아직 못 받은 소리는 부르는 쪽이 합성음으로 낸다(play() → false)
+  var readyP = null;
+  function loadAll() { if (!readyP) readyP = Promise.all(Object.keys(SFX).reduce(function (a, k) { return a.concat(SFX[k].files.map(load)); }, [])); return readyP; }
+  function whenIdle() { if (window.requestIdleCallback) requestIdleCallback(loadAll, { timeout: 1500 }); else setTimeout(loadAll, 300); }
+  if (ac && CAN_FETCH) { if (document.readyState === 'complete') whenIdle(); else window.addEventListener('load', whenIdle, { once: true }); }
 
   /* ───────── 효과음 ───────── */
   var voices = {}, lastAt = {}, stats = { plays: 0, byName: {}, music: 0 };
@@ -172,6 +177,7 @@
   function unlock() {
     if (!ac) return;
     unlocked = true;
+    if (CAN_FETCH) loadAll();   // 손이 비기 전에 먼저 눌렀으면 지금 받는다
     if (ac.state === 'suspended' && !document.hidden) { try { var p = ac.resume(); if (p && p.catch) p.catch(function () { /* */ }); } catch (e) { /* */ } }
   }
   window.addEventListener('pointerdown', unlock, true);
@@ -215,7 +221,7 @@
   DL.Sound = {
     ctx: function () { return ac; },
     sfxBus: function () { return sfxBus; },
-    ready: function () { return ready; },
+    ready: function () { return loadAll(); },
     loaded: function () { return Object.keys(buffers).length; },          // 읽어 둔 파일 수(file:// 이면 0)
     has: function (name) { var d = SFX[name]; return !!(d && d.files.some(function (f) { return buffers[f]; })); },
     play: play,

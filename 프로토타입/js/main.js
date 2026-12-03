@@ -107,6 +107,7 @@
   var firstIsland = true;
   var islandGo = null;   // 섬으로 가는 중인 전환(한 번만)
   var pageReturn = null;
+  var dashPaused = false;   // F 성능: 대시보드가 3D 를 덮어 멈춰 둔 동안
   var navClosing = false;   // nav로 페이지를 닫는 중이면 관찰자는 손대지 않는다
 
   function pagesOpen() { var p = U.$('#page-root'); return p && !p.hidden; }
@@ -128,6 +129,7 @@
     }
 
     if (to !== 'island') leaveIsland();
+    if (dashPaused && to !== 'dashboard') { dashPaused = false; wcall('pause', false); }   // F 성능: 대시보드에서 멈춘 3D 를 다시 그린다(이 멈춤만 푼다 — 섬 덮개의 멈춤은 토벌 흐름 것)
     if (to === 'title' || to === 'dashboard') freeMouse();
 
     if (to === 'title') {
@@ -140,6 +142,7 @@
       DL.set('screen', 'dashboard');
       UI().show('dashboard');
       wcall('setInput', false);
+      dashPaused = true; wcall('pause', true);   // F 성능: 흰 대시보드가 3D 를 다 덮는 동안 섬 · 마이룸을 그리지 않는다(느린 노트북에서 대시보드가 30fps 로 끌리던 것)
       return Promise.resolve();
     }
     if (to === 'room') {

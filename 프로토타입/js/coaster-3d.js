@@ -123,6 +123,9 @@
       pipe.imageProcessing.vignetteEnabled = true; pipe.imageProcessing.vignetteWeight = 1.1; pipe.imageProcessing.vignetteColor = new B.Color4(0.35, 0.25, 0.3, 0);
       pipe.chromaticAberrationEnabled = true; pipe.chromaticAberration.aberrationAmount = 0;
     } catch (e) { pipe = null; /* 효과가 안 되는 컴퓨터면 그냥 그린다 */ }
+    // 번쩍(밝기)이 모든 재질을 다시 준비시키지 않게 · 느린 노트북이면 품질을 차례로 내리고 빨라지면 되돌린다(js/gfx.js — 섬 · 토벌과 같은 규칙)
+    if (DL.Gfx && DL.Gfx.soloImageProcessing) DL.Gfx.soloImageProcessing(pipe, scene);
+    var aq = DL.Gfx && DL.Gfx.autoQuality ? DL.Gfx.autoQuality({ key: 'coaster', steps: DL.Gfx.qualitySteps({ engine: engine, pipe: pipe, sg: shadows }), enabled: function () { return alive; } }) : null;
 
     var mats = {};
     function mat(hex, glowK, alpha, opt) {
@@ -549,6 +552,7 @@
 
     /* ───────── 매 프레임 ───────── */
     var last = performance.now(), warnT = 0, view = { z: 8, w: 18 }, derailT = 0;
+    var prevNow = performance.now();
     function frame() {
       if (!alive) return;
       var now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -697,6 +701,8 @@
       drawLines(k, dt);
       hud();
       scene.render();
+      if (aq) aq.tick(now - prevNow, performance.now() - now);
+      prevNow = now;
     }
     function animateObstacles(now) {
       for (var z in colsBuilt) colsBuilt[z].forEach(function (n) {

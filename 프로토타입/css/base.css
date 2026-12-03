@@ -16,7 +16,7 @@
   --chat-w:340px;
   --r-panel:18px; --r-chip:10px; --r-pill:999px;
   --shadow-float:0 10px 30px rgba(20,27,51,.18);
-  --font-display:"Do Hyeon","IBM Plex Sans KR",sans-serif;
+  --font-display:"Do Hyeon","IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --font-ui:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --font-code:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 
@@ -264,6 +264,20 @@ svg.i.l{width:26px;height:26px}
 /* ───────── 가운데 덮개 (불러오는 중) ───────── */
 .veil{position:absolute;inset:0;background:rgba(20,27,51,.46);display:flex;padding:16px;overflow-y:auto}
 .veil > *{margin:auto}
+/* 불러오는 중 카드(F 12/5, ui.js loading): 0.2초 늦게 나타나 짧은 기다림엔 안 보인다 · 사라질 때 .out */
+.loading-veil{background:rgba(20,27,51,.28);animation:load-in .28s ease .2s both;transition:opacity .2s ease}
+.loading-veil.out{opacity:0;animation:none}
+.load-card{min-width:248px;padding:20px 28px 16px;border-radius:var(--r-panel);background:var(--glass);box-shadow:var(--shadow-float);text-align:center;display:grid;gap:10px;justify-items:center;color:var(--ink)}
+.load-card b{font:20px/1.2 var(--font-display);font-weight:400}
+.load-card small{min-height:16px;font-size:12px;color:var(--ink-3)}
+.load-dots{display:flex;gap:7px;height:18px;align-items:flex-end}
+.load-dots i{width:10px;height:10px;border-radius:50%;background:var(--dorobus);animation:load-hop .9s ease-in-out infinite}
+.load-dots i:nth-child(2){background:var(--bulb);animation-delay:.15s}
+.load-dots i:nth-child(3){background:var(--holo);animation-delay:.3s}
+.load-bar{width:200px;height:6px;border-radius:var(--r-pill);background:var(--mist);overflow:hidden}
+.load-bar i{display:block;height:100%;width:12%;border-radius:inherit;background:linear-gradient(90deg,var(--staff),var(--dorobus),var(--holo));transition:width .3s ease}
+@keyframes load-in{from{opacity:0}to{opacity:1}}
+@keyframes load-hop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-7px)}}
 .panel:focus,.sheet:focus,.back:focus{outline:none}
 
 /* ───────── 시연 도구 (제품 밖 — 진한 색으로 구분) ───────── */

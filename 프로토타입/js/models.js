@@ -1,6 +1,6 @@
 /* models.js — 무료(CC0) 3D 모델 팩(KayKit · Kenney)을 장면에 꺼내 쓰는 곳. 출처 · 사용 허락 = assets/cc0/CREDITS.md
    모델 파일 = assets/cc0/**.glb (tools/pack-models.mjs 가 고르고 줄임). file:// 로 열면 fetch 가 막혀서
-   assets/cc0/cc0-models.js(같은 glb 를 base64 로 담은 묶음, DL.ModelData)를 먼저 읽고, 없으면 http 로 glb 를 받는다.
+   assets/cc0/cc0-models.js(같은 glb 를 base64 로 담은 묶음, DL.ModelData)를 처음 모델이 필요할 때 읽는다. http 로 열면 묶음 없이 glb 를 받는다.
    필요: babylon.js + babylon.glTF2FileLoader.js (같은 판 9.29.0).
 
    DL.Models.load(scene, path)            → Promise<{ root, anims, meshes, dispose }>   glb 하나를 장면에 한 벌 꺼낸다(동작이 있으면 anims[이름])
@@ -18,20 +18,36 @@
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
   var BASE = 'assets/cc0/';
-  var bytesCache = {}, stat = { loaded: [], failed: [] };
+  var bytesCache = {}, stat = { loaded: [], failed: [] }, prog = { want: 0, got: 0 };
 
+  /* 묶음(cc0-models.js, 3.5MB)은 화면 시작을 막지 않게 필요할 때 읽는다(F 12/5 — 예전엔 index.html · raid.html 이 처음부터 <script> 로 읽었다).
+     http(시연 = 로컬 서버)면 묶음을 아예 안 읽고 glb 를 그대로 받는다(base64 풀기 없음). file:// 면 처음 모델이 필요할 때 묶음 스크립트를 붙인다.
+     페이지가 이미 묶음을 읽어 두었으면(DL.ModelData) 그것을 쓴다. */
+  var CAN_FETCH = typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+  var bundleP = null;
+  function bundle() {
+    if (CAN_FETCH || (DL.ModelData && Object.keys(DL.ModelData).length)) return Promise.resolve();
+    if (!bundleP) bundleP = new Promise(function (res) {
+      var sc = document.createElement('script'); sc.src = BASE + 'cc0-models.js'; sc.async = true;
+      sc.onload = sc.onerror = function () { res(); };   // 못 읽으면 아래 fetch 로(그것도 안 되면 찰흙)
+      (document.head || document.documentElement).appendChild(sc);
+    });
+    return bundleP;
+  }
   function bytes(path) {
     if (bytesCache[path]) return bytesCache[path];
-    var b64 = DL.ModelData && DL.ModelData[path];
-    var p = b64 ? Promise.resolve().then(function () {
-      var s = atob(b64), u = new Uint8Array(s.length);
-      for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-      return u;
-    }) : fetch(BASE + path).then(function (r) { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); }).then(function (ab) { return new Uint8Array(ab); });
+    var p = bundle().then(function () {
+      var b64 = DL.ModelData && DL.ModelData[path];
+      if (b64) { var s = atob(b64), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+      return fetch(BASE + path).then(function (r) { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); }).then(function (ab) { return new Uint8Array(ab); });
+    });
     bytesCache[path] = p;
+    prog.want++; p.then(function () { prog.got++; }, function () { prog.got++; });   // 불러오는 중 화면의 진행 막대(ui.js)
     p.catch(function () { delete bytesCache[path]; });
     return p;
   }
+  // 토벌 · 섬이 쓰기 전에 미리 받아 둔다(파티 찾기 동안 등) — 실패해도 조용히(쓸 때 다시 시도)
+  function prefetch(paths) { (paths || []).forEach(function (p) { bytes(p).catch(function () {}); }); }
 
   function gone(scene) { return !scene || scene.isDisposed; }
   function container(scene, path) {
@@ -242,8 +258,9 @@
 
   DL.Models = {
     BASE: BASE, CLOTH: CLOTH, CAST: CAST, ACT: ACT, play: play, ok: ok,
-    bytes: bytes, load: load, character: character, kit: kit,
+    bytes: bytes, prefetch: prefetch, load: load, character: character, kit: kit,
     tint: tintCanvas,
+    progress: function () { return { done: prog.got, total: prog.want }; },   // 받기 시작한 모델 파일 중 끝난 수(F 12/5 불러오는 중 막대)
     status: function () { return { loaded: stat.loaded.slice(), failed: stat.failed.slice(), embedded: Object.keys(DL.ModelData || {}).length }; }
   };
 })();

@@ -4433,6 +4433,7 @@ void main(void){
     ctl.pipe = pipe;
     // 그림 비교판(?gfx=hi | toon, js/gfx.js): 붙였을 때만 빛 · 그림자 · 림 · 셀 셰이딩 · 테두리를 바꾼다. 안 붙이면 아무것도 안 함
     if (GFX) { const gx = DL.Gfx.apply(scene, { kind: 'island', sun, hemi, sg, cameras: [follow, cineCam] }); if (gx && gx.sg) ctl.sg = gx.sg; ctl.gfx = gx; }
+    if (DL.Gfx && DL.Gfx.soloImageProcessing) DL.Gfx.soloImageProcessing(pipe, scene);   // 밝기(노을 · 연출)를 바꿔도 모든 재질이 다시 준비되지 않게(js/gfx.js)
     // 세계
     buildSky(ctl); buildSea(ctl); buildGround(ctl); buildPlazaAndPaths(ctl);
     buildWheel(ctl); buildCoaster(ctl); buildHarmonia(ctl); buildSign(ctl); buildSafari(ctl);
@@ -4778,36 +4779,26 @@ void main(void){
     updateHotspots(ctl);
   }
 
-  const PERF = { acc: 0, n: 0, level: 0 };
+  // 자동 품질(js/gfx.js autoQuality — 토벌 · 코스터와 같은 규칙): 섬이 느리면 계단 펴기 → 테두리 선 → 블룸 · 그림자 → 해상도 차례로 내리고, 빨라지면 되돌린다
+  let AQ = null;
+  function islandQuality() {
+    if (AQ || !I || !DL.Gfx || !DL.Gfx.autoQuality) return AQ;
+    AQ = DL.Gfx.autoQuality({
+      steps: DL.Gfx.qualitySteps({ engine, pipe: I.pipe, gfx: I.gfx, glow: I.glow, sg: () => I.sg }),
+      enabled: () => ctlActive() === I && G.active !== 'title' && (DL.World.quality || 'auto') === 'auto'
+    });
+    return AQ;
+  }
   function frame() {
     if (G.paused) return;                 // pause(true): 전체 화면 덮개(다른 엔진의 미니게임 · 레이드)가 떠 있는 동안 섬을 그리지 않는다
-    const dt = Math.min(engine.getDeltaTime() || 16.7, 50);
+    const rawDt = engine.getDeltaTime() || 16.7, dt = Math.min(rawDt, 50);
     const nowMs = performance.now();
     if (G.needSync) { G.needSync = false; sync(); }
     stepTweens(dt);
     const c = ctlActive();
     if (c === I) updateIsland(dt, nowMs); else if (c === R) updateRoom(dt, nowMs);
     if (c) { c.scene.render(); ovUpdate(c, nowMs); }
-    // 노트북에서 60fps가 안 나오면 두 번까지 품질을 낮춘다 (5초씩 재고)
-    if (PERF.level < 2 && c === I && G.active !== 'title' && (DL.World.quality || 'auto') === 'auto') {
-      PERF.acc += dt; PERF.n++;
-      if (PERF.acc > 5000) {
-        const avg = PERF.acc / PERF.n;
-        PERF.acc = 0; PERF.n = 0;
-        if (avg <= 22) PERF.level = 2;                                   // 충분히 빠르다
-        else if (PERF.level === 0) {
-          PERF.level = 1;
-          I.pipe.samples = 1; I.pipe.fxaaEnabled = true;
-          if (engine.getHardwareScalingLevel() < 1) engine.setHardwareScalingLevel(1);
-        } else {
-          PERF.level = 2;
-          I.pipe.bloomEnabled = false; I.glow.blurKernelSize = 24;
-          I.sg.getShadowMap().refreshRate = 2;
-          if (I.gfx) I.gfx.degrade();                                    // 그림 비교판이면 테두리 선부터 끈다
-          engine.setHardwareScalingLevel(1.25);
-        }
-      }
-    }
+    if (c === I && islandQuality()) AQ.tick(rawDt, performance.now() - nowMs);
   }
 
   /* ═════════════════════════════ 동기화 (DL.state → 외관) ═════════════════════════════ */
@@ -5451,6 +5442,7 @@ void main(void){
 
   DL.World = {
     quality: 'auto',
+    perf: () => (AQ ? AQ.stats() : null),            // 덧붙임(12/5 F): 자동 품질 칸 · 기록(시험 · 진단용)
     init,
     show,
     setInput,
