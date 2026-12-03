@@ -171,7 +171,7 @@
           var p = st.players[m.seat];
           if (!p || !p.human || !m.o) return;
           stats.orders += 1;
-          R.order(st, m.seat, m.o);
+          W.order(st, m.seat, m.o);
         });
         listen('raid:left', function (m) {
           if (!m || m.run !== msg.run || !st) return;
@@ -209,6 +209,12 @@
         };
       }
       function grab(st) { st.events.forEach(function (e) { out.push(wire(e)); }); }
+      // 걸음 밖에서 들어온 명령(내 조작 · 친구 명령)이 낸 사건(cast · dodge)도 친구들에게 — raid-3d 는 그것을 그 자리에서 그리고 비운다
+      W.order = function (st2, who, cmd) {
+        var n0 = st2.events.length, r = R.order(st2, who, cmd);
+        for (var i = n0; i < st2.events.length; i++) out.push(wire(st2.events[i]));
+        return r;
+      };
       W.step = function (st2, dt) {
         R.step(st2, dt);
         grab(st2);

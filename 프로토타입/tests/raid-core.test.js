@@ -283,17 +283,6 @@ t('넘기기는 지난 걸음의 사건을 다시 보내지 않는다 (같은 �
   assert.strictEqual(R.skip({ phase: 'won', events: [{ type: 'hit' }], boss: {} }), false);
 });
 
-t('걸음 밖 명령의 사건(cast · dodge)은 다음 걸음 사건으로 넘어간다 (내 스킬 그림이 안 나오던 버그 · 친구 명령도 같은 길)', () => {
-  const st = fight(); calm(st);
-  const me = st.players[0]; me.cds.bubble = 0;
-  R.step(st, 1 / 30);
-  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'bubble', x: st.boss.x, z: st.boss.z }), 'ok');
-  R.step(st, 1 / 30);
-  assert.ok(st.events.some((e) => e.type === 'cast' && e.who === 0 && e.id === 'bubble'), '다음 걸음에 cast');
-  R.step(st, 1 / 30);
-  assert.ok(!st.events.some((e) => e.type === 'cast' && e.who === 0), '한 번만');
-});
-
 t('진짜 파티: 사람 자리(human)는 봇이 몰지 않고 명령만 받는다 · 나가면 toBot 으로 봇이 이어 받는다', () => {
   const party = PARTY.map((m, i) => (i === 1 ? Object.assign({ human: true }, m) : m));
   const st = fight({ party });

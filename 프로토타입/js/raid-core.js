@@ -145,15 +145,7 @@
   // 겨눈 자리 = 섬과 같은 식(skills.js aimAt): 사거리 안이면 커서 자리, 밖이면 사거리 끝, 발밑이면 바라보는 쪽 1칸
   function aimFrom(p, x, z, id) { return SK.aimAt(id, p.x, p.z, p.face, x, z); }
   function busy(p) { return p.down || !!p.dodge || !!p.dash; }
-  // 걸음 밖(입력 · 진짜 파티 친구 명령)에서 들어온 명령이 낸 사건(cast · dodge)은 다음 걸음의 사건으로 넘긴다.
-  // 전에는 다음 step 이 st.events 를 비워 '내' 스킬 그림 · 소리가 안 나왔다(봇 것은 걸음 안이라 나옴) — 12/4 진짜 파티 만들다 찾음
   function order(st, who, cmd) {
-    if (st.inStep) return order1(st, who, cmd);
-    var n0 = st.events ? st.events.length : 0, r = order1(st, who, cmd);
-    if (st.events && st.events.length > n0) st.carry = (st.carry || []).concat(st.events.splice(n0));
-    return r;
-  }
-  function order1(st, who, cmd) {
     var p = typeof who === 'number' ? st.players[who] : who;
     if (!p || st.phase !== 'fight' || !cmd) return 'off';
     if (cmd.type === 'move') { if (p.down) return 'down'; p.moveTo = inArena(cmd.x, cmd.z); return 'ok'; }
@@ -468,13 +460,8 @@
     return d <= sp * dt;
   }
   function step(st, dt) {
-    st.events = st.carry || []; st.carry = [];
+    st.events = [];
     if (st.phase !== 'fight') return st;
-    st.inStep = true;
-    try { step1(st, dt); } finally { st.inStep = false; }
-    return st;
-  }
-  function step1(st, dt) {
     st.t += dt;
     var b = st.boss;
     // 맞힘 · 범위 · 늦게 생기는 범위
