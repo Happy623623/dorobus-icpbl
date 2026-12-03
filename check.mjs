@@ -19,6 +19,7 @@ const steps = [
   ['협동 판 넷 (빛길 · 레일 · 소리 · 도트)', 'node', [join(P, 'tests/coop.test.js')]],
   ['롤러코스터 레일 나르기', 'node', [join(P, 'tests/coaster-run.test.js')]],
   ['월드 보스 토벌 (스킬 · 레이드 규칙)', 'node', [join(P, 'tests/raid-core.test.js')]],
+  ['토벌 진짜 파티 어댑터 (가짜 소켓 · 서버 검사와 같은 모양)', 'node', [join(P, 'tests/raid-net.test.js')]],
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
   ['섬 접속점 32가지 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
   ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],

@@ -60,9 +60,10 @@ npm start                       # → http://localhost:5173
 | `party:create {open, profile}` | `{ok, party, seat}` | 방 만들기 · 코드 4글자(헷갈리는 0 O 1 I 뺌). open = 빠른 매칭으로 아무나 |
 | `party:join {code, profile}` | `{ok, party, seat}` · why: bad-code · none · full · started | 코드로 들어가기 (넷까지, 싸우는 중엔 못 들어감) |
 | `party:quick {profile}` | `{ok, party, seat}` | 열린 방 중 사람 많은 곳, 없으면 열린 방을 새로 |
+| `party:ready {on}` | `{ok}` | 파티 찾기 화면에 있나 — 시작할 때 파티장 + ready 인 친구만 사람 자리(나머지는 그 판만 봇) |
 | `party:open {open}` · `party:leave` · `party:start {bots}` · `party:finish` | `{ok}` | 파티장만: 열기 · 시작(빈자리 = bots) · 판 끝(다시 시작 가능) |
-| `raid:order {type, x, z, id}` | 없음 | 친구 → 파티장 (move · stop · basic · cast · dodge, 좌표 ±60 · 스킬 넷만) |
-| `raid:snap {r, n, t, ph, b, p, m, te, e}` | 없음 | 파티장 → 친구 (서버는 열어 보지 않고 나름, 지난 판 r 은 버림) |
+| `raid:order {type, x, z, id, r}` | 없음 | 친구 → 파티장 (move · stop · basic · cast · dodge, 좌표 ±60 · 스킬 넷만, r = 지금 판 번호가 아니면 버림) |
+| `raid:snap {r, n, t, ph, b, p, m, te, e}` | 없음 | 파티장 → 이번 판 친구. 서버가 다시 만들어 나른다(`cleanSnap`): 정해진 모양의 숫자 · 정해진 낱말만, 글은 하나도 안 지나감(봇 말풍선 = 번호 s) · 모양이 틀리면 버림 · 12KB 까지 |
 
 | 서버 → 화면 | 언제 |
 |---|---|
@@ -73,11 +74,13 @@ npm start                       # → http://localhost:5173
 | `raid:left {seat, run}` | 싸우는 중 친구가 나감 → 파티장 판의 그 자리 = 봇 |
 | `party:ended {why:'host-left'}` | 싸우는 중 파티장이 나감 → 판 끝 |
 
+**안전(Codex 12/5 D 검수, `기획/검수/2026-12-05-codex-D-파티.md`):** 다른 아이에게 보이는 id 는 토큰의 해시(`publicId`) — 토큰은 그 기기만 안다. 한 연결 = 한 아이(다른 아이로 hello 하면 `identity`). 바이너리 첨부는 모든 이벤트에서 거절.
+
 상태(`raid:snap`) 한 묶음 = 보스 `b[12]` · 사람마다 `p[22]`(자리 · 체력 · 쓰러짐 · 구르기 · 쿨타임) · 정령 `m` · 지금 범위 id `te` · 그 사이 사건 `e`(cast · hit · tele · slam …). 평균 약 0.5KB · 가장 커도 1KB 안팎(소켓 한도 16KB). 토벌 중계는 1초 40개 한도를 따로 센다(다른 이벤트 20개 한도를 안 먹음). 시험: `test/party.test.mjs` · 크롬 `프로토타입/tests/e2e/party.e2e.mjs` · 손으로 `http://localhost:5173/raid.html?net=1&name=지안` (창마다 다른 이름).
 
 ## 시험
 
 ```bash
-node --test test/                     # 규칙 22 · 소켓 통합 3 · 부하(30명 · 14쌍) 2 · 토벌 파티 7
+node --test test/                     # 규칙 22 · 소켓 통합 3 · 부하(30명 · 14쌍) 2 · 토벌 파티 12
 node ../check.mjs                     # 저장소 전체 빠른 검사 (브라우저 시험 빼고)
 ```

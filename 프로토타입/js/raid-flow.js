@@ -572,7 +572,7 @@
           // 진짜 파티(raid-net.js): 파티장 = 진짜 규칙 + 친구 명령 · 친구 = 파티장 판을 받아 그림. 자리표(roster)가 파티 · 씨앗을 정한다
           var start = S.netStart; S.netStart = null;
           var net = S.raidNet = start && DL.RaidNet ? DL.RaidNet.adapter(start, {
-            onEnded: function () { DL.RaidNet.endedCard(box, function () { goStep(islandStep()); }); },
+            onEnded: function (m) { DL.RaidNet.endedCard(box, function () { goStep(islandStep()); }, m); },   // 파티장이 나감 · 내 연결이 끊김
             onLeft: function (name) { DL.RaidNet.toast(box, name + ' 나갔어요 — 그 자리는 봇이 이어 싸워요'); }
           }) : null;
           S.raid = DL.Raid.mount(box, {

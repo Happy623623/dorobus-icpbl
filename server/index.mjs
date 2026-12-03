@@ -7,12 +7,24 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { Server } from 'socket.io';
 import { loadEngine, PROTO_DIR } from './engine.mjs';
 import { Game } from './game.mjs';
 import { openStore } from './store.mjs';
 import { Parties } from './party.mjs';
+
+// 공개 id: 화면 · 다른 아이에게 보이는 id(채팅 fromId · 접속 목록 · 파티 자리)는 토큰(비밀)이 아니라 토큰의 해시.
+// 전에는 토큰을 그대로 보여 줘서, 받은 id 로 hello 하면 그 아이로 들어가 앞 연결을 끊을 수 있었다(Codex 12/5 D #1).
+export function publicId(token) { return 'u' + createHash('sha256').update('doroland-pid:' + token).digest('base64url').slice(0, 16); }
+// 바이너리(Buffer · ArrayBuffer) 첨부는 받지 않는다 — 첨부는 소켓 16KB 한도를 따로 지나간다(#5)
+function hasBin(x, d = 0) {
+  if (x == null || typeof x !== 'object') return false;
+  if (ArrayBuffer.isView(x) || x instanceof ArrayBuffer || (typeof Blob !== 'undefined' && x instanceof Blob)) return true;
+  if (d > 6) return true;
+  for (const k in x) if (hasBin(x[k], d + 1)) return true;
+  return false;
+}
 
 export async function startServer({ port = Number(process.env.PORT ?? 5173), matchWaitMs, quiet = false, db = process.env.DATABASE_URL || null, dbDir = process.env.DB_DIR || null } = {}) {
   const { faults } = loadEngine();
@@ -72,6 +84,7 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
     const on = (ev, fn) => sock.on(ev, (...args) => {
       const ack = typeof args[args.length - 1] === 'function' ? args.pop() : null;
       if (!guard()) { if (ack) ack({ ok: false, why: 'too-fast' }); return; }
+      if (hasBin(args)) { if (ack) ack({ ok: false, why: 'binary' }); return; }
       if (ev !== 'hello' && !pid) { if (ack) ack({ ok: false, why: 'hello-first' }); return; }
       let out;
       try { out = fn(args[0] || {}); } catch (e) { console.error('[서버] ' + ev, e); out = { ok: false, why: 'error' }; }
@@ -80,15 +93,18 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
 
     on('hello', (m) => {
       const token = typeof m.token === 'string' && /^[a-z0-9-]{8,40}$/i.test(m.token) ? m.token : randomUUID();
+      const id = publicId(token);
+      // 한 연결은 한 아이: 다른 아이로 바꾸려면 연결을 새로 (전엔 바꾸면 앞 신원의 방 · 구독이 남았다, #4). 같은 아이의 다시 hello 는 괜찮다
+      if (pid && id !== pid) return { ok: false, why: 'identity' };
       // 같은 아이가 새로고침하면 앞 연결을 정리한다
-      for (const s of io.sockets.sockets.values()) if (s !== sock && s.data.pid === token) s.disconnect(true);
-      pid = token;
+      for (const s of io.sockets.sockets.values()) if (s !== sock && s.data.pid === id) s.disconnect(true);
+      pid = id;
       sock.data.pid = pid;
       sock.data.since = Date.now();
       const r = game.join(pid, m);
       sock.join('p:' + pid);
       sock.join('c:' + r.channel);
-      return { ok: true, token: pid, ...r };
+      return { ok: true, token, ...r };   // token = 비밀(이 기기만 앎) · r.me.id = 공개 id
     });
     on('match:find', (m) => game.findMatch(pid, m.faultId, m.role || null));
     on('match:cancel', () => ({ ok: game.cancelMatch(pid) }));
@@ -111,11 +127,12 @@ export async function startServer({ port = Number(process.env.PORT ?? 5173), mat
     on('party:join', (m) => parties.join(pid, m.code, m.profile));
     on('party:quick', (m) => parties.quick(pid, m.profile));
     on('party:open', (m) => parties.setOpen(pid, m.open));
+    on('party:ready', (m) => parties.setReady(pid, m.on));
     on('party:leave', () => parties.leave(pid, 'leave'));
     on('party:start', (m) => parties.start(pid, { bots: m.bots }));
     on('party:finish', () => parties.finish(pid));
     // 싸우는 중 중계 — 답(ack) 없이 자주 오니 한도를 따로 센다
-    const onRaid = (ev, fn) => sock.on(ev, (m) => { if (!pid || !raidGuard()) return; try { fn(m || {}); } catch (e) { console.error('[서버] ' + ev, e); } });
+    const onRaid = (ev, fn) => sock.on(ev, (m, ...rest) => { if (!pid || !raidGuard() || rest.length || hasBin(m)) return; try { fn(m || {}); } catch (e) { console.error('[서버] ' + ev, e); } });
     onRaid('raid:order', (m) => parties.order(pid, m));
     onRaid('raid:snap', (m) => parties.snap(pid, m));
     sock.on('disconnect', () => {
