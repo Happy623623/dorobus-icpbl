@@ -30,6 +30,11 @@ t('느리면(33ms) 2초씩 재서 한 칸씩 내린다 — 바꾼 뒤 첫 2초�
   run(aq, 20000, 33, 20); assert.strictEqual(aq.level(), 4, '끝 칸에서 멈춘다');
   assert.deepStrictEqual(log, ['-msaa', '-ink', '-fx', '-res']);
 });
+t('가운데값은 16.7 이어도 자주 빠지는 장면(평균 20ms 넘음)이면 내린다 — 주사율에 붙은 가운데값이 놓치는 끊김', () => {
+  const log = [], aq = G.autoQuality({ steps: fakeSteps(log) });
+  for (let i = 0; i < 400; i++) { const dt = i % 3 === 2 ? 33.4 : 16.7; NOW += dt; aq.tick(dt, 10); }
+  assert.ok(aq.level() >= 1, 'level ' + aq.level());
+});
 t('빨라지면(주사율에 붙고 일 시간 7ms 안) 세 번 잇달아 확인 뒤 위 칸부터 되돌린다', () => {
   const log = [], aq = G.autoQuality({ steps: fakeSteps(log) });
   aq.set(2); log.length = 0;

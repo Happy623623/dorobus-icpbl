@@ -227,7 +227,8 @@
   }
 
   /* ───────── 자동 품질 (섬 · 토벌 · 코스터 같은 규칙 하나) ─────────
-     2초씩 잰다. 장면 사이 시간(dt) 가운데값이 21ms 를 넘으면(초당 ~48 아래) 한 칸 내린다 — 칸 = steps 차례(위 칸이 덜 티 나는 것).
+     2초씩 잰다. 장면 사이 시간(dt) 가운데값이 21ms 를 넘거나 평균이 20ms 를 넘으면(초당 50 아래 — 가운데값은 화면 주사율 16.7 에 붙어
+     가끔 빠지는 장면을 못 본다) 한 칸 내린다 — 칸 = steps 차례(위 칸이 덜 티 나는 것).
      다시 올리기: 세 번 잇달아 장면 사이가 18ms 안(화면 주사율에 붙음)이고 우리 일 시간(work)이 7ms 안이면 한 칸 올린다.
      올렸는데 바로 느려지면 내리고, 다음 올리기는 30초 → 60초 → 120초 뒤(왔다 갔다 깜빡이지 않게).
      칸을 바꾼 뒤 첫 2초는 버린다(셰이더를 다시 짓는 동안 재지 않게). 시험 · 사진은 ?quality=fixed 로 끈다.
@@ -235,7 +236,7 @@
      steps = [{ name, down(), up() }] · 돌려줌 = { tick(dtMs, workMs), level(), names(), stats() } */
   var MEM = {};
   var QFIXED = /[?&]quality=fixed\b/.test(q);
-  var Q = { WIN: 2000, SLOW: 21, FAST_DT: 18, FAST_WORK: 7, UP_WINS: 3, COOL: 30000 };
+  var Q = { WIN: 2000, SLOW: 21, SLOW_MEAN: 20, FAST_DT: 18, FAST_WORK: 7, UP_WINS: 3, COOL: 30000 };
   function median(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }); return s[s.length >> 1]; }
   function autoQuality(o) {
     var steps = o.steps || [], level = 0, dts = [], works = [], acc = 0, skip = true, fastWins = 0, cool = Q.COOL, coolUntil = 0, justUp = false, log = [];
@@ -252,17 +253,17 @@
       if (!(dt > 0) || dt > 250) return;   // 탭을 떠났다 돌아옴 · 멈춤 = 재지 않음
       dts.push(dt); works.push(work || 0); acc += dt;
       if (acc < Q.WIN) return;
-      var mDt = median(dts), mWork = median(works);
+      var mDt = median(dts), mWork = median(works), mean = acc / dts.length;
       dts.length = 0; works.length = 0; acc = 0;
       if (skip) { skip = false; return; }
-      if (mDt > Q.SLOW) {
+      if (mDt > Q.SLOW || mean > Q.SLOW_MEAN) {
         if (justUp) { coolUntil = performance.now() + cool; cool = Math.min(cool * 2, 120000); }
         justUp = false;
-        if (level < steps.length) change(1, 'slow ' + mDt.toFixed(1) + 'ms');
+        if (level < steps.length) change(1, 'slow ' + mDt.toFixed(1) + '/' + mean.toFixed(1) + 'ms');
         return;
       }
       justUp = false;
-      if (level > 0 && mDt <= Q.FAST_DT && mWork <= Q.FAST_WORK && performance.now() >= coolUntil) {
+      if (level > 0 && mDt <= Q.FAST_DT && mean <= Q.FAST_DT && mWork <= Q.FAST_WORK && performance.now() >= coolUntil) {
         if (++fastWins >= Q.UP_WINS) { change(-1, 'fast ' + mWork.toFixed(1) + 'ms'); justUp = true; }
       } else fastWins = 0;
     }
@@ -275,7 +276,8 @@
     };
   }
   /* 섬 · 토벌 · 코스터가 같이 쓰는 칸 넷(차례 = 덜 티 나는 것부터):
-     ① msaa: 계단 펴기 4 → 1 + FXAA · 레티나면 픽셀 수를 1배로 ② ink: 테두리 선 끄기 ③ fx: 블룸 끄기 · 글로우 흐림 줄이기 · 그림자를 두 장면에 한 번
+     ① msaa: 계단 펴기 4 → 1 + FXAA · 레티나면 픽셀 수를 1배로 ② ink: 테두리 선 끄기 ③ fx: 블룸 끄기 · 글로우 흐림 줄이기 · 그림자를 두 장면에 한 번 · 해상도 1.25
+        (①~③ = 12/4 까지 섬의 옛 2단과 같은 묶음)
      ④ res(아주 느린 컴퓨터): 화면을 조금 낮은 해상도로(1.5) · 그림자 지도 절반 */
   function qualitySteps(o) {
     var engine = o.engine, pipe = o.pipe, g = o.gfx, glow = o.glow, keep = {};
@@ -286,8 +288,8 @@
     ];
     if (g && g.ink && g.ink.length) S.push({ name: 'ink', down: function () { g.setInk(false); }, up: function () { g.setInk(true); } });
     S.push({ name: 'fx',
-      down: function () { if (pipe) { keep.bloom = pipe.bloomEnabled; pipe.bloomEnabled = false; } if (glow) { keep.blur = glow.blurKernelSize; glow.blurKernelSize = Math.min(24, keep.blur); } var s = sg(); if (s) s.getShadowMap().refreshRate = 2; },
-      up: function () { if (pipe) pipe.bloomEnabled = keep.bloom; if (glow) glow.blurKernelSize = keep.blur; var s = sg(); if (s) s.getShadowMap().refreshRate = 1; } });
+      down: function () { if (pipe) { keep.bloom = pipe.bloomEnabled; pipe.bloomEnabled = false; } if (glow) { keep.blur = glow.blurKernelSize; glow.blurKernelSize = Math.min(24, keep.blur); } var s = sg(); if (s) s.getShadowMap().refreshRate = 2; keep.hw1 = engine.getHardwareScalingLevel(); engine.setHardwareScalingLevel(Math.max(keep.hw1, 1.25)); },
+      up: function () { if (pipe) pipe.bloomEnabled = keep.bloom; if (glow) glow.blurKernelSize = keep.blur; var s = sg(); if (s) s.getShadowMap().refreshRate = 1; engine.setHardwareScalingLevel(keep.hw1); } });
     S.push({ name: 'res',
       down: function () { keep.hw2 = engine.getHardwareScalingLevel(); engine.setHardwareScalingLevel(Math.max(keep.hw2, 1.5)); var s = sg(); if (s && s.mapSize) { keep.map = s.mapSize; s.mapSize = Math.max(512, keep.map / 2); s.getShadowMap().refreshRate = 2; } },
       up: function () { engine.setHardwareScalingLevel(keep.hw2); var s = sg(); if (s && keep.map) { s.mapSize = keep.map; s.getShadowMap().refreshRate = 2; } } });
