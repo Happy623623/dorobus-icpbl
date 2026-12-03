@@ -92,7 +92,7 @@
     return {
       screen: 'title',
       day: 1, dateLabel: dateLabel(1),
-      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
+      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 7, contribution: 0,
         playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null, seenCards: [],
         /* 능력치 = 분야별 경험치(기획/24 3절). 수업과 상관없이 맡은 자리에서 고쳐야만 오른다.
            시연 아이: 컴퓨팅 Lv.4(민서 옆 코드석에서 한 번 고치면 Lv.5 → 미니 드론) · 메이킹 Lv.2 · AI Lv.1 · 디지털 Lv.1 */
@@ -100,8 +100,21 @@
         shards: 4,            // 빛 조각 — 광장 쇼에 쓰면 없어진다
         best: {},             // 고장별 최고 등급 { faultId: 'S'|'A'|'B' }
         vehicle: null,        // 타고 있는 탈것
-        vehicles: []          // 받은 탈것
+        vehicles: [],         // 받은 탈것
+        /* ── 토벌 흐름(12/4 앱 이식, 기획/27 · 28) — 사람 레벨 · 스킬 · 단축키 · 이번 달 내 딜 · 우편함 ──
+           시연 아이: Lv7(경험치 62%) · 물방울 폭탄 Lv3 하나만 열림 → 롤러코스터 과제로 물살 돌진을 연다 */
+        tag: null,            // 섬 이름표 '지안 Lv7' (raid-flow.js 가 붙인다)
+        exp: 0.62,            // 다음 레벨까지 (0~1)
+        skills: { dash: { level: 0, xp: 0 }, bubble: { level: 3, xp: 0 }, whirl: { level: 0, xp: 0 }, tide: { level: 0, xp: 0 } },
+        loadout: loadout0(),  // Q W E R 칸 (도감에서 끌어 넣기)
+        raidTasks: {},        // 롤러코스터 과제 깬 것 { m300: true, … }
+        raid: { myMonth: 212500, runs: 0, last: null, applied: true },   // 이달 내 딜 · 토벌 판 수 · 마지막 판 결과(결과 화면이 쓴다)
+        mail: [               // 우편함 (도로버스에 이미 있는 그릇 — 보상 편지)
+          { id: 'm-welcome', from: '도로랜드 운영실', title: '12월 월드 보스 「롤롤이」가 나타났어요', body: '롤러코스터 나무 터널에 이상 현상이 생겼어요. 섬의 모두가 함께 한 달 동안 토벌해요. 롤러코스터 점검대에서 스킬을 먼저 얻어 가요!', items: [], cells: 0, read: false, claimed: true, at: '12월 1일' }
+        ]
       },
+      // 이달 월드 보스 — 섬 전체가 같이 깎는 HP (서버 없이 꾸민 숫자, 기획/27 3절)
+      worldBoss: { month: '12월', boss: '롤롤이', hpMax: 10000000, hpLeft: 6200000, days: 18, done: false, scale: 1 },
       machines: {
         wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: WHEEL_LINES.slice() },
         coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
@@ -116,6 +129,31 @@
       bulbGrades: makeBulbGrades(WHEEL_LINES)
     };
   }
+
+  function loadout0() {
+    var d = (DL.Skills && DL.Skills.DEFAULT_LOADOUT) || { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' };
+    return { KeyQ: d.KeyQ, KeyW: d.KeyW, KeyE: d.KeyE, KeyR: d.KeyR };
+  }
+
+  /* 토벌 보상 (12/4) — 셀은 판마다 조금(단순 셀 획득만으로 끝나지 않게, 회사 10/12 답), 물건은 우편함 편지로 */
+  var raid = {
+    cellsPerRaid: 60,
+    items: [{ id: 'drop', name: '물방울 결정', n: 12 }, { id: 'bolt', name: '코스터 나사', n: 3 }],
+    // 칭호(칭호북 T) — 토벌로만 받는다
+    titles: [
+      { id: 'first-raid', name: '첫 토벌', how: '월드 보스 토벌에 처음 들어가 끝까지 싸우기', goal: 1 },
+      { id: 'dash-5', name: '물살 타는 아이', how: '물살 돌진 Lv5 (이펙트 2단계)', goal: 5 },
+      { id: 'rank-10', name: '물살 수호대', how: '이달 딜 순위 4~10위로 토벌 완료', goal: 1 },
+      { id: 'rank-3', name: '롤롤이 사냥꾼', how: '이달 딜 순위 1~3위로 토벌 완료', goal: 1 },
+      { id: 'raid-5', name: '단골 토벌대', how: '한 달에 토벌 5판', goal: 5 }
+    ],
+    // 이달 딜 순위 보상 (토벌 완료 때 우편함으로)
+    tiers: [
+      { id: 'gold', max: 3, name: '1~3위', title: 'rank-3', item: '황금 롤롤이 인형(마이룸 가구)' },
+      { id: 'silver', max: 10, name: '4~10위', title: 'rank-10', item: '롤롤이 인형(마이룸 가구)' },
+      { id: 'all', max: Infinity, name: '모두에게', title: null, item: '코스터 부품 상자' }
+    ]
+  };
 
   /* 기계 이름·점검대 */
   var machines = {
@@ -287,6 +325,7 @@
     friendByName: function (name) { return friends.filter(function (f) { return f.name === name; })[0] || null; },
     friendById: function (id) { return friends.filter(function (f) { return f.id === id; })[0] || null; },
     initialState: initialState,
+    raid: raid,
     dateLabel: dateLabel,
     shortDate: shortDate,
     machines: machines,

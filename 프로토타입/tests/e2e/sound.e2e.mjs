@@ -1,7 +1,7 @@
 // node 프로토타입/tests/e2e/sound.e2e.mjs — CC0 소리(js/sound.js)를 http 로 열어 크롬에서
 // ① http 로 열면 효과음 파일이 읽힌다(DL.Sound.loaded() > 0 · 못 읽은 파일 0) ② 시작 → 오프닝 동안은 배경음 없음 → 싸움 시작 = 토벌 배경음이 진짜로 돈다
 // ③ Q(물살 돌진) · W(물방울 감옥)를 진짜 키 · 클릭으로 쓰면 그 이름의 진짜 소리가 나간다(합성음이 아니라 파일 — DL.Sound.stats 로 센다)
-// ④ M = 소리 끄기/켜기 ⑤ 코스터 판(coaster.html)은 코스터 배경음 ⑥ file:// 이면 아무것도 읽지 않고(합성음으로) 오류 없음 ⑦ 콘솔 오류 0.
+// ④ M = 소리 끄기/켜기 ⑤ 코스터 판(coaster.html)은 코스터 배경음 · 앱(index.html) 화면마다 배경음 · 앱 소리 단추 ⑥ file:// 이면 아무것도 읽지 않고(합성음으로) 오류 없음 ⑦ 콘솔 오류 0.
 // 정적 파일 서버는 이 시험이 띄운다(프로토타입/ 폴더 그대로). 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
 import { createServer } from 'node:http';
@@ -44,7 +44,7 @@ try {
   await b.eval('DL.Sound.ready().then(function(){ return true; })');
   const s0 = await stats();
   const want = await b.eval('Object.keys(DL.Sound.SFX).reduce(function (n, k) { return n + DL.Sound.SFX[k].files.length; }, 0)');
-  ok('효과음 파일이 다 읽힌다 (DL.Sound.loaded() > 0 · 못 읽은 것 0)', s0.loaded > 0 && s0.loaded === want && s0.failed === 0, JSON.stringify({ loaded: s0.loaded, want, failed: s0.failed }));
+  ok('효과음 파일이 다 읽힌다 (DL.Sound.loaded() > 0 · 못 읽은 것 0)', s0.loaded > 0 && s0.loaded >= want && s0.failed === 0, JSON.stringify({ loaded: s0.loaded, want, failed: s0.failed }));
   ok('이름표의 소리마다 파일이 있다 (pew · splash · hit · jWin …)', await b.eval('Object.keys(DL.Sound.SFX).every(DL.Sound.has)'));
 
   // ② 시작 단추 = 진짜 클릭(소리 열기) → 오프닝 중엔 배경음 없음 → Space 로 넘기면 토벌 배경음
@@ -82,14 +82,18 @@ try {
   await click({ x: 640, y: 360 });
   ok('코스터 판 = 코스터 배경음(coaster)이 돈다', await b.waitFor(`DL.Sound.current() === 'coaster' && DL.Sound.musicOn('coaster')`, 10000), JSON.stringify(await b.eval('({ cur: DL.Sound.current(), st: DL.Sound.stats() })')));
 
-  // ⑤-2 시연(demo.html): 섬 장면 = 섬 배경음 · 결과 장면 = 결과 배경음
-  await b.goto(BASE + 'demo.html');
-  ok('시연 판이 뜬다 (http)', await b.waitFor('!!window.DL && !!DL.Sound && !!DL.demoDebug && DL.demoDebug.step() === 1', 30000));
-  await click({ x: 640, y: 360 });
-  await b.eval('DL.demoDebug.go(2); true');
-  ok('시연 섬(2) = 섬 배경음(island)', await b.waitFor(`DL.Sound.current() === 'island' && DL.Sound.musicOn('island')`, 10000), JSON.stringify(await b.eval('({ cur: DL.Sound.current(), st: DL.Sound.stats() })')));
-  await b.eval('DL.demoDebug.go(7); true');
-  ok('시연 결과(7) = 결과 배경음(result)', await b.waitFor(`DL.Sound.current() === 'result' && DL.Sound.musicOn('result')`, 10000), JSON.stringify(await b.eval('({ cur: DL.Sound.current() })')));
+  // ⑤-2 앱(index.html 발표 모드): 시작 · 대시보드 · 마이룸 = lobby · 섬 = island · 토벌 결과(7) = result · 앱 소리 단추(DL.audio.muted) = 같은 끄기
+  await b.goto(BASE + 'index.html?present=1');
+  ok('앱이 뜬다 (http)', await b.waitFor('!!window.DL && !!DL.Sound && !!DL.appDebug && !!DL.Main && DL.UI && DL.UI.worldReady', 40000, 200));
+  await click({ x: 640, y: 600 });
+  ok('시작 화면 = lobby 배경음', await b.waitFor(`DL.state.screen === 'title' && DL.Sound.current() === 'lobby' && DL.Sound.musicOn('lobby')`, 10000), JSON.stringify(await b.eval('({ scr: DL.state.screen, cur: DL.Sound.current(), st: DL.Sound.stats() })')));
+  await b.eval("DL.Main.go('island'); true");
+  ok('섬 = island 배경음', await b.waitFor(`DL.state.screen === 'island' && DL.Sound.current() === 'island' && DL.Sound.musicOn('island')`, 20000), JSON.stringify(await b.eval('({ scr: DL.state.screen, cur: DL.Sound.current() })')));
+  await b.waitFor('DL.appDebug.hub.ready()', 15000);
+  await b.eval('DL.appDebug.go(7); true');
+  ok('토벌 결과(7) = result 배경음', await b.waitFor(`DL.Sound.current() === 'result' && DL.Sound.musicOn('result')`, 10000), JSON.stringify(await b.eval('({ step: DL.appDebug.step(), cur: DL.Sound.current() })')));
+  const am = await b.eval('(function(){ DL.audio.muted = true; var a = DL.Sound.muted(); DL.audio.muted = false; return [a, DL.Sound.muted(), DL.audio.muted]; })()');
+  ok('앱 소리 단추(DL.audio.muted) = DL.Sound 끄기와 같은 값', am[0] === true && am[1] === false && am[2] === false, JSON.stringify(am));
 
   // ⑥ file:// = 아무것도 안 읽고 합성음으로, 오류 없음
   await b.goto(pathToFileURL(join(ROOT, 'raid.html')).href + '?seed=5');

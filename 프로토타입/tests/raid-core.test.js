@@ -17,10 +17,31 @@ function fight(opts) { const st = R.create(Object.assign({ seed: 7, player: ME, 
 function runOut(st, limit) { const evs = []; while (st.phase === 'fight' && st.t < (limit || 999)) { R.step(st, 1 / 30); evs.push(...st.events); } return evs; }
 function calm(st) { st.boss.idleT = 999; st.players.forEach((p) => { p.bot = false; p.moveTo = null; }); }   // 보스도 봇도 멈춘 판(규칙만 보려고)
 
-t('스킬 넷 = 롤러코스터 물 계열, Q W E R, 계약 필드가 다 있다', () => {
-  assert.deepStrictEqual(SK.LIST.map((s) => s.id + s.key), ['dashQ', 'bubbleW', 'whirlE', 'tideR']);
+t('스킬 넷 = 롤러코스터 물 계열, 처음 단축키 Q W E R, 계약 필드가 다 있다', () => {
+  assert.deepStrictEqual(SK.SLOTS.map((c) => SK.keyName(c) + SK.DEFAULT_LOADOUT[c]), ['Qdash', 'Wbubble', 'Ewhirl', 'Rtide']);
+  assert.ok(SK.LIST.every((s) => s.key == null), '스킬에 키가 붙어 있지 않다 — 키는 loadout 이 정한다');
   assert.deepStrictEqual(SK.LIST.map((s) => s.name), ['물살 돌진', '물방울 폭탄', '소용돌이', '해일']);
   SK.LIST.forEach((s) => ['cd', 'range', 'shape', 'power', 'desc', 'color', 'impact'].forEach((k) => assert.ok(s[k] != null, s.id + '.' + k)));
+});
+
+t('도감 줄 = 놀이기구 다섯 · 칸 20 · 스킬이 있는 건 롤러코스터(물)뿐', () => {
+  assert.deepStrictEqual(SK.FAMILIES.map((f) => f.ride + ':' + f.name), ['롤러코스터:물', '관람차:햇빛 · 숲', '하모니아:소리', '전광판:소식 · 신호', '사파리:동물']);
+  assert.strictEqual(SK.TOTAL, 20);
+  assert.deepStrictEqual(SK.FAMILIES[0].skills, SK.LIST.map((s) => s.id));
+  assert.ok(SK.FAMILIES.slice(1).every((f) => f.skills.length === 0 && f.size === 4));
+  assert.strictEqual(SK.familyOf('whirl').id, 'coaster'); assert.strictEqual(SK.familyOf('basic'), null);
+});
+
+t('단축키 끼우기: 빈 칸 없이 바꾸기 · 같은 칸 = 그대로 · 물총 · 없는 스킬 · 없는 키 = 안 됨', () => {
+  const L = Object.assign({}, SK.DEFAULT_LOADOUT);
+  assert.strictEqual(SK.equip(L, 'KeyQ', 'whirl'), true);
+  assert.deepStrictEqual(L, { KeyQ: 'whirl', KeyW: 'bubble', KeyE: 'dash', KeyR: 'tide' });
+  assert.strictEqual(SK.equip(L, 'KeyQ', 'whirl'), false);
+  assert.strictEqual(SK.equip(L, 'KeyQ', 'basic'), false);
+  assert.strictEqual(SK.equip(L, 'KeyQ', 'nope'), false);
+  assert.strictEqual(SK.equip(L, 'KeyD', 'tide'), false);
+  assert.deepStrictEqual(Object.values(L).sort(), ['bubble', 'dash', 'tide', 'whirl']);
+  assert.strictEqual(SK.keyOf(L, 'dash'), 'KeyE'); assert.strictEqual(SK.keyName('KeyE'), 'E');
 });
 
 t('스킬 레벨 → 이펙트 단계: Lv1~4 = 1, Lv5~9 = 2, Lv10 = 3, 잠김 = 0', () => {

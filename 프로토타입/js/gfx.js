@@ -1,5 +1,6 @@
 /* gfx.js — 그림 비교판 (영균 12/4 "더 3D 틱하게, 엔진 바꿔야 하나" · "찰흙 같다" → 엔진은 그대로(Babylon = 회사 스택), 빛 · 그림자 · 재질 · 카메라만 바꿔 전후를 본다)
-   주소 뒤에 붙일 때만 켜진다. 안 붙이면 DL.Gfx.mode = '' 이고 섬(world.js) · 토벌(raid-3d.js)은 이 파일의 apply 를 부르지 않는다(예전 그대로).
+   기본 = toon (12/4 밤 비교판 사진을 보고 고름 — 찰흙 느낌이 가장 크게 사라짐. 영균 "승인 위임"). 느린 컴퓨터면 world.js 자동 품질이 테두리 선부터 끈다.
+     ?gfx=off   = 예전 그대로(DL.Gfx.mode = '' · apply 를 부르지 않는다)
      ?gfx=hi    = 입체감: 해(한쪽 빛)를 키우고 하늘빛(사방 빛)을 줄여 밝은 면 · 어두운 면 차이 · 아래쪽 그늘 · 가장자리 빛(림) · 촘촘하고 진한 그림자(건물 · 나무도 자기 그림자를 받음)
                   · 토벌은 재질이 스스로 빛나던 기운(emissive)을 줄여 빛이 모양을 그리게
      ?gfx=toon  = hi + 만화 그림: 빛을 3단으로 끊고(셀 셰이딩 — 그림자 경계도 한 번에 떨어짐) · 물체 테두리에 진한 보라 선(깊이 · 면 방향 테두리 찾기)
@@ -12,8 +13,8 @@
   var DL = (globalThis.DL = globalThis.DL || {});
   var B = globalThis.BABYLON;
   var q = (typeof location !== 'undefined' && location.search) || '';
-  var mm = /[?&]gfx=(hi|toon)\b/.exec(q);
-  var mode = mm ? mm[1] : '';
+  var mm = /[?&]gfx=(hi|toon|off)\b/.exec(q);
+  var mode = mm ? (mm[1] === 'off' ? '' : mm[1]) : 'toon';
   var C3 = B && B.Color3;
 
   // 장면마다 다른 숫자 (섬 = 노을 섬 · 해가 낮다 / 토벌 = 한낮 파스텔 경기장)

@@ -1,6 +1,6 @@
 // node 프로토타입/tests/e2e/gfx.e2e.mjs [사진폴더] — 그림 비교판(js/gfx.js) 이 켜지는지 · 안 붙이면 아무것도 안 하는지
-// ① 주소에 gfx 가 없으면 DL.Gfx.mode = '' · apply 를 한 번도 안 부름(섬 · 토벌 예전 그대로)
-// ② demo.html?gfx=hi · ?gfx=toon: 섬이 뜨고 걸을 수 있고(우클릭) · 3겹 그림자 · (toon) 테두리 선 · 콘솔 오류 0
+// ① 기본 = toon · ?gfx=off 면 DL.Gfx.mode = '' · apply 를 한 번도 안 부름(섬 · 토벌 예전 그대로)
+// ② 앱 섬(index.html?screen=island)&gfx=hi · toon: 섬이 뜨고 걸을 수 있고(우클릭) · 3겹 그림자 · (toon) 테두리 선 · 콘솔 오류 0
 // ③ raid.html?gfx=hi · ?gfx=toon&cam=low: 토벌이 뜨고 시작 · 스킬이 나간다 · 콘솔 오류 0. 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
 import { mkdirSync } from 'node:fs';
@@ -20,16 +20,15 @@ const click = async (p, button) => { await mouse('mouseMoved', p.x, p.y); await 
 
 async function island(q) {
   b.errors.length = 0;
-  await b.goto(url('demo.html', q));
-  const up = await b.waitFor('!!window.DL && !!DL.demoDebug && DL.demoDebug.hub.ready() && !document.querySelector("[data-portal]").disabled', 60000, 200);
+  await b.goto(url('index.html', 'screen=island&' + q));   // 앱 섬(12/4 이식 — demo.html 은 앱 발표 모드로 넘긴다)
+  const up = await b.waitFor('!!window.DL && !!DL.appDebug && DL.state.screen === "island" && DL.RaidFlow.active() && DL.appDebug.hub.ready()', 60000, 200);
   if (!up) return { up };
-  await b.eval('document.querySelector("[data-portal]").click(); true');
-  await b.waitFor('DL.demoDebug.step() === 2', 6000);
+  await b.eval('DL.MobaControls.noLock = true');
   await b.sleep(1500);
-  const me0 = await b.eval('DL.demoDebug.hub.me()');
-  const t = await b.eval(`DL.demoDebug.hub.screen(${me0.x + 3}, ${me0.z + 2}, 0)`);
+  const me0 = await b.eval('DL.appDebug.hub.me()');
+  const t = await b.eval(`DL.appDebug.hub.screen(${me0.x + 3}, ${me0.z + 2}, 0)`);
   await click(t, 'right'); await b.sleep(1200);
-  const me1 = await b.eval('DL.demoDebug.hub.me()');
+  const me1 = await b.eval('DL.appDebug.hub.me()');
   const g = await b.eval('(function(){ var x = DL.Gfx.last.island; return x ? { csm: x.csm, ink: x.ink.length, shade: !!DL.World.scene()._dlShade } : null; })()');
   return { up, g, walked: Math.hypot(me1.x - me0.x, me1.z - me0.z), errors: b.errors.slice() };
 }
@@ -48,11 +47,14 @@ async function raid(q) {
 }
 
 try {
-  // ① 안 붙이면 그대로
+  // ① gfx=off 면 그대로 · 아무것도 안 붙이면 toon
   await b.goto(url('raid.html', 'seed=5&intro=0'));
+  await b.waitFor('!!window.DL && !!DL.Gfx', 30000);
+  ok('기본 그림 = toon', (await b.eval('DL.Gfx.mode')) === 'toon');
+  await b.goto(url('raid.html', 'gfx=off&seed=5&intro=0'));
   await b.waitFor('!!window.DL && !!DL.raidDebug && !!document.querySelector("[data-go]")', 30000);
   const plain = await b.eval('({ mode: DL.Gfx.mode, last: Object.keys(DL.Gfx.last).length, fov: DL.raidDebug.game().scene().activeCamera.fov })');
-  ok('gfx 없음: DL.Gfx.mode = "" · apply 안 부름 · 토벌 카메라 화각 0.78 그대로', plain.mode === '' && plain.last === 0 && Math.abs(plain.fov - 0.78) < 1e-6, JSON.stringify(plain));
+  ok('gfx=off: DL.Gfx.mode = "" · apply 안 부름 · 토벌 카메라 화각 0.78 그대로', plain.mode === '' && plain.last === 0 && Math.abs(plain.fov - 0.78) < 1e-6, JSON.stringify(plain));
 
   // ② 섬
   for (const [q, toon] of [['gfx=hi', false], ['gfx=toon', true]]) {

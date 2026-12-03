@@ -1,5 +1,7 @@
-/* ui.js — 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅, 패널(R·T·I), 결과 카드, 단계 배너, 시즌, 시연 도구, 길잡이 (주인: C)
-   흐름(무엇을 언제)은 main.js가 정한다. 여기는 그리는 일과 버튼이 보내는 이벤트만. */
+/* ui.js — 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅, 패널(R·T·I·우편함·이번 달 토벌), 결과 카드, 단계 배너, 시즌, 시연 도구 (주인: C)
+   흐름(무엇을 언제)은 main.js가 정한다. 여기는 그리는 일과 버튼이 보내는 이벤트만.
+   12/4 토벌 이식: 섬 HUD 의 내 판 · 보스 판 · 스킬 칸 · 작은 지도는 raid-flow.js(#raid-root)가 그리고, 여기는 채팅 · 메뉴 줄 · 패널만.
+   랭킹(R) = 이달 딜 순위 · 칭호북(T) = 토벌 칭호 · 우편함 = 보상 편지 · 'raid' 패널 = 이번 달 토벌(전광판 · 대시보드 · 인포메이션). */
 (function () {
   'use strict';
   var DL = window.DL;
@@ -184,14 +186,15 @@
         if (space === 'island') DL.emit('nav', { to: 'room' }); else UI.toast('지금 마이룸이에요');
       } }, icon('home')),
       el('button', { type: 'button', 'aria-label': '메뉴', 'data-tip': '메뉴', onclick: function () { UI.openPanel('menu'); } }, icon('grid')),
+      mailBtn(),
       el('div', { 'class': 'sp' }),
-      el('button', { type: 'button', 'class': 'on', 'aria-label': '채팅 열고 닫기', 'data-tip': '채팅', onclick: function () { UI.toggleChat(); } }, icon('chat')),
+      el('button', { type: 'button', 'class': 'on', 'aria-label': '채팅 열고 닫기', 'data-tip': '채팅', 'data-island-hide': '', onclick: function () { UI.toggleChat(); } }, icon('chat')),
       el('button', { type: 'button', 'aria-label': '조작 도움말', 'data-tip': '도움말', onclick: function () { UI.openPanel('help'); } }, icon('help')),
       soundBtn = el('button', { type: 'button', 'aria-label': '소리 켜고 끄기', 'data-tip': '소리', onclick: function () {
         DL.audio.muted = !DL.audio.muted; soundIcon();
         UI.toast(DL.audio.muted ? '소리를 껐어요' : '소리를 켰어요');
       } }),
-      el('button', { type: 'button', 'class': 'exit', 'aria-label': space === 'island' ? '마이룸으로' : '마이룸에서 나가기', 'data-tip': space === 'island' ? '마이룸으로' : '나가기', onclick: function () {
+      el('button', { type: 'button', 'class': 'exit', 'data-island-hide': '', 'aria-label': space === 'island' ? '마이룸으로' : '마이룸에서 나가기', 'data-tip': space === 'island' ? '마이룸으로' : '나가기', onclick: function () {
         if (space === 'island') { DL.emit('nav', { to: 'room' }); return; }
         UI.confirm({ icon: 'exit', title: '마이룸에서 나가기', text: '마이룸에서 나가 대시보드로 이동해요.', ok: '나가기', cancel: '취소', danger: true })
           .then(function (yes) { if (yes) DL.emit('nav', { to: 'dashboard' }); });
@@ -199,6 +202,17 @@
     );
     soundIcon();
     return bar;
+  }
+
+  // 우편함 단추(안 읽은 편지 수 표시) — 왼쪽 바 · 대시보드가 같이 쓴다
+  function unread() { return (S().player.mail || []).filter(function (m) { return !m.read || !m.claimed; }).length; }
+  function mailBtn(cls) {
+    var b = el('button', { type: 'button', 'class': cls || '', 'aria-label': '우편함', 'data-tip': '우편함', 'data-mail': '', onclick: function () { UI.openPanel('mail'); } }, icon('mail', cls ? 'l' : null));
+    var badge = el('span', { 'class': 'badge' });
+    b.appendChild(badge);
+    function draw() { if (!b.isConnected && b._drawn) { dropRefresh(draw); return; } b._drawn = true; var n = unread(); badge.textContent = String(n); badge.hidden = !n; }
+    draw(); onRefresh(draw);
+    return b;
   }
 
   /* ───────── 채팅 ───────── */
@@ -314,7 +328,7 @@
     R.hud.innerHTML = '';
     hud.space = null; hud.hint = null; hud.tip = null; hud.hintId = null; hud.ride = null;
     chat.root = chat.log = chat.input = chat.pop = null;
-    document.body.classList.remove('is-repair');
+    document.body.classList.remove('is-repair', 'on-island');
   }
 
   function meterEl() {
@@ -365,22 +379,14 @@
   function buildHUD(space) {
     clearHUD();
     hud.space = space;
+    document.body.classList.toggle('on-island', space === 'island');
     var root = R.hud;
     root.appendChild(leftBar(space));
-    root.appendChild(guideEl());
+    // 섬(12/4 토벌): 내 판 · 보스 판 · 스킬 칸 · 작은 지도는 raid-flow.js 가 그린다. 옛 관람차 미터 · 능력치 칩 · 고장 띠 · 길잡이는 섬에 안 그린다
     var people = peopleEl(space === 'island' ? S().online : 1);
-    var right = el('div', { 'class': 'hud-right' }, people);
+    var right = space === 'island' ? null : el('div', { 'class': 'hud-right' }, people);
     var meter = null, chips = null;
-    if (space === 'island') {
-      if (DL.Flow) { chips = DL.Flow.hudChips(); right.appendChild(chips); }
-      meter = meterEl();
-      right.appendChild(meter);
-      var cv = el('canvas', { 'aria-label': '전광판' });
-      root.appendChild(el('div', { 'class': 'sign-band' }, cv));
-      hud.ticker = DL.Dot.ticker(cv, { rows: 14, speed: 26, font: '"IBM Plex Sans KR"' });
-      hud.ticker.setMessages(signMessages());
-    }
-    root.appendChild(right);
+    if (right) root.appendChild(right);
     root.appendChild(chatEl(space));
     hud.tip = el('div', { 'class': 'hint tip', hidden: true });
     hud.hint = el('button', { type: 'button', 'class': 'hint', hidden: true });
@@ -389,7 +395,7 @@
     hud.refresh = onRefresh(function () {
       if (meter) meter._draw();
       if (chips) chips._draw();
-      people.lastChild.textContent = String(space === 'island' ? S().online : 1);
+      if (right) people.lastChild.textContent = String(space === 'island' ? S().online : 1);
       if (hud.ticker) hud.ticker.setMessages(signMessages());
     });
   }
@@ -417,7 +423,7 @@
         el('button', { type: 'button', 'class': 'btn btn-glass', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'answers', section: 'flow' }); } }, '최종 흐름'),
         el('button', { type: 'button', 'class': 'btn btn-glass', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'operator' }); } }, '운영자 화면')
       ),
-      el('p', { 'class': 'title-note' }, '가상 친구 6명은 컴퓨터가 움직여요 · 숫자는 예시예요 · 오른쪽 아래 시연 도구로 시간을 넘길 수 있어요')
+      el('p', { 'class': 'title-note' }, '섬의 다른 아이들 · 파티 친구는 컴퓨터가 움직여요 · 숫자는 예시예요 · 오른쪽 아래 시연 도구로 한 달 뒤로 넘길 수 있어요')
     ));
   }
 
@@ -425,21 +431,20 @@
     clearScreen();
     var st = S();
     var cellsEl = el('span', null, U.fmt(st.player.cells));
+    var lvEl = el('span', { 'class': 'pill-lv' }, 'Lv. ' + st.player.level);
     var cv = el('canvas', { 'class': 'mini-sign' });
-    var list = el('ul', { 'class': 'faults' });
+    var hpBar = el('i'), hpTxt = el('span'), daysEl = el('span', { 'class': 'num' }), rankEl = el('span', { 'class': 'num' }), runsEl = el('span', { 'class': 'num' });
     var onlineEl = el('span', { 'class': 'num' });
-    var wheelNum = el('span', { 'class': 'num' });
-    var wheelLbl = el('span');
-    var wheelBar = el('i');
-    var wheelHint = el('p', { 'class': 'today-hint' });
+    var top3 = el('ol', { 'class': 'raid-top' });
+    var mail = mailBtn('icon-btn');
 
     var page = el('div', { 'class': 'dash' },
       el('header', { 'class': 'dash-top' },
         el('div', { 'class': 'logo', 'aria-label': 'DOROBUS' }, el('span', { html: LOGO }), el('b', null, 'DOROBUS')),
         el('div', { 'class': 'sp' }),
         el('span', { 'class': 'pill-cell', 'aria-label': '셀' }, el('span', { html: CELL, style: { display: 'grid' } }), cellsEl),
-        el('span', { 'class': 'pill-lv' }, 'Lv. ' + st.player.level),
-        el('span', { 'class': 'icon-btn', 'aria-label': '우편함' }, icon('mail', 'l')),
+        lvEl,
+        mail,
         el('span', { 'class': 'profile' }, el('span', { 'class': 'avatar', html: KID }), el('span', null, st.player.name), icon('chev', 's'))
       ),
       el('nav', { 'class': 'dash-tabs', 'aria-label': '도로버스 탭' },
@@ -454,21 +459,25 @@
             el('div', null, el('strong', null, '1', el('small', null, '개')), el('span', null, '수강 중인 수업')),
             el('div', null, el('strong', null, '0', el('small', null, '개')), el('span', null, '제출해야 할 과제')))
         ),
-        el('section', { 'class': 'today', 'aria-label': '가상의 섬 오늘의 고장' },
-          el('span', { 'class': 'today-new' }, '새 카드'),
+        // 이번 달 월드 보스 토벌 (12/4) — 섬 전체가 같이 깎는 HP · 남은 날 · 내 딜 순위. 마이룸 포털 → 도로랜드 섬 → 나무 터널 보스 포털
+        el('section', { 'class': 'today raid-card', 'aria-label': '이번 달 월드 보스 토벌' },
+          el('span', { 'class': 'today-new' }, '월드 보스'),
           el('div', null,
-            el('h2', null, '가상의 섬 · 오늘의 고장'),
-            el('p', { 'class': 'today-sub' }, '마이룸 파란 포털 너머에서 친구와 둘이 고쳐요. 고치면 모두의 화면에 불이 켜져요.'),
-            cv, list),
+            el('h2', null, S().worldBoss.month + ' 월드 보스 「' + S().worldBoss.boss + '」 토벌'),
+            el('p', { 'class': 'today-sub' }, '마이룸 포털 너머 도로랜드 섬 · 롤러코스터 나무 터널. 섬의 모두가 한 달 동안 함께 깎아요.'),
+            cv,
+            el('div', { 'class': 'raid-hp' }, hpBar, hpTxt),
+            top3),
           el('div', { 'class': 'today-side' },
-            el('div', { 'class': 'today-online' }, '지금 가상의 섬에', onlineEl),
-            el('div', { 'class': 'today-wheel' }, wheelLbl, wheelNum),
-            el('div', { 'class': 'bar' }, wheelBar),
-            wheelHint,
+            el('div', { 'class': 'today-online' }, '남은 날', daysEl),
+            el('div', { 'class': 'today-online' }, '이달 내 딜 순위', rankEl),
+            el('div', { 'class': 'today-online' }, '내 토벌', runsEl),
+            el('div', { 'class': 'today-online' }, '지금 도로랜드 섬에', onlineEl),
             el('ol', { 'class': 'route', 'aria-label': '들어가는 길' },
-              [['대시보드', 'here'], ['마이룸', ''], ['파란 포털', 'portal'], ['가상의 섬', '']].map(function (r) {
+              [['대시보드', 'here'], ['마이룸', ''], ['파란 포털', 'portal'], ['도로랜드 섬', '']].map(function (r) {
                 return el('li', { 'class': r[1] }, el('span', null, r[0]));
               })),
+            el('button', { type: 'button', 'class': 'btn btn-line', 'data-raidpanel': '', onclick: function () { UI.openPanel('raid'); } }, '이번 달 토벌 보기'),
             el('button', { type: 'button', 'class': 'btn btn-primary', onclick: function () { DL.emit('nav', { to: 'room' }); } }, '마이룸에서 들어가기'))
         ),
         el('section', { 'class': 'ghost', 'aria-hidden': 'true' },
@@ -481,22 +490,21 @@
     dashTicker = DL.Dot.ticker(cv, { rows: 14, speed: 22, font: '"IBM Plex Sans KR"' });
 
     function draw() {
-      var s = S(), w = s.machines.wheel;
+      var s = S(), w = s.worldBoss, RF = DL.RaidFlow;
       cellsEl.textContent = U.fmt(s.player.cells);
-      list.innerHTML = '';
-      s.faultsToday.forEach(function (f) {
-        list.appendChild(el('li', { 'class': 'fault' + (f.status === 'done' ? ' done' : '') },
-          el('span', { 'class': 'fault-ico' }, mIcon(f.machine)),
-          el('b', null, f.title), stars(f.star),
-          el('span', { 'class': 'fault-st' }, f.status === 'done' ? '고쳤어요' : '열림')));
-      });
+      lvEl.textContent = 'Lv. ' + s.player.level;
+      var k = w.hpMax ? w.hpLeft / w.hpMax : 0;
+      hpBar.style.width = (k * 100).toFixed(1) + '%';
+      hpTxt.textContent = w.done ? '토벌 완료!' : '남은 HP ' + U.fmt(w.hpLeft) + ' (' + (k * 100).toFixed(1) + '%)';
+      daysEl.textContent = w.done ? '끝' : w.days + '일';
+      var me = RF ? RF.myRank() : null;
+      rankEl.textContent = me ? me.rank + '위' : '-';
+      runsEl.textContent = s.player.raid.runs + '판';
       onlineEl.textContent = s.online + '명';
-      wheelLbl.textContent = '관람차 ' + stageLabel(w);
-      wheelNum.textContent = w.stage >= 4 ? '완성' : w.progress + '/' + w.goal;
-      wheelBar.style.width = (w.stage >= 4 ? 100 : Math.round(w.progress / w.goal * 100)) + '%';
-      var open = s.faultsToday.filter(function (f) { return f.machine === 'wheel' && f.status !== 'done'; })[0];
-      wheelHint.textContent = w.stage === 1 && open ? (open.line || 3) + '번 줄이 ' + w.lines[(open.line || 3) - 1] + '/10이에요. 하나 남았어요' : '전구 하나 = 고장 하나 = 둘의 이름';
-      dashTicker.setMessages(s.faultsToday.map(function (f) { return data().sign.faultLine(f) + (f.status === 'done' ? ' · 고쳤어요' : ''); }).concat([data().sign.online(s.online)]));
+      top3.innerHTML = '';
+      (RF ? RF.ranking().slice(0, 3) : []).forEach(function (r) { top3.appendChild(el('li', { 'class': r.me ? 'me' : '' }, el('b', null, r.rank + '위'), el('span', null, r.name), el('small', { 'class': 'num' }, U.fmt(r.dmg)))); });
+      dashTicker.setMessages(w.done ? [w.month + ' 월드 보스 ' + w.boss + ' 토벌 완료! 다음 달 새 보스를 기다려요'] :
+        [w.month + ' 월드 보스 ' + w.boss + '  남은 HP ' + (k * 100).toFixed(0) + '%', '남은 날 ' + w.days + '일', me ? '이달 내 딜 순위 ' + me.rank + '위' : '', data().sign.online(s.online)]);
     }
     draw();
     screenRefresh = onRefresh(draw);
@@ -590,10 +598,10 @@
           el('div', { 'class': 'sheet-list' },
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('I'); } }, icon('bag'), '인벤토리', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'I')),
             el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('T'); } }, icon('book'), '칭호북', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'T')),
-            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('B'); } }, icon('cards'), '개념 도감', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'B')),
-            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('R'); } }, icon('trophy'), '랭킹', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'R')),
-            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('K'); } }, icon('star'), '능력치', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'K')),
-            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('map'); } }, icon('pad'), '섬 지도', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'M')),
+            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('R'); } }, icon('trophy'), '랭킹 · 이달 딜 순위', el('span', { 'class': 'sp' }), hud.space === 'island' ? null : el('span', { 'class': 'k' }, 'R')),
+            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('mail'); } }, icon('mail'), '우편함', el('span', { 'class': 'sp' }), unread() ? el('small', null, '새 편지 ' + unread()) : null),
+            el('button', { type: 'button', 'class': 'menu-btn', onclick: function () { closeTop(); UI.openPanel('raid'); } }, icon('star'), '이번 달 토벌', el('span', { 'class': 'sp' })),
+            el('button', { type: 'button', 'class': 'menu-btn', disabled: hud.space !== 'island' || !DL.SkillBook, onclick: function () { closeTop(); if (DL.SkillBook) DL.SkillBook.open(); } }, icon('cards'), '스킬 도감', el('span', { 'class': 'sp' }), hud.space !== 'island' ? el('small', null, '섬에서') : null, el('span', { 'class': 'k' }, 'K')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: hud.space !== 'island', onclick: function () { closeTop(); UI.openEmote(); } }, icon('smile'), '감정표현', el('span', { 'class': 'sp' }), hud.space !== 'island' ? el('small', null, '섬에서') : null, el('span', { 'class': 'k' }, 'V')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: true }, icon('paw'), '펫', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'P')),
             el('button', { type: 'button', 'class': 'menu-btn', disabled: true }, icon('image'), '창작물', el('span', { 'class': 'sp' }), el('span', { 'class': 'k' }, 'C'))
@@ -601,30 +609,91 @@
       return pushModal(back);
     },
 
+    // 랭킹(R) = 이달 월드 보스 딜 순위 (12/4 토벌). 매달 처음부터 · 순위 보상은 토벌 완료 때 우편함으로
     R: function () {
-      var st = S();
-      var rd = rankingData();
-      return panel('랭킹', { count: st.season.name + ' · ' + st.season.week + '/' + st.season.weeks + '주' },
-        [el('p', { 'class': 'panel-note' }, '고장마다 받은 가장 높은 등급 × ★ 로 매겨요(S 30 · A 20 · B 10 × ★). 같은 고장을 더 높은 등급으로 다시 고치면 올라가요. 매달 1일에 순위만 처음부터, 섬·전구·능력치·칭호는 그대로예요.'),
-          el('div', { 'class': 'rank-tiers' },
-            el('span', { 'class': 'tier tier-gold' }, el('i'), '상위 10% 금빛 이름표'),
-            el('span', { 'class': 'tier tier-silver' }, el('i'), '상위 30% 은빛 이름표'),
-            el('span', { 'class': 'tier tier-all' }, el('i'), '참여한 모두 기념물')),
-          rankList(rd, 7),
-          el('p', { 'class': 'panel-note', style: { margin: '12px 0 0' } }, '이번 시즌 ' + rd.n + '명 참여 · 랭킹의 다른 이름은 예시예요')]);
+      var RF = DL.RaidFlow, w = S().worldBoss;
+      if (!RF) return panel('랭킹', null, el('p', { 'class': 'panel-note' }, '토벌 정보가 없어요'));
+      var rk = RF.ranking(), me = RF.myRank(), tier = RF.tierOf(me.rank);
+      function row(r) {
+        var t = RF.tierOf(r.rank);
+        return el('li', { 'class': r.me ? 'me' : '' }, el('span', { 'class': 'n' }, r.rank + '위'), el('span', null, r.name + (r.me ? ' (나)' : '')), el('span', { 'class': 'd' }, U.fmt(Math.round(r.dmg))),
+          t.id === 'all' ? el('span') : el('span', { 'class': 't ' + t.id }, t.name + ' 보상'));
+      }
+      var list = el('ol', { 'class': 'rk-list' }, rk.slice(0, 8).map(row));
+      if (me.rank > 8) { list.appendChild(el('li', { 'class': 'gap' }, '⋯')); list.appendChild(row(me)); }
+      return panel('랭킹', { count: w.month + ' 월드 보스 「' + w.boss + '」 딜 순위', width: 620 }, el('div', { 'class': 'rl-panel', 'data-rank': '' },
+        el('div', { 'class': 'rk-head' }, el('span', null, '이달 내 순위'), el('b', null, me.rank + '위'), el('span', null, U.fmt(Math.round(me.dmg)) + ' 딜'), el('span', { 'class': 'sp' }), el('span', null, '받을 보상 · ' + tier.name)),
+        list,
+        el('p', { 'class': 'rk-note' }, '토벌할 때마다 내 딜이 쌓여요. 섬 전체 HP 가 0 이 되면 토벌 완료 — 순위 보상은 우편함으로 오고, 다음 달 1일에 순위만 처음부터예요. 다른 이름은 예시예요.')));
     },
 
+    // 칭호북(T) = 토벌 칭호
     T: function () {
-      var prog = titleProgress();
-      var got = S().player.titles;
-      return panel('칭호북', { count: got.length + '/' + data().titles.length },
-        el('div', { 'class': 'title-grid' }, data().titles.map(function (t) {
-          var p = prog[t.id] || 0, has = got.indexOf(t.id) >= 0;
-          return el('div', { 'class': 'ttl' + (has ? ' got' : '') },
-            el('h3', null, t.name), el('p', null, t.how),
-            el('div', { 'class': 'bar' }, el('i', { style: { width: Math.round(p / t.goal * 100) + '%' } })),
-            el('div', { 'class': 'ttl-st' }, el('span', null, p + '/' + t.goal), has ? el('b', null, '받았어요') : el('span', null, '이번 주')));
-        })));
+      var got = S().player.titles, RF = DL.RaidFlow, list = data().raid.titles;
+      var have = list.filter(function (t) { return got.indexOf(t.id) >= 0; }).length;
+      return panel('칭호북', { count: have + '/' + list.length, width: 680 }, el('div', { 'class': 'rl-panel' }, el('div', { 'class': 'tt-grid' }, list.map(function (t) {
+        var p = RF ? RF.titleProgress(t.id) : 0, has = got.indexOf(t.id) >= 0;
+        if (has) p = t.goal;
+        return el('div', { 'class': 'tt' + (has ? ' got' : ''), 'data-title': t.id },
+          el('h3', null, t.name), el('p', null, t.how),
+          el('div', { 'class': 'bar' }, el('i', { style: { width: Math.round(Math.min(1, p / t.goal) * 100) + '%' } })),
+          el('div', { 'class': 'st' }, el('span', null, Math.min(p, t.goal) + '/' + t.goal), has ? el('b', null, '받았어요') : el('span', null, '토벌로 받아요')));
+      }))));
+    },
+
+    // 우편함 — 토벌 보상 상자 · 순위 보상 편지. '받기' = 물건은 인벤토리, 셀은 셀로
+    mail: function () {
+      var box = el('div', { 'class': 'mail-list' });
+      function draw() {
+        box.innerHTML = '';
+        var list = S().player.mail || [];
+        if (!list.length) box.appendChild(el('p', { 'class': 'panel-note' }, '편지가 없어요. 토벌하면 보상 상자가 와요.'));
+        list.forEach(function (m) {
+          var items = (m.items || []).map(function (it) { return el('span', null, it.name + (it.n > 1 ? ' ×' + it.n : '')); });
+          if (m.cells) items.push(el('span', { 'class': 'c' }, '셀 +' + m.cells));
+          box.appendChild(el('article', { 'class': 'mail' + (!m.read || !m.claimed ? ' new' : ''), 'data-mailid': m.id },
+            el('span', { 'class': 'mail-ic' }, icon('mail')),
+            el('h3', null, m.title), el('span', { 'class': 'at' }, m.at || ''),
+            el('p', null, (m.from ? m.from + ' · ' : '') + m.body),
+            items.length ? el('div', { 'class': 'items' }, items) : null,
+            !m.claimed ? el('button', { type: 'button', 'class': 'btn btn-primary', 'data-claim': m.id, onclick: function () { claim(m.id); } }, '받기') : null));
+        });
+      }
+      function claim(id) {
+        var got = null;
+        DL.update(function (s) {
+          var m = (s.player.mail || []).filter(function (x) { return x.id === id; })[0]; if (!m || m.claimed) return;
+          m.claimed = true; m.read = true; got = m;
+          s.player.cells += m.cells || 0;
+          (m.items || []).forEach(function (it) {
+            var have = s.player.inventory.filter(function (x) { return x.id === it.id; })[0];
+            if (have) have.n = (have.n || 1) + (it.n || 1);
+            else s.player.inventory.push({ id: it.id, kind: 'raid', name: it.name, n: it.n || 1, desc: m.title });
+          });
+        });
+        if (got) { DL.audio.chime(); toast('보상을 받았어요', { sub: (got.items || []).map(function (it) { return it.name + (it.n > 1 ? ' ×' + it.n : ''); }).concat(got.cells ? ['셀 +' + got.cells] : []).join(' · ') + ' · 인벤토리(I)에 들어왔어요' }); }
+        draw();
+      }
+      draw();
+      // 열면 읽은 것으로(받기 전 상자는 그대로 '새 편지')
+      DL.update(function (s) { (s.player.mail || []).forEach(function (m) { if (m.claimed) m.read = true; }); });
+      var all = el('button', { type: 'button', 'class': 'btn btn-line', onclick: function () { (S().player.mail || []).filter(function (m) { return !m.claimed; }).map(function (m) { return m.id; }).forEach(claim); } }, '모두 받기');
+      return panel('우편함', { count: (S().player.mail || []).length + '통', width: 640 }, el('div', { 'class': 'rl-panel' }, box), [all, el('button', { type: 'button', 'class': 'btn btn-primary', onclick: closeTop }, '닫기')]);
+    },
+
+    // 이번 달 토벌 — 섬 전광판 · 대시보드 · 광장 인포메이션에서 연다 (월드 보스 HP · 남은 날 · 딜 순위 · 순위 보상)
+    raid: function () {
+      var RF = DL.RaidFlow; if (!RF) return null;
+      var d = RF.boardData(), rk = RF.ranking(), tier = RF.tierOf(d.me.rank), T = data().raid.tiers;
+      var rows = rk.slice(0, 8).map(function (r) { return el('li', { 'class': r.me ? 'me' : '' }, el('b', null, r.rank + '위'), el('span', null, r.name), el('small', null, U.fmt(Math.round(r.dmg)))); });
+      if (d.me.rank > 8) { rows.push(el('li', { 'class': 'gap' }, '…')); rows.push(el('li', { 'class': 'me' }, el('b', null, d.me.rank + '위'), el('span', null, d.me.name), el('small', null, U.fmt(Math.round(d.me.dmg))))); }
+      return panel('이번 달 토벌', { count: d.month + ' · 섬 전체가 함께', width: 680 }, el('div', { 'class': 'rl-panel' }, el('div', { 'class': 'd-board', 'data-board': '' },
+        el('span', { 'class': 'd-eyebrow' }, d.month + ' 월드 보스'), el('h2', null, '「' + d.boss + '」'),
+        el('div', { 'class': 'd-bar' }, el('i', { style: { width: (d.hpLeft / d.hpMax * 100) + '%' } }), el('span', null, U.fmt(Math.round(d.hpLeft)) + ' / ' + U.fmt(d.hpMax))),
+        d.done ? el('p', { 'class': 'd-done' }, '토벌 완료!') : el('p', { 'class': 'd-bsub', html: '남은 날 <b>' + d.days + '일</b> · 섬의 모두가 같이 깎는 HP · 나는 <b>' + d.me.rank + '위</b> · 토벌 ' + d.runs + '판' }),
+        el('ol', { 'class': 'd-rlist' }, rows),
+        el('div', { 'class': 'd-tiers' }, T.map(function (t) { var tt = data().raid.titles.filter(function (x) { return x.id === t.title; })[0]; return el('div', { 'class': t.id === tier.id ? 'mine' : '' }, el('b', null, t.name), (tt ? '칭호 「' + tt.name + '」 · ' : '') + t.item); })))),
+        [el('span', { 'class': 'panel-note', style: { margin: 0, flex: 1 } }, '보스 포털 = 롤러코스터 나무 터널 · 파티 4명(빈자리는 봇)'), el('button', { type: 'button', 'class': 'btn btn-primary', onclick: closeTop }, '닫기')]);
     },
 
     /* 개념 도감 — 고친 고장의 개념이 분야(메이킹·컴퓨팅·AI·디지털)별로 모인다. 수업 레벨과 상관없다(기획/24) */
@@ -672,20 +741,18 @@
     I: function () {
       var inv = S().player.inventory;
       var items = inv.length ? inv.map(function (it) {
-        var pic = el('div', { 'class': 'inv-pic' });
+        var pic = el('div', { 'class': 'inv-pic' + (it.kind === 'raid' ? ' raid' : '') });
         if (it.src) pic.appendChild(el('img', { src: it.src, alt: it.name }));
+        else if (it.kind === 'raid') pic.appendChild(el('span', { 'class': 'inv-raid', html: DL.SkillIcons ? DL.SkillIcons.svg(/결정|물방울/.test(it.name) ? 'bubble' : /인형/.test(it.name) ? 'whirl' : 'tide') : '' }));   // 토벌 보상(우편함에서 받은 것)
         else pic.appendChild(miniatureSVG());
-        return el('div', { 'class': 'inv' }, pic, el('h3', null, it.name), it.desc ? el('p', null, it.desc) : null,
+        return el('div', { 'class': 'inv' }, pic, el('h3', null, it.name + (it.n > 1 ? ' ×' + it.n : '')), it.desc ? el('p', null, it.desc) : null,
           it.placed ? el('span', { 'class': 'placed' }, '마이룸에 놓였어요') : null);
-      }) : [el('div', { 'class': 'inv-empty' }, '아직 비어 있어요. 관람차 꼭대기 사진, 시즌 기념물이 여기에 들어와요.')];
-      var RW = data().rewards;
+      }) : [el('div', { 'class': 'inv-empty' }, '아직 비어 있어요. 토벌 보상 상자는 우편함에서 받으면 여기에 들어와요.')];
       return panel('인벤토리', { count: inv.length + '개' }, [
         el('div', { 'class': 'inv-grid' }, items),
-        el('div', { 'class': 'shop' }, el('h3', null, '가상의 섬에서 셀을 쓰는 곳'),
-          el('div', { 'class': 'shop-row' }, el('span', null, '내 전구 색 바꾸기 (모두가 봐요)'), el('span', null, RW.bulbColorCost + '셀')),
-          el('div', { 'class': 'shop-row' }, el('span', null, '관람차 꼭대기 사진 · 마이룸 액자 (2단계부터)'), el('span', null, RW.photoCost + '셀')),
-          el('div', { 'class': 'shop-row' }, el('span', null, '도로랜드 창문 가구 · 창밖에 섬의 실제 불빛'), el('span', null, RW.windowCost + '셀')),
-          el('p', { 'class': 'panel-note', style: { margin: '10px 0 0' } }, '셀로 전구를 켤 수는 없어요. 전구는 고쳐야만 켜져요.'))
+        el('div', { 'class': 'shop' }, el('h3', null, '셀을 쓰는 곳'),
+          el('div', { 'class': 'shop-row' }, el('span', null, '상점 · 마이룸 가구와 스킨 (도로버스 상점)'), el('span', null, '셀')),
+          el('p', { 'class': 'panel-note', style: { margin: '10px 0 0' } }, '셀은 토벌 한 판마다 조금 · 순위 보상으로 받아요. 셀로 스킬 레벨이나 보스 HP 를 살 수는 없어요 — 직접 해야 올라요.'))
       ]);
     },
 
@@ -731,14 +798,17 @@
     help: function () {
       return panel('조작 도움말', null, [
         el('div', { 'class': 'keys' },
-          el('span', null, el('span', { 'class': 'kbd' }, 'W'), el('span', { 'class': 'kbd' }, 'A'), el('span', { 'class': 'kbd' }, 'S'), el('span', { 'class': 'kbd' }, 'D')), el('span', null, '걷기 (방향키도 돼요). 땅을 누르면 그쪽으로 걸어가요'),
-          el('span', { 'class': 'kbd' }, 'E'), el('span', null, '가까운 곳 쓰기 · 점검대에 앉기'),
+          el('span', { 'class': 'kbd' }, '우클릭'), el('span', null, '그 자리로 걷기 · 이상 현상을 누르면 물총 · 장소(포털 · 점검대 · 전광판)를 누르면 걸어가 써요'),
+          el('span', null, el('span', { 'class': 'kbd' }, 'Q'), el('span', { 'class': 'kbd' }, 'W'), el('span', { 'class': 'kbd' }, 'E'), el('span', { 'class': 'kbd' }, 'R')), el('span', null, '스킬 겨누기 → 왼쪽 클릭으로 쓰기 (섬 · 토벌 같아요)'),
+          el('span', { 'class': 'kbd' }, 'D'), el('span', null, '구르기'),
+          el('span', null, el('span', { 'class': 'kbd' }, 'Space'), ' ', el('span', { 'class': 'kbd' }, 'Y')), el('span', null, '카메라를 나에게 · 카메라 따라가기 고정 (화면 끝에 커서를 대면 화면이 밀려요)'),
+          el('span', { 'class': 'kbd' }, 'E'), el('span', null, '가까운 곳 쓰기 (스킬 E 보다 먼저)'),
+          el('span', { 'class': 'kbd' }, 'K'), el('span', null, '스킬 도감 · Q W E R 에 끌어 넣기 (섬에서)'),
+          el('span', null, el('span', { 'class': 'kbd' }, 'I'), ' ', el('span', { 'class': 'kbd' }, 'T')), el('span', null, '인벤토리 · 칭호북 (랭킹은 메뉴 · 마이룸에선 R)'),
           el('span', { 'class': 'kbd' }, 'Enter'), el('span', null, '채팅 쓰기'),
-          el('span', null, el('span', { 'class': 'kbd' }, 'I'), ' ', el('span', { 'class': 'kbd' }, 'T'), ' ', el('span', { 'class': 'kbd' }, 'R')), el('span', null, '인벤토리 · 칭호북 · 랭킹'),
-          el('span', null, el('span', { 'class': 'kbd' }, 'M'), ' ', el('span', { 'class': 'kbd' }, 'K')), el('span', null, '섬 지도 · 능력치'),
-          el('span', { 'class': 'kbd' }, 'V'), el('span', null, '감정표현 (가상의 섬에서)'),
-          el('span', { 'class': 'kbd' }, 'Esc'), el('span', null, '창 닫기')),
-        el('p', { 'class': 'panel-note', style: { margin: '16px 0 0' } }, '가상 친구 6명(민서·하준·서윤·도윤·예린·지호)은 컴퓨터가 움직여요. 실제 서비스에선 같은 채널의 진짜 친구들이에요.')
+          el('span', { 'class': 'kbd' }, 'V'), el('span', null, '감정표현 (도로랜드 섬에서)'),
+          el('span', { 'class': 'kbd' }, 'Esc'), el('span', null, '창 닫기 · 마우스 풀기')),
+        el('p', { 'class': 'panel-note', style: { margin: '16px 0 0' } }, '섬의 다른 아이들 · 파티 친구는 컴퓨터가 움직여요(서버에 친구가 있으면 진짜 사람). 숫자는 예시예요.')
       ]);
     }
   };
@@ -976,23 +1046,21 @@
       R.demo.appendChild(el('button', { type: 'button', 'class': 'demo-pill' + (demo.hot ? ' nudge' : ''), onclick: function () { demo.open = true; demoBuild(); } }, icon('clock', 's'), '시연 도구'));
       return;
     }
-    var st = S(), w = st.machines.wheel;
+    var st = S(), w = st.worldBoss;
     function btn(kind, title, sub, disabled) {
       return el('button', { type: 'button', 'class': 'demo-btn' + (demo.hot === kind ? ' hot' : ''), disabled: demo.busy || !!disabled,
         onclick: function () { demo.hot = null; demo.open = false; demoBuild(); DL.emit('demo', { kind: kind }); } }, el('b', null, title), el('small', null, sub));
     }
-    var stageDone = w.stage >= 4;
     R.demo.appendChild(el('section', { 'class': 'demo', 'aria-label': '시연 도구' },
       el('div', { 'class': 'demo-head' }, el('h2', null, '시연 도구'),
         el('button', { type: 'button', 'aria-label': '시연 도구 접기', onclick: function () { demo.open = false; demoBuild(); } }, icon('chev', 's'))),
       el('div', { 'class': 'demo-read' },
-        el('span', null, el('b', null, st.dateLabel), ' · ', st.season.name.replace('2026 ', ''), ' ' + st.season.week + '/' + st.season.weeks + '주'),
-        el('span', null, '관람차 ', el('b', null, w.stage >= 4 ? '다 살림' : w.stage + '단계 ' + w.progress + '/' + w.goal), ' · 오늘 ', el('b', null, st.player.playsToday + '/' + st.player.playsCap + '판'))),
+        el('span', null, el('b', null, w.month + ' 월드 보스 「' + w.boss + '」'), ' · ', w.done ? '토벌 완료' : '남은 HP ' + Math.round(w.hpLeft / w.hpMax * 100) + '% · ' + w.days + '일'),
+        el('span', null, '나 ', el('b', null, 'Lv' + st.player.level), ' · 토벌 ', el('b', null, st.player.raid.runs + '판'), ' · 셀 ', el('b', null, U.fmt(st.player.cells)))),
       el('div', { 'class': 'demo-btns' },
-        btn('day', '다음 날', '고장 3개가 새로 · 밤사이 친구들이 고친 만큼 진행'),
-        btn('stage', '일주일 뒤', stageDone ? '관람차를 다 살렸어요. 시즌 끝을 눌러 보세요' : '관람차 ' + w.stage + '단계를 꽉 채우고 다음 단계로', stageDone),
-        btn('season', '시즌 끝', '랭킹 · 이름 새긴 기념물 · 내 방에 놓기'),
-        btn('reset', '처음부터', '모든 숫자를 처음으로 · 시작 화면')),
+        btn('month', '한 달 뒤', w.done ? '이미 토벌 완료예요' : '섬 전체 HP 0 · 토벌 완료 · 딜 순위 보상 · 다음 달 예고', w.done),
+        btn('reset', '처음부터', '모든 숫자를 처음으로 · 시작 화면'),
+        el('a', { 'class': 'demo-btn', href: '?present=1' + (/[?&]gfx=\w+/.test(location.search) ? '&' + /[?&](gfx=\w+)/.exec(location.search)[1] : '') }, el('b', null, '발표 모드'), el('small', null, '단계 막대 1~8 · N 으로 넘기기'))),
       el('div', { 'class': 'demo-links' },
         el('button', { type: 'button', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'answers' }); } }, '멘토님 질문별 답'),
         el('button', { type: 'button', onclick: function () { demo.open = false; demoBuild(); DL.emit('nav', { to: 'answers', section: 'flow' }); } }, '최종 흐름'),
@@ -1016,13 +1084,12 @@
     var scr = S().screen;
     if (scr !== 'room' && scr !== 'island') return;
     if (modalStack.length || R.screen.childNodes.length) return;
+    if (DL.RaidFlow && DL.RaidFlow.blocksKeys()) return;   // 미니게임 · 파티 · 토벌 · 결과 덮개 동안은 섬 단축키를 안 받는다
     var k = e.key.toLowerCase();
+    // 섬(12/4 롤 조작): Q W E R = 스킬 · D = 구르기 · K = 스킬 도감(skillbook.js) — 그래서 랭킹 R 은 마이룸에서만 키로, 섬에선 메뉴로
     if (k === 'i') { UI.openPanel('I'); e.preventDefault(); }
     else if (k === 't') { UI.openPanel('T'); e.preventDefault(); }
-    else if (k === 'r') { UI.openPanel('R'); e.preventDefault(); }
-    else if (k === 'b') { UI.openPanel('B'); e.preventDefault(); }
-    else if (k === 'm') { UI.openPanel('map'); e.preventDefault(); }
-    else if (k === 'k') { UI.openPanel('K'); e.preventDefault(); }
+    else if (k === 'r' && scr === 'room') { UI.openPanel('R'); e.preventDefault(); }
     else if (k === 'v' && hud.space === 'island') { UI.openEmote(); e.preventDefault(); }
     else if (e.key === 'Enter' && chat.input) { chat.input.focus(); e.preventDefault(); }
   }
@@ -1031,6 +1098,7 @@
   var UI = DL.UI = {
     worldReady: false,
     icon: icon,
+    kid: KID,   // 도로버스 아바타 그림(섬 내 판 · 대시보드가 같이 쓴다)
     mask: mask,
     wheelSVG: wheelSVG,
 
@@ -1137,6 +1205,8 @@
     },
 
     panel: panel,
+    // 지금 맨 위 창: 패널 이름('raid' · 'R' · …) · 이름 없는 창이면 'modal' · 없으면 null (raid-flow.js 가 섬 조작을 멈출 때 본다)
+    panelOpen: function () { var t = modalStack[modalStack.length - 1]; return t ? (t._panel || 'modal') : null; },
     openPanel: function (name) {
       if (!PANELS[name] && DL.Flow && DL.Flow.panels[name]) PANELS[name] = DL.Flow.panels[name];   // 지도·능력치·인포메이션 (flow.js)
       if (!PANELS[name]) return null;

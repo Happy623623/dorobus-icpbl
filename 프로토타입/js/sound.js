@@ -54,6 +54,7 @@
     jStation: { files: [JNG + 'jingles_PIZZI02.ogg'], vol: 0.7, max: 1 }  // 역 도착(신호등 고침)
   };
   var MUSIC = {
+    lobby: { file: 'music/lobby-qubodup-menu.ogg', vol: 0.5 },             // 시작 · 대시보드 · 마이룸: 잔잔하고 귀여운 대기 음악
     island: { file: 'music/island-happy-vibes.m4a', vol: 0.55 },           // 섬: 밝은 섬 분위기
     coaster: { file: 'music/coaster-flowerbed-fields.ogg', vol: 0.5 },     // 코스터 미니게임: 통통 튀는 칩튠
     raid: { file: 'music/raid-junkala-level2.m4a', vol: 0.45 },            // 토벌: 빠른 칩튠(이음매 없이 돈다)
@@ -197,6 +198,13 @@
     clearTimeout(badgeT); badgeT = setTimeout(function () { badge.style.opacity = '0'; }, 1200);
   }
   function mute(v) { pref.muted = v == null ? !pref.muted : !!v; applyGain(); savePref(); return pref.muted; }
+  // 앱(index.html)의 소리 단추는 DL.audio.muted 를 바꾼다(ui.js) — 그 값을 여기 끄기와 하나로 묶는다(core.js 합성음도 같은 값을 본다)
+  if (DL.audio) {
+    try {
+      pref.muted = !!DL.audio.muted;
+      Object.defineProperty(DL.audio, 'muted', { configurable: true, enumerable: true, get: function () { return pref.muted; }, set: function (v) { mute(!!v); } });
+    } catch (e) { /* 못 묶어도 각자 끈다 */ }
+  }
   // M = 소리 끄기/켜기. 앱(index.html)은 M 이 '지도'라(ui.js) DL.UI 가 있으면 비켜 준다 — 앱에는 단추로 붙인다
   window.addEventListener('keydown', function (e) {
     if (e.code !== 'KeyM' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
