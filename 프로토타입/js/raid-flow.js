@@ -75,27 +75,40 @@
   function boardData() { var rk = ranking(), w = M.island; return { month: w.month, boss: w.boss, hpMax: w.hpMax, hpLeft: w.hpLeft, days: w.days, done: w.done, top: rk.slice(0, 5), me: myRank(), runs: P().raid.runs }; }
   function tierOfRank(r) { var T = DL.data.raid.tiers; for (var i = 0; i < T.length; i++) if (r <= T[i].max) return T[i]; return T[T.length - 1]; }
 
-  /* ═════════ 소리 (작게) — 이름(unlock · cast · hit · pop · lvl · fan · tick · nope)은 소리 작업(sound.js)이 그대로 잇는다 ═════════ */
+  /* ═════════ 소리: CC0 효과음(sound.js)을 먼저, 파일이 없으면(file:// 등) 예전 합성음 — 이름(unlock · cast · hit · pop · lvl · fan · tick · nope)은 그대로 ═════════ */
+  var SND = DL.Sound;
   var sfx = (function () {
     var ac = null;
-    function ctx() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } if (ac && ac.state === 'suspended') ac.resume(); return ac; }
+    function ctx() {
+      if (!ac) { try { ac = (SND && SND.ctx()) || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+      if (ac && ac.state === 'suspended' && !document.hidden) ac.resume();
+      return ac;
+    }
     function tone(f, dur, type, peak, at, to) {
       if (DL.audio && DL.audio.muted) return;
       var c = ctx(); if (!c) return; var t = c.currentTime + (at || 0), o = c.createOscillator(), g = c.createGain();
       o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak || 0.15, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+      o.connect(g); g.connect(SND && c === SND.ctx() ? SND.sfxBus() : c.destination); o.start(t); o.stop(t + dur + 0.05);
     }
+    function S(name, o) { return !!(SND && SND.play(name, o)); }   // 진짜 소리를 냈으면 true → 합성음은 건너뛴다
     function safe(fn) { return function () { try { fn.apply(null, arguments); } catch (e) { /* 소리가 막혀도 흐름은 돈다 */ } }; }
+    // 섬에서 쓰는 스킬 소리 = 토벌(raid-3d)과 같은 소리
+    var CAST = {
+      dash: function () { return S('whoosh') && (S('splash', { vol: 0.4, rate: 1.2 }) || true); },
+      bubble: function () { return S('plop'); },
+      whirl: function () { return S('swirl'); },
+      tide: function () { return S('whoosh') && (S('splashBig', { at: 0.5 }) || true); }
+    };
     return {
-      unlock: safe(function () { ctx(); }),
-      cast: safe(function (tier) { tone(320, 0.25, 'triangle', 0.12, 0, 900 + tier * 200); tone(80, 0.2, 'sine', 0.3, 0, 40); }),
-      hit: safe(function () { tone(180, 0.08, 'square', 0.08, 0, 90); }),
-      pop: safe(function () { tone(660, 0.1, 'sine', 0.16, 0, 1320); tone(990, 0.08, 'sine', 0.1, 0.05); }),
-      lvl: safe(function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.13, i * 0.07); }); }),
-      fan: safe(function () { [392, 523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.12, i * 0.09); }); }),
-      tick: safe(function () { tone(1200, 0.03, 'square', 0.04); }),
-      nope: safe(function () { tone(240, 0.12, 'triangle', 0.1, 0, 180); })
+      unlock: safe(function () { if (SND) SND.unlock(); ctx(); }),
+      cast: safe(function (tier, id) { if ((CAST[id] || function () { return S('splash'); })()) return; tone(320, 0.25, 'triangle', 0.12, 0, 900 + tier * 200); tone(80, 0.2, 'sine', 0.3, 0, 40); }),
+      hit: safe(function () { if (S('pew')) return; tone(180, 0.08, 'square', 0.08, 0, 90); }),   // 물총 · 토벌 화면의 딜 숫자
+      pop: safe(function () { if (S('pop')) return; tone(660, 0.1, 'sine', 0.16, 0, 1320); tone(990, 0.08, 'sine', 0.1, 0.05); }),
+      lvl: safe(function () { if (S('jLvl')) return; [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.13, i * 0.07); }); }),
+      fan: safe(function () { if (S('jFan')) return; [392, 523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.12, i * 0.09); }); }),
+      tick: safe(function () { if (S('tick')) return; tone(1200, 0.03, 'square', 0.04); }),
+      nope: safe(function () { if (S('nope')) return; tone(240, 0.12, 'triangle', 0.1, 0, 180); })
     };
   })();
 
@@ -210,7 +223,7 @@
     var tr = tierOf(s.level);
     hub.cast(id, tr);
     cds[id] = now + (info(id).cd || 3) * 1000; lastSkill = id;
-    sfx.cast(tr); flashSlot(id);
+    sfx.cast(tr, id); flashSlot(id);
     gainSkillXp(id, XP_USE, false);
     if (S.step === 4 && id === 'dash') hint('좋아요! 물살 돌진은 <b>이동 + 물보라</b>예요.<br>이제 롤러코스터 <b>나무 터널</b>의 <b>보스 포털</b>로 가요 (우클릭)');
     return true;
@@ -314,6 +327,11 @@
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
     if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; }
     if (S.lobby) { try { S.lobby.destroy(); } catch (e) { /* */ } S.lobby = null; }
+    if (S.raidNet) {   // 진짜 파티 판을 떠남: 싸우는 중이었으면 파티에서도 나간다(내 자리 → 파티장 판의 봇 · 파티장이면 모두 끝)
+      var ph = S.raidNet.state && S.raidNet.state.phase;
+      if (ph === 'fight' || ph === 'ready') DL.RaidNet.leave();
+      S.raidNet.destroy(); S.raidNet = null;
+    }
     ov.innerHTML = ''; ov.className = 'd-ov'; hud.classList.remove('final'); document.body.classList.remove('rl-full');
     if (hub && hub.ready()) { hub.cinematic(false); hub.clearAim(); hub.setInput(true); hub.pause(false); }
     hud.hidden = !S.on; $('[data-month]', root).hidden = true; $('[data-prompt]', root).hidden = true;
@@ -331,6 +349,7 @@
     if (!onIsland() || !S.on) { S.pend = n; if (MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면 enter() 가 이어서 연다
     clearStage(); ensure(n);
     S.step = n; S.phases = STEPS[n](); renderSkills(); renderMe();
+    bgm();
     runPhase(0);
   }
   function overlay(cls, html, full) {
@@ -353,7 +372,15 @@
   }
   function leaveStage() {
     clearStage(); S.on = false; hud.hidden = true;
+    bgm();
   }
+  // 배경음 = 화면마다: 시작 · 대시보드 · 마이룸 = lobby · 섬 = island · 결과 = result. 코스터 · 토벌은 그 판(coaster-3d · raid-3d)이 제 음악을 튼다
+  function bgm() {
+    if (!SND || S.coaster || S.raid) return;
+    var scr = ST().screen;
+    SND.music(scr === 'island' && S.on ? (S.step === 7 ? 'result' : 'island') : scr === 'island' || scr === 'repair' ? 'island' : scr === 'result' ? 'result' : 'lobby');
+  }
+  DL.on('state', function (p) { if (p && (p.path === 'screen' || p.path === '*')) bgm(); });
   // 1단계에 앉혀 두기만(화면은 옮기지 않는다 — 화면을 옮기는 중에 불려도 엇갈리지 않게). N 이 그때 화면의 다음으로 간다
   function roomIdle() {
     if (S.seq) S.seq.stale = true;
@@ -455,7 +482,7 @@
     hub.setInput(false); hud.hidden = false; hub.pause(false);
     var ulv = $('[data-ulv]', ov), uxp = $('[data-uxp]', ov), ut = $('[data-utier]', ov), un = $('[data-unote]', ov);
     function show() { ulv.textContent = 'Lv' + st.level; uxp.style.width = Math.round(xpFrac(st) * 100) + '%'; ut.textContent = tierOf(st.level) + '단계 모양'; }
-    function fx(tr) { hub.cast(id, tr, { noMove: true, noHit: true }); sfx.cast(tr); }
+    function fx(tr) { hub.cast(id, tr, { noMove: true, noHit: true }); sfx.cast(tr, id); }
     show(); sfx.fan();
     S.from3 = true;
     return seq.wait(500).then(function () { fx(tierOf(st.level)); return seq.wait(1300); })
@@ -492,7 +519,9 @@
           '<p class="d-pnote">비슷한 레벨끼리 자동으로 모여요 · 빈자리는 도로랜드 친구(봇)가 채워요 · 섬 전체 HP 를 같이 깎아요</p>' +
           '<div class="d-prow"><button type="button" class="d-btn" data-pleave>섬으로</button><button type="button" class="d-btn main" data-enter disabled>입장!</button></div></div>');
         var btn = $('[data-enter]', ov);
-        btn.onclick = function () { advance(); };
+        // 입장: 진짜 파티의 파티장이면 시작을 보내고(모두 onStart 로 같이 들어감), 아니면 봇 파티로 바로
+        btn.onclick = function () { if (S.lobby && S.lobby.enter && S.lobby.enter()) { btn.disabled = true; return; } advance(); };
+        S.netStart = null;
         $('[data-pleave]', ov).onclick = function () { goStep(islandStep()); };
         party = PARTY.slice();
         function fill(list) {
@@ -502,9 +531,11 @@
         if (DL.RaidNet && DL.RaidNet.lobby) {
           try {
             S.lobby = DL.RaidNet.lobby($('[data-slots]', ov), {
-              me: { name: ME().name, color: ME().color, level: M.level }, bots: PARTY.slice(), boss: M.island.boss,
+              me: { name: ME().name, color: ME().color, level: M.level, skills: raidSkills() }, bots: PARTY.slice(), boss: M.island.boss,
               onParty: function (list) { party = (list || []).slice(0, 3); fill(party); },
-              onReady: function (list) { if (list) party = list.slice(0, 3); fill(party); btn.disabled = false; btn.focus(); $('.d-pnote', ov).textContent = '파티 완성! 입장하면 바로 토벌이 시작돼요'; }
+              onReady: function (list) { if (list) party = list.slice(0, 3); fill(party); btn.disabled = false; btn.focus(); $('.d-pnote', ov).textContent = '파티 완성! 입장하면 바로 토벌이 시작돼요'; },
+              onWait: function (text) { btn.disabled = true; $('.d-pnote', ov).textContent = text; },
+              onStart: function (m) { S.netStart = m; advance(); }   // 파티장이 입장 → 파티 모두 같은 판으로
             });
             return new Promise(function () {});
           } catch (e) { console.warn('[RaidFlow] 진짜 파티를 못 열어 봇으로 채워요', e); S.lobby = null; }
@@ -523,6 +554,7 @@
       auto: false
     }];
   }
+  function raidSkills() { var o = {}; IDS.forEach(function (id) { o[id] = { level: M.skills[id].level || 0 }; }); return o; }
   function psHTML(name, color, lv, tag) { return '<div class="d-pav" style="--pc:' + color + '"><i></i></div><b>' + esc(name) + '</b><span>Lv' + lv + '</span>' + (tag ? '<em>' + tag + '</em>' : ''); }
 
   /* ═════════ 6. 토벌 ═════════ */
@@ -536,12 +568,19 @@
         return new Promise(function (resolve) {
           resolveRaid = resolve;
           var box = $('[data-raid]', ov);
-          var skills = {}; IDS.forEach(function (id) { skills[id] = { level: M.skills[id].level || 0 }; });
+          var skills = raidSkills();
+          // 진짜 파티(raid-net.js): 파티장 = 진짜 규칙 + 친구 명령 · 친구 = 파티장 판을 받아 그림. 자리표(roster)가 파티 · 씨앗을 정한다
+          var start = S.netStart; S.netStart = null;
+          var net = S.raidNet = start && DL.RaidNet ? DL.RaidNet.adapter(start, {
+            onEnded: function () { DL.RaidNet.endedCard(box, function () { goStep(islandStep()); }); },
+            onLeft: function (name) { DL.RaidNet.toast(box, name + ' 나갔어요 — 그 자리는 봇이 이어 싸워요'); }
+          }) : null;
           S.raid = DL.Raid.mount(box, {
+            net: net || undefined, seed: start ? start.seed : undefined,
             player: { name: ME().name, color: ME().color, level: M.level, skills: skills }, party: party.slice(),
             loadout: Object.assign({}, M.loadout),   // 섬에서 도감으로 고른 단축키 그대로(싸우는 동안은 안 바뀜)
             world: { bossName: M.island.boss, hpMax: M.island.hpMax, hpLeft: M.island.hpLeft },
-            onEnd: function (res) { if (!seq.stale) setTimeout(function () { end(res); }, 300); },
+            onEnd: function (res) { if (net && net.role === 'host') DL.RaidNet.finish(); if (!seq.stale) setTimeout(function () { end(res); }, 300); },
             onQuit: function () { goStep(islandStep()); }, quitLabel: '섬으로', autostart: true,
             resultCard: false   // 결과는 7단계 화면이 보여 준다(토벌 안 결과 카드가 잠깐 떴다 사라지지 않게)
           });

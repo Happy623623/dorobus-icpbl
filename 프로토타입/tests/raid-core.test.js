@@ -283,5 +283,36 @@ t('넘기기는 지난 걸음의 사건을 다시 보내지 않는다 (같은 �
   assert.strictEqual(R.skip({ phase: 'won', events: [{ type: 'hit' }], boss: {} }), false);
 });
 
+t('진짜 파티: 사람 자리(human)는 봇이 몰지 않고 명령만 받는다 · 나가면 toBot 으로 봇이 이어 받는다', () => {
+  const party = PARTY.map((m, i) => (i === 1 ? Object.assign({ human: true }, m) : m));
+  const st = fight({ party });
+  const h = st.players[2];
+  assert.strictEqual(h.human, true); assert.strictEqual(h.bot, false); assert.strictEqual(st.players[1].bot, true);
+  const x0 = h.x, z0 = h.z;
+  for (let i = 0; i < 60; i++) R.step(st, 1 / 30);
+  assert.ok(Math.hypot(h.x - x0, h.z - z0) < 0.01, '명령 없이는 가만히');
+  assert.ok(!st.events.some((e) => e.type === 'say' && e.who === 2));
+  assert.strictEqual(R.order(st, 2, { type: 'move', x: 0, z: 0 }), 'ok');
+  for (let i = 0; i < 15; i++) R.step(st, 1 / 30);
+  assert.ok(Math.hypot(h.x - x0, h.z - z0) > 1, '명령하면 걷는다');
+  assert.strictEqual(R.toBot(st, 2), true);
+  assert.strictEqual(h.bot, true); assert.strictEqual(h.human, false);
+  assert.strictEqual(R.toBot(st, 0), false, '나는 봇으로 바꾸지 않는다');
+  const evs = runOut(st, 200);
+  assert.ok(h.damage > 0 && evs.some((e) => e.type === 'cast' && e.who === 2), '봇이 된 자리도 싸운다');
+});
+
+t('진짜 파티: 쓰러진 친구(사람)도 봇이 일으키러 간다', () => {
+  const party = PARTY.map((m, i) => (i === 0 ? Object.assign({ human: true }, m) : m));
+  const st = fight({ party }); st.boss.idleT = 999;
+  const h = st.players[1]; h.hp = 1;
+  R.step(st, 1 / 30);
+  st.boss.act = { kind: 'hold', until: 1e9 };
+  h.hp = 0; h.down = true; h.downT = 99;
+  let by = null;
+  for (let i = 0; i < 30 * 12 && by == null; i++) { R.step(st, 1 / 30); const r = st.events.find((e) => e.type === 'revive' && e.who === 1); if (r) by = r.by; }
+  assert.ok(by != null && st.players[by].bot, '봇이 일으켜 줌');
+});
+
 console.log(`\n월드 보스 토벌 결과: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
