@@ -1,20 +1,28 @@
 // 크롬 원격 조종(CDP) 최소 도구 — 라이브러리 0개, Node 24 의 fetch · WebSocket 만 쓴다.
 // launch() 가 띄운 크롬은 process 가 끝날 때 반드시 끈다 (남은 헤드리스 크롬이 맥 크롬을 막는다).
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch({ port = 9334, width = 1280, height = 720 } = {}) {
+// port 는 예전 호출을 위해 받기만 한다 — 크롬이 빈 포트를 스스로 고르게(0) 하고 DevToolsActivePort 파일에서 읽는다.
+// 작업자 여럿이 같은 시험을 동시에 돌려도 서로의 크롬에 붙지 않게(12/4 포트 겹침으로 시험이 멈추거나 남의 크롬에 붙음)
+export async function launch({ port: _fixed, width = 1280, height = 720 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dl-cdp-'));
-  const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + dir,
+  const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir,
     '--window-size=' + width + ',' + height, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required',
     '--allow-file-access-from-files', 'about:blank'], { stdio: 'ignore' });
   const kill = () => { try { proc.kill('SIGKILL'); } catch (e) { /* 이미 끝남 */ } try { rmSync(dir, { recursive: true, force: true }); } catch (e) { /* */ } };
   process.on('exit', kill);
+  let port = 0;
+  for (let i = 0; i < 100 && !port; i++) {
+    try { port = +readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0] || 0; } catch (e) { /* 아직 */ }
+    if (!port) await sleep(100);
+  }
+  if (!port) { kill(); throw new Error('크롬이 안 뜸 (DevToolsActivePort 없음)'); }
   let list = null;
   for (let i = 0; i < 50 && !list; i++) {
     try { list = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json(); } catch (e) { await sleep(100); }
