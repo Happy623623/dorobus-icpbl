@@ -327,6 +327,9 @@ try {
     await b.waitFor(`window.__liveTimers() <= ${limit}`, 10000, 100);
     return b.eval('window.__liveTimers()');
   };
+  // 물건 수도 같은 까닭으로 스킬 그림이 다 사라진 뒤끼리 견준다(models.e2e 12/5 와 같은 흔들림)
+  const fxQuiet = () => b.waitFor(`${G}.stats().effects === 0`, 10000, 100);
+  await fxQuiet();
   const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`), timA = await settledTimers();
   const oldInfo = [];
   for (let i = 0; i < 3; i++) {
@@ -342,6 +345,7 @@ try {
   ok('다시 도전 = 옛 판의 장면 · 엔진이 버려지고 캔버스가 빠지고, 걸어 둔 타이머가 0 이 된다', oldInfo.every((x) => x.scene && x.engine && x.canvas && x.after === 0 && !x.same), JSON.stringify(oldInfo));
   const timB = await settledTimers(timA);
   ok('다시 도전 세 번 뒤 살아 있는 타이머가 늘지 않는다 (같은 결과 카드 상태 · 가라앉은 뒤끼리)', timB <= timA, timA + ' → ' + timB + (timB > timA ? ' · 남은 것: ' + JSON.stringify(await b.eval('window.__liveTimerWhere()')) : ''));
+  await fxQuiet();
   const lisB = await b.eval('window.__winListeners()'), meshB = await b.eval(`${G}.stats().meshes`), canv = await b.eval('document.querySelectorAll("canvas:not(.mm-cv)").length'), mmc = await b.eval('document.querySelectorAll(".mm-cv").length');   // 작은 지도(minimap.js)의 2D 캔버스는 따로 센다
   ok('다시 도전 세 번 해도 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다', lisB === lisA && canv === 1 && mmc <= 1 && Math.abs(meshB - meshA) < 40, '듣개 ' + lis0 + ' / ' + lisA + ' → ' + lisB + ' · 캔버스 ' + canv + ' · 지도 ' + mmc + ' · 물건 ' + meshA + ' → ' + meshB);
 

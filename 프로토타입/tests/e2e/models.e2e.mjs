@@ -64,11 +64,15 @@ try {
   if (SHOTS) await b.shot(join(SHOTS, 'models-win.png'));
   // ⑤ 다시 도전 세 번
   await b.waitFor('!!document.querySelector("[data-again]")', 8000);
+  // 물건 수는 스킬 그림이 다 사라진 뒤끼리 견준다(12/5: 결과 카드 때 막 쏜 스킬 그림 fxdisc · fxstar … 가 아직 남아 763 → 825 로 흔들림 — 3초 뒤엔 같은 수, 샌 것 아님)
+  const fxQuiet = () => b.waitFor(`${G}.stats().effects === 0`, 10000, 100);
+  await fxQuiet();
   const groupsA = await b.eval(`${G}.scene().animationGroups.length`), meshA = await b.eval(`${G}.stats().meshes`);
   for (let i = 0; i < 3; i++) {
     await b.eval('document.querySelector("[data-again]").click(); true');
     await b.sleep(300); await ready(6); await b.eval(`${G}.skip()`); await b.waitFor('!!document.querySelector("[data-again]")', 8000);
   }
+  await fxQuiet();
   const groupsB = await b.eval(`${G}.scene().animationGroups.length`), meshB = await b.eval(`${G}.stats().meshes`);
   ok('다시 도전 세 번: 동작 묶음 · 물건이 쌓이지 않는다 (새 장면마다 같은 수)', groupsA === groupsB && Math.abs(meshA - meshB) < 40, 'groups ' + groupsA + ' → ' + groupsB + ' · meshes ' + meshA + ' → ' + meshB);
   ok('콘솔 오류 0 (모델 있음)', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));
