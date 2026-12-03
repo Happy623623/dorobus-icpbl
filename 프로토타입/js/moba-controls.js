@@ -2,7 +2,11 @@
    우클릭 땅 = 그 자리로 걷기(누르고 있으면 커서 쪽으로 계속, 1초에 10번) · 우클릭 적 = 사거리까지 걸어가 기본 공격을 계속(다른 명령 전까지)
    Q W E R = 누르면 겨누기 표시(내 둘레 사거리 원 + 스킬 모양: 줄 · 원 · 넓은 물결)가 커서를 따라옴 → 왼쪽 클릭이나 같은 키를 한 번 더 = 쓰기
              우클릭 · Esc = 취소(우클릭은 그대로 걷기도 함). 잠겼거나 쿨타임이면 겨누기를 열지 않고 onDeny 만 부른다.
-   Space = 구르기 · 왼쪽 클릭 혼자 = 아무것도 안 함(겨누기 확인 · 화면 단추만). 방향키 · WASD 이동은 없다.
+   D = 구르기 · 왼쪽 클릭 혼자 = 아무것도 안 함(겨누기 확인 · 화면 단추만). 방향키 · WASD 이동은 없다.
+   카메라(영균 12/3): 화면을 클릭하면 마우스를 화면 안에 가둔다(Pointer Lock — 진짜 커서는 숨고 그린 커서가 화면 끝에서 멈춘다. Esc · 다른 창 = 풀림, 다시 클릭 = 또 가둠).
+     커서가 화면 가장자리에 닿으면 카메라만 그쪽으로 민다 · Space 누르는 동안 = 카메라가 나를 가운데에 · Y = 나를 따라가기 고정 켜고 끄기.
+     조작을 안 받는 동안(연출 · 덮개 · 쓰러짐)은 따라간다. 가둔 동안 화면의 단추(data-ui · button)는 그린 커서 아래 것을 대신 눌러 준다.
+     가두기를 못 쓰는 곳(막힌 iframe 등)이면 진짜 커서가 가장자리 띠(14px)에 있을 때 민다.
    규칙(섬 · 토벌 같게, 숫자는 skills.js MOVE): 스킬 · 구르기 = 새 명령 → 걷기 · 공격 대상 · 쫓기를 모두 끊는다(스킬은 onStop 뒤 onCast).
      onCast 가 'busy'(구르는 중 등)를 돌려주면 그 스킬을 MOVE.castBuffer(0.4초) 동안 기억했다가 되는 순간 쓴다. 다른 명령이 오면 잊는다.
      onDodge 가 false 를 돌려주면(쿨타임 · 구르는 중) 아무 명령도 끊지 않는다.
@@ -17,9 +21,12 @@
      onMove(x, z, info{ click, hold, chase }), onStop?(), onAttack(target, x, z),   // onAttack 은 사거리 안에서 매 장면 불린다(쿨타임은 쓰는 쪽이 거름)
      skills: { KeyQ: 'dash', ... }, shape(id) → { kind: 'line' | 'circle' | 'wave', range, width?, radius?, color?, toCursor?(줄 길이 = 커서까지) },
      canCast(id) → 'ok' | 'locked' | 'cd' | ..., onCast(id, x, z) → 'ok' | 'busy' | ..., onDeny?(id, why), onDodge?(x, z) → false 면 못 구름,
-     onKey?(code, ev) → true 면 그 키는 쓰는 쪽이 썼다(예: 섬에서 가까운 곳 E)
+     onKey?(code, ev) → true 면 그 키는 쓰는 쪽이 썼다(예: 섬에서 가까운 곳 E),
+     view?: { follow(mode: 'free' | 'me' | 'auto'), pan(dx, dz), center() },   // 카메라: free = 가만히(밀기만) · me = 나를 가운데 · auto = 쓰는 쪽 기본 따라가기
+     holdCursor?() → bool                     // 마우스를 가둬 둘 때(기본 enabled). 다른 판(미니게임 · 토벌)이 화면을 덮으면 false
    })
-   c = { press(code) → 'aim' | 'cast' | 'locked' | 'cd' | 'off', cancel(), clear(), aiming() → id | null, target(), pending() → id | null, aimPoint() → { x, z, ang, d } | null, mouse() → { x, z }, destroy() }
+   c = { press(code) → 'aim' | 'cast' | 'locked' | 'cd' | 'off', cancel(), clear(), aiming() → id | null, target(), pending() → id | null, aimPoint() → { x, z, ang, d } | null,
+         mouse() → { x, z }, screen() → { x, y, inside }, viewMode() → 'free' | 'me' | 'auto', camLock(), locked() → 마우스가 갇혔나, destroy() }
    화면에서 확인할 수 있게 canvas 에 data-aim="스킬 id"(겨누는 동안) · data-order="move | attack | cast | dodge"(마지막 명령)를 단다. */
 (function () {
   'use strict';
@@ -34,7 +41,7 @@
     function on(t, ev, fn, cap) { t.addEventListener(ev, fn, cap); offs.push(function () { t.removeEventListener(ev, fn, cap); }); }
 
     /* ───────── 커서 → 땅 ───────── */
-    var mouse = { sx: -1, sy: -1, x: 0, z: 0, ok: false };
+    var mouse = { sx: -1, sy: -1, x: 0, z: 0, ok: false, inside: false };
     function groundAt(sx, sy) {
       var c = cam(); if (!c) return null;
       var p = o.player(), y0 = (p && p.y) || 0;
@@ -43,9 +50,18 @@
       var t = (y0 - r.origin.y) / dy; if (t < 0) return null;
       return { x: r.origin.x + r.direction.x * t, z: r.origin.z + r.direction.z * t };
     }
+    function locked() { return document.pointerLockElement === canvas; }
+    // 갇힌 동안은 움직인 양(movementX · Y)만 더해 그린 커서를 화면 안에 묶는다. 안 갇혔으면 진짜 커서 자리
     function readMouse(e) {
       var rc = canvas.getBoundingClientRect();
-      mouse.sx = e.clientX - rc.left; mouse.sy = e.clientY - rc.top;
+      if (locked()) {
+        mouse.sx = Math.max(0, Math.min(rc.width - 1, mouse.sx + (e.movementX || 0)));
+        mouse.sy = Math.max(0, Math.min(rc.height - 1, mouse.sy + (e.movementY || 0)));
+        mouse.inside = true;
+      } else {
+        mouse.sx = e.clientX - rc.left; mouse.sy = e.clientY - rc.top;
+        mouse.inside = mouse.sx >= 0 && mouse.sy >= 0 && mouse.sx < rc.width && mouse.sy < rc.height;
+      }
       var g = groundAt(mouse.sx, mouse.sy); if (g) { mouse.x = g.x; mouse.z = g.z; mouse.ok = true; }
     }
     function refreshMouse() { if (mouse.sx < 0) return; var g = groundAt(mouse.sx, mouse.sy); if (g) { mouse.x = g.x; mouse.z = g.z; mouse.ok = true; } }
@@ -165,22 +181,85 @@
       return 'aim';
     }
 
-    on(canvas, 'pointermove', readMouse);
+    /* ───────── 마우스 가두기 · 그린 커서 · 화면 단추 대신 누르기 ───────── */
+    var hold = function () { return alive && canvas.isConnected && canvas.getClientRects().length > 0 && (o.holdCursor ? o.holdCursor() : en()); };
+    function grab() {
+      if (locked() || !hold() || !canvas.requestPointerLock || DL.MobaControls.noLock) return;
+      try { var pr = canvas.requestPointerLock(); if (pr && pr.catch) pr.catch(function () { /* Esc 직후 · 막힌 iframe — 가장자리 띠로 민다 */ }); } catch (er) { /* */ }
+    }
+    var cur = document.createElement('div'), curKind = '';
+    cur.setAttribute('aria-hidden', 'true');
+    cur.style.cssText = 'position:fixed;left:0;top:0;width:30px;height:30px;pointer-events:none;z-index:2147483647;display:none;will-change:transform';
+    document.body.appendChild(cur);
+    var CUR = {
+      arrow: '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M3 2 L3 23 L8.6 17.6 L12.4 26.4 L16.2 24.8 L12.5 16.2 L20 16.2 Z" fill="#fffaf2" stroke="#4a3f5c" stroke-width="2" stroke-linejoin="round"/></svg>',
+      enemy: '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M3 2 L3 23 L8.6 17.6 L12.4 26.4 L16.2 24.8 L12.5 16.2 L20 16.2 Z" fill="#ff8a9a" stroke="#6b1f2e" stroke-width="2" stroke-linejoin="round"/></svg>',
+      aim: '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="9" fill="none" stroke="#fffaf2" stroke-width="2.4"/><circle cx="15" cy="15" r="9" fill="none" stroke="#4a3f5c" stroke-width="1" stroke-dasharray="3 3"/><path d="M15 1 V8 M15 22 V29 M1 15 H8 M22 15 H29" stroke="#fffaf2" stroke-width="2.4"/><circle cx="15" cy="15" r="1.8" fill="#fffaf2"/></svg>'
+    };
+    function drawCursor() {
+      if (!locked()) { if (cur.style.display !== 'none') cur.style.display = 'none'; return; }
+      var k = aim ? 'aim' : (o.enemyAt && mouse.ok && o.enemyAt(mouse.x, mouse.z)) ? 'enemy' : 'arrow';
+      if (k !== curKind) { cur.innerHTML = CUR[k]; curKind = k; }
+      var rc = canvas.getBoundingClientRect(), ox = k === 'aim' ? 15 : 3, oy = k === 'aim' ? 15 : 2;
+      cur.style.display = '';
+      cur.style.transform = 'translate(' + (rc.left + mouse.sx - ox) + 'px,' + (rc.top + mouse.sy - oy) + 'px)';
+    }
+    // 갇힌 동안 그린 커서 아래가 화면 단추(button · a · data-ui)면 그걸 대신 누른다(좌표를 실은 진짜 같은 사건). 아니면 null = 게임이 받는다
+    function uiUnder() {
+      var rc = canvas.getBoundingClientRect(), x = rc.left + mouse.sx, y = rc.top + mouse.sy;
+      var el = document.elementFromPoint(x, y);
+      if (!el || el === canvas) return null;
+      var t = el.closest && el.closest('button, a, input, select, label, [data-ui], [data-slot], [role="button"]');
+      return t ? { el: el, x: x, y: y } : null;
+    }
+    function forward(u, button) {
+      var init = { bubbles: true, cancelable: true, composed: true, clientX: u.x, clientY: u.y, button: button, buttons: button === 2 ? 2 : 1, pointerId: 1, pointerType: 'mouse', isPrimary: true, view: window };
+      var PE = window.PointerEvent || MouseEvent;
+      u.el.dispatchEvent(new PE('pointerdown', init)); u.el.dispatchEvent(new MouseEvent('mousedown', init));
+      init.buttons = 0;
+      u.el.dispatchEvent(new PE('pointerup', init)); u.el.dispatchEvent(new MouseEvent('mouseup', init));
+      u.el.dispatchEvent(new MouseEvent(button === 2 ? 'contextmenu' : 'click', init));
+    }
+
+    /* ───────── 카메라: 가장자리 밀기 · Space 나에게 · Y 고정 ───────── */
+    var camLock = false, spaceHeld = false, lastMode = null;
+    function viewMode() { return !en() ? 'auto' : spaceHeld ? 'me' : camLock ? 'auto' : 'free'; }
+    function edgePan(dt) {
+      if (!o.view || viewMode() !== 'free' || mouse.sx < 0 || !mouse.inside) return;
+      var w = canvas.clientWidth, h = canvas.clientHeight, m = locked() ? 3 : 14;
+      var ex = mouse.sx <= m ? -1 : mouse.sx >= w - 1 - m ? 1 : 0, ey = mouse.sy <= m ? 1 : mouse.sy >= h - 1 - m ? -1 : 0;   // ey 1 = 화면 위 = 앞
+      if (!ex && !ey) return;
+      var c = cam(); if (!c) return;
+      var f = c.getDirection(B.Axis.Z), r = c.getDirection(B.Axis.X), fl = Math.hypot(f.x, f.z) || 1, rl = Math.hypot(r.x, r.z) || 1;
+      var dx = r.x / rl * ex + f.x / fl * ey, dz = r.z / rl * ex + f.z / fl * ey, l = Math.hypot(dx, dz) || 1;
+      // 빠르기 = 화면 가운데 땅까지 거리만큼 초당(멀리서 볼수록 빨리) — 섬 · 토벌 모두 화면 너비를 1.5초쯤에 지나간다
+      var g = groundAt(w / 2, h / 2), sp = g ? Math.hypot(c.position.x - g.x, c.position.z - g.z, c.position.y) : 20;
+      o.view.pan(dx / l * sp * dt, dz / l * sp * dt);
+    }
+
+    on(window, 'pointermove', readMouse);
+    on(window, 'pointerout', function (e) { if (!e.relatedTarget && !locked()) mouse.inside = false; });
     on(canvas, 'pointerdown', function (e) {
-      readMouse(e);
+      if (!locked()) readMouse(e);
+      if (!hold() && !en()) return;
+      if (!locked()) grab();
+      else { var u = uiUnder(); if (u) { e.preventDefault(); forward(u, e.button); return; } }
       if (!en()) return;
       if (e.button === 2) { e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* */ } rightDown(); }
       else if (e.button === 0 && aim) { e.preventDefault(); cast(); }
     });
     on(window, 'pointerup', function (e) { if (e.button === 2) order.holdMove = false; });
     on(canvas, 'contextmenu', function (e) { e.preventDefault(); });
-    on(window, 'blur', function () { order.holdMove = false; });
+    on(window, 'blur', function () { order.holdMove = false; spaceHeld = false; });
+    on(window, 'keyup', function (e) { if (e.code === 'Space') spaceHeld = false; });
     on(window, 'keydown', function (e) {
       if (!en() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (o.onKey && o.onKey(e.code, e)) { e.preventDefault(); return; }
       if (e.code === 'Escape') { if (aim) { closeAim(); e.preventDefault(); } return; }
-      if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) dodge(); return; }
+      if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && o.view) { spaceHeld = true; o.view.center(); } return; }
+      if (e.code === 'KeyY') { e.preventDefault(); if (!e.repeat) { camLock = !camLock; if (camLock && o.view) o.view.center(); } return; }
+      if (e.code === 'KeyD') { e.preventDefault(); if (!e.repeat) dodge(); return; }
       if (o.skills && o.skills[e.code]) { e.preventDefault(); if (!e.repeat) press(e.code); }
     });
 
@@ -189,7 +268,11 @@
     var obs = scene.onBeforeRenderObservable.add(function () {
       var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
       refreshMouse();
-      if (!en()) { order.holdMove = false; pend = null; if (aim) closeAim(); }
+      if (!en()) { order.holdMove = false; pend = null; spaceHeld = false; if (aim) closeAim(); }
+      if (locked() && !hold()) { try { document.exitPointerLock(); } catch (er) { /* */ } }
+      var vm = viewMode(); if (o.view && vm !== lastMode) { lastMode = vm; o.view.follow(vm); }
+      if (en()) edgePan(dt);
+      drawCursor();
       // 기억해 둔 스킬: 되는 순간(구르기 · 돌진이 끝나면) 쓴다
       if (pend && en()) { if (now > pend.until) pend = null; else { var pr = o.onCast(pend.id, pend.x, pend.z); if (pr !== 'busy') pend = null; } }
       if (en() && order.holdMove) { order.holdT -= dt; if (order.holdT <= 0) { order.holdT = 0.1; move(mouse.x, mouse.z, { hold: true }); } }
@@ -224,8 +307,14 @@
       aimPoint: function () { return aim ? aimPoint() : null; },   // 시험용: 겨누기 표시가 가리키는 자리 { x, z, ang, d }
       target: function () { return order.target; },
       mouse: function () { return { x: mouse.x, z: mouse.z }; },
+      screen: function () { return { x: mouse.sx, y: mouse.sy, inside: mouse.inside }; },   // 커서의 화면 자리(px, canvas 기준) — 갇혔으면 그린 커서 자리
+      viewMode: viewMode,
+      camLock: function () { return camLock; },
+      locked: locked,
       destroy: function () {
         if (!alive) return; alive = false;
+        if (locked()) { try { document.exitPointerLock(); } catch (er) { /* */ } }
+        cur.remove();
         offs.forEach(function (f) { f(); }); scene.onBeforeRenderObservable.remove(obs);
         closeAim(); marks.forEach(function (m) { m.r.dispose(); m.d.dispose(); }); tgtRing.dispose();
         Object.keys(mats).forEach(function (k) { mats[k].dispose(); });
@@ -235,5 +324,6 @@
   }
 
   // 섬과 토벌의 화면 안내 글은 이 한 줄로 같게 쓴다
-  DL.MobaControls = { attach: attach, HINT: '우클릭 이동 · 우클릭으로 공격 · Q W E R 스킬(누르고 클릭) · Space 구르기' };
+  // noLock = true 면 마우스를 가두지 않는다(크롬 시험의 절대 좌표 클릭용 · 가장자리 띠로 민다)
+  DL.MobaControls = { attach: attach, noLock: false, HINT: '우클릭 이동 · 우클릭으로 공격 · Q W E R 스킬(누르고 클릭) · D 구르기 · Space 카메라를 나에게 · Y 카메라 고정' };
 })();

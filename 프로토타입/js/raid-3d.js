@@ -8,7 +8,7 @@
      result = { damage, partyDamage(파티 전체 — 내 것 포함), seconds, cleared, skillUse: { id: 횟수 }, ranking, rank, skipped }
      api = { destroy, state, start, skip, skipIntro, inIntro, result, ground, stats, fx, pause, press, scene, zoom, controls, timers, inner }
    조작(노트북) = 섬과 같은 moba-controls.js: 우클릭 = 걷기(누르고 있으면 계속) · 우클릭 롤롤이 · 정령 = 물총을 계속 · Q W E R = 겨누기 표시 → 왼쪽 클릭(또는 같은 키)으로 쓰기 ·
-   우클릭 · Esc = 겨누기 취소 · Space = 구르기(잠깐 무적). e.code 라 한글 자판도 된다.
+   우클릭 · Esc = 겨누기 취소 · D = 구르기(잠깐 무적) · Space = 카메라를 나에게 · Y = 카메라 고정 · 가장자리 = 화면 밀기. e.code 라 한글 자판도 된다.
    생김새는 도로랜드 것(파스텔 놀이공원 · 나무 레일 · 풍선 · 도로랜드 롤러코스터 차가 괴물이 된 「롤롤이」). 다른 게임의 생김새 · 이름은 쓰지 않는다. */
 (function () {
   'use strict';
@@ -140,7 +140,7 @@
       destroy: function () { if (outer.inner) outer.inner.destroy(); },
       state: function () { return outer.inner.state(); }
     };
-    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom', 'controls', 'timers'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
+    ['start', 'skip', 'skipIntro', 'inIntro', 'ground', 'result', 'stats', 'fx', 'pause', 'press', 'scene', 'zoom', 'controls', 'timers', 'view', 'look'].forEach(function (k) { api[k] = function () { return outer.inner[k].apply(null, arguments); }; });
     return api;
   }
 
@@ -160,7 +160,7 @@
     function unlater(id) { if (id != null) { clearTimeout(id); timers.delete(id); } }
 
     box.classList.add('rd');
-    var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.LIST.map(function (s) { return { id: s.id, key: s.key, S: s }; })).concat([{ id: 'dodge', key: 'Space', S: { name: '구르기', cd: R.CFG.dodgeCd, color: '#9fb4d8' } }]);
+    var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.LIST.map(function (s) { return { id: s.id, key: s.key, S: s }; })).concat([{ id: 'dodge', key: 'D', S: { name: '구르기', cd: R.CFG.dodgeCd, color: '#9fb4d8' } }]);
     // 잠긴 스킬이 어디서 열리나(롤러코스터 과제) — 섬 스킬 칸과 같은 말
     function lockHint(id) { var t = (SK.coasterTasks || []).filter(function (x) { return x.unlock === id; })[0]; return t ? { short: '롤러코스터 과제', long: t.text } : { short: '다른 기구 과제', long: '' }; }
     box.innerHTML =
@@ -190,7 +190,7 @@
           '<kbd>' + esc(sl.key) + '</kbd>' + (lv ? '<span class="lv" style="--tc:' + SK.TIERS[tr].color + '">Lv' + lv + '</span>' : '') + '</span>' +
           '<span class="nm">' + esc(locked ? lh.short : sl.S.name) + '</span></div>';
       }).join('') + '</div>' +
-      '<div class="rd-keys" data-keys aria-hidden="true"><span><b>우클릭</b> 이동</span><span><b>우클릭</b> 공격</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> 누르고 클릭</span><span><kbd>Space</kbd> 구르기</span></div>' +
+      '<div class="rd-keys" data-keys aria-hidden="true"><span><b>우클릭</b> 이동</span><span><b>우클릭</b> 공격</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> 누르고 클릭</span><span><kbd>D</kbd> 구르기</span><span><kbd>Space</kbd> 카메라 나에게</span></div>' +
       '<div class="rd-callout" data-callout></div><div class="rd-big" data-big></div><div class="rd-tip rd-panel" data-tip></div>' +
       '<div class="rd-hurt" data-hurt></div><div class="rd-down rd-panel" data-down hidden></div>' +
       '<div class="rd-cine" data-cine aria-hidden="true"><i class="rd-lb t"></i><i class="rd-lb b"></i><div class="rd-flash" data-flash></div>' +
@@ -637,10 +637,15 @@
 
     /* ───────── 쿼터뷰 카메라 · 흔들림 · 땅 위 커서 ───────── */
     var camT = new V3(me.x * 0.6 + boss.x * 0.4, 0, me.z * 0.6 + boss.z * 0.4), shake = 0, kickCam = 0, dist = DIST, zoomTo = 0, focusBoss = false;
+    // 카메라 모드(moba-controls.js view): free = 가만히(가장자리 밀기만) · me = 나를 가운데(Space 누르는 동안) · auto = 나와 롤롤이를 같이 담기(Y 고정 · 연출 · 쓰러짐)
+    var camMode = 'auto';
+    function camView() { return { x: camT.x, z: camT.z, mode: camMode }; }
+    function camLook(x, z) { var d = Math.hypot(x, z), r = R.CFG.arenaR; if (d > r) { x *= r / d; z *= r / d; } camT.x = x; camT.z = z; }
     function placeCam(dt) {
-      var fk = focusBoss ? 1 : 0.5, up = focusBoss ? 0 : framing.off, tx = me.x * (1 - fk) + bossN.position.x * fk + Math.sin(YAW) * up, tz = me.z * (1 - fk) + bossN.position.z * fk + Math.cos(YAW) * up, sep = Math.hypot(me.x - bossN.position.x, me.z - bossN.position.z);
-      camT.x += (tx - camT.x) * Math.min(1, dt * 3.5); camT.z += (tz - camT.z) * Math.min(1, dt * 3.5);
-      dist += ((zoomTo || DIST + framing.zoom + clamp(sep - 9, 0, 8) * 0.35 - kickCam * 1.2) - dist) * Math.min(1, dt * 2.5);
+      var cine = focusBoss || zoomTo, free = camMode === 'free' && !cine, onMe = camMode === 'me' && !cine;
+      var fk = focusBoss ? 1 : onMe ? 0 : 0.5, up = focusBoss || onMe ? 0 : framing.off, tx = me.x * (1 - fk) + bossN.position.x * fk + Math.sin(YAW) * up, tz = me.z * (1 - fk) + bossN.position.z * fk + Math.cos(YAW) * up, sep = Math.hypot(me.x - bossN.position.x, me.z - bossN.position.z);
+      if (!free) { var ck = Math.min(1, dt * (onMe ? 14 : 3.5)); camT.x += (tx - camT.x) * ck; camT.z += (tz - camT.z) * ck; }
+      dist += ((zoomTo || DIST + (free || onMe ? 0 : framing.zoom + clamp(sep - 9, 0, 8) * 0.35) - kickCam * 1.2) - dist) * Math.min(1, dt * 2.5);
       var hd = dist * Math.cos(PITCH), h = dist * Math.sin(PITCH);
       var sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
       cam.position.set(camT.x - Math.sin(YAW) * hd + sx, h + sy, camT.z - Math.cos(YAW) * hd - sx);
@@ -649,7 +654,7 @@
     // 화면 맞추기: 나와 보스(머리 끝)가 위 HUD · 아래 스킬 칸 사이 띠 안에 들어오게 — 화면 위치를 보고 조금씩 옮기고 물러난다
     var framing = { off: 0, zoom: 0 };
     function reframe(dt) {
-      if (focusBoss || zoomTo) return;
+      if (focusBoss || zoomTo || camMode !== 'auto') return;
       var H = canvas.clientHeight || 1, my = project(new V3(me.x, 0, me.z)).y / H, by = project(new V3(bossN.position.x, 3.3, bossN.position.z)).y / H;
       var top = 0.27, bot = 0.76, lowOut = my > bot, highOut = by < top;
       if (lowOut && highOut) framing.zoom = Math.min(10, framing.zoom + dt * 8);
@@ -707,10 +712,9 @@
     function tip(text) { var el = q('[data-tip]'); el.textContent = text; el.className = 'rd-tip on'; unlater(tip.t); tip.t = later(function () { el.className = 'rd-tip'; }, 1600); }
     function hurtFlash(k) { var el = q('[data-hurt]'); el.style.opacity = String(Math.min(1, k)); el.className = 'rd-hurt on'; unlater(hurtFlash.t); hurtFlash.t = later(function () { el.className = 'rd-hurt'; el.style.opacity = '0'; }, 60); }   // 번쩍 뒤 0 으로 (CSS 가 천천히 사라지게)
 
-    /* ───────── 입력: 섬과 같은 조작(moba-controls.js) — 우클릭 걷기 · 우클릭 적 = 물총 계속 · Q W E R 겨누고 클릭 · Space 구르기 ───────── */
-    function updateMouseGround() { if (mouse.x < 0) return; var g = groundAt(mouse.x, mouse.y); if (g) { mouse.gx = g.x; mouse.gz = g.z; } }
-    on(canvas, 'pointermove', function (e) { var r = canvas.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.in = true; });
-    on(canvas, 'pointerleave', function () { mouse.in = false; });
+    /* ───────── 입력: 섬과 같은 조작(moba-controls.js) — 우클릭 걷기 · 우클릭 적 = 물총 계속 · Q W E R 겨누고 클릭 · D 구르기 · 카메라(가장자리 · Space · Y) ───────── */
+    // 커서 자리는 조작(moba-controls)이 읽은 것 하나 — 마우스가 갇혔으면 그린 커서 자리
+    function updateMouseGround() { var sc = ctl.screen(); mouse.x = sc.x; mouse.y = sc.y; mouse.in = sc.inside; if (mouse.x < 0) return; var g = groundAt(mouse.x, mouse.y); if (g) { mouse.gx = g.x; mouse.gz = g.z; } }
     var cursorKick = 0;
     var KEYS = { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' };
     function shakeSlot(id) { var el = q('[data-slot="' + id + '"]'); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
@@ -739,7 +743,9 @@
       // 'busy'(구르기 · 돌진 · 짧은 굳음 중)는 조작이 0.4초 기억했다가 쓴다 — 흔들지 않는다
       onCast: function (id, x, z) { var r = R.order(st, 0, { type: 'cast', id: id, x: x, z: z }); if (r !== 'ok' && r !== 'busy') shakeSlot(id); return r; },
       onDeny: function (id, why) { if (why === 'locked') tip('아직 잠긴 스킬이에요 — ' + lockHint(id).short + '로 열어요'); shakeSlot(id); },
-      onDodge: function (x, z) { var r = R.order(st, 0, { type: 'dodge', x: x, z: z }); if (r === 'cd') shakeSlot('dodge'); return r === 'ok'; }
+      onDodge: function (x, z) { var r = R.order(st, 0, { type: 'dodge', x: x, z: z }); if (r === 'cd') shakeSlot('dodge'); return r === 'ok'; },
+      view: { follow: function (m) { camMode = m; }, pan: function (dx, dz) { camLook(camT.x + dx, camT.z + dz); }, center: function () { camT.x = me.x; camT.z = me.z; } },
+      holdCursor: function () { return !ended && !paused && st.phase === 'fight'; }   // 쓰러진 동안도 가둬 둔다 · 멈춤 · 결과 화면이면 풂
     });
     offs.push(function () { ctl.destroy(); });
     function press(code) { return ctl.press(code); }   // 시험 · 발표 도구용: 키를 누른 것과 같다(겨누기가 열린다)
@@ -1351,7 +1357,7 @@
         '<div class="rd-eyebrow">월드 보스 토벌 · 파티 ' + st.players.length + '명</div>' +
         '<h2>폭주 코스터 「' + esc(world.bossName) + '」를 막아요!</h2>' +
         '<ul class="rd-rules"><li><b>우클릭</b> 그 자리로 걸어가요 · 롤롤이를 <b>우클릭</b>하면 물총을 계속 쏴요</li><li><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> 누르면 겨누기 → <b>왼쪽 클릭</b>으로 물 스킬 (우클릭 · Esc 취소)</li>' +
-        '<li>바닥이 <b class="red">빨갛게 차오르면</b> 피해요 · <kbd>Space</kbd> 구르기(잠깐 무적)</li><li>화나면 등에 <b class="gold">빛나는 톱니</b>가 생겨요 — 맞히면 기절!</li></ul>' +
+        '<li>바닥이 <b class="red">빨갛게 차오르면</b> 피해요 · <kbd>D</kbd> 구르기(잠깐 무적)</li><li>화나면 등에 <b class="gold">빛나는 톱니</b>가 생겨요 — 맞히면 기절!</li></ul>' +
         '<ul class="rd-sk">' + skillList + '</ul>' +
         '<div class="rd-chips">' + st.players.map(function (p) { return '<span style="--pc:' + p.color + '">' + esc(p.me ? '나' : p.name) + ' <small>Lv' + p.level + '</small></span>'; }).join('') + '</div>' +
         '<div class="rd-row"><button type="button" class="rd-btn main" data-go>토벌 시작!</button></div></div>', function (el) {
@@ -1366,6 +1372,7 @@
       skip: function () { return doSkip(); },
       skipIntro: function () { if (!intro) return false; endIntro(true); return true; },   // 발표자 N · 시험용: 오프닝만 건너뜀
       inIntro: function () { return !!intro; },
+      view: camView, look: camLook,          // 카메라 · 미니맵: 지금 보는 땅 { x, z, mode } · 그 자리로 옮기기
       result: function () { return R.result(st); },
       ground: function (x, z) { var s = project(new V3(x, 0, z)), r = canvas.getBoundingClientRect(); return { x: r.left + s.x, y: r.top + s.y }; },
       stats: function () { return { fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused }; },

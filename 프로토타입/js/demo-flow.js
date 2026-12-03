@@ -1,6 +1,6 @@
 /* demo-flow.js — 토벌 시연 한 흐름(기획/27 2절 대본 1~8). 발표자가 처음부터 끝까지 한 번에 보여 줄 수 있게, 단계 표시 · "다음 ▶"(N) 건너뛰기.
    섬 = 진짜 섬 DL.World(world.js, index.html 과 같은 회사 지도 섬) 위에 시연 층 DL.DemoIsland(demo-island.js), 미니게임 = DL.Coaster3D,
-   스킬 = DL.Skills · DL.SkillFX, 토벌 = DL.Raid (기획/27 3절 계약). 조작은 섬 · 토벌 모두 moba-controls.js 하나(우클릭 이동 · 공격, Q W E R 겨누고 클릭, Space 구르기).
+   스킬 = DL.Skills · DL.SkillFX, 토벌 = DL.Raid (기획/27 3절 계약). 조작은 섬 · 토벌 모두 moba-controls.js 하나(우클릭 이동 · 공격, Q W E R 겨누고 클릭, D 구르기, 가장자리 화면 밀기 · Space 카메라 나에게).
    스킬 · 레이드 모듈이 아직 없으면 이 파일 안의 '임시' 대역이 대신 돈다(화면 왼쪽 아래에 '임시' 표시). 합쳐지면 저절로 진짜를 쓴다.
    월드 보스 전체 HP · 순위 · 다른 아이들은 서버 없이 꾸민 숫자와 봇. */
 (function () {
@@ -367,7 +367,7 @@
     };
   }
   function stepIsland() {
-    return [islandPhase('롤러코스터 점검대', '<b>우클릭</b> 걷기 · 이상 현상 <b>우클릭</b> = 물총<br><kbd>W</kbd> 누르고 <b>클릭</b> = 물방울 폭탄 · <kbd>Space</kbd> 구르기<br>광장 <b>전광판</b> 구경 → 북서쪽 <b>롤러코스터 점검대</b>', function () {
+    return [islandPhase('롤러코스터 점검대', '<b>우클릭</b> 걷기 · 이상 현상 <b>우클릭</b> = 물총<br><kbd>W</kbd> 누르고 <b>클릭</b> = 물방울 폭탄 · <kbd>D</kbd> 구르기 · <kbd>Space</kbd> 카메라 나에게<br>광장 <b>전광판</b> 구경 → 북서쪽 <b>롤러코스터 점검대</b>', function () {
       var sp = hub.places.spawn; if (sp) { var p = hub.me(); if (Math.hypot(p.x - sp.x, p.z - sp.z) > 30) hub.teleport(sp.x, sp.z); }
     })];
   }

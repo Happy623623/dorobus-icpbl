@@ -376,7 +376,10 @@
           W().player.dash(a.dx, a.dz, MV.dodge.dist, MV.dodge.time * 1000, function (k) { return SK.moveEase('dodge', k); }); if (o.onDodge) o.onDodge();
           return true;
         },
-        onKey: function (code, e) { return !!(o.onKey && o.onKey(code, e)); }
+        onKey: function (code, e) { return !!(o.onKey && o.onKey(code, e)); },
+        // 카메라(롤 방식): 가장자리 밀기 · Space 나에게 · Y 고정 — 섬 카메라는 world.js view
+        view: { follow: function (m) { W().view.follow(m); }, pan: function (dx, dz) { W().view.pan(dx, dz); }, center: function () { W().view.center(); } },
+        holdCursor: function () { return isReady && !paused; }    // 전광판 판 · 안내 카드 동안에도 가둬 둔다(단추는 그린 커서로 누름). 미니게임 · 토벌이 덮으면 풂
       });
       api.controls = ctl;
       scene.onBeforeRenderObservable.add(tick);
@@ -455,6 +458,10 @@
         W().setSign(lines); boardSig = sig;
       },
       teleport: function (x, z, yaw) { if (isReady) W().player.place(x, z, yaw); },
+      // 카메라 · 미니맵: 지금 보는 땅 { x, z, mode } · 그 자리로 카메라 옮기기 · 그 자리로 걷기(우클릭과 같은 길)
+      view: function () { if (!isReady) return null; var l = W().view.look(); return l && { x: l.x, z: l.z, mode: ctl ? ctl.viewMode() : 'auto' }; },
+      look: function (x, z) { if (isReady && ctl && ctl.viewMode() === 'free') W().view.lookAt(x, z); },
+      walkTo: function (x, z) { if (!isReady || !inputOn || paused) return false; W().player.walkTo(x, z); return true; },
       faceTo: function (x, z) { var p = W().playerPos(); W().player.face(Math.atan2(x - p.x, z - p.z)); aim = { x: x, z: z }; },
       clearAim: function () { aim = null; if (ctl) ctl.cancel(); },
       faceScreen: function (sx) {
