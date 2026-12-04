@@ -545,5 +545,14 @@ t('시험 · 발표 도구 force: 다음 걸음에 퀴즈 k · 변신 (싸우는
   assert.ok(evs.some((e) => e.type === 'transform') && st.boss.phase === 2 && st.boss.hp <= st.boss.hpMax * R.CFG.phase2);
 });
 
+t('변신으로 경기장이 줄면 쓰러진 사람 · 정령도 안으로 (Codex 12/5: 쓰러진 채 14.4 에 남던 것)', () => {
+  const st = fight(); st.boss.idleT = 999;
+  const p = st.players[0]; p.x = 14.4; p.z = 0; p.hp = 0; p.down = true; p.downT = 5;
+  st.minions.push({ uid: 9999, x: 0, z: -14.6, hp: 100 });
+  assert.ok(R.force(st, 'transform')); stepFor(st, R.CFG.transformTime + 0.2);
+  assert.strictEqual(st.arenaR, R.CFG.arenaR2);
+  st.players.concat(st.minions).forEach((o) => assert.ok(Math.hypot(o.x, o.z) <= R.CFG.arenaR2 + 1e-6, JSON.stringify({ x: o.x, z: o.z })));
+});
+
 console.log(`\n월드 보스 토벌 결과: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

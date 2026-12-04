@@ -392,11 +392,17 @@
     st.trans = { t0: st.t, until: st.t + CFG.transformTime, shrinkAt: st.t + CFG.shrinkWarn, shrunk: false };
     ev(st, 'transform', { dur: CFG.transformTime, rad: CFG.arenaR2, warn: CFG.shrinkWarn });
   }
+  // 반지름은 여기서만 바꾼다 — 바꾸는 순간 쓰러진 사람 · 정령까지 모두 안으로(Codex 12/5: 쓰러진 채 14.4 에 남던 것)
+  function setArenaR(st, r) {
+    st.arenaR = r;
+    st.players.forEach(function (p) { var ia = inArena(st, p.x, p.z); p.x = ia.x; p.z = ia.z; });
+    st.minions.forEach(function (m) { var ia = inArena(st, m.x, m.z); m.x = ia.x; m.z = ia.z; });
+  }
   function shrinkNow(st) { st.trans.shrunk = true; ev(st, 'shrink', { rad: CFG.arenaR2 }); }
   function endTransform(st) {
     var b = st.boss;
     if (!st.trans.shrunk) shrinkNow(st);
-    st.trans = null; st.arenaR = CFG.arenaR2;
+    st.trans = null; setArenaR(st, CFG.arenaR2);
     b.act = { kind: 'idle', until: 0 }; b.idleT = 0.6; b.weak = b.dizzyT <= 0; b.summonT = 3;
     someBot(st, function (p) { say(st, p, '등에 톱니 약점!'); });
     checkHp(st);
@@ -407,7 +413,7 @@
     if (st.quiz || b.act.kind === 'quizEnd') b.face += clamp(angDiff(CFG.startAng, b.face), -dt * 4, dt * 4);   // 문제를 낼 땐 화면(파티) 쪽을 본다
     if (T) {
       if (!T.shrunk && st.t >= T.shrinkAt) shrinkNow(st);
-      if (T.shrunk) st.arenaR = CFG.arenaR - (CFG.arenaR - CFG.arenaR2) * Math.min(1, (st.t - T.shrinkAt) / CFG.shrinkTime);   // 0.4초 동안 줄며 바깥 사람을 민다
+      if (T.shrunk) setArenaR(st, CFG.arenaR - (CFG.arenaR - CFG.arenaR2) * Math.min(1, (st.t - T.shrinkAt) / CFG.shrinkTime));   // 0.4초 동안 줄며 바깥 사람을 민다
       if (st.t >= T.until) endTransform(st);
       return;
     }
@@ -728,8 +734,7 @@
     if (b.phase === 1) { b.phase = 2; ev(st, 'phase2', {}); }
     if (st.arenaR > CFG.arenaR2 || st.trans) {   // 변신 모습 · 줄어든 경기장으로 바로
       if (!st.trans || !st.trans.shrunk) { ev(st, 'transform', { dur: 0, rad: CFG.arenaR2, warn: 0 }); ev(st, 'shrink', { rad: CFG.arenaR2 }); }
-      st.trans = null; st.arenaR = CFG.arenaR2;
-      st.players.forEach(function (p) { var ia = inArena(st, p.x, p.z); p.x = ia.x; p.z = ia.z; });
+      st.trans = null; setArenaR(st, CFG.arenaR2);
     }
     if (!b.enraged) { b.enraged = true; ev(st, 'enrage', {}); }
     b.dizzyT = 4; b.stagger = 0; b.weak = false; b.move = null; b.act = { kind: 'dizzy', until: st.t + 4 };
