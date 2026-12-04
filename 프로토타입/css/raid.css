@@ -149,6 +149,39 @@
 .rd-dtx b { font: 20px/1.1 var(--rd-display); font-weight: normal; }
 .rd-dtx small { font: 13px var(--rd-body); color: var(--rd-muted); }
 
+/* ── 보스 퀴즈(기획/31): 위 가운데 큰 문제 카드(보스 막대 아래) · 남은 시간 막대 + 숫자 · 결과. 클릭은 그대로 땅으로(pointer-events 없음) ── */
+.rd-quiz { position: absolute; left: 50%; top: var(--rd-gap); width: min(640px, 62%); transform: translate(-50%, -8px) scale(.92); opacity: 0; pointer-events: none; display: grid; gap: 6px; justify-items: center; text-align: center;
+  padding: 12px 20px 12px; border-radius: 22px; background: rgba(255, 252, 247, .97); box-shadow: 0 0 0 4px #fff, 0 6px 0 rgba(74, 63, 92, .14), 0 14px 30px rgba(60, 30, 90, .28); transition: transform .22s cubic-bezier(.3, 1.6, .5, 1), opacity .18s; }
+.rd-quiz.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.rd-qtop { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.rd-qtag { font-size: 13px; color: #fff; background: var(--rd-pink); border-radius: 10px; padding: 2px 10px; }
+.rd-qno, .rd-qf { font-size: 12px; color: var(--rd-muted); background: #f1eaf6; border-radius: 10px; padding: 2px 9px; }
+.rd-qtext { font: 27px/1.25 var(--rd-display); font-weight: normal; color: var(--rd-ink); text-wrap: balance; word-break: keep-all; }
+.rd-qans { display: flex; flex-wrap: wrap; gap: 6px 8px; justify-content: center; }
+.rd-qans span { font-size: 15px; color: var(--rd-ink); background: color-mix(in srgb, var(--qc) 16%, #fff); border-radius: 12px; padding: 3px 11px 3px 4px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--qc) 60%, #fff); white-space: nowrap; }
+.rd-qans b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 5px; border-radius: 11px; background: var(--qc); color: #fff; font-weight: normal; font-size: 14px; }
+.rd-qhint { font-size: 14px; color: #c2415c; }
+.rd-qbar { display: flex; align-items: center; gap: 10px; width: 100%; }
+.rd-qtrack { flex: 1; height: 12px; border-radius: 7px; background: #efe5ee; overflow: hidden; }
+.rd-qtrack i { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, #7fd8ff, #5fb8f0); transition: width .1s linear; }
+.rd-qbar b { font: 30px/1 var(--rd-display); font-weight: normal; color: var(--rd-sky); min-width: 30px; font-variant-numeric: tabular-nums; }
+.rd-quiz.hurry .rd-qtrack i { background: linear-gradient(90deg, #ff8f8f, #ff5f6d); }
+.rd-quiz.hurry .rd-qbar b { color: var(--rd-bad); animation: rd-throb .25s ease-in-out infinite alternate; }
+.rd-quiz.res .rd-qbar, .rd-quiz.res .rd-qans { display: none; }
+.rd-quiz.res .rd-qhint { font: 20px/1.3 var(--rd-display); color: var(--rd-ink); }
+.rd-quiz.res .rd-qhint b { font-weight: normal; color: #2f8cff; }
+.rd-quiz.res.good { box-shadow: 0 0 0 4px #fff, 0 0 0 8px rgba(76, 201, 112, .55), 0 14px 30px rgba(60, 30, 90, .28); }
+.rd-quiz.res.bad { box-shadow: 0 0 0 4px #fff, 0 0 0 8px rgba(255, 95, 109, .55), 0 14px 30px rgba(60, 30, 90, .28); }
+.rd.paused .rd-quiz { opacity: 0; }
+.rd.quiz-on .rd-boss, .rd.quiz-on .rd-keys, .rd.quiz-on .rd-callout { opacity: 0; }   /* 문제를 푸는 동안: 위 가운데는 문제 카드 하나만 */
+/* 롤롤이 머리 위 말풍선 "문제!" · 내 정답 버프 */
+.rd-bsay { position: absolute; left: 0; top: 0; opacity: 0; transform: translate(-50%, -100%); white-space: nowrap; will-change: transform; transition: opacity .15s; }
+.rd-bsay.on { opacity: 1; }
+.rd-bsay { font: 24px/1 var(--rd-display); color: #e2405a; background: #fff; border-radius: 18px; padding: 8px 16px; margin-top: -12px; box-shadow: 0 0 0 3px #ffd1dc, 0 4px 0 rgba(74, 63, 92, .18); }
+.rd-bsay::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.rd-buff { position: absolute; left: 10px; top: -14px; font-size: 12px; color: #8a5a00; background: linear-gradient(90deg, #ffe58a, #ffc94d); border-radius: 10px; padding: 2px 9px; box-shadow: 0 2px 0 rgba(184, 120, 0, .3); white-space: nowrap; animation: rd-throb .6s ease-in-out infinite alternate; }
+.rd-buff b { font-weight: normal; }
+
 /* ── 3D 위 글자: 이름표 · 체력 · 말풍선 · 튀는 딜 숫자 ── */
 .rd-labels { position: absolute; inset: 0; overflow: hidden; }
 .rd-tag { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }

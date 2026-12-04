@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { io as connect } from 'socket.io-client';
 import { createRequire } from 'node:module';
-import { Parties, cleanOrder, cleanProfile, cleanSnap, ALL_SKILL_IDS } from '../party.mjs';
+import { Parties, cleanOrder, cleanProfile, cleanSnap, ALL_SKILL_IDS, QUIZ_MAX } from '../party.mjs';
 import { startServer, publicId } from '../index.mjs';
 
 // 모양이 맞는 상태 묶음 (raid-net.js encode 와 같은 수: 보스 12 · 사람마다 22 · 정령 6)
@@ -238,6 +238,48 @@ test('G #5 사건마다 꼭 있어야 할 칸 · 자료형 · 자리 번호 범�
   assert.deepEqual(keep({ type: 'minion', m: [1, 2] }), []);
   assert.deepEqual(keep({ type: 'revive', who: 1, by: null }), [{ who: 1, type: 'revive' }], '혼자 일어남(by 없음)');
   assert.deepEqual(keep({ type: 'end', cleared: 'yes' }), []);
+});
+
+test('보스 퀴즈 · 2단계 변신 사건(기획/31): 번호 · 칸 수 · 자리만 지나가고 글은 하나도 안 지나감 · 꼴이 틀리면 버림', () => {
+  const keep = (e, n = 2) => cleanSnap(snapOf(1, 1, { e: [e], p: Array(n).fill(Array(22).fill(0)) }), 1).e;
+  assert.deepEqual(keep({ type: 'quiz', q: 11, n: 2, dur: 8, k: 0, text: '하모니아는 음악을 에너지로', a: ['O', 'X'], name: '010-1234-5678' }), [{ type: 'quiz', q: 11, n: 2, dur: 8, k: 0 }], '문제 글 · 보기 글은 버림 — 친구 화면이 번호로 제 은행에서 찾는다');
+  assert.deepEqual(keep({ type: 'quizEnd', q: 5, n: 4, c: 2, good: [0], bad: [1] }), [{ type: 'quizEnd', q: 5, n: 4, c: 2, good: [0], bad: [1] }]);
+  assert.deepEqual(keep({ type: 'quizEnd', q: 5, c: 0, good: [], bad: [], skip: true })[0].skip, true);
+  assert.deepEqual(keep({ type: 'quizEnd', q: 5, c: 0 }), [], '맞힌 · 쓰러진 자리 목록은 꼭 있어야 함');
+  assert.deepEqual(keep({ type: 'transform', dur: 2.5, rad: 13.5, warn: 1.5 }), [{ type: 'transform', dur: 2.5, rad: 13.5, warn: 1.5 }]);
+  assert.deepEqual(keep({ type: 'shrink', rad: 13.5 }), [{ type: 'shrink', rad: 13.5 }]);
+  // 꼴이 틀린 것
+  assert.deepEqual(keep({ type: 'quiz', q: '11', n: 2, dur: 8 }), [], '문제 번호가 글');
+  assert.deepEqual(keep({ type: 'quiz', q: 1.5, n: 2, dur: 8 }), [], '문제 번호가 정수가 아님');
+  assert.deepEqual(keep({ type: 'quiz', q: 60, n: 2, dur: 8 }), [], '문제 은행 한도(60) 밖');
+  assert.deepEqual(keep({ type: 'quiz', q: 3, n: 3, dur: 8 }), [], '칸은 둘이나 넷');
+  assert.deepEqual(keep({ type: 'quiz', q: 3, n: 2 }), [], '시간 없음');
+  assert.deepEqual(keep({ type: 'quizEnd', q: 3, c: 4, good: [], bad: [] }), [], '정답 칸 0~3');
+  assert.deepEqual(keep({ type: 'quizEnd', q: 3, c: 1, good: [0, 5], bad: [] }), [], '없는 자리 번호가 섞이면 버림');
+  assert.deepEqual(keep({ type: 'transform', dur: '2.5', rad: 13.5 }), []);
+  assert.deepEqual(keep({ type: 'shrink' }), []);
+});
+
+test('문제 번호 한도 = 운영자 화면 문제 은행 한도(ops.js QUIZ.max) · 처음 은행은 그 안', () => {
+  const req = createRequire(import.meta.url), had = globalThis.window;
+  globalThis.window = globalThis;
+  try {
+    req('../../프로토타입/js/skills.js'); req('../../프로토타입/js/data.js'); req('../../프로토타입/js/ops.js');
+    assert.equal(globalThis.DL.Ops.QUIZ.max, QUIZ_MAX, '서버 QUIZ_MAX = ops.js QUIZ.max');
+    assert.ok(globalThis.DL.data.raid.quiz.length <= QUIZ_MAX);
+  } finally { if (had === undefined) delete globalThis.window; }
+});
+
+test('퀴즈 · 경기장 칸 qz: 숫자 열 개(문제 번호 · 칸 수 · 남은 초 · 전체 초 · 반지름 · 변신 남은 초 · 자리 넷 버프) — 없어도 되고, 틀리면 묶음째 버림', () => {
+  const ok = [11, 2, 6.5, 8, 15, 0, 10, 0, 0, 0];
+  assert.deepEqual(cleanSnap(snapOf(1, 1, { qz: ok }), 1).qz, ok);
+  assert.deepEqual(cleanSnap(snapOf(1, 1, { qz: [-1, 0, 0, 0, 13.5, 1.2, 0, 0, 0, 0] }), 1).qz[4], 13.5);
+  assert.ok(cleanSnap(snapOf(1, 1), 1), 'qz 없는 묶음도 된다');
+  assert.equal(cleanSnap(snapOf(1, 1), 1).qz, undefined);
+  for (const bad of [ok.slice(0, 9), ok.concat([0]), ['11', 2, 6.5, 8, 15, 0, 0, 0, 0, 0], [1.5, 2, 6, 8, 15, 0, 0, 0, 0, 0], [60, 2, 6, 8, 15, 0, 0, 0, 0, 0], [3, 3, 6, 8, 15, 0, 0, 0, 0, 0],
+    [-1, 2, 0, 0, 15, 0, 0, 0, 0, 0], [3, 2, 6, 8, 99, 0, 0, 0, 0, 0], [3, 2, -1, 8, 15, 0, 0, 0, 0, 0], [3, 2, 6, 8, 15, 0, 0, 0, 0, 1e9], 'qz', null]) {
+    assert.equal(cleanSnap(snapOf(1, 1, { qz: bad }), 1), null, JSON.stringify(bad));
+  }
 });
 
 test('G #6 잘못된 봇 정보로 시작해도 방이 "싸우는 중"에 갇히지 않음 (자리표를 먼저 만들고 바꿈)', () => {

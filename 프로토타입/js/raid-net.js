@@ -228,10 +228,12 @@
           }),
           m: st.minions.map(function (m) { return [m.uid, r2(m.x), r2(m.z), m.target, Math.round(m.hp), Math.round(m.hpMax)]; }),
           te: st.teles.map(function (t) { return t.id; }),
+          qz: qzOf(st),
           e: evs
         };
       }
       function grab(st) { st.events.forEach(function (e) { out.push(wire(e)); }); }
+      W.force = function (st2, what, k) { return R.force(st2, what, k); };   // 시험 · 발표 도구: 다음 걸음에 열리므로 사건은 W.step 이 보낸다
       // 걸음 밖에서 들어온 명령(내 조작 · 친구 명령)이 낸 사건(cast · dodge)도 친구들에게 — raid-3d 는 그것을 그 자리에서 그리고 비운다
       W.order = function (st2, who, cmd) {
         var n0 = st2.events.length, r = R.order(st2, who, cmd);
@@ -283,6 +285,7 @@
       };
       W.start = function (st2) { if (st2.phase === 'ready') st2.phase = 'fight'; };
       W.skip = function () { return false; };   // 넘기기는 파티장만
+      W.force = function () { return false; };  // 퀴즈 · 변신 열기도 파티장만
       W.toBot = function () { return false; };
       function sendOrder(o) { if (st && st.phase === 'over') return; o.r = msg.run; stats.orders += 1; if (sock) sock.emit('raid:order', o); }   // 판 번호를 붙여 보낸다(#7)
       W.order = function (st2, who, cmd) {
@@ -323,6 +326,8 @@
         if (o.who != null) o.who = L(o.who);
         if (o.by != null) o.by = L(o.by);
         if (o.hit != null) { if (!Array.isArray(o.hit)) return null; o.hit = o.hit.map(L); }   // 서버가 거르지만 한 번 더(G #5)
+        if (o.good != null) { if (!Array.isArray(o.good)) return null; o.good = o.good.map(L); }   // 퀴즈 맞힌 · 쓰러진 자리도 내 화면 자리로
+        if (o.bad != null) { if (!Array.isArray(o.bad)) return null; o.bad = o.bad.map(L); }
         if (o.m != null) { if (typeof o.m !== 'object') return null; o.m = Object.assign({}, o.m); o.m.target = L(o.m.target); }
         if (o.tele != null && (typeof o.tele !== 'object' || o.tele.id == null)) return null;
         if (o.who != null && !st.players[o.who]) return null;
@@ -357,12 +362,20 @@
           m.nx = M[1]; m.nz = M[2];
           return m;
         });
+        if (s.qz) applyQz(s.qz, s.t);
         st.teles = s.te.map(function (id) { return teleById[id]; }).filter(Boolean);
         Object.keys(teleById).forEach(function (id) { if (s.te.indexOf(+id) < 0) { teleById[id].done = true; delete teleById[id]; } });
         if (st.phase !== 'ready' && st.phase !== 'over') {
           if ((s.ph === 'won' || s.ph === 'timeup') && st.phase === 'fight') st.endT = s.t;
           st.phase = s.ph;
         }
+      }
+      // 퀴즈 · 경기장(qz): 문제 번호 · 칸 수 · 남은 초(파티장 시계) · 반지름 · 변신 · 자리마다 정답 버프 — 정답 칸(c)은 quizEnd 사건이 알려 준다
+      function applyQz(Q, t) {
+        st.quiz = Q[0] >= 0 ? Object.assign(st.quiz && st.quiz.q === Q[0] ? st.quiz : {}, { q: Q[0], n: Q[1], dur: Q[3], until: t + Q[2] }) : null;
+        st.arenaR = Q[4];
+        st.trans = Q[5] > 0 ? { until: t + Q[5] } : null;
+        for (var h = 0; h < msg.roster.length && h < 4; h++) { var p = st.players[L(h)]; if (p) p.buffT = Q[6 + h]; }
       }
       // 두 상태 사이를 메워 움직이는 것(자리 · 바라보는 쪽)
       function pose(a, bq, k, rtMe) {
@@ -423,7 +436,7 @@
         st2.players.forEach(function (p) {
           if (p.dodge) p.dodge.t = Math.min(p.dodge.dur, p.dodge.t + dt);
           if (p.revive) p.revive.t += dt;
-          p.invulnT = Math.max(0, p.invulnT - dt); p.downT = Math.max(0, p.downT - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt); p.lock = Math.max(0, p.lock - dt);
+          p.invulnT = Math.max(0, p.invulnT - dt); p.downT = Math.max(0, p.downT - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt); p.lock = Math.max(0, p.lock - dt); p.buffT = Math.max(0, (p.buffT || 0) - dt);
           Object.keys(p.cds).forEach(function (k) { p.cds[k] = Math.max(0, p.cds[k] - dt); });
         });
         if (st2.boss.dizzyT > 0) st2.boss.dizzyT = Math.max(0, st2.boss.dizzyT - dt);
@@ -449,12 +462,19 @@
     return o;
   }
   RN._wire = wire;
+  // 퀴즈 · 경기장 칸 (서버 party.mjs okQz 와 같은 차례): [문제 번호(-1 = 없음), 칸 수, 남은 초, 전체 초, 반지름, 변신 남은 초, 자리 0~3 정답 버프]
+  function qzOf(st) {
+    var Q = st.quiz, T = st.trans, out = [Q ? Q.q : -1, Q ? Q.n : 0, Q ? r2(Math.max(0, Q.until - st.t)) : 0, Q ? Q.dur : 0, r2(st.arenaR), T ? r2(Math.max(0, T.until - st.t)) : 0];
+    for (var i = 0; i < 4; i++) out.push(st.players[i] ? r2(Math.min(30, st.players[i].buffT || 0)) : 0);
+    return out;
+  }
+  RN._qzOf = qzOf;
   // 친구 화면이 받는 상태 묶음의 모양 (서버 party.mjs cleanSnap 과 같은 수)
   function isNums(a, n) { if (!Array.isArray(a) || a.length !== n) return false; for (var i = 0; i < n; i++) if (typeof a[i] !== 'number' || !isFinite(a[i])) return false; return true; }
   function okSnap(s) {
     return !!s && typeof s === 'object' && typeof s.t === 'number' && isFinite(s.t) && typeof s.ph === 'string' && isNums(s.b, 12) &&
       Array.isArray(s.p) && s.p.length >= 1 && s.p.length <= 4 && s.p.every(function (x) { return isNums(x, 22); }) &&
-      Array.isArray(s.m) && s.m.every(function (x) { return isNums(x, 6); }) && Array.isArray(s.te) && Array.isArray(s.e) &&
+      Array.isArray(s.m) && s.m.every(function (x) { return isNums(x, 6); }) && Array.isArray(s.te) && Array.isArray(s.e) && (s.qz === undefined || isNums(s.qz, 10)) &&
       s.e.every(function (e) { return e && typeof e.type === 'string'; });
   }
   RN._okSnap = okSnap;
@@ -474,7 +494,7 @@
         net: net, autostart: true, seed: m.seed, quitLabel: mo.quitLabel || '파티로', onQuit: quit,
         onEnd: function (r) { if (net && net.role === 'host') RN.finish(); RN.setReady(true); if (mo.onEnd) mo.onEnd(r, net); }   // 결과 화면은 다음 판을 받는다(play 가 다시 띄움)
       }));
-      DL.raidDebug = { game: function () { return cur; }, net: function () { return net; } };   // 크롬 시험용
+      DL.raidDebug = { game: function () { return cur; }, net: function () { return net; }, quiz: function (k) { return cur.force('quiz', k); }, transform: function () { return cur.force('transform'); } };   // 크롬 시험용(퀴즈 · 변신은 파티장만)
     }
     var off = RN.on('start', function (m) { if (!stopped && m.code === msg.code) mountRun(m); });
     function stop() { if (stopped) return; stopped = true; off(); if (cur) cur.destroy(); if (net) net.destroy(); cur = net = null; }

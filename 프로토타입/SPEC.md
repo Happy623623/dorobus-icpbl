@@ -35,7 +35,7 @@
 | `js/island-raid.js` | C | 섬 층(12/4 demo-island.js 를 앱 모듈로): 같은 조작 · 스킬 그림 · 작은 이상 현상 · 봇 · 나무 터널 보스 구역 · 전광판 문구 · 마이룸 조작(`roomControls`) |
 | `js/skills.js` · `skill-fx.js` · `moba-controls.js` · `minimap.js` · `skillbook.js` · `coaster-run.js` · `coaster-3d.js` · `raid-core.js` · `raid-3d.js` · `raid-net.js` | 토벌 | 기획/27 3절 계약 그대로(섬 · 토벌이 같이 쓴다) |
 | `js/world.js` · `island-dress.js` · `models.js` · `gfx.js` · `sound.js` | A | 3D 전부: 마이룸 방, 가상의 섬, 아바타·이름표·말풍선, 놀이기구, CC0 모델 · 그림 · 소리 |
-| `js/pages.js` · `css/pages.css` | D | 최종 흐름 · 멘토 질문별 답 페이지, 운영자 화면(토벌 운영 다섯 칸) |
+| `js/pages.js` · `css/pages.css` | D | 최종 흐름 · 멘토 질문별 답 페이지, 운영자 화면(토벌 운영 여섯 칸) |
 | `tools/judge.mjs` · `tools/judge/faults.js` · `kits.js` · `faults/*.json` | (고장공방) | 옛 아두이노 고장 판정 엔진과 자료. 앱은 안 쓰고, 고장공방(AI+X 기말, `고장공방/`)이 부른다 — 지우지 않는다 |
 | `tools/build.mjs` | D | 한 파일로 묶기(아래 9절) |
 | `README.md` | D | 여는 법·시연 순서·파일 지도 |
@@ -243,10 +243,11 @@ DL.World = {
 
 - `DL.Pages.open('answers'|'operator', {section})`, `DL.Pages.close()`. `nav` 이벤트로 열린다(main이 부름).
 - **최종 흐름 · 멘토님 질문별 답**: 밝은 종이 페이지, 합니다체. 맨 위 최종 흐름(① 한 바퀴 ② 재화 흐름 ③ 성장 셋 ④ 이달의 월드 보스 ⑤ 받은 말 → 바꾼 것 ⑥ 수업과 분리), 그 아래 10/19 · 10/12 질문별 답을 지금 구조(섬 → 미니게임 → 스킬 → 파티 토벌)로. 숫자(셀 · 보상 · 경험치 · 보스 HP)는 `DL.data.raid` · `DL.Skills` · `state.worldBoss` 에서 읽는다.
-- **운영자 화면 — 토벌 운영**(12/4 E단계, 평가 기준 '운영자가 문제 · 보상 · 아이템을 추가 · 수정 · 안전 · 과몰입'): 왼쪽 메뉴 다섯 칸. 숫자는 **`DL.Ops`(ops.js) 한 곳으로만** 읽고 쓴다.
+- **운영자 화면 — 토벌 운영**(12/4 E단계, 평가 기준 '운영자가 문제 · 보상 · 아이템을 추가 · 수정 · 안전 · 과몰입'): 왼쪽 메뉴 여섯 칸. 숫자는 **`DL.Ops`(ops.js) 한 곳으로만** 읽고 쓴다.
   - 이번 달 월드 보스: 이름 · 달 · 섬 전체 HP · 남은 HP · 시작 · 끝 · 남은 날 → `DL.data.raid.boss` + `state.worldBoss`. 미리 보기 = 섬 전광판 문구 · HP 막대 · 하루에 깎을 HP.
   - 보상표: 판마다 셀 · 보상 상자 물건 · 순위 칸(몇 위까지 · 물건) · 토벌 완료 셀 · 칭호 이름 · 목표 → `DL.data.raid`.
   - 스킬 숫자: 스킬마다 체급 1 피해(`power × attack(1)`) · 쿨타임 · 사거리(물총 사거리는 고정), 미니게임 · 쓰기 경험치 → `DL.Skills`. 스킬 레벨(단계)은 모양만이라 단계마다 같은 숫자.
+  - 보스 퀴즈(기획/31): 문제 은행 — 문제마다 분야(DIMC 넷 · 세계관) · 문제 글(40자) · 보기(O · X 둘 또는 넷, 10자) · 정답 칸. 더하기 · 지우기는 화면의 고칠 목록에서, 저장 = `DL.Ops.setQuiz(목록)` → `DL.data.raid.quiz`(토벌이 판마다 seed 로 O · X 하나 · 보기 넷 하나를 고른다). 미리 보기 = 토벌 화면의 문제 카드 + 바닥 칸.
   - 안전: 늘 켜짐 셋(파티 말 = 정해진 말만 · 섬 채팅 가림 · 신고 = 바로 가림), 쉬어 가기 안내 분, 보호자 · 선생님이 보는 것 → `DL.data.safety`.
   - 통계: 참여 · 토벌 판 수 · 평균 딜 · 다시 온 아이(예시) + 이 기기의 지금 숫자.
   - **바로 반영 계약**: `DL.Ops.setX(값)` → 검사(하나라도 틀리면 아무것도 안 바꿈, `{ok, errors}`) → 쓰기 → `state`(보스) · `ops` 이벤트 → 대시보드(ui.js 다시 그림) · 섬 보스 판 · 3D 전광판 · 스킬 칸(raid-flow.js). 토벌 · 결과 · 우편함 · 칭호북은 쓸 때마다 위 값을 읽는다. 새로고침하면 처음 값(시연 — 실제 서비스는 서버 운영 표). 시험: `tests/ops.test.js` · `tests/e2e/operator.e2e.mjs`.

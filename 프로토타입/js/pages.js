@@ -9,7 +9,7 @@
  *             problem · c1 · c2 · c3 · c4 · c5 · confirm (10/19 답) · q1 · q2 · q3 · q3b · q3c · q4 · q4b (10/12 답) · metrics
  *   operator: boss · rewards · skills · safety · stats   (옛 ai · faults · templates 는 boss 로)
  * 12/4 E단계(기획/29): 옛 점검대(고장 고치기 · 전구 · 능력치 · 등급 · 빛 조각)를 걷고, 답 페이지는 지금 구조(섬 → 미니게임 → 스킬 → 파티 토벌)로,
- *   운영자 화면은 토벌 운영 다섯 칸으로 바꿨다. 운영 숫자는 DL.Ops(ops.js) 한 곳으로만 읽고 쓴다 — 저장하면 앱에 바로 반영된다.
+ *   운영자 화면은 토벌 운영 여섯 칸(보스 · 보상표 · 스킬 숫자 · 보스 퀴즈 · 안전 · 통계)으로 바꿨다. 운영 숫자는 DL.Ops(ops.js) 한 곳으로만 읽고 쓴다 — 저장하면 앱에 바로 반영된다.
  * 수업과 분리: 이 파일은 수업 레벨·회차를 읽지 않는다.
  * 이동: 버튼은 nav 이벤트만 보낸다({to:'island'} 등). 화면 전환은 main 이 한다.
  * 글: 합니다체(아이에게 보이는 알림만 해요체). 통계는 '예시'라고 밝힌다.
@@ -534,13 +534,14 @@
   }
 
   /* ═════════════════════════ 2. 운영자 화면 — 토벌 운영 ═════════════════════════
-     다섯 칸: 이번 달 월드 보스 · 보상표 · 스킬 숫자 · 안전 · 통계. 숫자는 DL.Ops(ops.js)로만 읽고 쓴다.
+     여섯 칸: 이번 달 월드 보스 · 보상표 · 스킬 숫자 · 보스 퀴즈(문제 은행, 기획/31) · 안전 · 통계. 숫자는 DL.Ops(ops.js)로만 읽고 쓴다.
      저장 = DL.Ops.setX(값) → 검사를 통과하면 앱 상태 · 보상표 · 스킬에 바로 쓰고 'ops' 이벤트 → 대시보드 · 섬 전광판 · 토벌이 새 값을 읽는다. */
 
   var VIEWS = [
     { id: 'boss', label: '이번 달 월드 보스' },
     { id: 'rewards', label: '보상표' },
     { id: 'skills', label: '스킬 숫자' },
+    { id: 'quiz', label: '보스 퀴즈' },
     { id: 'safety', label: '안전' },
     { id: 'stats', label: '통계' }
   ];
@@ -568,6 +569,7 @@
     if (!OPS()) return viewHead('운영자 화면', '운영 숫자(ops.js)를 불러오지 못했습니다.');
     if (v === 'rewards') return rewardsHTML();
     if (v === 'skills') return skillsHTML();
+    if (v === 'quiz') return quizHTML();
     if (v === 'safety') return safetyHTML();
     if (v === 'stats') return statsHTML();
     return bossHTML2();
@@ -617,6 +619,7 @@
     var out = {};
     if (!f) return out;
     $$('[data-k]', f).forEach(function (inp) {
+      if (inp.type === 'radio' && !inp.checked) return;   // 라디오는 고른 것 하나만(보스 퀴즈 정답)
       var path = inp.getAttribute('data-k').split('.');
       var v = inp.type === 'checkbox' ? inp.checked : inp.value;
       if (path[0] === 'list') {
@@ -761,6 +764,62 @@
       (warn.length ? '<ul class="op-warn">' + warn.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '');
   }
 
+
+  /* ── 보스 퀴즈 (문제 은행, 기획/31) ──
+     토벌 중 롤롤이가 두 번 낸다(HP 75% O · X · 2단계 변신 뒤 35% 보기 넷). 더하기 · 지우기는 이 화면의 고칠 목록(quizDraft)에서 하고, '저장'이 DL.Ops.setQuiz 로 통째로 쓴다. */
+  var quizDraft = null;
+  var QCOLS = ['#FFB31F', '#2FC47E', '#3F9DFF', '#A66BFF'];
+  function quizList() { if (!quizDraft) quizDraft = OPS().quiz(); return quizDraft; }
+  function readQuiz() {   // 폼 → 문제 목록(화면 차례 그대로)
+    var v = readForm('quiz'), out = [];
+    (v.q || []).forEach(function (x, i) { if (!x) return; out[i] = { f: x.f, q: x.q, a: (x.a || []).slice(), c: x.c == null ? '' : x.c }; });
+    return out.filter(Boolean);
+  }
+  function quizRow(x, i) {
+    var fields = OPS().QUIZ.fields, ox = x.a.length === 2, name = 'qc-' + i;
+    return '<div class="op-q" data-qi="' + i + '">' +
+      '<div class="op-q__top"><span class="op-q__no">' + (i + 1) + '</span>' +
+        '<select class="op-q__f" data-k="q.' + i + '.f" aria-label="' + (i + 1) + '번 문제 분야">' + fields.map(function (f) { return '<option' + (f === x.f ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select>' +
+        '<input type="text" class="op-q__text" data-k="q.' + i + '.q" value="' + esc(x.q) + '" maxlength="' + OPS().QUIZ.textMax + '" placeholder="문제를 한 줄로(5초 안에 읽히게)" aria-label="' + (i + 1) + '번 문제 글">' +
+        '<button type="button" class="op-q__del" data-act="qdel" data-i="' + i + '" aria-label="' + (i + 1) + '번 문제 지우기">지우기</button></div>' +
+      (ox ? '<div class="op-q__ans is-ox">' +
+          ['O', 'X'].map(function (t, j) { return '<label class="op-q__opt" style="--qc:' + (j ? '#FF4F74' : '#3F9DFF') + '"><input type="radio" name="' + name + '" data-k="q.' + i + '.c" value="' + j + '"' + (+x.c === j && x.c !== '' ? ' checked' : '') + '><b>' + t + '</b> 정답<input type="hidden" data-k="q.' + i + '.a.' + j + '" value="' + t + '"></label>'; }).join('') + '</div>'
+        : '<div class="op-q__ans">' + [0, 1, 2, 3].map(function (j) {
+          return '<label class="op-q__opt" style="--qc:' + QCOLS[j] + '"><input type="radio" name="' + name + '" data-k="q.' + i + '.c" value="' + j + '"' + (+x.c === j && x.c !== '' ? ' checked' : '') + ' aria-label="' + (j + 1) + '번 보기가 정답"><b>' + (j + 1) + '</b>' +
+            '<input type="text" class="op-q__a" data-k="q.' + i + '.a.' + j + '" value="' + esc(x.a[j] || '') + '" maxlength="' + OPS().QUIZ.answerMax + '" aria-label="' + (i + 1) + '번 문제 ' + (j + 1) + '번 보기"></label>';
+        }).join('') + '</div>') +
+    '</div>';
+  }
+  function quizHTML() {
+    var list = quizList(), Qc = OPS().QUIZ;
+    var ox = [], four = [];
+    list.forEach(function (x, i) { (x.a.length === 2 ? ox : four).push(quizRow(x, i)); });
+    return viewHead('보스 퀴즈', '토벌 중 롤롤이가 두 번 문제를 내요 — HP 75% 에 O · X, 2단계 변신 뒤 35% 에 보기 넷. 바닥이 칸으로 나뉘고 아이들은 정답 칸으로 걸어가야 살아요(틀린 칸은 터져 쓰러지고 5초 뒤 일어나요, 맞히면 10초 동안 공격력 ×1.2). 판마다 문제 은행에서 하나씩 골라요.') +
+      form('quiz',
+        '<fieldset class="op-fs"><legend>O · X 문제 <span class="op-sub">' + ox.length + '개 · 첫 번째 퀴즈(8초)</span></legend>' + ox.join('') +
+          '<button type="button" class="pg-btn is-quiet op-q__add" data-act="qadd" data-n="2">+ O · X 문제 더하기</button></fieldset>' +
+        '<fieldset class="op-fs"><legend>보기 넷 문제 <span class="op-sub">' + four.length + '개 · 두 번째 퀴즈(10초)</span></legend>' + four.join('') +
+          '<button type="button" class="pg-btn is-quiet op-q__add" data-act="qadd" data-n="4">+ 보기 넷 문제 더하기</button></fieldset>' +
+        '<p class="op-calc__note">문제는 ' + Qc.textMax + '자 · 보기는 ' + Qc.answerMax + '자까지(바닥에 크게 써요). 정답 칸을 꼭 골라 주세요. 쉬운 상식 한 줄 — 분야는 DIMC 넷(디지털 · AI · 메이킹 · 컴퓨팅)과 도로랜드 세계관.</p>',
+        quizCalc(list));
+  }
+  function quizCalc(list) {
+    list = list || [];
+    var ox = list.filter(function (x) { return x && x.a && x.a.length === 2; }), four = list.filter(function (x) { return x && x.a && x.a.length === 4; });
+    function card(x, n) {
+      if (!x) return '<div class="op-qprev is-empty">' + (n === 2 ? 'O · X' : '보기 넷') + ' 문제가 없어요 — 하나는 있어야 해요</div>';
+      var c = x.c === '' || x.c == null ? -1 : +x.c;
+      return '<div class="op-qprev"><span class="op-qprev__tag">롤롤이의 문제 · ' + esc(x.f || '') + '</span><b class="op-qprev__q">' + esc(x.q || '(문제 글)') + '</b>' +
+        '<div class="op-qprev__floor is-' + n + '">' + x.a.map(function (a, j) {
+          var col = n === 2 ? (j ? '#FF4F74' : '#3F9DFF') : QCOLS[j];
+          return '<span style="--qc:' + col + '" class="' + (j === c ? 'is-ok' : '') + '">' + (n === 4 ? '<i>' + (j + 1) + '</i>' : '') + esc(a || '') + '</span>';
+        }).join('') + '</div></div>';
+    }
+    return '<p class="op-calc__h">미리 보기 · 토벌 화면(위 카드 + 바닥 칸)</p>' + card(ox[0], 2) + card(four[0], 4) +
+      '<dl class="op-calc">' + calcRow('O · X 문제', '<b class="pg-num">' + ox.length + '</b>개') + calcRow('보기 넷 문제', '<b class="pg-num">' + four.length + '</b>개') + '</dl>' +
+      '<p class="op-calc__note">초록 테두리 = 정답 칸. 진짜 파티에선 문제 글을 보내지 않고 번호만 오가요 — 친구 화면이 같은 문제 은행에서 글을 찾아요.</p>';
+  }
+
   /* ── 안전 ── */
   var LOOK_NAME = { playTime: '노는 시간', raids: '토벌 판 수 · 딜', titles: '받은 칭호', reports: '신고한 것 · 받은 것' };
   function safetyHTML() {
@@ -853,19 +912,23 @@
     boss: function (v) { return OPS().setBoss({ name: v.name, month: v.month, hpMax: v.hpMax, hpLeft: v.hpLeft, days: v.days, start: v.start, end: v.end }); },
     rewards: function (v) { return OPS().setRewards(v); },
     skills: function (v) { return OPS().setSkills(v); },
+    quiz: function () { return OPS().setQuiz(readQuiz()); },
     safety: function (v) { return OPS().setSafety(v); }
   };
   var DONE = {
     boss: '저장했습니다 — 대시보드 · 섬 전광판 · 이번 달 토벌 창 · 토벌이 새 값을 씁니다.',
     rewards: '저장했습니다 — 다음 토벌 결과 · 우편함 편지 · 칭호북이 새 값을 씁니다.',
     skills: '저장했습니다 — 섬 스킬 · 토벌 · 미니게임 보너스가 새 값을 씁니다.',
+    quiz: '저장했습니다 — 다음 토벌부터 새 문제 은행을 씁니다(판마다 O · X 하나 · 보기 넷 하나).',
     safety: '저장했습니다 — 쉬어 가기 안내가 새 시간으로 바뀝니다.'
   };
-  var CALC = { boss: bossCalc, rewards: rewardsCalc, skills: skillsCalc, safety: safetyCalc };
+  var CALC = { boss: bossCalc, rewards: rewardsCalc, skills: skillsCalc, quiz: quizCalc, safety: safetyCalc };
 
   function save(part) {
     if (!OPS() || !SAVE[part]) return;
+    if (part === 'quiz') quizDraft = readQuiz();   // 거절돼도 고친 글은 그대로
     var r = SAVE[part](readForm(part));
+    if (r.ok && part === 'quiz') quizDraft = null;
     note[part] = r.ok ? { ok: true, text: DONE[part] } : { ok: false, errors: r.errors };
     sound(r.ok ? 'chime' : 'click');
     if (r.ok) renderView();
@@ -874,6 +937,7 @@
   function resetPart(part) {
     if (!OPS()) return;
     OPS().reset(part);
+    if (part === 'quiz') quizDraft = null;
     note[part] = { ok: true, text: '처음 값으로 돌렸습니다.' };
     renderView();
   }
@@ -881,6 +945,7 @@
   function preview(part) {
     var box = $('[data-calc="' + part + '"]');
     if (!box || !CALC[part]) return;
+    if (part === 'quiz') { box.innerHTML = quizCalc(readQuiz()); var nq = $('[data-note="quiz"]'); if (nq) nq.innerHTML = ''; return; }
     var v = readForm(part), cur = part === 'boss' ? OPS().boss() : part === 'rewards' ? OPS().rewards() : part === 'skills' ? OPS().skills() : OPS().safety();
     if (part === 'skills') {
       cur.list = cur.list.map(function (x) { var y = (v.list || []).filter(function (z) { return z.id === x.id; })[0] || {}; return Object.assign({}, x, y); });
@@ -935,6 +1000,7 @@
 
   function setView(v) {
     opView = normView(v);
+    if (opView === 'quiz') quizDraft = null;   // 들어올 때마다 지금 문제 은행에서
     renderView();
     var sc = $('.op-main');
     if (sc) sc.scrollTop = 0;
@@ -1007,6 +1073,19 @@
     if (a === 'close') navTo({ to: backTarget() });
     else if (a === 'save') save(part);
     else if (a === 'reset') resetPart(part);
+    else if (a === 'qadd' || a === 'qdel') quizEdit(a, t);
+  }
+
+  // 보스 퀴즈: 더하기 · 지우기는 고칠 목록에서만(저장해야 토벌에 들어간다) — 지금 입력한 글을 먼저 옮겨 두고 다시 그린다
+  function quizEdit(a, t) {
+    sound('click');
+    var list = quizDraft = readQuiz(), focus = -1;
+    if (a === 'qdel') list.splice(+t.getAttribute('data-i'), 1);
+    else { var n = +t.getAttribute('data-n') === 4 ? 4 : 2; list.push({ f: n === 2 ? '세계관' : 'AI', q: '', a: n === 2 ? ['O', 'X'] : ['', '', '', ''], c: '' }); focus = list.length - 1; }
+    note.quiz = null;
+    renderView();
+    var inp = focus >= 0 ? $('[data-k="q.' + focus + '.q"]') : null;
+    if (inp) { try { inp.focus({ preventScroll: false }); } catch (e2) { inp.focus(); } }
   }
 
   function onInput(e) {
@@ -1064,7 +1143,7 @@
       if (s && s !== 'page') prevScreen = s;
     }
     current = name;
-    if (name === 'operator') { opView = normView(section || opView); note = {}; }
+    if (name === 'operator') { opView = normView(section || opView); note = {}; quizDraft = null; }
     root.hidden = false;
     render();
     var sc = scroller();
