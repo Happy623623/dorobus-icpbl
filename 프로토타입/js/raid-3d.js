@@ -185,8 +185,8 @@
     // 단축키 칸(스킬 도감에서 고른 것): 키 → 스킬. 스킬 칸 차례 · 글자와 조작 키가 모두 이것 하나를 읽는다
     var LOAD = {}; SK.SLOTS.forEach(function (c) { var id = (o.loadout || {})[c]; LOAD[c] = SK.get(id) ? id : SK.DEFAULT_LOADOUT[c]; });
     var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.SLOTS.map(function (c) { return { id: LOAD[c], key: SK.keyName(c), S: SK.get(LOAD[c]) }; })).concat([{ id: 'dodge', key: 'D', S: { name: '구르기', cd: R.CFG.dodgeCd, color: '#9fb4d8' } }]);
-    // 잠긴 스킬이 어디서 열리나(그 기구 점검대) — 섬 스킬 칸과 같은 말
-    function lockHint(id) { var f = SK.familyOf(id); return { short: (f ? f.ride : '다른 기구') + ' 점검대', long: f ? f.ride + ' 미니게임' : '' }; }
+    // 잠긴 스킬이 어디서 열리나(skills.js where = 그 기구 점검대 · 산성비 오락기) — 섬 스킬 칸 · 도감과 같은 말
+    function lockHint(id) { var f = SK.familyOf(id); return { short: f ? f.where : '다른 기구 점검대', long: f ? f.ride + ' 미니게임' : '' }; }
     box.innerHTML =
       '<canvas class="rd-canvas" aria-label="월드 보스 롤롤이 토벌"></canvas>' +
       '<div class="rd-hud">' +
