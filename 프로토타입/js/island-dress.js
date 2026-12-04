@@ -355,11 +355,12 @@
     var orig = FX.cast;
     FX.cast = function (scene, o) {
       try {
-        if (scene === I.scene && o && o.from && DL.World && DL.Models && DL.Models.ACT[o.id]) {
+        var ak = o && DL.Skills && DL.Skills.kind ? DL.Skills.kind(o.id) : o && o.id;   // 계열 스킬(햇살 돌진 …)은 같은 모양 물 스킬 동작
+        if (scene === I.scene && o && o.from && DL.World && DL.Models && DL.Models.ACT[ak]) {
           var me = DL.World.playerPos(), best = null, bd = 0.9;
           if (Math.hypot(me.x - o.from.x, me.z - o.from.z) < bd) best = 'me';
           else (I.dressBots ? I.dressBots() : []).forEach(function (b) { var d = Math.hypot(b.x - o.from.x, b.z - o.from.z); if (d < bd) { bd = d; best = b.id; } });
-          if (best === 'me') DL.World.player.act(o.id); else if (best) DL.World.bots.act(best, o.id);
+          if (best === 'me') DL.World.player.act(ak); else if (best) DL.World.bots.act(best, ak);
         }
       } catch (e) { /* 동작은 덤 — 이펙트는 그대로 */ }
       return orig.apply(this, arguments);

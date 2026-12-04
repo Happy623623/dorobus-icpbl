@@ -40,6 +40,7 @@
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
+  function KD(id) { var S = DL.Skills; return S && S.kind ? S.kind(id) : id; }   // 그림 · 소리 · 동작은 모양으로(계열 스킬 = 같은 모양 물 스킬)
   function short(n) { n = Math.round(n); return n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1) + '만' : fmt(n); }
   function mmss(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function jong(name) { var ch = String(name).charCodeAt(String(name).length - 1); return ch >= 0xAC00 && ch <= 0xD7A3 && (ch - 0xAC00) % 28 !== 0; }
@@ -183,8 +184,8 @@
     // 단축키 칸(스킬 도감에서 고른 것): 키 → 스킬. 스킬 칸 차례 · 글자와 조작 키가 모두 이것 하나를 읽는다
     var LOAD = {}; SK.SLOTS.forEach(function (c) { var id = (o.loadout || {})[c]; LOAD[c] = SK.get(id) ? id : SK.DEFAULT_LOADOUT[c]; });
     var slots = [{ id: 'basic', key: '우클릭', S: SK.BASIC }].concat(SK.SLOTS.map(function (c) { return { id: LOAD[c], key: SK.keyName(c), S: SK.get(LOAD[c]) }; })).concat([{ id: 'dodge', key: 'D', S: { name: '구르기', cd: R.CFG.dodgeCd, color: '#9fb4d8' } }]);
-    // 잠긴 스킬이 어디서 열리나(롤러코스터 과제) — 섬 스킬 칸과 같은 말
-    function lockHint(id) { var t = (SK.coasterTasks || []).filter(function (x) { return x.unlock === id; })[0]; return t ? { short: '롤러코스터 과제', long: t.text } : { short: '다른 기구 과제', long: '' }; }
+    // 잠긴 스킬이 어디서 열리나(그 기구 점검대) — 섬 스킬 칸과 같은 말
+    function lockHint(id) { var f = SK.familyOf(id); return { short: (f ? f.ride : '다른 기구') + ' 점검대', long: f ? f.ride + ' 미니게임' : '' }; }
     box.innerHTML =
       '<canvas class="rd-canvas" aria-label="월드 보스 롤롤이 토벌"></canvas>' +
       '<div class="rd-hud">' +
@@ -208,7 +209,7 @@
         var lv = sl.id === 'basic' || sl.id === 'dodge' ? null : me.skills[sl.id], tr = lv == null ? null : SK.tier(lv), locked = lv === 0, lh = locked ? lockHint(sl.id) : null;
         return '<div class="rd-slot' + (locked ? ' locked' : '') + (lv == null ? ' small' : '') + '" data-slot="' + sl.id + '" style="--sc:' + (sl.S.color || '#9fb4d8') + '"' +
           (locked ? ' title="' + esc(sl.S.name + ' — ' + lh.short + (lh.long ? ': ' + lh.long : '') + '로 열어요') + '"' : ' title="' + esc(sl.S.name + (sl.S.desc ? ' — ' + sl.S.desc : '')) + '"') + '>' +
-          '<span class="rd-sbox"><span class="ic">' + (locked ? ICON.lock : ICON[sl.id]) + '</span><i class="cd"></i><span class="cdn"></span>' +
+          '<span class="rd-sbox"><span class="ic">' + (locked ? ICON.lock : ICON[sl.id] || ICON[KD(sl.id)]) + '</span><i class="cd"></i><span class="cdn"></span>' +
           '<kbd>' + esc(sl.key) + '</kbd>' + (lv ? '<span class="lv" style="--tc:' + SK.TIERS[tr].color + '">Lv' + lv + '</span>' : '') + '</span>' +
           '<span class="nm">' + esc(locked ? lh.short : sl.S.name) + '</span></div>';
       }).join('') + '</div>' +
@@ -927,19 +928,19 @@
       var p = ev.who != null ? st.players[ev.who] : null, ch = p ? chars[p.i] : null;
       switch (ev.type) {
         case 'cast': {
-          var S = ev.id === 'basic' ? SK.BASIC : SK.get(ev.id), from = new V3(ev.fx, 0, ev.fz), to = new V3(ev.tx, 0, ev.tz);
+          var S = ev.id === 'basic' ? SK.BASIC : SK.get(ev.id), K = KD(ev.id), from = new V3(ev.fx, 0, ev.fz), to = new V3(ev.tx, 0, ev.tz);
           FX.cast(scene, { id: ev.id, tier: ev.tier || 1, from: from, to: to, color: p.me ? S.color : p.color, scale: p.me ? 1 : 0.72, noLens: !p.me, onShake: p.me ? addShake : null });   // 화면을 덮는 물보라 · 흔들림은 내 스킬만
-          if (ch) ch.kick = ev.id === 'tide' ? 1.6 : 1;
-          if (ch && ch.M && ANIM[ev.id]) { ch.act = ANIM[ev.id]; ch.actT = ch.act[1]; ch.restart = true; }   // 모델: 스킬 동작
+          if (ch) ch.kick = K === 'tide' ? 1.6 : 1;
+          if (ch && ch.M && ANIM[K]) { ch.act = ANIM[K]; ch.actT = ch.act[1]; ch.restart = true; }   // 모델: 스킬 동작
           if (p.me) {
-            if (ev.id === 'basic') sfx.pew(); else if (ev.id === 'dash') sfx.whoosh(); else if (ev.id === 'bubble') sfx.plop(); else if (ev.id === 'whirl') sfx.swirl();
-            else if (ev.id === 'tide') { sfx.whoosh(); later(function () { sfx.whomp(); }, 650); kickCam = 1; big('해일!', 700, 'tide'); }
+            if (K === 'basic') sfx.pew(); else if (K === 'dash') sfx.whoosh(); else if (K === 'bubble') sfx.plop(); else if (K === 'whirl') sfx.swirl();
+            else if (K === 'tide') { sfx.whoosh(); later(function () { sfx.whomp(); }, 650); kickCam = 1; big(esc(S && S.name ? S.name : '해일') + '!', 700, 'tide'); }
             if (ev.id !== 'basic') { var sl = q('[data-slot="' + ev.id + '"]'); if (sl) { sl.classList.remove('fire'); void sl.offsetWidth; sl.classList.add('fire'); } }
-          } else if (ev.id !== 'basic' && Math.random() < 0.5) { if (ev.id === 'bubble') sfx.plop(); else if (ev.id === 'tide') sfx.whomp(); }
+          } else if (ev.id !== 'basic' && Math.random() < 0.5) { if (K === 'bubble') sfx.plop(); else if (K === 'tide') sfx.whomp(); }
           break;
         }
         case 'hit': {
-          var mine = p.me, sz = ev.id === 'tide' ? 1 : ev.id === 'dash' ? 0.6 : ev.id === 'bubble' ? 0.45 : ev.id === 'whirl' ? 0.25 : 0.18;
+          var hk = KD(ev.id), mine = p.me, sz = hk === 'tide' ? 1 : hk === 'dash' ? 0.6 : hk === 'bubble' ? 0.45 : hk === 'whirl' ? 0.25 : 0.18;
           var y = 1.9 + Math.random() * 0.9;
           if (!mine) popParty(ev.who, ev.x, ev.z, ev.amount);
           else if (ev.crit) pop(ev.x, y, ev.z, fmt(ev.amount) + '!', 'crit');
@@ -947,11 +948,11 @@
           if (ev.weak && mine && (!popMine.weakT || performance.now() - popMine.weakT > 500)) { popMine.weakT = performance.now(); pop(ev.x, y + 0.7, ev.z, '약점!', 'weak', 0.7); }
           bossFlash = Math.max(bossFlash, mine ? 1 : 0.55); bossSquash = Math.max(bossSquash, clamp(sz * (ev.crit ? 1.5 : 1) + 0.15, 0.2, 1)); flinch = 1;
           if (mine) {
-            FX.splash(scene, new V3(ev.x, 1.4, ev.z), { size: 0.6 + sz, color: '#9fe3ff' });
+            FX.splash(scene, new V3(ev.x, 1.4, ev.z), { size: 0.6 + sz, color: hk === ev.id || hk === 'basic' ? '#9fe3ff' : (SK.get(ev.id) || {}).color || '#9fe3ff' });
             if (ev.crit || sz >= 0.45) FX.ring(scene, new V3(ev.x, 0.6, ev.z), { size: 2 + sz * 4, color: ev.crit ? '#ffe066' : '#ffffff', dur: 0.3 });
             if (ev.crit) FX.sparkle(scene, new V3(ev.x, 2, ev.z), { n: 6, speed: 3, up: 3 });
             addShake(0.12 + sz * (ev.crit ? 0.55 : 0.35));
-            if (ev.id === 'tide') hitstop(90); else if (ev.crit && sz >= 0.45) hitstop(70); else if (ev.id === 'dash' || (ev.crit && ev.id === 'basic')) hitstop(45);
+            if (hk === 'tide') hitstop(90); else if (ev.crit && sz >= 0.45) hitstop(70); else if (hk === 'dash' || (ev.crit && hk === 'basic')) hitstop(45);
             sfx.hit(ev.crit, true);
             if (ev.id !== 'basic') sfx.splash(sz);
           } else if (Math.random() < 0.35) sfx.hit(false, false);
@@ -1700,7 +1701,7 @@
       stats: function () { return { models: modelState, anim: chars.map(function (c) { return c.anim || ''; }), fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused, quality: aq ? aq.stats() : null }; },
       fx: function (id, tier) {   // 시험 · 사진용: 규칙 없이 그림만 (물살 돌진은 게임처럼 보스 몸 앞에서 멈춤)
         var b = new V3(boss.x, 0, boss.z), m = new V3(me.x, 0, me.z), d = b.subtract(m); d.y = 0; var L = d.length();
-        var to = id === 'dash' ? m.add(d.scale(Math.max(0, L - R.CFG.bossR - 0.7) / (L || 1))) : b;
+        var to = KD(id) === 'dash' ? m.add(d.scale(Math.max(0, L - R.CFG.bossR - 0.7) / (L || 1))) : b;
         return FX.cast(scene, { id: id, tier: tier, from: m, to: to, onShake: addShake });
       },
       pause: function (v) { setPaused(v, false); return paused; },

@@ -9,9 +9,10 @@
               enabled() → bool, holdCursor?() → bool, canCast(id) → 'ok'|'locked'|'cd', onSkill(id, { x, z }), onDeny(id, why), onBasic() → bool(쿨타임 지남),
               onKey(code) → bool, onNear(id | null), onUse(id), onMobPop({ x, z, by }), onBotChat?(name, text),
               loadout?() → { KeyQ: 스킬 id, KeyW, KeyE, KeyR }(단축키 칸 — 매번 읽어 도감에서 바꾸면 바로 따른다. 없으면 skills.js 처음 칸) }
-     id(가까운 곳) = 'sign' | 'coaster' | 'gate'(보스 포털) | 'portal'(마이룸) | 'info'(광장 인포메이션) | 'soon-wheel' · 'soon-harmonia'(아직 안 연 점검대)
+     id(가까운 곳) = 'sign' | 'coaster' | 'gate'(보스 포털) | 'portal'(마이룸) | 'info'(광장 인포메이션)
+                   | 'ride-wheel' · 'ride-harmonia' · 'ride-board' · 'ride-safari'(다른 기구 점검대 — 미니게임 대신 '끝까지 했다 치고', 영균 12/6)
      api  = { ready() → bool, whenReady: Promise, places, near(), me(), mobs(), cast(id, tier, o?), attack(target?), aim(id), setInput(on), pause(on),
-              setLevel(lv), setBoard(d), teleport(x, z, yaw?), faceTo(x, z), faceScreen(sx), clearAim(), cinematic(on), say(i | 'me', text, ms),
+              setLevel(lv), setBoard(d), setTarget({ x, z, label, color? } | null)(다음에 갈 곳 표시 — 떠 있는 핀 · 빛기둥 · 이름표), teleport(x, z, yaw?), faceTo(x, z), faceScreen(sx), clearAim(), cinematic(on), say(i | 'me', text, ms),
               pop(text, cls), fireworks(), screen(x, z) → { x, y }(화면 자리, 시험용), controls }
    DL.IslandRaid.roomControls({ enabled(), holdCursor?(), onUse(id) }) → 조작 — 마이룸: 우클릭 걷기(포털 · 창문 · 선반 위를 누르면 걸어가 씀) · D 구르기 · E 가까운 곳 · Space · Y · 가장자리 밀기(섬과 같다) */
 (function () {
@@ -45,9 +46,11 @@
       .catch(function (e) { console.warn('[IslandRaid] 섬 층을 못 얹었어요', e); });
 
     /* ───────── 진짜 자리 ───────── */
-    // 점검대 의자: 롤러코스터만 열려 있다(영균 12/4 — 옛 협동 · 아두이노 판은 새 코스터로 완전히). 관람차 · 하모니아는 '곧 열려요'
+    // 점검대 의자: 롤러코스터 = 진짜 미니게임(영균 12/4 — 옛 협동 · 아두이노 판은 새 코스터로 완전히).
+    // 다른 기구(관람차 · 하모니아 · 전광판 점검대 의자, 사파리 문 앞 점검대) = 미니게임은 준비 중 — '끝까지 했다 치고 넘어가기' 카드(영균 12/6)
     var HOT_MAP = { sign: 'sign', 'coaster-seat-circuit': 'coaster', 'coaster-seat-code': 'coaster', 'boss-portal': 'gate', 'island-portal': 'portal', 'info-desk': 'info',
-      'wheel-seat-circuit': 'soon-wheel', 'wheel-seat-code': 'soon-wheel', 'harmonia-seat-circuit': 'soon-harmonia', 'harmonia-seat-code': 'soon-harmonia' };
+      'wheel-seat-circuit': 'ride-wheel', 'wheel-seat-code': 'ride-wheel', 'harmonia-seat-circuit': 'ride-harmonia', 'harmonia-seat-code': 'ride-harmonia',
+      'sign-seat-circuit': 'ride-board', 'sign-seat-code': 'ride-board', 'safari-stand': 'ride-safari' };
     function hotList() { return W().hotspots(); }
     function hot(id) { return hotList().filter(function (h) { return h.id === id; })[0]; }
 
@@ -245,6 +248,58 @@
         parts.push({ m: b, v: new V3(Math.cos(a) * sp * 3, (1.5 + Math.random() * 3) * (power || 1), Math.sin(a) * sp * 3), life: 0.6 + Math.random() * 0.5, y0: y - 0.8 });
       }
     }
+    /* ───────── 사파리 점검대 (사파리 문 앞 작은 안내대) ─────────
+       섬의 사파리에는 점검대 의자가 없다(문 = 'safari-gate', 관람차 3단계 뒤에 열림) → 문 앞 광장 쪽에 작은 안내대 하나를 세운다.
+       사파리 = 섬 지도 28행 "기린 · 코끼리 · 얼룩말 · 사자 · 플라밍고가 사는 사파리" */
+    function buildSafariStand() {
+      var g = hot('safari-gate'); if (!g) return;
+      var px = -7, pz = -9, dx = px - g.x, dz = pz - g.z, dl = Math.hypot(dx, dz) || 1;   // 광장(wp-plaza) 쪽으로 3m
+      var x = g.x + dx / dl * 3, z = g.z + dz / dl * 3, y = gy(x, z), yaw = Math.atan2(dx, dz);
+      var root = new B.TransformNode('safari-stand', scene); root.position.set(x, y, z); root.rotation.y = yaw;
+      var post = MB.CreateCylinder('ss-post', { diameter: 0.22, height: 1.5, tessellation: 10 }, scene); post.position.y = 0.75; post.material = mat('#c9a77a', 0.05); post.parent = root;
+      var top = MB.CreateBox('ss-top', { width: 1.5, height: 0.9, depth: 0.22 }, scene); top.position.y = 1.75; top.rotation.x = 0.18; top.material = mat('#5fbf7f', 0.12); top.parent = root;
+      var rim = MB.CreateBox('ss-rim', { width: 1.62, height: 1.02, depth: 0.16 }, scene); rim.position.set(0, 1.75, -0.04); rim.rotation.x = 0.18; rim.material = mat('#ffffff', 0.2); rim.parent = root;
+      [-0.32, 0.32].forEach(function (sx) { var paw = MB.CreateSphere('ss-paw', { diameter: 0.26, segments: 8 }, scene); paw.position.set(sx, 1.82, 0.14); paw.scaling.z = 0.3; paw.material = mat('#fff4dc', 0.4); paw.parent = root; });
+      root.getChildMeshes().forEach(function (m) { m.isPickable = false; });
+      W().addObstacle({ x: x, z: z, r: 0.5 });
+      W().addHotspot({ id: 'safari-stand', x: x - Math.sin(yaw) * -1.4, z: z - Math.cos(yaw) * -1.4, r: 2.2, y: 2.6, label: '사파리 점검대' });
+    }
+
+    /* ───────── 다음에 갈 곳 표시 (영균 12/6 "열렸으면 맵에 크게 좀 표시를") ─────────
+       떠 있는 핀(통통 튀며 돎) + 빛기둥 + 바닥 고리 + 이름표(글자는 화면 글자 — 멀리서도 또렷하게). 쿼터뷰 카메라가 44m 뒤라 핀 · 기둥을 크게 둔다 */
+    var beacon = null, target = null;
+    function buildBeacon() {
+      var root = new B.TransformNode('goal-beacon', scene);
+      var gold = glow(mat('#ffcf4a', 0.9, 1, 'flat'), 1.2), white = mat('#ffffff', 1, 1, 'flat');
+      var pin = new B.TransformNode('goal-pin', scene); pin.parent = root;
+      var up = MB.CreateCylinder('goal-pin-a', { diameterTop: 2.6, diameterBottom: 0, height: 2.4, tessellation: 4 }, scene); up.parent = pin; up.position.y = 1.2; up.material = gold;
+      var cap = MB.CreateCylinder('goal-pin-b', { diameterTop: 0, diameterBottom: 2.6, height: 1.1, tessellation: 4 }, scene); cap.parent = pin; cap.position.y = 2.95; cap.material = gold;
+      var dot = MB.CreateSphere('goal-pin-c', { diameter: 0.9, segments: 10 }, scene); dot.parent = pin; dot.position.y = 2.5; dot.material = white;
+      var beam = MB.CreateCylinder('goal-beam', { diameterTop: 1.2, diameterBottom: 2.2, height: 14, tessellation: 24, cap: B.Mesh.NO_CAP }, scene);
+      beam.parent = root; beam.position.y = 7; var bm = mat('#ffe38a', 1, 0.28, 'flat'); bm.disableDepthWrite = true; beam.material = bm;
+      var ring = MB.CreateTorus('goal-ring', { diameter: 4.2, thickness: 0.28, tessellation: 40 }, scene); ring.parent = root; ring.position.y = 0.12; ring.material = gold;
+      root.getChildMeshes().forEach(function (m) { m.isPickable = false; m.alwaysSelectAsActiveMesh = true; });
+      var tag = document.createElement('div'); tag.className = 'di-goal'; tag.setAttribute('data-goal-tag', ''); tag.hidden = true; popLayer.appendChild(tag);
+      root.setEnabled(false);
+      beacon = { root: root, pin: pin, ring: ring, beam: beam, tag: tag, t: 0 };
+    }
+    function beaconTick(dt) {
+      if (!beacon) return;
+      var on = !!target && isReady; beacon.root.setEnabled(on); beacon.tag.hidden = !on;
+      if (!on) return;
+      beacon.t += dt; var y0 = gy(target.x, target.z), bob = Math.sin(beacon.t * 3) * 0.45;
+      beacon.root.position.set(target.x, y0, target.z);
+      beacon.pin.position.y = 6.2 + bob; beacon.pin.rotation.y += dt * 1.6;
+      var k = (beacon.t * 0.8) % 1; beacon.ring.scaling.setAll(1 + k * 1.2); beacon.ring.visibility = 1 - k;
+      var s = project(new V3(target.x, y0 + 11.2 + bob, target.z));   // 이름표는 핀(6.2 ~ 9.7m) 위로 — 핀이 가려지지 않게
+      beacon.tag.style.transform = 'translate(' + s.x.toFixed(1) + 'px,' + s.y.toFixed(1) + 'px) translate(-50%, -100%)';
+      beacon.tag.style.visibility = s.ok ? '' : 'hidden';
+    }
+    function setTarget(t) {
+      target = t && isFinite(t.x) && isFinite(t.z) ? { x: t.x, z: t.z, label: t.label || '', color: t.color || '#ffb627' } : null;
+      if (beacon) { beacon.tag.textContent = target ? target.label : ''; beacon.tag.style.setProperty('--gc', target ? target.color : '#ffb627'); }
+    }
+
     function project(v) {
       var eng = scene.getEngine(), cam = scene.activeCamera, w = eng.getRenderWidth(), h = eng.getRenderHeight();
       var p = V3.Project(v, B.Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)), k = canvas.clientWidth / w;
@@ -282,29 +337,29 @@
     function aimFor(ent, id, to) {
       var tgt = to || (ent.me ? aim : null), face = ent.yaw || 0;
       var a = tgt ? SK.aimAt(id, ent.x, ent.z, face, tgt.x, tgt.z) : SK.aimAt(id, ent.x, ent.z, face, ent.x + Math.sin(face) * 99, ent.z + Math.cos(face) * 99);
-      var end = id === 'tide' ? a.full : a;                      // 해일은 늘 사거리 끝까지(토벌과 같다)
-      return { x: end.x, z: end.z, dx: a.dx, dz: a.dz, d: id === 'tide' ? (SK.get(id) || {}).range : a.d };
+      var tide = SK.kind(id) === 'tide', end = tide ? a.full : a;   // 해일(같은 모양 계열 스킬도)은 늘 사거리 끝까지(토벌과 같다)
+      return { x: end.x, z: end.z, dx: a.dx, dz: a.dz, d: tide ? (SK.get(id) || {}).range : a.d };
     }
     function cast(id, tier, co) {
       co = co || {};
       var ent = co.by || meEnt(), t = aimFor(ent, id, co.to), hitDone = false, y = gy(ent.x, ent.z);
       var from = new V3(ent.x, y + 0.9, ent.z), to = new V3(t.x, gy(t.x, t.z) + 0.9, t.z);
       if (ent.me) W().player.face(Math.atan2(t.dx, t.dz));
-      var tierK = 1 + (tier - 1) * 0.3, S = skillInfo(id);
+      var tierK = 1 + (tier - 1) * 0.3, S = skillInfo(id), K = SK.kind(id);   // 맞는 모양은 kind 로(계열 스킬 = 같은 모양 물 스킬)
       function doHit() {
         if (hitDone || co.noHit) return; hitDone = true;
-        var dmg = id === 'tide' || id === 'bubble' || id === 'whirl' ? 2 : 1, test;
-        if (id === 'dash') test = function (x, z) { return segDist(x, z, from.x, from.z, to.x, to.z) < ((S && S.width) || 2.4) * 0.7 * tierK; };
-        else if (id === 'bubble' || id === 'whirl') test = function (x, z) { return Math.hypot(x - to.x, z - to.z) < ((S && S.radius) || 2.8) * tierK; };
+        var dmg = K === 'tide' || K === 'bubble' || K === 'whirl' ? 2 : 1, test;
+        if (K === 'dash') test = function (x, z) { return segDist(x, z, from.x, from.z, to.x, to.z) < ((S && S.width) || 2.4) * 0.7 * tierK; };
+        else if (K === 'bubble' || K === 'whirl') test = function (x, z) { return Math.hypot(x - to.x, z - to.z) < ((S && S.radius) || 2.8) * tierK; };
         else test = function (x, z) { return segDist(x, z, from.x, from.z, to.x, to.z) < ((S && S.width) || 7) * 0.5; };
-        hitMobs(test, dmg, ent.me ? 'me' : 'bot', id === 'whirl' ? to.x : ent.x, id === 'whirl' ? to.z : ent.z);
+        hitMobs(test, dmg, ent.me ? 'me' : 'bot', K === 'whirl' ? to.x : ent.x, K === 'whirl' ? to.z : ent.z);
       }
       var res = { duration: 0.5 };
       try { res = (o.fx && o.fx.cast(scene, { id: id, tier: tier, from: from, to: to, color: o.skillColor ? o.skillColor(id) : undefined, scale: ent.me ? 1 : 0.8, noLens: !ent.me, onHit: function () { doHit(); } })) || res; }
       catch (e) { console.warn('[IslandRaid] 스킬 이펙트', e); }
       var dur = Math.max(0.2, +res.duration || 0.5);
       setTimeout(doHit, Math.min(dur, 1.2) * 1000 + 60);               // 이펙트가 onHit 을 안 불러도 맞는다
-      if (id === 'dash' && ent.me && !co.noMove) W().player.dash(t.dx, t.dz, t.d, S.impact * 1000, function (k) { return SK.moveEase('dash', k); });
+      if (K === 'dash' && ent.me && !co.noMove) W().player.dash(t.dx, t.dz, t.d, S.impact * 1000, function (k) { return SK.moveEase('dash', k); });
       return dur;
     }
     // 기본 공격(물총): 섬도 토벌과 같은 물총 — 대상(또는 겨눈 쪽)으로 쏜다
@@ -343,15 +398,23 @@
         W().bots.spawn({ id: id, name: b.name + ' Lv' + b.level, color: b.color, x: sp.x, z: sp.z });
         bots.push({ id: id, wait: 1 + botR() * 3, b: b });
       });
+      buildSafariStand();
       var sp = hot('sign'), cs = hot('coaster-seat-code') || hot('coaster-seat-circuit'), gt = hot('boss-portal'), pt = hot('island-portal');
+      function stand(id, label) { var h = hot(id); return h && { x: h.x, z: h.z, nx: h.x, nz: h.z, r: h.r, label: label }; }
       api.places = {
         spawn: { x: W().playerPos().x, z: W().playerPos().z },
         sign: sp && { x: sp.x, z: sp.z, nx: sp.x, nz: sp.z, r: sp.r, label: '전광판' },
         coaster: cs && { x: cs.x, z: cs.z, nx: cs.x, nz: cs.z, r: cs.r, label: '롤러코스터 점검대' },
         gate: gt && { x: gt.x, z: gt.z, nx: gt.x, nz: gt.z, r: gt.r, label: '보스 포털' },
         portal: pt && { x: pt.x, z: pt.z, nx: pt.x, nz: pt.z, r: pt.r, label: '마이룸 포털' },
-        zone: { x: ZONE.x, z: ZONE.z, r: ZONE.r }
+        zone: { x: ZONE.x, z: ZONE.z, r: ZONE.r },
+        // 다른 기구 점검대(계열 스킬을 여는 곳) — 이름은 회사 섬 지도 이름 + '점검대'(자료/도로랜드-섬-지도-2026-10-19.md 28 · 29 · 31행, 전광판 = 웹툰 171행)
+        rides: {
+          wheel: stand('wheel-seat-code', '관람차 점검대'), harmonia: stand('harmonia-seat-code', '하모니아 점검대'),
+          board: stand('sign-seat-code', '전광판 점검대'), safari: stand('safari-stand', '사파리 점검대')
+        }
       };
+      buildBeacon();
       DL.on('world:use', function (p) { var id = p && HOT_MAP[p.id]; if (id && o.onUse) o.onUse(id); });
       ctl = DL.MobaControls.attach({
         canvas: canvas, scene: scene,
@@ -411,7 +474,7 @@
     function tick() {
       var dt = Math.min(0.05, scene.getEngine().getDeltaTime() / 1000);
       if (pendMove && !castLocked()) { var pm = pendMove; pendMove = null; doMove(pm.x, pm.z, pm.info); }
-      zoneMood(dt);
+      zoneMood(dt); beaconTick(dt);
       // 봇: 광장 둘레를 걷다 서고, 말하고, 가끔 만렙 스킬을 뽐낸다
       bots.forEach(function (bt) { bt.wait -= dt; if (bt.wait <= 0) { var p = W().bots.pos(bt.id); if (p && !p.moving) { W().bots.walkTo(bt.id, botSpot()); bt.wait = 3 + botR() * 4; } else bt.wait = 0.5; } });
       chatT -= dt; if (chatT <= 0 && bots.length && o.chat.length) {
@@ -461,6 +524,8 @@
       aim: function (id) { var code = SK.keyOf(loadout(), id); return ctl && code ? ctl.press(code) : 'off'; },
       setInput: function (v) { inputOn = !!v; if (isReady) W().setInput(!!v); if (!v && ctl) ctl.clear(); },
       pause: function (v) { paused = !!v; if (isReady) W().pause(!!v); if (v && ctl) ctl.clear(); },   // 준비 전엔 기억만(섬이 첫 장면을 그려야 init · show 가 끝난다)
+      setTarget: function (t) { setTarget(t); },
+      target: function () { return target && { x: target.x, z: target.z, label: target.label }; },   // 시험용
       setLevel: function (lv) { level = lv; DL.state.player.tag = (DL.state.player.name || o.me.name) + ' Lv' + lv; if (isReady) W().sync(); },
       setBoard: function (d) {
         if (!d) return;

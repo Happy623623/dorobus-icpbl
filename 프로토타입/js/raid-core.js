@@ -89,7 +89,7 @@
   function lvOf(sk, id) { var v = sk && sk[id]; return v ? (typeof v === 'number' ? v : +v.level || 0) : 0; }
   function estDps(m) {
     var sk = skillLevels(m), per = SK.BASIC.power / SK.BASIC.cd;
-    SK.LIST.forEach(function (s) { if (lvOf(sk, s.id) > 0) per += s.power * s.hits / s.cd; });
+    SK.ALL.forEach(function (s) { if (lvOf(sk, s.id) > 0) per += s.power * s.hits / s.cd; });   // 들고 온 스킬(단축키 칸 넷)만 — 계열 스킬은 같은 모양 물 스킬 숫자
     return SK.attack(m.level) * per * (1 + CFG.critChance * (CFG.critMul - 1));
   }
   var UPTIME = 0.9;   // 피하고 · 다가가고 · 빗나가는 시간을 뺀 몫 — 봇 넷이 돌려 본 값으로 맞춤(tests/raid-core.test.js)
@@ -99,16 +99,19 @@
   }
 
   /* ───────── 판 만들기 ───────── */
+  // 쿨타임 칸 차례 = 물총 + 가진 스킬(SK.ALL 차례). 파티장 · 친구 화면이 같은 자리표 스킬로 같은 차례를 만든다(raid-net 상태 묶음이 이 차례로 보낸다)
+  function cdKeys(p) { return ['basic'].concat(SK.ALL.filter(function (s) { return p.skills[s.id] > 0; }).map(function (s) { return s.id; })); }
   function mkPlayer(st, m, i, me) {
-    var sk = {}, src = skillLevels(m);
-    SK.LIST.forEach(function (s) { sk[s.id] = lvOf(src, s.id); });
+    var sk = {}, src = skillLevels(m), cds = {};
+    SK.ALL.forEach(function (s) { sk[s.id] = lvOf(src, s.id); });   // 0 = 안 가져옴(잠김 · 단축키 칸 밖)
+    cdKeys({ skills: sk }).forEach(function (k) { cds[k] = 0; });
     var a = CFG.startAng + [0, -0.62, 0.62, 1.24][i % 4], hpMax = SK.hp(m.level);
     return {
       // human = 다른 브라우저의 진짜 친구(진짜 파티, raid-net.js) — 봇이 몰지 않고 그 아이의 명령(order)만 받는다
       i: i, name: m.name || (me ? '나' : '친구'), color: m.color || '#ff9f43', level: Math.max(1, +m.level || 1), me: !!me, human: !me && !!m.human, bot: me ? !!m.bot : !m.human,
       x: Math.sin(a) * 9, z: Math.cos(a) * 9, face: 0, hp: hpMax, hpMax: hpMax,
       down: false, downT: 0, invulnT: 0, lock: 0, moveTo: null, dodge: null, dodgeCd: 0, dash: null, revive: null,
-      cds: { basic: 0, dash: 0, bubble: 0, whirl: 0, tide: 0 }, skills: sk, damage: 0, hits: 0, skillUse: {},
+      cds: cds, skills: sk, damage: 0, hits: 0, skillUse: {},
       say: '', sayT: 0, sayCd: 0,
       ai: { think: st.rnd() * 0.2, slot: i * Math.PI / 2 + st.rnd() * 0.4, pref: 5 + st.rnd() * 1.6, hold: 0, flee: false, aggro: 0.3 + st.rnd() * 0.25 }
     };
@@ -175,8 +178,9 @@
     return 'none';
   }
   function schedule(st, p, id, shape, at) { shape.owner = p.i; shape.id = id; shape.at = st.t + at; shape.uid = st.uid++; st.hits.push(shape); return shape; }
+  // 규칙은 모양(kind)으로 고른다 — 계열 스킬(햇살 돌진 …)도 같은 모양 물 스킬과 똑같이 돈다. 사건 · 맞힘에는 진짜 id 를 남긴다(색 · 딜 기록)
   function cast(st, p, id, x, z) {
-    var S = SK.get(id), b = st.boss, tierN = id === 'basic' ? 0 : SK.tier(p.skills[id]);
+    var S = SK.get(id), b = st.boss, tierN = id === 'basic' ? 0 : SK.tier(p.skills[id]), K = SK.kind(id);
     var a = aimFrom(p, x, z, id);
     p.face = a.ang; p.cds[id] = S.cd; p.skillUse[id] = (p.skillUse[id] || 0) + 1;
     var e = ev(st, 'cast', { who: p.i, id: id, tier: tierN, fx: p.x, fz: p.z, tx: a.x, tz: a.z, ang: a.ang });
@@ -196,7 +200,7 @@
       p.lock = Math.max(p.lock, S.lock);
       return;
     }
-    if (id === 'dash') {
+    if (K === 'dash') {
       var end = { x: a.x, z: a.z }, dline = { shape: 'line', x: p.x, z: p.z, ang: a.ang, len: a.d, width: 0.1 };
       if (shapeTouches(dline, b.x, b.z, CFG.bossR + CFG.playerR)) {   // 보스 몸 앞에서 멈춘다(뚫고 지나가지 않게)
         var ip2 = impactPoint({ shape: 'line', x: p.x, z: p.z, ang: a.ang, len: a.d, width: 0.1 }, { x: b.x, z: b.z });
@@ -211,9 +215,9 @@
       return;
     }
     // 쓴 뒤 굳는 시간(lock)은 섬과 같은 곳(skills.js 각 스킬의 lock)에서
-    if (id === 'bubble') { schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius }, S.impact); p.lock = S.lock; return; }
-    if (id === 'whirl') { for (var k = 0; k < S.hits; k++) schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius, tick: k }, S.impact + k * S.interval); p.lock = S.lock; return; }
-    if (id === 'tide') {
+    if (K === 'bubble') { schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius }, S.impact); p.lock = S.lock; return; }
+    if (K === 'whirl') { for (var k = 0; k < S.hits; k++) schedule(st, p, id, { shape: 'circle', x: a.x, z: a.z, r: S.radius, tick: k }, S.impact + k * S.interval); p.lock = S.lock; return; }
+    if (K === 'tide') {
       e.tx = p.x + Math.sin(a.ang) * S.range; e.tz = p.z + Math.cos(a.ang) * S.range;
       schedule(st, p, id, { shape: 'line', x: p.x - Math.sin(a.ang) * 1, z: p.z - Math.cos(a.ang) * 1, ang: a.ang, len: S.range + 1, width: S.width }, S.impact);
       p.lock = S.lock; p.moveTo = null;
@@ -242,7 +246,7 @@
     amt = Math.max(1, Math.round(amt));
     var dealt = Math.min(amt, b.hp);
     b.hp -= dealt; p.damage += dealt; p.hits += 1; b.hitT = 0.12;
-    var big = h.id === 'tide' || (crit && h.id !== 'basic' && h.id !== 'whirl') || h.id === 'dash';
+    var hk = SK.kind(h.id), big = hk === 'tide' || (crit && hk !== 'basic' && hk !== 'whirl') || hk === 'dash';
     ev(st, 'hit', { who: p.i, id: h.id, amount: amt, crit: crit, weak: weak, dizzy: b.dizzyT > 0, x: ip.x, z: ip.z, big: big, me: p.me });
     if (weak) {
       b.stagger = Math.min(1, b.stagger + CFG.staggerPer * Math.min(3.5, S.power));
@@ -443,12 +447,12 @@
     }
     if (p.lock > 0 || p.ai.flee) return;
     var spread = (st.rnd() - 0.5) * 0.8;
-    for (var i = 0; i < SK.LIST.length; i++) {
-      var S = SK.LIST[i];
+    for (var i = 0; i < SK.ALL.length; i++) {
+      var S = SK.ALL[i], SKd = S.kind;
       if (!(p.skills[S.id] > 0) || p.cds[S.id] > 0 || st.rnd() > p.ai.aggro) continue;
-      if (S.id === 'dash' && (dB < 3.4 || dB > 9)) continue;
-      if (S.id !== 'dash' && dB > S.range + CFG.bossR) continue;
-      if (S.id === 'tide' && b.dizzyT <= 0 && b.hp / b.hpMax > 0.97) continue;
+      if (SKd === 'dash' && (dB < 3.4 || dB > 9)) continue;
+      if (SKd !== 'dash' && dB > S.range + CFG.bossR) continue;
+      if (SKd === 'tide' && b.dizzyT <= 0 && b.hp / b.hpMax > 0.97) continue;
       order(st, p, { type: 'cast', id: S.id, x: bossAim.x + spread, z: bossAim.z + spread });
       break;
     }
@@ -572,7 +576,7 @@
     if (!b.enraged) { b.enraged = true; ev(st, 'enrage', {}); }
     b.dizzyT = 4; b.stagger = 0; b.weak = false; b.move = null; b.act = { kind: 'dizzy', until: st.t + 4 };
     ev(st, 'stagger', { x: b.x, z: b.z });
-    st.players.forEach(function (p) { if (p.down) reviveP(st, p, null); if (!p.me) p.cds.tide = 0; });
+    st.players.forEach(function (p) { if (p.down) reviveP(st, p, null); if (!p.me) Object.keys(p.cds).forEach(function (k) { if (SK.kind(k) === 'tide') p.cds[k] = 0; }); });
     st.skipped = true; ev(st, 'skip', {});
     return true;
   }
@@ -595,7 +599,7 @@
   }
 
   DL.RaidCore = {
-    CFG: CFG, PATTERNS: PATTERNS, SAYS: SAYS, create: create, start: start, step: step, order: order, toBot: toBot, skip: skip, result: result, runHp: runHp, estDps: estDps,
+    CFG: CFG, PATTERNS: PATTERNS, SAYS: SAYS, cdKeys: cdKeys, create: create, start: start, step: step, order: order, toBot: toBot, skip: skip, result: result, runHp: runHp, estDps: estDps,
     hitTest: hitTest, inLine: inLine, inCircle: inCircle, inCone: inCone, inDonut: inDonut, weakPos: weakPos, shapeTouches: shapeTouches, impactPoint: impactPoint
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DL.RaidCore;

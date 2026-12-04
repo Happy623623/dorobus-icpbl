@@ -122,6 +122,34 @@ t('파티장 상태 = 서버 검사(cleanSnap)를 통과하는 모양 · 봇 말
   assert.ok(Math.max(...snaps.map((x) => JSON.stringify(x).length)) < 12 * 1024);
 });
 
+t('계열 스킬(햇살 돌진)을 끼운 파티장: 상태 묶음 쿨타임 칸 = 물총 + 가진 스킬 차례 · 서버 검사 통과 · 친구 화면이 같은 칸으로 받는다', async () => {
+  const { cleanSnap } = await import(path.join(REPO, 'server/party.mjs'));
+  const roster = [Object.assign({}, ROSTER[0], { skills: { 'wheel-dash': { level: 5 }, bubble: { level: 4 } } }), ROSTER[1], ROSTER[2], ROSTER[3]];
+  const start = Object.assign({}, START, { roster });
+  const s = fakeSock();
+  RN._useSocket(s, { id: 'uHOST' });
+  const W = RN.adapter(start, {}).core(R), st = W.create({ world: {} });
+  W.start(st);
+  let clock = 0; RN._clock = () => clock;
+  assert.strictEqual(W.order(st, 0, { type: 'cast', id: 'wheel-dash', x: 0, z: 0 }), 'ok');
+  for (let i = 0; i < 8; i++) { clock += 1 / 60; W.step(st, 1 / 60); }
+  RN._clock = null;
+  const snap = s.sent.filter((x) => x.ev === 'raid:snap').map((x) => x.p).pop();
+  assert.ok(cleanSnap(snap, 7), '서버 검사 통과');
+  assert.deepStrictEqual(R.cdKeys(st.players[0]), ['basic', 'bubble', 'wheel-dash']);
+  assert.ok(snap.p[0][17] > 5, '햇살 돌진 쿨타임 = 셋째 칸: ' + snap.p[0].slice(15, 20));
+  assert.ok(snap.e.some((e) => e.type === 'cast' && e.id === 'wheel-dash'));
+  // 친구 화면: 같은 자리표 → 같은 차례로 받는다
+  const m = fakeSock();
+  RN._useSocket(m, { id: 'uMEMB' });
+  const W2 = RN.adapter(start, {}).core(R), st2 = W2.create({ world: {} });
+  W2.start(st2);
+  m.fire('raid:snap', snap); m.fire('raid:snap', Object.assign({}, snap, { n: snap.n + 1, t: snap.t + 0.07 }));
+  for (let i = 0; i < 10; i++) W2.step(st2, 1 / 30);
+  const host = st2.players.filter((p) => p.name === '지안')[0];
+  assert.ok(host.cds['wheel-dash'] > 4, JSON.stringify(host.cds));
+});
+
 t('#9 앱 소켓이 끊겼다 다시 붙으면(net:online) 파티도 다시 온라인 — 방 만들기가 offline 으로 거절되지 않음', async () => {
   const s = fakeSock(), on = {};
   globalThis.location = { protocol: 'http:', hostname: 'localhost', search: '' };

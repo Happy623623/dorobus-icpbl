@@ -1,6 +1,7 @@
-/* skill-fx.js — 물 스킬 넷의 그림(이펙트)만. 규칙 · 피해는 없다. 레이드 · 섬 어느 바빌론 장면에서도 쓴다.
+/* skill-fx.js — 스킬 모양 넷(+ 물총)의 그림(이펙트)만. 규칙 · 피해는 없다. 레이드 · 섬 어느 바빌론 장면에서도 쓴다.
    DL.SkillFX.cast(scene, { id, tier, from: Vector3, to: Vector3, color?, scale?, onHit?(point) }) → { duration }
-     id = dash | bubble | whirl | tide | basic(물총) · tier = 1 · 2 · 3 (스킬 레벨 1~4 · 5~9 · 10) — 단계마다 모양이 확 다르다.
+     id = dash | bubble | whirl | tide | basic(물총) 또는 다른 기구 계열 스킬(wheel-dash …) — 그림은 모양(DL.Skills.kind)으로 고르고,
+     계열 스킬은 물빛 대신 그 스킬 색으로 물들인다(영균 12/6: 관람차 · 하모니아 · 전광판 · 사파리 스킬). tier = 1 · 2 · 3 (스킬 레벨 1~4 · 5~9 · 10) — 단계마다 모양이 확 다르다.
      onHit 은 처음 맞는 순간 한 번(소용돌이도 첫 바퀴에 한 번). 맞는 시각 = DL.Skills 의 impact 와 같다.
    DL.SkillFX.splash(scene, point, { size, color }) · ring(scene, point, { size, color }) · sparkle(scene, point, { n, color }) ·
    puff(scene, point, { n, size }) — 레이드가 맞힘 · 김 · 반짝이에 같이 쓴다. DL.SkillFX.warm(scene, at) = 처음 쓸 때 멈칫하지 않게 미리 한 번 그림.
@@ -343,7 +344,7 @@
   function dash(K, o) {
     var B = window.BABYLON, imp = impactOf('dash'), f = o.from, t = o.to, sc = o.scale, col = o.color, T = o.tier;
     var dx = t.x - f.x, dz = t.z - f.z, len = Math.hypot(dx, dz) || 1, ang = Math.atan2(dx, dz), ux = dx / len, uz = dz / len, y0 = f.y || 0;
-    var water = mix(WATER, col, 0.35), dur = imp + (T === 3 ? 1.25 : T === 2 ? 0.8 : 0.6);
+    var water = mix(o.base, col, 0.35), dur = imp + (T === 3 ? 1.25 : T === 2 ? 0.8 : 0.6);
     var e = K.fx(dur);
     var streak = K.clone(e, 'streak', K.mats.texMat('soft', K.mats.softTex, mix(water, '#2f9ee8', 0.35), 0.7));
     streak.rotation.y = ang;
@@ -418,7 +419,7 @@
   /* ───────── 물방울 폭탄 W: 1 퐁 · 2 무지개 큰 방울 + 꼬마 방울 · 3 거대한 방울이 잠깐 가두고 반짝이 비 ───────── */
   function bubble(K, o) {
     var imp = impactOf('bubble'), f = o.from, t = o.to, sc = o.scale, col = o.color, T = o.tier;
-    var water = mix(WATER, col, 0.3), dist = Math.hypot(t.x - f.x, t.z - f.z), peak = 2.2 + dist * 0.18, y0 = t.y || 0;
+    var water = mix(o.base, col, 0.3), dist = Math.hypot(t.x - f.x, t.z - f.z), peak = 2.2 + dist * 0.18, y0 = t.y || 0;
     var R = (T === 1 ? 0.72 : T === 2 ? 1.0 : 1.4) * sc, trapR = 2.6 * sc, trap = T === 3 ? 0.8 : 0;
     var dur = imp + trap + (T === 3 ? 1.4 : 0.8);
     var e = K.fx(dur), bub = K.clone(e, 'bubble', K.mats.glassMat(T >= 2)), shine = K.clone(e, 'shine');
@@ -468,13 +469,13 @@
   function whirl(K, o) {
     var S = DL.Skills && DL.Skills.get && DL.Skills.get('whirl'), imp = impactOf('whirl'), ticks = S ? S.hits : 6, gap = S ? S.interval : 0.4;
     var t = o.to, sc = o.scale, col = o.color, T = o.tier, y0 = t.y || 0, R = 3.2 * sc;
-    var water = mix(WATER, col, 0.35), life = imp + ticks * gap, dur = life + 0.5;
+    var water = mix(o.base, col, 0.35), life = imp + ticks * gap, dur = life + 0.5;
     var e = K.fx(dur);
-    var d1 = K.clone(e, 'disc', K.mats.texMat('spiral', K.mats.spiralTex, mix('#bff0ff', col, 0.3), 0.95));
+    var d1 = K.clone(e, 'disc', K.mats.texMat('spiral', K.mats.spiralTex, mix(o.lite, col, 0.3), 0.95));
     var d2 = T >= 2 ? K.clone(e, 'disc', K.mats.texMat('spiral', K.mats.spiralTex, mix('#ffffff', col, 0.55), 0.85)) : null;
     var col1 = null, col2 = null, orbit = null, stars = [];
     if (T === 3) {
-      col1 = K.clone(e, 'tube', K.mats.texMat('stripe', K.mats.stripeTex, mix('#7fd8ff', col, 0.35), 1));
+      col1 = K.clone(e, 'tube', K.mats.texMat('stripe', K.mats.stripeTex, mix(o.lite2, col, 0.35), 1));
       col2 = K.clone(e, 'tube', K.mats.texMat('stripe', K.mats.stripeTex, '#ffffff', 0.55));
       orbit = K.node(e, 'orbit'); orbit.position.set(t.x, y0, t.z);
       for (var i = 0; i < 6; i++) { var s = K.own(e, K.clone(e, 'star')); s.parent = orbit; s.material = K.mats.flat(i % 2 ? GOLD : '#ffffff'); stars.push({ m: s, a: i * Math.PI / 3, h: 1 + i * 0.75 }); }
@@ -517,7 +518,7 @@
     var imp = impactOf('tide'), f = o.from, t = o.to, sc = o.scale, col = o.color, T = o.tier;
     var S = DL.Skills && DL.Skills.get && DL.Skills.get('tide'), L = (S ? S.range : 15) * sc, W = (S ? S.width : 7) * sc;
     var dx = t.x - f.x, dz = t.z - f.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, ang = Math.atan2(dx, dz), y0 = f.y || 0;
-    var water = mix(WATER, col, 0.3), H = (T === 1 ? 1.4 : T === 2 ? 2.6 : 5) * sc, build = T === 3 ? 0.32 : 0.15, travel = 1.0;
+    var water = mix(o.base, col, 0.3), H = (T === 1 ? 1.4 : T === 2 ? 2.6 : 5) * sc, build = T === 3 ? 0.32 : 0.15, travel = 1.0;
     var dur = build + travel + (T === 3 ? 1.2 : 0.7);
     var e = K.fx(dur);
     var wave = K.clone(e, 'wave', K.mats.waveMat(col)); wave.rotation.y = ang;
@@ -595,7 +596,7 @@
   /* ───────── 물총(기본 공격): 찍 — 작고 가볍게 ───────── */
   function basic(K, o) {
     var f = o.from, t = o.to, sc = o.scale, col = o.color, d = Math.hypot(t.x - f.x, t.z - f.z), dur = Math.max(0.06, d / 45) + 0.04;
-    var water = mix(WATER, col, 0.3), y = (f.y || 0) + 0.9;
+    var water = mix(o.base, col, 0.3), y = (f.y || 0) + 0.9;
     var e = K.fx(dur + 0.02), b = K.clone(e, 'shine', K.mats.flat(mix('#ffffff', col, 0.25)));
     var ang = Math.atan2(t.x - f.x, t.z - f.z); b.rotation.y = ang;
     e.step = function (tt) {
@@ -611,13 +612,18 @@
   }
 
   var FX = { dash: dash, bubble: bubble, whirl: whirl, tide: tide, basic: basic };
+  function kindOf(id) { return DL.Skills && DL.Skills.kind ? DL.Skills.kind(id) : id; }
   function cast(scene, opts) {
-    var o = Object.assign({}, opts || {}), fn = FX[o.id];
+    var o = Object.assign({}, opts || {}), k = kindOf(o.id), fn = FX[k];
     if (!scene || !fn || !window.BABYLON) return { duration: 0 };
     var B = window.BABYLON;
     o.tier = Math.max(1, Math.min(3, Math.round(+o.tier || 1)));
     o.scale = +o.scale || 1;
-    o.color = o.color || SKILL_COLOR[o.id] || WATER;
+    var own = DL.Skills && DL.Skills.get && DL.Skills.get(o.id);
+    o.color = o.color || (own && own.color) || SKILL_COLOR[k] || WATER;
+    // 바탕 빛: 물 스킬은 물빛, 계열 스킬은 제 색(물빛을 섞지 않는다 — 햇살 돌진이 파랗게 보이지 않게)
+    var water = k === o.id || k === 'basic';
+    o.base = water ? WATER : o.color; o.lite = water ? '#bff0ff' : mix('#ffffff', o.color, 0.45); o.lite2 = water ? '#7fd8ff' : mix('#ffffff', o.color, 0.2);
     o.from = o.from || new B.Vector3(0, 0, 0); o.to = o.to || o.from.add(new B.Vector3(0, 0, 4));
     return { duration: fn(kitOf(scene), o) };
   }

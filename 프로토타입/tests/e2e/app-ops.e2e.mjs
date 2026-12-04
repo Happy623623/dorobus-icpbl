@@ -36,7 +36,7 @@ try {
   await b.goto(URL('screen=island'));
   ok('보통 모드 섬', await b.waitFor('!!window.DL && DL.RaidFlow && DL.RaidFlow.ready() && DL.appDebug.step() === 2', 40000, 200));
   await b.eval('DL.MobaControls.noLock = true; ' + SPY);
-  await D('(D.model().skills.dash.level = 5, true)');   // 보스 포털이 열리게(롤러코스터 과제를 깬 아이)
+  await D('(D.model().skills.dash.level = 5, true)');   // 롤러코스터를 깬 아이처럼(물 스킬은 처음부터 · 보스 포털도 늘 열림, 영균 12/6)
 
   // ① 토벌 중 운영자 화면 → 그동안 끝남 → 돌아오면 결과
   ok('토벌 싸움', await toFight());

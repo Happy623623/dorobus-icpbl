@@ -24,12 +24,36 @@ t('스킬 넷 = 롤러코스터 물 계열, 처음 단축키 Q W E R, 계약 필
   SK.LIST.forEach((s) => ['cd', 'range', 'shape', 'power', 'desc', 'color', 'impact'].forEach((k) => assert.ok(s[k] != null, s.id + '.' + k)));
 });
 
-t('도감 줄 = 놀이기구 다섯 · 칸 20 · 스킬이 있는 건 롤러코스터(물)뿐', () => {
+t('도감 줄 = 놀이기구 다섯 · 칸 20 · 줄마다 스킬 넷 (롤러코스터 물 = 기본, 나머지 = 그 기구 계열)', () => {
   assert.deepStrictEqual(SK.FAMILIES.map((f) => f.ride + ':' + f.name), ['롤러코스터:물', '관람차:햇빛 · 숲', '하모니아:소리', '전광판:소식 · 신호', '사파리:동물']);
-  assert.strictEqual(SK.TOTAL, 20);
+  assert.strictEqual(SK.TOTAL, 20); assert.strictEqual(SK.ALL.length, 20);
   assert.deepStrictEqual(SK.FAMILIES[0].skills, SK.LIST.map((s) => s.id));
-  assert.ok(SK.FAMILIES.slice(1).every((f) => f.skills.length === 0 && f.size === 4));
+  assert.ok(SK.FAMILIES[0].base && SK.FAMILIES.slice(1).every((f) => !f.base && f.skills.length === 4 && f.size === 4));
   assert.strictEqual(SK.familyOf('whirl').id, 'coaster'); assert.strictEqual(SK.familyOf('basic'), null);
+  assert.strictEqual(SK.familyOf('wheel-dash').id, 'wheel'); assert.strictEqual(SK.family('safari').ride, '사파리');
+  // 이름은 겹치지 않고, 각 줄은 물 스킬 넷과 같은 모양 하나씩
+  const names = SK.ALL.map((s) => s.name); assert.strictEqual(new Set(names).size, names.length);
+  SK.FAMILIES.forEach((f) => assert.deepStrictEqual(f.skills.map((id) => SK.kind(id)), ['dash', 'bubble', 'whirl', 'tide'], f.id));
+});
+
+t('계열 스킬 = 같은 모양 물 스킬의 숫자를 그대로 읽는다 (운영자가 물 스킬을 고치면 같이)', () => {
+  const w = SK.get('wheel-tide'), t0 = SK.get('tide');
+  ['cd', 'range', 'shape', 'width', 'power', 'hits', 'impact', 'lock'].forEach((k) => assert.strictEqual(w[k], t0[k], k));
+  assert.strictEqual(SK.damage('safari-bubble', 9), SK.damage('bubble', 9));
+  const cd0 = t0.cd; t0.cd = 31; assert.strictEqual(SK.get('board-tide').cd, 31); t0.cd = cd0;
+  assert.notStrictEqual(w.color, t0.color); assert.strictEqual(SK.kind('harmonia-whirl'), 'whirl'); assert.strictEqual(SK.kind('basic'), 'basic');
+  assert.deepStrictEqual(SK.aimAt('wheel-dash', 0, 0, 0, 0, 20), SK.aimAt('dash', 0, 0, 0, 0, 20));
+});
+
+t('기본 스킬: 처음 상태(normalize)는 물 넷 Lv1 · 나머지 0 · 옛 저장(물 0, 칸 없음)도 고쳐진다 · famOpen 은 상태 한 곳에서', () => {
+  const s = SK.normalize({});
+  assert.strictEqual(Object.keys(s).length, 20);
+  assert.ok(SK.LIST.every((x) => s[x.id].level === 1) && SK.KIN.every((x) => s[x.id].level === 0));
+  assert.ok(SK.famOpen(s, 'coaster') && !SK.famOpen(s, 'wheel'));
+  const old = SK.normalize({ dash: { level: 0, xp: 0 }, bubble: { level: 3, xp: 7 } });
+  assert.strictEqual(old.dash.level, 1); assert.deepStrictEqual(old.bubble, { level: 3, xp: 7 }); assert.strictEqual(old['wheel-dash'].level, 0);
+  SK.FAMILIES[1].skills.forEach((id) => { s[id].level = 1; });
+  assert.ok(SK.famOpen(s, 'wheel')); assert.ok(!SK.famOpen(s, 'nope'));
 });
 
 t('단축키 끼우기: 빈 칸 없이 바꾸기 · 같은 칸 = 그대로 · 물총 · 없는 스킬 · 없는 키 = 안 됨', () => {
@@ -68,11 +92,11 @@ t('스킬 경험치: 미니게임 한 판이면 Lv1 → 5 (이펙트가 바뀜),
   assert.strictEqual(SK.xpFor(10), Infinity);
 });
 
-t('롤러코스터 과제: 코스터 점수 { meters, signals, seconds } 로 판정, 과제마다 스킬 하나 해금', () => {
+t('롤러코스터 과제: 코스터 점수 { meters, signals, seconds } 로 판정, 과제마다 물 스킬 하나를 크게 키운다', () => {
   assert.ok(SK.coasterTasks.length >= 4);
-  assert.deepStrictEqual(SK.coasterTasks.map((x) => x.unlock).sort(), ['bubble', 'dash', 'tide', 'whirl']);
+  assert.deepStrictEqual(SK.coasterTasks.map((x) => x.skill).sort(), ['bubble', 'dash', 'tide', 'whirl']);
   const m300 = SK.coasterTasks.find((x) => x.id === 'm300');
-  assert.strictEqual(m300.text, '롤러코스터 300m 달리기'); assert.strictEqual(m300.unlock, 'dash');
+  assert.strictEqual(m300.text, '롤러코스터 300m 달리기'); assert.strictEqual(m300.skill, 'dash');
   assert.ok(m300.test({ meters: 300, signals: 0, seconds: 10 })); assert.ok(!m300.test({ meters: 299 }));
   assert.deepStrictEqual(SK.tasksDone({ meters: 320, signals: 1, seconds: 40 }).map((x) => x.id), ['m300']);
   assert.strictEqual(SK.tasksDone({ meters: 1200, signals: 5, seconds: 90 }).length, 4);
@@ -120,6 +144,23 @@ t('명령: 잠긴 스킬은 안 나가고, 쿨타임 동안 다시 못 쓰고, �
   for (let i = 0; i < 30; i++) R.step(st, 1 / 30);
   assert.ok(b.hp < hp0, '물방울 폭탄이 맞음'); assert.strictEqual(me.skillUse.bubble, 1);
   assert.ok(me.damage === hp0 - b.hp);
+});
+
+t('계열 스킬도 토벌에서 돈다: 햇살 돌진 = 물살 돌진과 같은 돌진 · 같은 피해, 사건 · 기록은 제 id · 쿨타임 칸 차례 = 물총 + 가진 스킬', () => {
+  const st = fight({ player: { name: '나', level: 7, skills: { 'wheel-dash': { level: 5 }, bubble: { level: 2 } } } }); calm(st);
+  const b = st.boss, me = st.players[0];
+  assert.deepStrictEqual(R.cdKeys(me), ['basic', 'bubble', 'wheel-dash']);
+  assert.deepStrictEqual(Object.keys(me.cds), ['basic', 'bubble', 'wheel-dash']);
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'dash', x: b.x, z: b.z }), 'locked', '안 가져온 물살 돌진은 잠김');
+  me.x = 0; me.z = b.z - 7;
+  const hp0 = b.hp, z0 = me.z;
+  assert.strictEqual(R.order(st, 0, { type: 'cast', id: 'wheel-dash', x: b.x, z: b.z }), 'ok');
+  assert.ok(me.dash, '돌진 중'); const ev = st.events.filter((e) => e.type === 'cast')[0];
+  assert.strictEqual(ev.id, 'wheel-dash'); assert.strictEqual(ev.tier, 2);
+  for (let i = 0; i < 20; i++) R.step(st, 1 / 30);
+  assert.ok(me.z > z0 + 2, '보스 쪽으로 달려감'); assert.ok(b.hp < hp0, '맞음');
+  assert.strictEqual(me.skillUse['wheel-dash'], 1); assert.strictEqual(me.cds['wheel-dash'] > 0, true);
+  assert.ok(Math.abs(R.estDps({ level: 7, skills: { 'wheel-dash': 1 } }) - R.estDps({ level: 7, skills: { dash: 1 } })) < 1e-9, '체급 어림도 같다');
 });
 
 t('약점: 1단계엔 없다 · 2단계(50% 아래)에 등 뒤 톱니가 열리고, 앞에서 맞히면 안 쌓이고 뒤에서 맞히면 쌓인다', () => {

@@ -68,15 +68,15 @@
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 7,
         titles: [], inventory: [], playSec: 0,
         /* 사람 레벨 · 스킬 · 단축키 · 이번 달 내 딜 · 우편함
-           시연 아이: Lv7(경험치 62%) · 물방울 폭탄 Lv3 하나만 열림 → 롤러코스터 과제로 물살 돌진을 연다 */
+           시연 아이: Lv7(경험치 62%) · 기본 스킬 = 롤러코스터 물 넷이 처음부터 Lv1(영균 12/6) → 롤러코스터 미니게임이 크게 키운다 · 다른 기구 계열은 그 점검대에서 연다 */
         tag: null,            // 섬 이름표 '지안 Lv7' (raid-flow.js 가 붙인다)
         exp: 0.62,            // 다음 레벨까지 (0~1)
-        skills: { dash: { level: 0, xp: 0 }, bubble: { level: 3, xp: 0 }, whirl: { level: 0, xp: 0 }, tide: { level: 0, xp: 0 } },
+        skills: skills0(),    // 모든 스킬 칸 { id: { level, xp } } — 규칙은 skills.js normalize 한 곳
         loadout: loadout0(),  // Q W E R 칸 (도감에서 끌어 넣기)
         raidTasks: {},        // 롤러코스터 과제 깬 것 { m300: true, … }
         raid: { myMonth: 212500, runs: 0, last: null, applied: true },   // 이달 내 딜 · 토벌 판 수 · 마지막 판 결과(결과 화면이 쓴다)
         mail: [               // 우편함 (도로버스에 이미 있는 그릇 — 보상 편지)
-          { id: 'm-welcome', from: '도로랜드 운영실', title: b.month + ' 월드 보스 「' + b.name + '」가 나타났어요', body: '롤러코스터 나무 터널에 이상 현상이 생겼어요. 섬의 모두가 함께 한 달 동안 토벌해요. 롤러코스터 점검대에서 스킬을 먼저 얻어 가요!', items: [], cells: 0, read: false, claimed: true, at: b.month + ' 1일' }
+          { id: 'm-welcome', from: '도로랜드 운영실', title: b.month + ' 월드 보스 「' + b.name + '」가 나타났어요', body: '롤러코스터 나무 터널에 이상 현상이 생겼어요. 섬의 모두가 함께 한 달 동안 토벌해요. 물 스킬은 처음부터 있어요 — 롤러코스터 점검대에서 크게 키워 가요!', items: [], cells: 0, read: false, claimed: true, at: b.month + ' 1일' }
         ]
       },
       // 이달 월드 보스 — 섬 전체가 같이 깎는 HP (서버 없이 꾸민 숫자, 기획/27 3절). 값의 원본은 raid.boss(운영자 화면)
@@ -85,6 +85,10 @@
     };
   }
 
+  function skills0() {
+    if (DL.Skills && DL.Skills.normalize) return DL.Skills.normalize({});
+    return { dash: { level: 1, xp: 0 }, bubble: { level: 1, xp: 0 }, whirl: { level: 1, xp: 0 }, tide: { level: 1, xp: 0 } };   // skills.js 없이 읽힐 때(예비)
+  }
   function loadout0() {
     var d = (DL.Skills && DL.Skills.DEFAULT_LOADOUT) || { KeyQ: 'dash', KeyW: 'bubble', KeyE: 'whirl', KeyR: 'tide' };
     return { KeyQ: d.KeyQ, KeyW: d.KeyW, KeyE: d.KeyE, KeyR: d.KeyR };

@@ -28,12 +28,21 @@ await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){ va
   // 타이머마다 만든 곳(호출 줄 셋)을 같이 적는다 — 남은 타이머가 누구 것인지 실패 메시지에 바로 보이게
   var ST = window.setTimeout, CT = window.clearTimeout, SI = window.setInterval, CI = window.clearInterval, tos = new Map(), ivs = new Map();
   function where() { return String(new Error().stack || '').split(String.fromCharCode(10)).slice(3, 6).map(function (l) { return l.trim().replace(/^at /, '').replace(/[a-z]+:[^ )]*[/]/g, ''); }).join(' < '); }
-  window.setTimeout = function (fn, ms) { var a = [].slice.call(arguments, 2), id = ST.call(window, function () { tos.delete(id); if (typeof fn === 'function') fn.apply(this, a); }, ms); tos.set(id, where()); return id; };
-  window.clearTimeout = function (id) { tos.delete(id); return CT.call(window, id); };
-  window.setInterval = function () { var id = SI.apply(window, arguments); ivs.set(id, where()); return id; };
-  window.clearInterval = function (id) { ivs.delete(id); return CI.call(window, id); };
+  // 타이머마다 { 만든 곳 · 만든 때 · 걸어 둔 ms } — 끝난 때(gone)도 적어 '기다림 끝에서 몇 ms 더 살았나'를 잴 수 있게 (12/6 실패 메시지가 비어 나오던 것: 세기와 묻기 사이에 끝났다)
+  var ST = window.setTimeout, CT = window.clearTimeout, SI = window.setInterval, CI = window.clearInterval, tos = new Map(), ivs = new Map(), gone = new Map();
+  function where() { return String(new Error().stack || '').split(String.fromCharCode(10)).slice(3, 6).map(function (l) { return l.trim().replace(/^at /, '').replace(/[a-z]+:[^ )]*[/]/g, ''); }).join(' < '); }
+  function rec(ms) { return { w: where(), t: performance.now(), ms: +ms || 0 }; }
+  function end(map, id) { if (map.has(id)) { map.delete(id); gone.set(id, performance.now()); } }
+  window.setTimeout = function (fn, ms) { var a = [].slice.call(arguments, 2), id = ST.call(window, function () { end(tos, id); if (typeof fn === 'function') fn.apply(this, a); }, ms); tos.set(id, rec(ms)); return id; };
+  window.clearTimeout = function (id) { end(tos, id); return CT.call(window, id); };
+  window.setInterval = function (fn, ms) { var id = SI.apply(window, arguments); ivs.set(id, rec(ms)); return id; };
+  window.clearInterval = function (id) { end(ivs, id); return CI.call(window, id); };
   window.__liveTimers = function () { return tos.size + ivs.size; };
-  window.__liveTimerWhere = function () { var o = []; tos.forEach(function (w) { o.push('timeout ' + w); }); ivs.forEach(function (w) { o.push('interval ' + w); }); return o; }; })();` });
+  function list() { var now = performance.now(), o = []; [['timeout', tos], ['interval', ivs]].forEach(function (k) { k[1].forEach(function (r, id) { o.push({ id: id, kind: k[0], where: r.w, age: Math.round(now - r.t), ms: r.ms }); }); }); return o; }
+  window.__liveTimerWhere = function () { return list(); };
+  // 세기와 어디서를 한 번에(사이에 끝나 빈 목록이 되지 않게) · 끝난 때 묻기
+  window.__timerSnap = function () { return { n: tos.size + ivs.size, at: performance.now(), list: list() }; };
+  window.__timerGone = function (id) { return gone.has(id) ? gone.get(id) : null; }; })();` });
 const G = 'DL.raidDebug.game()';
 const VK = { KeyQ: 81, KeyW: 87, KeyE: 69, KeyR: 82, KeyA: 65, KeyD: 68, KeyY: 89, Space: 32, Escape: 27 };
 const key = async (code) => {
@@ -323,14 +332,14 @@ try {
   // 다시 도전마다 새 엔진이 셰이더를 다시 짓고, 부하가 크면 결과 카드 300ms 뒤에도 하나가 아직 짓는 중이었다 — 112ms 뒤 스스로 끝남, 샌 것 아님).
   // 새는 타이머는 끝나지 않으니 기다려도 줄지 않는다 → 정해진 시간 안에 기준까지 내려오는지로 가른다(재는 때가 달라 흔들리지 않게)
   const settledTimers = async (limit) => {
-    if (limit == null) { let last = -1, same = 0; for (let i = 0; i < 80 && same < 6; i++) { const n = await b.eval('window.__liveTimers()'); same = n === last ? same + 1 : 0; last = n; await b.sleep(100); } return last; }
+    if (limit == null) { let last = -1, same = 0; for (let i = 0; i < 80 && same < 6; i++) { const n = await b.eval('window.__liveTimers()'); same = n === last ? same + 1 : 0; last = n; await b.sleep(100); } return { n: last, list: [] }; }
     await b.waitFor(`window.__liveTimers() <= ${limit}`, 10000, 100);
-    return b.eval('window.__liveTimers()');
+    return b.eval('window.__timerSnap()');   // 10초 기다림 끝의 수와 '누가 만들었나'를 한 번에
   };
   // 물건 수도 같은 까닭으로 스킬 그림이 다 사라진 뒤끼리 견준다(models.e2e 12/5 와 같은 흔들림)
   const fxQuiet = () => b.waitFor(`${G}.stats().effects === 0`, 10000, 100);
   await fxQuiet();
-  const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`), timA = await settledTimers();
+  const lisA = await b.eval('window.__winListeners()'), meshA = await b.eval(`${G}.stats().meshes`), timA = (await settledTimers()).n;
   const oldInfo = [];
   for (let i = 0; i < 3; i++) {
     await b.eval(`(function(){ var g = ${G}; window.__old = g.inner(); window.__oldScene = g.scene(); window.__oldEngine = g.scene().getEngine(); window.__oldCanvas = document.querySelector('.rd-canvas'); window.__oldTimers = window.__old.timers(); return true; })()`);
@@ -343,8 +352,15 @@ try {
     await b.waitFor('!!document.querySelector("[data-again]")', 8000, 100);
   }
   ok('다시 도전 = 옛 판의 장면 · 엔진이 버려지고 캔버스가 빠지고, 걸어 둔 타이머가 0 이 된다', oldInfo.every((x) => x.scene && x.engine && x.canvas && x.after === 0 && !x.same), JSON.stringify(oldInfo));
-  const timB = await settledTimers(timA);
-  ok('다시 도전 세 번 뒤 살아 있는 타이머가 늘지 않는다 (같은 결과 카드 상태 · 가라앉은 뒤끼리)', timB <= timA, timA + ' → ' + timB + (timB > timA ? ' · 남은 것: ' + JSON.stringify(await b.eval('window.__liveTimerWhere()')) : ''));
+  const snapB = await settledTimers(timA), timB = snapB.n;
+  let why = '';
+  if (timB > timA) {   // 진단만(판정은 위에서 끝남): 남은 타이머마다 만든 곳 · 나이 · 걸어 둔 ms, 그리고 10초 기다림 끝에서 몇 ms 더 살았나(5초 안에 끝나면)
+    const ids = snapB.list.map((x) => x.id);
+    await b.waitFor(`${JSON.stringify(ids)}.every(function (id) { return window.__timerGone(id) != null; })`, 5000, 50);
+    const past = await b.eval(`${JSON.stringify(ids)}.map(function (id) { var g = window.__timerGone(id); return g == null ? '5000ms 넘게 살아 있음' : Math.round(g - ${snapB.at}) + 'ms 더 살았음'; })`);
+    why = ' · 남은 것: ' + JSON.stringify(snapB.list.map((x, i) => Object.assign({}, x, { past: past[i] })));
+  }
+  ok('다시 도전 세 번 뒤 살아 있는 타이머가 늘지 않는다 (같은 결과 카드 상태 · 가라앉은 뒤끼리)', timB <= timA, timA + ' → ' + timB + why);
   await fxQuiet();
   const lisB = await b.eval('window.__winListeners()'), meshB = await b.eval(`${G}.stats().meshes`), canv = await b.eval('document.querySelectorAll("canvas:not(.mm-cv)").length'), mmc = await b.eval('document.querySelectorAll(".mm-cv").length');   // 작은 지도(minimap.js)의 2D 캔버스는 따로 센다
   ok('다시 도전 세 번 해도 창 · 문서 듣개 · 캔버스 · 장면 물건이 쌓이지 않는다', lisB === lisA && canv === 1 && mmc <= 1 && Math.abs(meshB - meshA) < 40, '듣개 ' + lis0 + ' / ' + lisA + ' → ' + lisB + ' · 캔버스 ' + canv + ' · 지도 ' + mmc + ' · 물건 ' + meshA + ' → ' + meshB);
@@ -376,11 +392,11 @@ try {
   // 잠긴 스킬: 다시 띄워(destroy → mount) 물살 돌진만 연 아이 — 나머지 칸은 잠김 · 과제 안내, 눌러도 안 나간다
   await b.eval('(function(){ var box = document.getElementById("raid"); window.__g3.destroy(); window.__g2 = DL.Raid.mount(box, { player: { name: "나", level: 3, skills: { dash: { level: 2 } } }, autostart: true, intro: false }); return true; })()');
   await b.sleep(900);
-  const locked = await b.eval('["bubble","whirl","tide"].every(function (id) { var e = document.querySelector("[data-slot=" + id + "]"); return e.classList.contains("locked") && /롤러코스터 과제/.test(e.textContent); }) && !document.querySelector("[data-slot=dash]").classList.contains("locked")');
+  const locked = await b.eval('["bubble","whirl","tide"].every(function (id) { var e = document.querySelector("[data-slot=" + id + "]"); return e.classList.contains("locked") && /롤러코스터 점검대/.test(e.textContent); }) && !document.querySelector("[data-slot=dash]").classList.contains("locked")');
   await key('KeyW');
   const aimW = await aimOf();
   const nope = await b.eval('document.querySelector("[data-slot=bubble]").classList.contains("nope")');
-  ok('잠긴 스킬 칸은 회색 + "롤러코스터 과제" · W 를 눌러도 겨누기가 안 열린다 (다시 띄우기도 된다)', locked && !aimW && nope, 'W → ' + aimW + ' · 흔들림 ' + nope);
+  ok('잠긴 스킬 칸은 회색 + "롤러코스터 점검대"(안 가져온 칸 — 앱에선 물 넷이 처음부터 열림) · W 를 눌러도 겨누기가 안 열린다 (다시 띄우기도 된다)', locked && !aimW && nope, 'W → ' + aimW + ' · 흔들림 ' + nope);
   if (SHOTS) await b.shot(join(SHOTS, 'raid-locked.png'));
 
   // ⑪ 1440×900: 겹침 없음

@@ -1,11 +1,12 @@
 /* skillbook.js — 스킬 도감(K) + 섬 · 토벌이 같이 쓰는 스킬 그림(DL.SkillIcons).
    영균 12/4: ① 스킬북은 한 스킬 설명 창이 아니라 '도감' — 놀이기구 미니게임마다 그 기구 계열 스킬이 열리니, 기구 줄마다 카드를 주르륵 늘어놓고 일부만 채운다
              ② Q W E R 는 아이가 고른다 — 도감 카드를 Q W E R 칸에 끌어 넣는다(누르고 → 칸 누르기도 된다). 섬 · 토벌 키와 스킬 칸이 그대로 따른다.
-   줄 · 계열 이름 · 한 줄 설명은 skills.js FAMILIES 한 곳(원문 출처도 거기). 시연은 롤러코스터(물) 줄만 진짜, 나머지 줄은 '???' 실루엣.
+   줄 · 계열 이름 · 한 줄 설명은 skills.js FAMILIES 한 곳(원문 출처도 거기). 롤러코스터(물) 줄 = 처음부터 열린 기본 스킬(영균 12/6),
+   나머지 줄은 그 기구 점검대에서 열기 전까지 '???' 실루엣 — 열면 이름 · 레벨이 보이고 Q W E R 에 끼울 수 있다.
    카드를 누르면 그 스킬 설명(그림 · 레벨 · 경험치 · 이펙트 단계 · 숫자 · 어디서 얻나), '← 도감' 으로 돌아온다.
    열어 둔 동안 섬 · 싸움은 그대로 돈다(읽기 판). 끼우기는 쓰는 쪽(src.equip)이 받는다 — 없거나 막혀 있으면(토벌 중) 보기만.
 
-   DL.SkillIcons = { svg(id) → '<svg …>', ids }   // 'basic' | 'dash' | 'bubble' | 'whirl' | 'tide' | 'dodge' | 'lock' | 'book' (선 그림, 색은 CSS stroke)
+   DL.SkillIcons = { svg(id) → '<svg …>', ids }   // 'basic' | 'dash' | 'bubble' | 'whirl' | 'tide' | 'dodge' | 'lock' | 'book' (선 그림, 색은 CSS stroke) · 계열 스킬 id 는 같은 모양 그림
    DL.SkillBook  = { bind(src) → unbind(), bound() → bool, buttonHTML() → 책 단추(data-book · data-ui), open(src?), close(), toggle(src?), isOpen(), el(), show(id) }
      src = { skills() → { dash: { level, xp } | 레벨 숫자, … }, personLevel() → 숫자, enabled?() → bool(K 가 먹히나),
              loadout?() → { KeyQ: id, KeyW, KeyE, KeyR },              // 지금 단축키 칸(보여 주기)
@@ -34,7 +35,8 @@
     lock: '<rect x="6" y="11" width="12" height="9" rx="2" /><path d="M8.5 11 V8 a3.5 3.5 0 0 1 7 0 V11" />',
     book: '<path d="M4 5.5 q4 -1.5 8 1 v13 q-4 -2.5 -8 -1 z" /><path d="M20 5.5 q-4 -1.5 -8 1 v13 q4 -2.5 8 -1 z" />'
   };
-  DL.SkillIcons = { ids: Object.keys(ICON), svg: function (id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[id] || ICON.basic) + '</svg>'; } };
+  function iconOf(id) { var k = ICON[id] ? id : DL.Skills && DL.Skills.kind ? DL.Skills.kind(id) : id; return ICON[k] || ICON.basic; }
+  DL.SkillIcons = { ids: Object.keys(ICON), svg: function (id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + iconOf(id) + '</svg>'; } };
   var svg = DL.SkillIcons.svg;
 
   /* ───────── 자료 ───────── */
@@ -64,8 +66,9 @@
     return v ? { level: +v.level || 0, xp: v.xp == null ? null : +v.xp } : { level: 0, xp: null };
   }
   function owned(src, id) { return !isFixed(id) && stateOf(src, id).level > 0; }
-  function taskFor(id) { return (SK().coasterTasks || []).filter(function (t) { return t.unlock === id; })[0] || null; }
+  function taskFor(id) { return (SK().coasterTasks || []).filter(function (t) { return t.skill === id; })[0] || null; }   // 이 스킬을 크게 키우는 롤러코스터 과제
   function rideOf(id) { var f = SK().familyOf(id); return f ? f.ride : '놀이기구'; }
+  function isBase(id) { var f = SK().familyOf(id); return !!(f && f.base); }
   function blockOf(src) { return !src || !src.equip ? '여기서는 보기만 해요' : (src.equipBlock && src.equipBlock()) || ''; }
   function countOwned(src) { var n = 0; SK().FAMILIES.forEach(function (f) { f.skills.forEach(function (id) { if (owned(src, id)) n++; }); }); return n; }
 
@@ -80,25 +83,26 @@
   }
   function cardHTML(id, src) {
     var S = SK(), I = info(id, src), st = stateOf(src, id), lock = !(st.level > 0), t = lock ? 0 : S.tier(st.level), key = keyLabel(src, id), task = taskFor(id);
-    var tc = S.TIERS[t].color, title = lock ? I.name + ' — ' + rideOf(id) + ' 과제' + (task ? ' 「' + task.text + '」' : '') + '로 열려요' : I.name + ' — ' + I.desc;
+    var tc = S.TIERS[t].color, title = lock ? I.name + ' — ' + rideOf(id) + ' 점검대에서 열려요' : I.name + ' — ' + I.desc;
     return '<button type="button" class="sb-c' + (lock ? ' lock' : ' own t' + t) + (key ? ' eq' : '') + (armed === id ? ' armed' : '') + '" data-sbcard="' + id + '" data-lv="' + st.level + '"' +
       (lock ? '' : ' data-drag') + ' style="--sc:' + I.color + ';--tc:' + tc + '" title="' + esc(title) + '">' +
       '<span class="sb-cic">' + svg(id) + (lock ? '<span class="sb-clk">' + svg('lock') + '</span>' : '') + '</span>' +
       '<span class="sb-ct"><b>' + esc(I.name) + '</b>' +
-      (lock ? '<small>' + esc(rideOf(id)) + ' 과제</small>' : '<span class="sb-cl"><em>Lv' + st.level + '</em>' + pips(t, tc) + '</span>') + '</span>' +
+      (lock ? '<small>' + esc(rideOf(id)) + ' 점검대</small>' : '<span class="sb-cl"><em>Lv' + st.level + '</em>' + pips(t, tc) + '</span>') + '</span>' +
       (key ? '<kbd class="sb-ck">' + esc(key) + '</kbd>' : '') + '</button>';
   }
   function unknownHTML(f) {
-    return '<button type="button" class="sb-c unknown" data-sbcard="?" data-fam="' + f.id + '" aria-disabled="true" title="' + esc(f.ride + ' 미니게임에서 열려요') + '">' +
-      '<span class="sb-cic"><i>?</i></span><span class="sb-ct"><b>???</b><small>아직 몰라요</small></span></button>';
+    return '<button type="button" class="sb-c unknown" data-sbcard="?" data-fam="' + f.id + '" aria-disabled="true" title="' + esc(f.ride + ' 점검대에서 열려요') + '">' +
+      '<span class="sb-cic"><i>?</i></span><span class="sb-ct"><b>???</b><small>' + esc(f.ride) + ' 점검대</small></span></button>';
   }
   function famHTML(f, src) {
-    var have = f.skills.filter(function (id) { return owned(src, id); }).length, real = f.skills.length > 0;
-    var cards = f.skills.map(function (id) { return cardHTML(id, src); });
+    // 기본 줄(물)은 늘 카드 · 다른 줄은 연 스킬만 카드, 아직 안 연 칸은 '???'(그 기구 점검대에서 연다)
+    var have = f.skills.filter(function (id) { return owned(src, id); }).length, real = f.base || have > 0;
+    var cards = f.skills.map(function (id) { return f.base || owned(src, id) ? cardHTML(id, src) : unknownHTML(f); });
     for (var i = f.skills.length; i < f.size; i++) cards.push(unknownHTML(f));
     return '<section class="sb-fam' + (real ? '' : ' off') + '" data-sbfam="' + f.id + '" style="--fc:' + f.color + '">' +
       '<div class="sb-fh"><div class="sb-fr"><b>' + esc(f.ride) + '</b><span class="sb-fn">' + esc(f.name) + '</span><em class="sb-fc">' + have + ' / ' + f.size + '</em></div>' +
-      '<small class="sb-fl">' + esc(f.line) + '</small>' + (real ? '' : '<small class="sb-fo">' + esc(f.ride) + ' 미니게임에서 열려요</small>') + '</div>' +
+      '<small class="sb-fl">' + esc(f.line) + '</small>' + (real ? '' : '<small class="sb-fo">' + esc(f.ride) + ' 점검대에서 열려요</small>') + '</div>' +
       '<div class="sb-cards">' + cards.join('') + '</div></section>';
   }
   function loadHTML(src) {
@@ -129,7 +133,7 @@
     if (!fixed) {
       var need = lock ? 0 : S.xpFor(st.level), max = st.level >= S.MAX_LEVEL;
       h += '<div class="sb-blk"><div class="sb-lab">스킬 레벨 <small>오를수록 이펙트 모양이 바뀌어요 · 피해는 그대로</small></div>';
-      if (lock) h += '<p class="sb-lockp">아직 잠겨 있어요 — ' + (task ? esc(ride) + ' 과제 「' + esc(task.text) + '」를 깨면 열려요' : esc(ride) + ' 미니게임 과제로 열려요') + '</p>';
+      if (lock) h += '<p class="sb-lockp">아직 잠겨 있어요 — ' + esc(ride) + ' 점검대 미니게임으로 열려요</p>';
       else h += '<div class="sb-xp"><b>Lv' + st.level + '</b><div class="sb-bar"><i style="width:' + (max ? 100 : st.xp == null ? 0 : Math.round(Math.min(1, st.xp / need) * 100)) + '%"></i></div><span>' +
         (max ? '최고 레벨!' : st.xp == null ? '다음 레벨까지 ' + fmt(need) : fmt(st.xp) + ' / ' + fmt(need)) + '</span></div>';
       var now = lock ? 0 : S.tier(st.level);
@@ -150,8 +154,9 @@
       cells.map(function (c) { return '<div><span>' + c[0] + '</span><b>' + esc(c[1]) + '</b></div>'; }).join('') + '</div></div>';
     // 어디서 얻나
     if (!fixed) h += '<div class="sb-blk"><div class="sb-lab">어디서 얻나</div><p class="sb-from">' +
-      esc(ride) + ' 미니게임 과제' + (task ? ' 「' + esc(task.text) + '」' : '') + '를 깨면 열려요.' +
-      '<br>미니게임에서 크게(과제 하나에 <b>+' + S.XP_MINIGAME + '</b>), 그냥 쓰면 조금(한 번에 <b>+' + S.XP_USE + '</b>) 올라요.</p></div>';
+      (isBase(id) ? '처음부터 있는 <b>기본 스킬</b>이에요. ' + esc(ride) + ' 미니게임 과제' + (task ? ' 「' + esc(task.text) + '」' : '') + '로 크게 자라요.'
+        : esc(ride) + ' 점검대 미니게임으로 열려요(지금은 “끝까지 했다 치고 넘어가기”). 같은 모양 물 스킬과 숫자가 같아요.') +
+      '<br>미니게임에서 크게(한 판에 <b>+' + S.XP_MINIGAME + '</b>), 그냥 쓰면 조금(한 번에 <b>+' + S.XP_USE + '</b>) 올라요.</p></div>';
     else h += '<div class="sb-blk"><p class="sb-from">' + (id === 'basic' ? '우클릭한 상대에게 계속 쏴요. 레벨이 없고, 사람 레벨이 오르면 세져요.' : '<kbd>D</kbd> 를 누르면 커서 쪽으로 굴러요. 바닥이 빨갛게 차오르면 굴러서 피해요.') + '</p></div>';
     return h;
   }
@@ -159,14 +164,14 @@
     if (!root || !cur) return;
     var src = cur, S = SK(), pl = Math.max(1, Math.floor(+(src.personLevel && src.personLevel()) || 1)), L = loadOf(src);
     var s = JSON.stringify([view, sel, armed, msg, flashKey, pl, blockOf(src), S.SLOTS.map(function (c) { return L[c]; }),
-      S.LIST.map(function (x) { var v = stateOf(src, x.id); return [v.level, v.xp]; })]);
+      (S.ALL || S.LIST).map(function (x) { var v = stateOf(src, x.id); return [v.level, v.xp]; })]);
     if (s === sig && !force) return; sig = s;
     var keepScroll = root.querySelector('.sb-body'), top = keepScroll && view === 'book' && keepScroll.getAttribute('data-view') === 'book' ? keepScroll.scrollTop : 0;
     var body = view === 'detail' && sel
       ? '<div class="sb-detail" data-sbdetail="' + sel + '"><button type="button" class="sb-back" data-sbback>← 도감으로</button>' + detailHTML(sel, src, pl) + '</div>'
       : '<div class="sb-book" data-sbbook>' + S.FAMILIES.map(function (f) { return famHTML(f, src); }).join('') + '</div>';
     root.innerHTML = '<div class="sb-card">' +
-      '<header class="sb-head"><span class="sb-hic">' + svg('book') + '</span><div class="sb-ht"><h2>스킬 도감</h2><small>놀이기구 미니게임을 깨면 그 기구의 스킬이 열려요</small></div>' +
+      '<header class="sb-head"><span class="sb-hic">' + svg('book') + '</span><div class="sb-ht"><h2>스킬 도감</h2><small>물 스킬은 처음부터 · 다른 놀이기구 점검대에서 그 기구 스킬이 열려요</small></div>' +
       '<span class="sb-count" data-sbcount>수집 <b>' + countOwned(src) + '</b> / ' + S.TOTAL + '</span>' +
       '<div class="sb-me"><span>나 <b data-sbpl>Lv' + pl + '</b></span><span>체력 <b>' + fmt(S.hp(pl)) + '</b></span></div>' +
       '<button type="button" class="sb-x" data-sbx aria-label="스킬 도감 닫기">닫기 <kbd>K</kbd></button></header>' +
@@ -181,14 +186,14 @@
     var block = blockOf(src); if (block) { say(block, 'no'); return false; }
     if (!id || id === '?') { say('아직 열리지 않은 칸이에요', 'no'); return false; }
     if (isFixed(id)) { say(info(id, src).name + '은 키가 정해져 있어요', 'no'); return false; }
-    if (!owned(src, id)) { var t = taskFor(id); say('아직 잠긴 스킬이에요 · ' + rideOf(id) + ' 과제' + (t ? ' 「' + t.text + '」' : '') + '로 열어요', 'no'); return false; }
+    if (!owned(src, id)) { say('아직 잠긴 스킬이에요 · ' + rideOf(id) + ' 점검대에서 열어요', 'no'); return false; }
     if (loadOf(src)[code] === id) { say(nun(info(id, src).name) + ' 벌써 ' + S.keyName(code) + ' 칸에 있어요'); return false; }
     var ok = !!src.equip(code, id);
     if (ok) { say(S.keyName(code) + ' 칸에 ' + eul(info(id, src).name) + ' 끼웠어요', 'ok'); flashKey = code; setTimeout(function () { if (flashKey === code) { flashKey = null; render(); } }, 700); }
     else say('못 끼웠어요', 'no');
     return ok;
   }
-  function unknownMsg(el) { var f = SK().FAMILIES.filter(function (x) { return x.id === el.getAttribute('data-fam'); })[0]; say((f ? f.ride : '다른 기구') + ' 미니게임에서 열려요 · 아직 아무도 몰라요'); }
+  function unknownMsg(el) { var f = SK().FAMILIES.filter(function (x) { return x.id === el.getAttribute('data-fam'); })[0]; say((f ? f.ride : '다른 기구') + ' 점검대에서 열려요 · 섬의 ' + (f ? f.ride : '그 기구') + ' 앞으로 가 봐요'); }
 
   /* ───────── 끌어 넣기 (진짜 마우스 · pointer 사건) ───────── */
   var drag = null, eatClick = false;

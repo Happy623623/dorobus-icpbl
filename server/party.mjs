@@ -19,11 +19,14 @@ export const PARTY_MAX = 4;
 export const CODE_LEN = 4;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 헷갈리는 글자(0 · O · 1 · I) 뺌 — 친구에게 불러 주기 쉽게
 const SKILL_IDS = ['dash', 'bubble', 'whirl', 'tide'];       // 프로토타입/js/skills.js LIST 와 같은 넷 (서버는 그 파일을 읽지 않는다 — 숫자는 화면 몫)
+// 다른 기구 계열 스킬(skills.js KIN, 영균 12/6) — 기구 id × 물 스킬 모양. 프로필에는 가진 것만 실린다. 같은지는 tests/party.test.mjs 가 skills.js 와 견준다
+const FAMILY_IDS = ['wheel', 'harmonia', 'board', 'safari'];
+export const ALL_SKILL_IDS = SKILL_IDS.concat(FAMILY_IDS.flatMap((f) => SKILL_IDS.map((k) => f + '-' + k)));
 const ORDER_TYPES = new Set(['move', 'stop', 'basic', 'cast', 'dodge']);
 // 상태 묶음에 들어올 수 있는 것 (raid-core.js 사건 · raid-net.js encode 와 같은 모양)
 const EVENT_TYPES = new Set(['go', 'cast', 'hit', 'tele', 'slam', 'cancel', 'pattern', 'hurt', 'down', 'revive', 'dodge', 'stagger', 'recover', 'phase2', 'enrage',
   'minion', 'minionHit', 'minionDie', 'minionBite', 'say', 'skip', 'end', 'left']);
-const WORDS = { id: new Set(['basic'].concat(SKILL_IDS)), kind: new Set(['charge', 'stomp', 'sweep', 'loop', 'summon', 'idle']), shape: new Set(['line', 'circle', 'cone', 'donut']) };
+const WORDS = { id: new Set(['basic'].concat(ALL_SKILL_IDS)), kind: new Set(['charge', 'stomp', 'sweep', 'loop', 'summon', 'idle']), shape: new Set(['line', 'circle', 'cone', 'donut']) };
 const PHASES = new Set(['ready', 'fight', 'won', 'timeup']);
 export const SNAP_MAX = { players: 4, pLen: 22, bLen: 12, minions: 12, mLen: 6, teles: 16, events: 160, keys: 24, bytes: 12 * 1024 };
 const LEVEL_MAX = 30, SKILL_MAX = 10, COORD_MAX = 60;
@@ -35,9 +38,9 @@ export function cleanProfile(info, base = {}) {
   const lv = Math.round(Number(info.level));
   const skills = {};
   const src = info.skills && typeof info.skills === 'object' ? info.skills : {};
-  for (const id of SKILL_IDS) {
-    const v = src[id], n = Math.round(Number(v && typeof v === 'object' ? v.level : v));
-    skills[id] = { level: Number.isFinite(n) ? Math.max(0, Math.min(SKILL_MAX, n)) : 0 };
+  for (const id of ALL_SKILL_IDS) {
+    const v = src[id], n = Math.round(Number(v && typeof v === 'object' ? v.level : v)), L = Number.isFinite(n) ? Math.max(0, Math.min(SKILL_MAX, n)) : 0;
+    if (SKILL_IDS.includes(id) || L > 0) skills[id] = { level: L };   // 물 넷은 늘 · 계열 스킬은 가진 것만(자리표를 작게)
   }
   return {
     name: cleanName(info.name) || base.name || '친구',
@@ -68,7 +71,7 @@ export function cleanOrder(o) {
     out[k] = Math.round(Math.max(-COORD_MAX, Math.min(COORD_MAX, v)) * 100) / 100;
   }
   if (o.type === 'move' && (out.x == null || out.z == null)) return null;
-  if (o.type === 'cast') { if (!SKILL_IDS.includes(o.id)) return null; out.id = o.id; }
+  if (o.type === 'cast') { if (!ALL_SKILL_IDS.includes(o.id)) return null; out.id = o.id; }
   if (Number.isInteger(o.r)) out.r = o.r;
   return out;
 }

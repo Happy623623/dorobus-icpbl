@@ -1,8 +1,8 @@
 // node 프로토타입/tests/e2e/hud.e2e.mjs [사진폴더] — 앱(index.html 발표 모드, 12/4 이식) · 토벌 시험판(raid.html)의 오른쪽 아래 작은 지도(minimap.js) · 스킬북 K(skillbook.js).
 // 조작은 진짜 마우스 · 키 이벤트(CDP Input.*). 마우스 가두기(pointer lock)는 헤드리스에서 안 되니 DL.MobaControls.noLock = true 로 끈다(다른 크롬 시험과 같다).
 // ① 섬: 지도가 보이고 · 걸으면 내 화살표가 움직이고 · 지도 우클릭 = 거기로 걷기 · 지도 왼쪽 클릭 = 카메라를 거기로(free 일 때)
-// ② 섬: K = 스킬 도감(영균 12/4) — 놀이기구 다섯 줄(롤러코스터만 진짜 · 나머지 ???) · 수집 수 · 카드 → 설명 · 도감에서 Q W E R 로 끌어 넣기(진짜 마우스 끌기)
-//    · 바꾸기 · 누르고 → 칸 누르기 · 잠긴 · ??? 카드는 못 끼움 · 끼운 키 = 섬 스킬 칸 · 그 키로 겨누기 · 도감이 열린 동안 마우스를 가두지 않음
+// ② 섬: K = 스킬 도감(영균 12/4) — 놀이기구 다섯 줄(롤러코스터 물 = 처음부터 열림(영균 12/6) · 나머지 = 점검대에서 열기 전 ???) · 수집 수 · 카드 → 설명 · 도감에서 Q W E R 로 끌어 넣기(진짜 마우스 끌기)
+//    · 바꾸기 · 누르고 → 칸 누르기 · ??? 카드는 못 끼움 · 계열이 열리면 줄이 바로 바뀜 · 끼운 키 = 섬 스킬 칸 · 그 키로 겨누기 · 도감이 열린 동안 마우스를 가두지 않음
 // ③ 토벌: 지도 · 우클릭 걷기 · 왼쪽 클릭 카메라 · 섬에서 고른 단축키 그대로(스킬 칸 차례 · 키) · K 로 열어도 싸움은 계속 · 토벌 중엔 못 바꿈 · 마우스 안 가둠
 // ④ 겹침 0: 지도 · 스킬 칸 · 단계 막대 · 보스 막대 · 내 판 … 1280×720 · 1440×900 · 800×720 ⑤ 토벌 시험판 혼자서도 지도 · 스킬북 ⑥ 콘솔 오류 0
 import { launch } from './cdp.mjs';
@@ -115,8 +115,8 @@ try {
   ok('K = 스킬 도감이 열린다 (책 단추도 켜짐)', !!book && book.btn, book ? book.count : '안 열림');
   ok('도감: 놀이기구 다섯 줄 — 롤러코스터 · 관람차 · 하모니아 · 전광판 · 사파리, 줄마다 4칸', !!book && book.fams.map((f) => f.id).join() === 'coaster,wheel,harmonia,board,safari' && book.fams.every((f) => f.cards.length === 4), book && book.fams.map((f) => f.id + f.cards.length).join(' '));
   const coaster = book.fams[0];
-  ok('도감: 롤러코스터 줄 = 물 스킬 넷, 레벨 = 시연 모델 · 잠긴 것은 「롤러코스터 과제」', coaster.cards.map((c) => c.id).join() === 'dash,bubble,whirl,tide' && coaster.cards.every((c) => c.lv === model[c.id] && c.lock === !(+c.lv > 0)) && coaster.cards.filter((c) => c.lock).every((c) => /롤러코스터 과제/.test(c.t)) && /물을 순환/.test(coaster.t), JSON.stringify(coaster.cards.map((c) => c.id + c.lv)));
-  ok('도감: 다른 줄은 ??? 실루엣 · 「○○ 미니게임에서 열려요」(이름을 지어내지 않음)', book.fams.slice(1).every((f) => f.cards.every((c) => c.id === '?' && /\?\?\?/.test(c.t)) && new RegExp(['관람차', '하모니아', '전광판', '사파리'][book.fams.indexOf(f) - 1] + ' 미니게임에서 열려요').test(f.t)));
+  ok('도감: 롤러코스터 줄 = 물 스킬 넷, 처음부터 모두 열림(기본 스킬 · Lv1 이상) · 레벨 = 앱 모델', coaster.cards.map((c) => c.id).join() === 'dash,bubble,whirl,tide' && coaster.cards.every((c) => c.lv === model[c.id] && !c.lock && +c.lv >= 1) && /물을 순환/.test(coaster.t), JSON.stringify(coaster.cards.map((c) => c.id + c.lv)));
+  ok('도감: 다른 줄은 열기 전 ??? 실루엣 · 「○○ 점검대에서 열려요」', book.fams.slice(1).every((f) => f.cards.every((c) => c.id === '?' && /\?\?\?/.test(c.t)) && new RegExp(['관람차', '하모니아', '전광판', '사파리'][book.fams.indexOf(f) - 1] + ' 점검대에서 열려요').test(f.t)));
   ok('도감: 수집 ' + have + ' / 20 · 기본(물총 우클릭 · 구르기 D)은 따로', book.count.replace(/\s+/g, ' ').trim() === '수집 ' + have + ' / 20' && book.base.join() === 'basic:우클릭,dodge:D', book.count + ' · ' + book.base.join(' '));
   const bookOv = await overlap(['.sb-card', '.d-me', '.d-boss', '.d-skills', '.d-steps', '.d-hud .mm', '.lbar']);   // 앱 메뉴 줄(.lbar)은 도감이 열린 동안 비킨다(보이면 겹침으로 센다)
   ok('도감 판이 1280×720 에서 위 HUD(나 · 보스 · 단계) · 아래 스킬 칸 · 작은 지도를 가리지 않는다', bookOv.out.length === 0 && bookOv.seen.length === 6, bookOv.out.join(', ') || bookOv.seen.join(' '));
@@ -130,26 +130,23 @@ try {
   await shot('book-detail-1280');
   await clickSel('[data-sbback]');
   ok('도감: ← 도감으로 = 줄 목록', await b.eval('!document.querySelector("[data-sbdetail]") && document.querySelectorAll("[data-sbfam]").length === 5'));
-  // 잠긴 카드: 설명은 보이고(열리는 과제), 끼우지는 못한다
+  // 기본 스킬 설명: 처음부터 있음 · 롤러코스터 과제로 크게 자람(해일 = 1,000m)
   const L0 = await LOAD();
   await clickSel('[data-sbcard=tide]');
-  const tideD = await b.eval('(function(){ var d = document.querySelector("[data-sbdetail]"); return d ? d.getAttribute("data-sbdetail") + "|" + /1,000m/.test(d.textContent) : ""; })()');
-  await clickSel('[data-sbslot=KeyW]');
-  const afterLockClick = await LOAD();
+  const tideD = await b.eval('(function(){ var d = document.querySelector("[data-sbdetail]"); return d ? d.getAttribute("data-sbdetail") + "|" + (/기본 스킬/.test(d.textContent) && /1,000m/.test(d.textContent)) : ""; })()');
   await clickSel('[data-sbback]');
-  await drag('[data-sbcard=tide]', '[data-sbslot=KeyQ]');
-  ok('도감: 잠긴 카드(해일) = 설명은 열림(1,000m 과제) · 누르고 칸 · 끌어 넣기 모두 안 끼워짐', tideD === 'tide|true' && JSON.stringify(afterLockClick) === JSON.stringify(L0) && JSON.stringify(await LOAD()) === JSON.stringify(L0), tideD + ' · ' + JSON.stringify(await LOAD()));
+  ok('도감: 해일 설명 = 처음부터 있는 기본 스킬 · 롤러코스터 과제(1,000m)로 크게 자람', tideD === 'tide|true' && JSON.stringify(await LOAD()) === JSON.stringify(L0), tideD);
   // ??? 카드: 끌어도 · 누르고 칸을 눌러도 안 끼워진다
   await drag('[data-sbfam=wheel] [data-sbcard="?"]', '[data-sbslot=KeyR]');
   const afterQDrag = await LOAD();
   await clickSel('[data-sbfam=wheel] [data-sbcard="?"]');
   const qMsg = await bookMsg();
   await clickSel('[data-sbslot=KeyR]');
-  ok('도감: ??? 카드는 못 끼운다 (끌기 · 누르고 칸) · 「관람차 미니게임에서 열려요」', JSON.stringify(afterQDrag) === JSON.stringify(L0) && JSON.stringify(await LOAD()) === JSON.stringify(L0) && /관람차 미니게임에서 열려요/.test(qMsg), qMsg);
+  ok('도감: ??? 카드는 못 끼운다 (끌기 · 누르고 칸) · 「관람차 점검대에서 열려요」', JSON.stringify(afterQDrag) === JSON.stringify(L0) && JSON.stringify(await LOAD()) === JSON.stringify(L0) && /관람차 점검대에서 열려요/.test(qMsg), qMsg);
   if (await b.eval('!!document.querySelector("[data-sbback]")')) await clickSel('[data-sbback]');
-  // 소용돌이를 연다(롤러코스터 과제 「60초 동안 탈선하지 않기」 = 시연 모델) → 도감 카드가 끌 수 있게 바뀐다
-  await D('(D.model().skills.whirl.level = 1, true)'); await b.sleep(600);
-  ok('도감: 소용돌이가 열리면 카드가 바로 바뀌고 수집 +1', await b.eval('(function(){ var c = document.querySelector("[data-sbcard=whirl]"); return !!c && c.hasAttribute("data-drag") && !c.classList.contains("lock") && /수집\\s*' + (have + 1) + '\\s*\\/\\s*20/.test(document.querySelector("[data-sbcount]").textContent); })()'));
+  // 관람차 계열이 열리면(앱 상태 player.skills — 점검대 '끝까지 했다 치고'가 하는 일) 그 줄 카드 넷이 바로 보이고 끌 수 있게, 수집 +4
+  await D('(DL.Skills.family("wheel").skills.forEach(function (id) { D.model().skills[id].level = 1; }), true)'); await b.sleep(600);
+  ok('도감: 관람차 계열이 열리면 그 줄 카드 넷이 바로 바뀌고 수집 +4', await b.eval('(function(){ var c = document.querySelectorAll("[data-sbfam=wheel] [data-sbcard][data-drag]"); return c.length === 4 && c[0].getAttribute("data-sbcard") === "wheel-dash" && /햇살 돌진/.test(c[0].textContent) && /수집\\s*' + (have + 4) + '\\s*\\/\\s*20/.test(document.querySelector("[data-sbcount]").textContent); })()'));
   // 진짜 마우스로 소용돌이 카드 → Q 칸
   await drag('[data-sbcard=whirl]', '[data-sbslot=KeyQ]');
   const L1 = await LOAD(), m1msg = await bookMsg();

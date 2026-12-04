@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { io as connect } from 'socket.io-client';
-import { Parties, cleanOrder, cleanProfile, cleanSnap } from '../party.mjs';
+import { createRequire } from 'node:module';
+import { Parties, cleanOrder, cleanProfile, cleanSnap, ALL_SKILL_IDS } from '../party.mjs';
 import { startServer, publicId } from '../index.mjs';
 
 // 모양이 맞는 상태 묶음 (raid-net.js encode 와 같은 수: 보스 12 · 사람마다 22 · 정령 6)
@@ -24,6 +25,11 @@ test('방 규칙: 만들기 · 코드로 들어가기 · 넷까지 · 파티장�
   const code = a.party.code;
   assert.match(code, /^[A-HJ-NP-Z2-9]{4}$/);
   assert.deepEqual(a.party.seats[0].skills, { dash: { level: 10 }, bubble: { level: 0 }, whirl: { level: 0 }, tide: { level: 10 } }, '스킬은 넷 · 0~10 만');
+  // 계열 스킬(관람차 햇살 돌진 …)은 가진 것만 · 명령도 받는다 · 이름 목록 = skills.js ALL
+  assert.deepEqual(cleanProfile({ skills: { 'wheel-dash': { level: 5 }, 'board-tide': 0, 'wheel-hack': 3 } }).skills, { dash: { level: 0 }, bubble: { level: 0 }, whirl: { level: 0 }, tide: { level: 0 }, 'wheel-dash': { level: 5 } });
+  assert.deepEqual(cleanOrder({ type: 'cast', id: 'safari-tide', x: 1, z: 1 }), { type: 'cast', id: 'safari-tide', x: 1, z: 1 });
+  const SK = createRequire(import.meta.url)('../../프로토타입/js/skills.js');
+  assert.deepEqual(ALL_SKILL_IDS, SK.ALL.map((s) => s.id), '서버 스킬 이름 = 프로토타입/js/skills.js ALL');
   assert.equal(P.join('B', 'zzzz').why, 'none');
   assert.equal(P.join('B', 'x!').why, 'bad-code');
   const b = P.join('B', code.toLowerCase(), { level: 3 });

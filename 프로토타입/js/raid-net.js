@@ -46,6 +46,8 @@
   function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { /* 개인정보 보호 창 */ } return v; }
   function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
   function r2(v) { return Math.round(v * 100) / 100; }
+  // 상태 묶음의 쿨타임 다섯 칸 차례: raid-core cdKeys(물총 + 가진 스킬)를 다섯 칸에 맞춘다(모자라면 빈 칸, 넘치면 앞 다섯 — 단축키 칸이 넷이라 넘치지 않는다)
+  function cdOrder(p) { var k = (DL.RaidCore && DL.RaidCore.cdKeys ? DL.RaidCore.cdKeys(p) : ['basic']).slice(0, 5); while (k.length < 5) k.push(null); return k; }
   function rnum(v) { return typeof v === 'number' ? r2(v) : Array.isArray(v) ? v.map(rnum) : v; }
   function lerp(a, b, k) { return a + (b - a) * k; }
   function lerpAng(a, b, k) { var d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; }
@@ -219,10 +221,10 @@
           r: msg.run, n: seq, t: Math.round(st.t * 1000) / 1000, ph: st.phase,
           b: [r2(b.x), r2(b.z), r2(b.face), Math.round(b.hp), b.hpMax, b.phase, b.enraged ? 1 : 0, r2(b.dizzyT), r2(b.stagger), b.weak ? 1 : 0, b.move ? 1 : 0, b.target],
           p: st.players.map(function (p) {
-            var c = p.cds;
+            var c = p.cds, ck = cdOrder(p);   // 쿨타임 다섯 칸 = 물총 + 들고 온 스킬(단축키 넷) — 계열 스킬도 같은 자리(서버 상태 묶음 길이 22 그대로)
             return [r2(p.x), r2(p.z), r2(p.face), Math.round(p.hp), p.hpMax, p.down ? 1 : 0, r2(p.invulnT), r2(p.downT), Math.round(p.damage),
               p.dodge ? r2(p.dodge.t) : -1, p.dodge ? r2(p.dodge.dur) : 0, p.dash ? 1 : 0, p.revive ? p.revive.of : -1, p.revive ? r2(p.revive.t) : 0, p.bot ? 1 : 0,
-              r2(c.basic), r2(c.dash), r2(c.bubble), r2(c.whirl), r2(c.tide), r2(p.dodgeCd), r2(p.lock)];
+              r2(c[ck[0]] || 0), r2(c[ck[1]] || 0), r2(c[ck[2]] || 0), r2(c[ck[3]] || 0), r2(c[ck[4]] || 0), r2(p.dodgeCd), r2(p.lock)];
           }),
           m: st.minions.map(function (m) { return [m.uid, r2(m.x), r2(m.z), m.target, Math.round(m.hp), Math.round(m.hpMax)]; }),
           te: st.teles.map(function (t) { return t.id; }),
@@ -342,7 +344,7 @@
           p.dodge = P[9] >= 0 ? { t: P[9], dur: P[10] } : null; p.dash = P[11] ? {} : null;
           p.revive = P[12] >= 0 ? { of: L(P[12]), t: P[13] } : null;
           if (!p.me) p.bot = !!P[14];
-          var cd = { basic: P[15], dash: P[16], bubble: P[17], whirl: P[18], tide: P[19] };
+          var cd = {}; cdOrder(p).forEach(function (k, j) { if (k) cd[k] = P[15 + j]; });   // 파티장과 같은 차례(자리표 스킬로 만든 raid-core cdKeys)
           Object.keys(cd).forEach(function (k) { if (!(p.me && pend[k] > t && cd[k] < p.cds[k])) p.cds[k] = cd[k]; });
           if (!(p.me && pend.dodge > t && P[20] < p.dodgeCd)) p.dodgeCd = P[20];
           p.lock = P[21];

@@ -256,14 +256,15 @@ try {
   await tap('KeyE');
   ok('E 로 닫힘 (닫는 E 가 스킬로 새지 않음)', await b.waitFor('!document.querySelector("[data-board]")', 1500) && !(await aimOf('#world-canvas')));
 
-  // ⑥' 다른 기구 점검대(관람차) = 옛 판 대신 '곧 열려요' — 그 계열 스킬 줄을 도감에서 보여 준다
+  // ⑥' 다른 기구 점검대(관람차) = 옛 판 대신 '미니게임은 준비 중' 카드(영균 12/6) — 여기서는 열지 않고 섬으로 (여는 것은 progression.e2e)
   const wseat = await b.eval('DL.World.hotspots().filter(function (h) { return h.id === "wheel-seat-code"; })[0]');
   await D(`(function(){ H.teleport(${wseat.x} + 3, ${wseat.z} - 3); return true; })()`);
   await b.sleep(500);
   await click(await scr(wseat.x, wseat.z), 'right');
-  ok('관람차 점검대 우클릭 → 걸어가 → "곧 열려요 — 관람차 미니게임 · 햇빛 · 숲 계열 스킬" + 도감이 열림 (옛 협동 · 아두이노 판은 안 열림)', await b.waitFor('/곧 열려요/.test((document.querySelector(".toast") || {}).textContent) && /관람차/.test((document.querySelector(".toast") || {}).textContent) && /햇빛/.test((document.querySelector(".toast") || {}).textContent) && !document.querySelector("[data-skillbook]").hidden', 6000) && !(await b.eval('!!document.querySelector(".rp.is-in, .coop, #coop-root:not([hidden])")')) && (await D('D.step()')) === 2, await text('.toast'));
-  await shot('2-soon');
-  await tap('Escape'); await b.sleep(200);
+  ok('관람차 점검대 우클릭 → 걸어가 → 카드: 관람차 · 햇빛 · 숲 · "미니게임은 준비 중이에요" · "끝까지 했다 치고 넘어가기" (옛 협동 · 아두이노 판은 안 열림)', await b.waitFor('!!document.querySelector(".d-ride[data-ride=wheel]") && /관람차/.test(document.querySelector(".d-ride").textContent) && /햇빛/.test(document.querySelector(".d-ride").textContent) && /미니게임은 준비 중이에요/.test(document.querySelector(".d-ride").textContent) && /끝까지 했다 치고 넘어가기/.test(document.querySelector("[data-ridego]").textContent)', 6000) && !(await b.eval('!!document.querySelector(".rp.is-in, .coop, #coop-root:not([hidden])")')) && (await D('D.step()')) === 2, await text('.d-ride'));
+  await shot('2-ride-card');
+  await clickEl('[data-rideleave]');
+  ok('카드 "섬으로" → 그대로 섬(관람차 스킬은 안 열림)', await b.waitFor('!document.querySelector(".d-ride") && DL.appDebug.step() === 2', 2000) && (await D('D.model().skills["wheel-dash"].level')) === 0);
 
   // ⑥ 롤러코스터 점검대 의자를 우클릭 → 걸어가 앉으면 미니게임
   await D('(function(){ var c = H.places.coaster; H.teleport(c.x + 4, c.z - 4); return true; })()');

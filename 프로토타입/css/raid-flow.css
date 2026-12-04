@@ -137,14 +137,14 @@ body:has(.d-ov.unlock) .d-hud .mm { opacity: 0; pointer-events: none; }   /* 새
 .d-unlock { width: 380px; padding: 22px 24px; display: grid; gap: 12px; justify-items: center; text-align: center; box-shadow: 0 0 0 5px #fff, 0 10px 0 rgba(74, 63, 92, .1), 0 24px 50px rgba(30, 60, 110, .3); animation: d-in .35s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes d-in { from { transform: scale(.6); opacity: 0; } }
 .d-unlock h2 { font-size: 30px; }
-.d-unlock h2 em { color: var(--water); }
+.d-unlock h2 em { color: var(--sc, var(--water)); filter: brightness(.9); }
 .d-unlock-key { position: relative; }
-.d-unlock-ic { width: 96px; height: 96px; border-radius: 28px; display: grid; place-items: center; background: linear-gradient(150deg, #e4f7ff, #b8e9ff); box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--sc), 0 0 40px var(--sc); animation: d-glowi 1s ease-in-out infinite alternate; }
+.d-unlock-ic { width: 96px; height: 96px; border-radius: 28px; display: grid; place-items: center; background: linear-gradient(150deg, #fff, color-mix(in srgb, var(--sc) 32%, #fff)); box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--sc), 0 0 40px var(--sc); animation: d-glowi 1s ease-in-out infinite alternate; }
 .d-unlock-ic svg { width: 62px; height: 62px; fill: none; stroke: var(--sc); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 @keyframes d-glowi { to { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--sc), 0 0 70px var(--sc); } }
 .d-unlock-key kbd { position: absolute; z-index: 1; left: -10px; top: -10px; font-size: 18px; padding: 2px 9px; background: var(--water); color: #fff; border-color: #2f9fd8; }
 .d-ulv { width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; }
-.d-ulv b { font: 30px var(--display); font-weight: normal; color: var(--water); min-width: 64px; }
+.d-ulv b { font: 30px var(--display); font-weight: normal; color: var(--sc, var(--water)); min-width: 64px; }
 .d-ulv b.bump { animation: d-bump .3s; }
 @keyframes d-bump { 40% { transform: scale(1.35); color: var(--gold); } }
 .d-ulv .d-bar { height: 16px; }
@@ -386,3 +386,51 @@ body.on-island #demo-root, body.is-present #demo-root { display: none; }
 #demo-root a.demo-btn { text-decoration: none; color: inherit; }   /* 시연 도구의 '발표 모드' 링크도 단추처럼 */
 /* 결과 · 파티 덮개가 뜨면 아래 스킬 칸은 비킨다(카드 아래로 비쳐 보이지 않게) */
 .rl:has(.d-ov.on.result) .d-skills, .rl:has(.d-ov.on.party) .d-skills, .rl:has(.d-ov.on.result) .d-prompt { opacity: 0; pointer-events: none; }
+
+/* ───────── 다음에 갈 곳 (영균 12/6 "열렸으면 맵에 크게 좀 표시를") ─────────
+   HUD 위 가운데 '다음: … · 거리' · 화면 밖이면 가장자리 화살표 · 섬 3D 핀 위 이름표(.di-goal). 색 = --gc (목표마다) */
+.d-hud .d-goal { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 10px;
+  background: #fff; border-radius: 22px; box-shadow: 0 0 0 3px var(--gc, var(--gold)), 0 5px 0 3px rgba(74, 63, 92, .12), 0 12px 26px rgba(74, 63, 92, .16); pointer-events: none; white-space: nowrap; }
+.d-hud .d-goal[hidden] { display: none; }
+.d-goal-pin { width: 26px; height: 32px; flex: none; background: var(--gc, var(--gold)); clip-path: path('M13 31 C3 19 1 15 1 12 A12 12 0 0 1 25 12 C25 15 23 19 13 31 Z'); position: relative; animation: d-goalb 1s ease-in-out infinite alternate; }
+.d-goal-pin::after { content: ''; position: absolute; left: 8px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.d-goal-t { display: grid; line-height: 1.15; }
+.d-goal-t small { font: 12px var(--display); color: var(--muted); }
+.d-goal-t b { font: 20px var(--display); font-weight: normal; color: var(--ink); }
+.d-goal em { font: 20px var(--display); color: var(--gc, var(--orange)); }
+@keyframes d-goalb { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+body.is-present .d-hud .d-goal { top: 70px; }
+/* 좁은 창: 나 · 보스 판 사이에 들어가게 작게(글자 '다음'은 핀이 대신, 넘치면 … ) */
+@media (max-width: 1000px) { .d-hud .d-goal { gap: 6px; padding: 5px 12px 5px 7px; max-width: calc(100% - 556px); box-sizing: border-box; } .d-goal-t small { display: none; } .d-goal-t { min-width: 0; } .d-goal-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; } .d-goal em { font-size: 15px; } .d-goal-pin { scale: .75; margin: -4px -3px; } }
+@media (max-width: 900px) { .d-hud .d-goal, body.is-present .d-hud .d-goal { top: 12px; left: 274px; transform: none; max-width: calc(100% - 286px); } }   /* 보스 판이 숨고 단계 막대가 아래로 → 다음 줄은 '나' 판 오른쪽 */
+.d-goal-arrow { position: absolute; left: 0; top: 0; z-index: 12; pointer-events: none; }
+.d-goal-arrow[hidden] { display: none; }
+.d-goal-arrow i { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; background: var(--gc, var(--gold)); box-shadow: 0 0 0 4px #fff, 0 8px 18px rgba(74, 63, 92, .25); }
+.d-goal-arrow i::after { content: ''; position: absolute; left: 19px; top: 14px; border: 12px solid transparent; border-left: 18px solid #fff; border-right: 0; }
+.d-goal-arrow span { position: absolute; left: 0; top: 34px; transform: translateX(-50%); font: 14px var(--display); color: var(--ink); background: #fff; padding: 2px 10px; border-radius: 10px; white-space: nowrap; box-shadow: 0 3px 0 rgba(74, 63, 92, .12); }
+.di-goal { font: 22px var(--display); color: #fff; background: var(--gc, var(--gold)); padding: 6px 18px 7px; border-radius: 18px; white-space: nowrap; margin-top: -8px;
+  box-shadow: 0 0 0 4px #fff, 0 6px 0 4px rgba(74, 63, 92, .14), 0 12px 24px rgba(74, 63, 92, .2); }
+.di-goal[hidden] { display: none; }
+.di-goal::before { content: '다음'; font-size: 14px; margin-right: 8px; padding: 1px 8px; border-radius: 9px; background: rgba(255, 255, 255, .3); vertical-align: 2px; }
+.di-goal::after { content: ''; position: absolute; left: 50%; bottom: -12px; margin-left: -9px; border: 9px solid transparent; border-top: 12px solid #fff; border-bottom: 0; }
+@media (max-width: 860px) { .di-goal { font-size: 17px; padding: 4px 12px 5px; } }
+
+/* ───────── 롤러코스터: 다 했다 치고 넘어가기 ───────── */
+.rl .d-btn.d-skipall { font-size: 17px; padding: 10px 14px; }
+.rl .d-btn.d-skipall kbd { margin-left: 6px; font-size: 13px; vertical-align: 2px; }
+
+/* ───────── 다른 기구 점검대 카드 (미니게임 준비 중 → 끝까지 했다 치고) ───────── */
+.d-ov.ride { background: rgba(74, 63, 92, .3); }
+.d-ride { width: min(520px, 100%); box-sizing: border-box; padding: 22px 24px; display: grid; gap: 12px; justify-items: center; text-align: center; animation: d-in .3s cubic-bezier(.3, 1.6, .5, 1); box-shadow: 0 0 0 5px #fff, 0 0 0 9px var(--fc), 0 24px 50px rgba(74, 63, 92, .3); }
+.d-ride .d-eyebrow { background: var(--fc); }
+.d-ride h2 em { color: var(--fc); filter: brightness(.85); }
+.d-ride-line { margin: 0; color: var(--muted); font-size: 14px; }
+.d-ride-skills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
+.d-ride-skills li { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 2px var(--line); }
+.d-ride-ic { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: color-mix(in srgb, var(--sc) 18%, #fff); }
+.d-ride-ic svg { width: 32px; height: 32px; fill: none; stroke: var(--sc); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.d-ride-skills b { font: 15px var(--display); font-weight: normal; }
+.d-ride-skills small { font: 12px var(--display); color: var(--muted); }
+.d-ride-soon { margin: 0; padding: 10px 14px; border-radius: 14px; background: #fff7e6; font-size: 14px; width: 100%; box-sizing: border-box; }
+.d-ride-soon b { font: 17px var(--display); font-weight: normal; color: var(--ink); }
+@media (max-width: 560px) { .d-ride-skills { grid-template-columns: repeat(2, 1fr); } }

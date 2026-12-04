@@ -5,7 +5,8 @@
    DL.Minimap.mount(box, opts) → { el, update(), destroy(), toClient(x, z) → { x, y }, toWorld(cx, cy) → { x, z }, drawn() }
      opts = { title?,
               shape() → { outline?: [[x, z]…], paths?: [[[x, z]…]…], plaza?: { x, z, r }, circle?: { x, z, r } } | null(아직 준비 안 됨 — 다음에 다시 부른다),
-              points() → [{ x, z, kind: 'me' | 'ally' | 'enemy' | 'boss' | 'place' | 'portal' | 'zone' | 'landmark', label?, yaw?, r?, color? }],
+              points() → [{ x, z, kind: 'me' | 'ally' | 'enemy' | 'boss' | 'place' | 'portal' | 'zone' | 'landmark' | 'ride' | 'goal', label?, yaw?, r?, color?, open? }],
+                ride = 놀이기구 점검대(open 이면 '열림' 표) · goal = 다음에 갈 곳(크게 숨쉬는 핀 + 이름표, 지도 밖이면 가장자리에 붙어 쪽을 가리킴),
               view?() → { x, z, quad? } | null(카메라가 보는 땅 자리 — 없으면 카메라 틀을 안 그림. quad = 화면 네 귀퉁이 땅 자리 [[x, z]×4], groundQuad 로 만든다),
               viewSize?: { w, h } | () → { w, h }(quad 가 없을 때 대강 네모, m),
               up?() → 각도(땅에서 지도 위쪽 = (sin a, cos a), 기본 0 = +z),
@@ -19,7 +20,7 @@
   var COL = {
     sea: '#bfe4f7', land: '#c4ecae', landEdge: '#ffffff', path: '#fff4dc', plaza: '#ffe7c4',
     arena: '#fff4e2', arenaEdge: '#ffb6c8', grass: '#a8e6a0',
-    me: '#ff9f43', ally: '#5fb8f0', enemy: '#ff5f6d', boss: '#ff6f86', place: '#ffb627', portal: '#9a7bff', zone: '#8a6cc8',
+    me: '#ff9f43', ally: '#5fb8f0', enemy: '#ff5f6d', boss: '#ff6f86', place: '#ffb627', portal: '#9a7bff', zone: '#8a6cc8', ride: '#38c6f4', goal: '#ffb627', open: '#4cc970',
     ink: '#4a3f5c', view: 'rgba(255,255,255,.95)'
   };
   var FONT = "'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
@@ -71,13 +72,14 @@
       var used = [], t = el.querySelector('.mm-t');
       if (t && t.offsetWidth) used.push({ x: 0, y: 0, w: t.offsetLeft + t.offsetWidth + 4, h: t.offsetTop + t.offsetHeight + 3 });   // 지도 이름표 자리는 비운다
       list.sort(function (a, b) { return a.pri - b.pri; }).forEach(function (L) {
-        var faint = L.pri >= 9;
-        cx.font = (faint ? '10px ' : '11px ') + FONT;
-        var w = cx.measureText(L.text).width + (faint ? 4 : 10), h = faint ? 13 : 16, lx = Math.max(2, Math.min(S - w - 2, L.x - w / 2)), ly = Math.max(2, Math.min(S - h - 2, L.y));
+        var faint = L.pri >= 9, goal = !!L.goal;
+        cx.font = (goal ? '13px ' : faint ? '11px ' : '12px ') + FONT;
+        var w = cx.measureText(L.text).width + (faint ? 4 : goal ? 14 : 10), h = goal ? 20 : faint ? 14 : 17, lx = Math.max(2, Math.min(S - w - 2, L.x - w / 2)), ly = Math.max(2, Math.min(S - h - 2, L.y));
         for (var i = 0; i < used.length; i++) { var u = used[i]; if (lx < u.x + u.w && u.x < lx + w && ly < u.y + u.h && u.y < ly + h) return; }
         used.push({ x: lx, y: ly, w: w, h: h });
         cx.textAlign = 'left'; cx.textBaseline = 'middle';
         if (faint) { cx.fillStyle = 'rgba(74,63,92,.55)'; cx.fillText(L.text, lx + 2, ly + h / 2 + 0.5); return; }
+        if (goal) { cx.fillStyle = L.color || COL.goal; cx.beginPath(); cx.roundRect(lx, ly, w, h, 10); cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.stroke(); cx.fillStyle = '#fff'; cx.fillText(L.text, lx + 7, ly + h / 2 + 0.5); return; }
         cx.fillStyle = 'rgba(255,252,245,.92)'; cx.beginPath(); cx.roundRect(lx, ly, w, h, 8); cx.fill();
         cx.fillStyle = COL.ink; cx.fillText(L.text, lx + 5, ly + h / 2 + 0.5);
       });
@@ -100,14 +102,17 @@
       }
       cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, S, S);
       drawGround();
-      var labels = [], order = { zone: 0, landmark: 1, place: 2, portal: 2, enemy: 3, ally: 4, boss: 5, me: 6 };
+      var labels = [], order = { zone: 0, landmark: 1, place: 2, portal: 2, ride: 2, enemy: 3, ally: 4, boss: 5, goal: 6, me: 7 };
+      // 땅 이름(흐린 글자)은 장소 표 가까이(지도에서 26px 안)면 뺀다 — 광장 둘레가 글자로 덮이지 않게
+      var marks = pts.filter(function (p) { return p.kind === 'place' || p.kind === 'portal' || p.kind === 'ride' || p.kind === 'goal'; }).map(function (p) { return toMap(p.x, p.z); });
+      function crowded(m) { for (var i = 0; i < marks.length; i++) if (Math.hypot(marks[i].x - m.x, marks[i].y - m.y) < 26) return true; return false; }
       pts.slice().sort(function (p, q) { return (order[p.kind] || 0) - (order[q.kind] || 0); }).forEach(function (p) {
         var m = toMap(p.x, p.z), col = p.color || COL[p.kind] || COL.ink;
         if (p.kind === 'zone') {   // 이상 현상 구역: 보랏빛으로 물든 둥근 땅
           circle(p.x, p.z, p.r || 8); cx.fillStyle = 'rgba(110,80,160,.42)'; cx.fill(); cx.setLineDash([3, 3]); cx.lineWidth = 1.5; cx.strokeStyle = '#b48cff'; cx.stroke(); cx.setLineDash([]);
           if (p.label && inside(m, 6)) labels.push({ text: p.label, x: m.x, y: m.y - (p.r || 8) * k - 16, pri: 3 });
         } else if (p.kind === 'landmark') {   // 땅 이름(흐린 글자)은 지도가 작으면(좁은 창) 뺀다
-          if (p.label && S >= 160 && inside(m, 4)) labels.push({ text: p.label, x: m.x, y: m.y - 6, pri: 9 });
+          if (p.label && S >= 160 && inside(m, 4) && !crowded(m)) labels.push({ text: p.label, x: m.x, y: m.y - 7, pri: 9 });
         } else if (p.kind === 'place' || p.kind === 'portal') {   // 장소: 가장자리 밖이면 가장자리에 붙여 흐리게(어느 쪽인지는 보이게)
           var e = clampEdge(m, 8);
           cx.globalAlpha = e.out ? 0.6 : 1;
@@ -115,6 +120,27 @@
           else { cx.fillStyle = '#fff'; cx.beginPath(); cx.roundRect(e.x - 6, e.y - 6, 12, 12, 3); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.roundRect(e.x - 4, e.y - 4, 8, 8, 2); cx.fill(); }
           cx.globalAlpha = 1;
           if (p.label && !e.out) labels.push({ text: p.label, x: e.x, y: e.y + 8, pri: 1 });
+        } else if (p.kind === 'ride') {   // 놀이기구 점검대: 계열 색 동그라미 · 열렸으면 초록 '열림' 표
+          var er = clampEdge(m, 8);
+          cx.globalAlpha = er.out ? 0.55 : 1;
+          dot(er, 6.5, '#fff', 0); dot(er, 4.6, col, 0);
+          if (p.open && !er.out) {
+            cx.font = '10px ' + FONT; var bw = cx.measureText('열림').width + 8;
+            cx.fillStyle = COL.open; cx.beginPath(); cx.roundRect(er.x + 5, er.y - 15, bw, 13, 6); cx.fill(); cx.lineWidth = 1.5; cx.strokeStyle = '#fff'; cx.stroke();
+            cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText('열림', er.x + 9, er.y - 8.2);
+          }
+          cx.globalAlpha = 1;
+          if (p.label && !er.out && S >= 160) labels.push({ text: p.label, x: er.x, y: er.y + 8, pri: 4 });
+        } else if (p.kind === 'goal') {   // 다음에 갈 곳: 크게 숨쉬는 핀 · 지도 밖이면 가장자리에 붙는다
+          var eg = clampEdge(m, 14), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+          cx.beginPath(); cx.arc(eg.x, eg.y, 11 + 7 * pulse, 0, Math.PI * 2); cx.fillStyle = 'rgba(255,207,74,' + (0.45 - 0.3 * pulse).toFixed(2) + ')'; cx.fill();
+          cx.save(); cx.translate(eg.x, eg.y - 4);
+          cx.beginPath(); cx.moveTo(0, 12); cx.bezierCurveTo(-11, -1, -10, -16, 0, -16); cx.bezierCurveTo(10, -16, 11, -1, 0, 12); cx.closePath();
+          cx.fillStyle = col; cx.fill(); cx.lineWidth = 2.5; cx.strokeStyle = '#fff'; cx.stroke();
+          cx.beginPath(); cx.arc(0, -6, 3.8, 0, Math.PI * 2); cx.fillStyle = '#fff'; cx.fill();
+          cx.restore();
+          info.goal = { x: eg.x, y: eg.y, out: eg.out };
+          if (p.label) labels.push({ text: p.label, x: eg.x, y: eg.out ? eg.y - 38 : eg.y + 11, pri: 0, goal: true, color: col });
         } else if (p.kind === 'enemy') { if (inside(m, 2)) dot(m, 3.4, col, 1.2); }
         else if (p.kind === 'ally') { if (inside(m, 2)) dot(m, 4.2, col, 1.6); }
         else if (p.kind === 'boss') {
@@ -124,6 +150,7 @@
           if (p.label) labels.push({ text: p.label, x: m.x, y: m.y + br + 3, pri: 2 });
         }
       });
+      if (!pts.some(function (p) { return p.kind === 'goal'; })) info.goal = null;
       info.labels = drawLabels(labels);
       // 나: 화살표(바라보는 쪽) — 글자 위에 그린다
       info.me = null;
@@ -179,7 +206,7 @@
       update: function () { draw(); },
       toClient: function (x, z) { if (!S || !center) draw(); var rc = cv.getBoundingClientRect(), m = toMap(x, z); return { x: rc.left + m.x * (rc.width / S), y: rc.top + m.y * (rc.height / S) }; },
       toWorld: function (clientX, clientY) { return at({ clientX: clientX, clientY: clientY }); },
-      drawn: function () { return { me: info.me, view: info.view, points: info.points, center: center && { x: center.x, z: center.z }, span: o.span, up: up, size: S }; },   // 시험용
+      drawn: function () { return { me: info.me, view: info.view, points: info.points, goal: info.goal, labels: info.labels, center: center && { x: center.x, z: center.z }, span: o.span, up: up, size: S }; },   // 시험용
       destroy: function () { alive = false; cancelAnimationFrame(raf); el.remove(); }
     };
   }
