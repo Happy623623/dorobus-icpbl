@@ -39,6 +39,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 운영 숫자 × 토벌 흐름 경계 (검수 G)', 'node', [join(P, 'tests/e2e/app-ops.e2e.mjs')]]);
   steps.push(['크롬: 작은 지도 · 스킬북', 'node', [join(P, 'tests/e2e/hud.e2e.mjs')]]);
   steps.push(['크롬: 기본 스킬 · 다 했다 치고 넘어가기 · 다음에 갈 곳 (영균 12/6)', 'node', [join(P, 'tests/e2e/progression.e2e.mjs')]]);
+  steps.push(['크롬: 섬이 보여 주는 흐름 (산성비 오락기 · 비 스킬 · 롤롤이 헬멧 봇 · 보스 하늘 · 큰 지도 M · 미니게임 탭, 기획/32)', 'node', [join(P, 'tests/e2e/island-flow.e2e.mjs')]]);
   steps.push(['크롬: CC0 소리 (http 로 읽기 · 스킬 소리 · 배경음)', 'node', [join(P, 'tests/e2e/sound.e2e.mjs')]]);
   steps.push(['크롬: 그림(hi 기본 · toon · off)', 'node', [join(P, 'tests/e2e/gfx.e2e.mjs')]]);
   steps.push(['크롬: CC0 모델(토벌 파티 · 경기장 · 실패 시 예전 그림)', 'node', [join(P, 'tests/e2e/models.e2e.mjs')]]);

@@ -20,7 +20,7 @@ export const CODE_LEN = 4;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 헷갈리는 글자(0 · O · 1 · I) 뺌 — 친구에게 불러 주기 쉽게
 const SKILL_IDS = ['dash', 'bubble', 'whirl', 'tide'];       // 프로토타입/js/skills.js LIST 와 같은 넷 (서버는 그 파일을 읽지 않는다 — 숫자는 화면 몫)
 // 다른 기구 계열 스킬(skills.js KIN, 영균 12/6) — 기구 id × 물 스킬 모양. 프로필에는 가진 것만 실린다. 같은지는 tests/party.test.mjs 가 skills.js 와 견준다
-const FAMILY_IDS = ['wheel', 'harmonia', 'board', 'safari'];
+const FAMILY_IDS = ['wheel', 'harmonia', 'board', 'safari', 'rain'];   // rain = 광장 산성비 오락기 계열(기획/32)
 export const ALL_SKILL_IDS = SKILL_IDS.concat(FAMILY_IDS.flatMap((f) => SKILL_IDS.map((k) => f + '-' + k)));
 const ORDER_TYPES = new Set(['move', 'stop', 'basic', 'cast', 'dodge']);
 // 상태 묶음에 들어올 수 있는 것 (raid-core.js 사건 · raid-net.js encode 와 같은 모양)

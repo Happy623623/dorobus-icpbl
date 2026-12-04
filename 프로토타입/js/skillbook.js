@@ -68,6 +68,8 @@
   function owned(src, id) { return !isFixed(id) && stateOf(src, id).level > 0; }
   function taskFor(id) { return (SK().coasterTasks || []).filter(function (t) { return t.skill === id; })[0] || null; }   // 이 스킬을 크게 키우는 롤러코스터 과제
   function rideOf(id) { var f = SK().familyOf(id); return f ? f.ride : '놀이기구'; }
+  function whereOf(id) { var f = SK().familyOf(id); return f ? f.where || f.ride + ' 점검대' : '놀이기구 점검대'; }   // 여는 곳(skills.js FAMILIES where — 산성비는 오락기)
+  function familyIs(id, fam) { var f = SK().familyOf(id); return !!f && f.id === fam; }
   function isBase(id) { var f = SK().familyOf(id); return !!(f && f.base); }
   function blockOf(src) { return !src || !src.equip ? '여기서는 보기만 해요' : (src.equipBlock && src.equipBlock()) || ''; }
   function countOwned(src) { var n = 0; SK().FAMILIES.forEach(function (f) { f.skills.forEach(function (id) { if (owned(src, id)) n++; }); }); return n; }
@@ -83,17 +85,17 @@
   }
   function cardHTML(id, src) {
     var S = SK(), I = info(id, src), st = stateOf(src, id), lock = !(st.level > 0), t = lock ? 0 : S.tier(st.level), key = keyLabel(src, id), task = taskFor(id);
-    var tc = S.TIERS[t].color, title = lock ? I.name + ' — ' + rideOf(id) + ' 점검대에서 열려요' : I.name + ' — ' + I.desc;
+    var tc = S.TIERS[t].color, title = lock ? I.name + ' — ' + whereOf(id) + '에서 열려요' : I.name + ' — ' + I.desc;
     return '<button type="button" class="sb-c' + (lock ? ' lock' : ' own t' + t) + (key ? ' eq' : '') + (armed === id ? ' armed' : '') + '" data-sbcard="' + id + '" data-lv="' + st.level + '"' +
       (lock ? '' : ' data-drag') + ' style="--sc:' + I.color + ';--tc:' + tc + '" title="' + esc(title) + '">' +
       '<span class="sb-cic">' + svg(id) + (lock ? '<span class="sb-clk">' + svg('lock') + '</span>' : '') + '</span>' +
       '<span class="sb-ct"><b>' + esc(I.name) + '</b>' +
-      (lock ? '<small>' + esc(rideOf(id)) + ' 점검대</small>' : '<span class="sb-cl"><em>Lv' + st.level + '</em>' + pips(t, tc) + '</span>') + '</span>' +
+      (lock ? '<small>' + esc(whereOf(id)) + '</small>' : '<span class="sb-cl"><em>Lv' + st.level + '</em>' + pips(t, tc) + '</span>') + '</span>' +
       (key ? '<kbd class="sb-ck">' + esc(key) + '</kbd>' : '') + '</button>';
   }
   function unknownHTML(f) {
-    return '<button type="button" class="sb-c unknown" data-sbcard="?" data-fam="' + f.id + '" aria-disabled="true" title="' + esc(f.ride + ' 점검대에서 열려요') + '">' +
-      '<span class="sb-cic"><i>?</i></span><span class="sb-ct"><b>???</b><small>' + esc(f.ride) + ' 점검대</small></span></button>';
+    return '<button type="button" class="sb-c unknown" data-sbcard="?" data-fam="' + f.id + '" aria-disabled="true" title="' + esc(f.where + '에서 열려요') + '">' +
+      '<span class="sb-cic"><i>?</i></span><span class="sb-ct"><b>???</b><small>' + esc(f.where) + '</small></span></button>';
   }
   function famHTML(f, src) {
     // 기본 줄(물)은 늘 카드 · 다른 줄은 연 스킬만 카드, 아직 안 연 칸은 '???'(그 기구 점검대에서 연다)
@@ -102,7 +104,7 @@
     for (var i = f.skills.length; i < f.size; i++) cards.push(unknownHTML(f));
     return '<section class="sb-fam' + (real ? '' : ' off') + '" data-sbfam="' + f.id + '" style="--fc:' + f.color + '">' +
       '<div class="sb-fh"><div class="sb-fr"><b>' + esc(f.ride) + '</b><span class="sb-fn">' + esc(f.name) + '</span><em class="sb-fc">' + have + ' / ' + f.size + '</em></div>' +
-      '<small class="sb-fl">' + esc(f.line) + '</small>' + (real ? '' : '<small class="sb-fo">' + esc(f.ride) + ' 점검대에서 열려요</small>') + '</div>' +
+      '<small class="sb-fl">' + esc(f.line) + '</small>' + (real ? '' : '<small class="sb-fo">' + esc(f.where) + '에서 열려요</small>') + '</div>' +
       '<div class="sb-cards">' + cards.join('') + '</div></section>';
   }
   function loadHTML(src) {
@@ -133,7 +135,7 @@
     if (!fixed) {
       var need = lock ? 0 : S.xpFor(st.level), max = st.level >= S.MAX_LEVEL;
       h += '<div class="sb-blk"><div class="sb-lab">스킬 레벨 <small>오를수록 이펙트 모양이 바뀌어요 · 피해는 그대로</small></div>';
-      if (lock) h += '<p class="sb-lockp">아직 잠겨 있어요 — ' + esc(ride) + ' 점검대 미니게임으로 열려요</p>';
+      if (lock) h += '<p class="sb-lockp">아직 잠겨 있어요 — ' + esc(whereOf(id)) + ' 미니게임으로 열려요</p>';
       else h += '<div class="sb-xp"><b>Lv' + st.level + '</b><div class="sb-bar"><i style="width:' + (max ? 100 : st.xp == null ? 0 : Math.round(Math.min(1, st.xp / need) * 100)) + '%"></i></div><span>' +
         (max ? '최고 레벨!' : st.xp == null ? '다음 레벨까지 ' + fmt(need) : fmt(st.xp) + ' / ' + fmt(need)) + '</span></div>';
       var now = lock ? 0 : S.tier(st.level);
@@ -155,7 +157,7 @@
     // 어디서 얻나
     if (!fixed) h += '<div class="sb-blk"><div class="sb-lab">어디서 얻나</div><p class="sb-from">' +
       (isBase(id) ? '처음부터 있는 <b>기본 스킬</b>이에요. ' + esc(ride) + ' 미니게임 과제' + (task ? ' 「' + esc(task.text) + '」' : '') + '로 크게 자라요.'
-        : esc(ride) + ' 점검대 미니게임으로 열려요(지금은 “끝까지 했다 치고 넘어가기”). 같은 모양 물 스킬과 숫자가 같아요.') +
+        : esc(whereOf(id)) + ' 미니게임으로 열려요' + (familyIs(id, 'rain') ? '' : '(지금은 “끝까지 했다 치고 넘어가기”)') + '. 같은 모양 물 스킬과 숫자가 같아요.') +
       '<br>미니게임에서 크게(한 판에 <b>+' + S.XP_MINIGAME + '</b>), 그냥 쓰면 조금(한 번에 <b>+' + S.XP_USE + '</b>) 올라요.</p></div>';
     else h += '<div class="sb-blk"><p class="sb-from">' + (id === 'basic' ? '우클릭한 상대에게 계속 쏴요. 레벨이 없고, 사람 레벨이 오르면 세져요.' : '<kbd>D</kbd> 를 누르면 커서 쪽으로 굴러요. 바닥이 빨갛게 차오르면 굴러서 피해요.') + '</p></div>';
     return h;
@@ -171,7 +173,7 @@
       ? '<div class="sb-detail" data-sbdetail="' + sel + '"><button type="button" class="sb-back" data-sbback>← 도감으로</button>' + detailHTML(sel, src, pl) + '</div>'
       : '<div class="sb-book" data-sbbook>' + S.FAMILIES.map(function (f) { return famHTML(f, src); }).join('') + '</div>';
     root.innerHTML = '<div class="sb-card">' +
-      '<header class="sb-head"><span class="sb-hic">' + svg('book') + '</span><div class="sb-ht"><h2>스킬 도감</h2><small>물 스킬은 처음부터 · 다른 놀이기구 점검대에서 그 기구 스킬이 열려요</small></div>' +
+      '<header class="sb-head"><span class="sb-hic">' + svg('book') + '</span><div class="sb-ht"><h2>스킬 도감</h2><small>물 스킬은 처음부터 · 놀이기구 점검대 · 산성비 오락기에서 그 계열 스킬이 열려요</small></div>' +
       '<span class="sb-count" data-sbcount>수집 <b>' + countOwned(src) + '</b> / ' + S.TOTAL + '</span>' +
       '<div class="sb-me"><span>나 <b data-sbpl>Lv' + pl + '</b></span><span>체력 <b>' + fmt(S.hp(pl)) + '</b></span></div>' +
       '<button type="button" class="sb-x" data-sbx aria-label="스킬 도감 닫기">닫기 <kbd>K</kbd></button></header>' +
@@ -186,14 +188,14 @@
     var block = blockOf(src); if (block) { say(block, 'no'); return false; }
     if (!id || id === '?') { say('아직 열리지 않은 칸이에요', 'no'); return false; }
     if (isFixed(id)) { say(info(id, src).name + '은 키가 정해져 있어요', 'no'); return false; }
-    if (!owned(src, id)) { say('아직 잠긴 스킬이에요 · ' + rideOf(id) + ' 점검대에서 열어요', 'no'); return false; }
+    if (!owned(src, id)) { say('아직 잠긴 스킬이에요 · ' + whereOf(id) + '에서 열어요', 'no'); return false; }
     if (loadOf(src)[code] === id) { say(nun(info(id, src).name) + ' 벌써 ' + S.keyName(code) + ' 칸에 있어요'); return false; }
     var ok = !!src.equip(code, id);
     if (ok) { say(S.keyName(code) + ' 칸에 ' + eul(info(id, src).name) + ' 끼웠어요', 'ok'); flashKey = code; setTimeout(function () { if (flashKey === code) { flashKey = null; render(); } }, 700); }
     else say('못 끼웠어요', 'no');
     return ok;
   }
-  function unknownMsg(el) { var f = SK().FAMILIES.filter(function (x) { return x.id === el.getAttribute('data-fam'); })[0]; say((f ? f.ride : '다른 기구') + ' 점검대에서 열려요 · 섬의 ' + (f ? f.ride : '그 기구') + ' 앞으로 가 봐요'); }
+  function unknownMsg(el) { var f = SK().FAMILIES.filter(function (x) { return x.id === el.getAttribute('data-fam'); })[0]; say((f ? f.where : '다른 기구 점검대') + '에서 열려요 · 섬의 ' + (f ? f.ride + (f.id === 'rain' ? ' 오락기' : '') : '그 기구') + ' 앞으로 가 봐요'); }
 
   /* ───────── 끌어 넣기 (진짜 마우스 · pointer 사건) ───────── */
   var drag = null, eatClick = false;

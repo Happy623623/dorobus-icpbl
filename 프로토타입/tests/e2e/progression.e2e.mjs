@@ -1,7 +1,7 @@
 // node 프로토타입/tests/e2e/progression.e2e.mjs [사진폴더] — 영균 12/6 진행 · 화면 고침 (크롬, 진짜 앱 index.html?present=1)
 // ① 처음 아이도 Q W E R 물 스킬을 섬에서 바로 쓴다(기본 스킬) ② 다음에 갈 곳 = 롤러코스터 점검대: 섬 3D 핀 · 작은 지도 큰 핀 · HUD '다음: … · 거리' · 화면 밖 화살표
 // ③ 롤러코스터 '다 했다 치고 넘어가기'(P) = 끝까지 한 것과 같음(과제 넷 · 물 넷 Lv5) → 다음 = 보스 포털
-// ④ 관람차 점검대 카드 '끝까지 했다 치고' → 햇빛 · 숲 넷이 열림 · 도감 수집 8/20 · 햇살 돌진을 Q 에 끌어 넣기 → 섬 · 토벌에서 Q = 햇살 돌진(관람차 색)
+// ④ 관람차 점검대 카드 '끝까지 했다 치고' → 햇빛 · 숲 넷이 열림 · 도감 수집 8/24 · 햇살 돌진을 Q 에 끌어 넣기 → 섬 · 토벌에서 Q = 햇살 돌진(관람차 색)
 // ⑤ 처음부터 = 다시 잠김 ⑥ 좁은 창에서 HUD 가 겹치지 않음 ⑦ 콘솔 오류 0
 import { launch } from './cdp.mjs';
 import { join, dirname } from 'node:path';
@@ -69,7 +69,7 @@ try {
 
   // ① 기본 스킬: 처음부터 물 넷 Lv1 · 다른 계열 0 · 스킬 칸에 자물쇠 없음
   const lv0 = await D('(function(){ var s = D.model().skills; return { water: ["dash","bubble","whirl","tide"].map(function (k) { return s[k].level; }), wheel: s["wheel-dash"].level, n: Object.keys(s).length }; })()');
-  ok('처음 아이: 물 스킬 넷 Lv1 · 관람차 계열 0 · 스킬 칸 20', lv0.water.every((v) => v >= 1) && lv0.wheel === 0 && lv0.n === 20, JSON.stringify(lv0));
+  ok('처음 아이: 물 스킬 넷 Lv1 · 관람차 계열 0 · 스킬 칸 24(산성비 비 넷 포함, 기획/32)', lv0.water.every((v) => v >= 1) && lv0.wheel === 0 && lv0.n === 24, JSON.stringify(lv0));
   ok('섬 스킬 칸 Q W E R 에 잠긴 칸이 없다', await b.eval('document.querySelectorAll(".d-skills .d-slot[data-key]").length === 4 && !document.querySelector(".d-skills .d-slot.lock")'));
   await castSpy();
   await D('(function(){ var p = H.places.sign; H.teleport(p.x + 2, p.z - 6); return true; })()'); await b.sleep(900);
@@ -133,10 +133,10 @@ try {
   const mmRide = await D('D.minimap().drawn()');
   ok('작은 지도 그림이 돈다 (점 · 글자)', mmRide.points > 10 && mmRide.labels > 2, JSON.stringify({ p: mmRide.points, l: mmRide.labels }));
 
-  // 도감: 수집 8 / 20 · 햇살 돌진 → Q
+  // 도감: 수집 8 / 24 · 햇살 돌진 → Q
   await tap('KeyK'); await b.sleep(400);
   const cnt = (await text('[data-sbcount]')).replace(/\s+/g, ' ').trim();
-  ok('도감: 수집 8 / 20 · 관람차 줄 카드 넷(햇살 돌진 · 씨앗 폭탄 · 꽃잎 회오리 · 숲의 물결)', cnt === '수집 8 / 20' && (await b.eval('[].map.call(document.querySelectorAll("[data-sbfam=wheel] [data-sbcard][data-drag]"), function (c) { return c.getAttribute("data-sbcard"); }).join()')) === 'wheel-dash,wheel-bubble,wheel-whirl,wheel-tide', cnt);
+  ok('도감: 수집 8 / 24 · 관람차 줄 카드 넷(햇살 돌진 · 씨앗 폭탄 · 꽃잎 회오리 · 숲의 물결)', cnt === '수집 8 / 24' && (await b.eval('[].map.call(document.querySelectorAll("[data-sbfam=wheel] [data-sbcard][data-drag]"), function (c) { return c.getAttribute("data-sbcard"); }).join()')) === 'wheel-dash,wheel-bubble,wheel-whirl,wheel-tide', cnt);
   await shot('book-wheel');
   await drag('[data-sbcard=wheel-dash]', '[data-sbslot=KeyQ]');
   const L = await D('D.loadout()');
