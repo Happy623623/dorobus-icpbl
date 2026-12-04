@@ -1,5 +1,5 @@
 // node 프로토타입/tests/e2e/gfx.e2e.mjs [사진폴더] — 그림 비교판(js/gfx.js) 이 켜지는지 · 안 붙이면 아무것도 안 하는지
-// ① 기본 = toon · ?gfx=off 면 DL.Gfx.mode = '' · apply 를 한 번도 안 부름(섬 · 토벌 예전 그대로)
+// ① 기본 = hi(영균 12/5 테두리 선 뺌) · ?gfx=off 면 DL.Gfx.mode = '' · apply 를 한 번도 안 부름(섬 · 토벌 예전 그대로)
 // ② 앱 섬(index.html?screen=island)&gfx=hi · toon: 섬이 뜨고 걸을 수 있고(우클릭) · 3겹 그림자 · (toon) 테두리 선 · 콘솔 오류 0
 // ③ raid.html?gfx=hi · ?gfx=toon&cam=low: 토벌이 뜨고 시작 · 스킬이 나간다 · 콘솔 오류 0. 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
@@ -47,10 +47,10 @@ async function raid(q) {
 }
 
 try {
-  // ① gfx=off 면 그대로 · 아무것도 안 붙이면 toon
+  // ① gfx=off 면 그대로 · 아무것도 안 붙이면 hi
   await b.goto(url('raid.html', 'seed=5&intro=0'));
   await b.waitFor('!!window.DL && !!DL.Gfx', 30000);
-  ok('기본 그림 = toon', (await b.eval('DL.Gfx.mode')) === 'toon');
+  ok('기본 그림 = hi (테두리 선 없음)', (await b.eval('DL.Gfx.mode')) === 'hi');
   await b.goto(url('raid.html', 'gfx=off&seed=5&intro=0'));
   await b.waitFor('!!window.DL && !!DL.raidDebug && !!document.querySelector("[data-go]")', 30000);
   const plain = await b.eval('({ mode: DL.Gfx.mode, last: Object.keys(DL.Gfx.last).length, fov: DL.raidDebug.game().scene().activeCamera.fov })');

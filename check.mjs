@@ -40,7 +40,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 작은 지도 · 스킬북', 'node', [join(P, 'tests/e2e/hud.e2e.mjs')]]);
   steps.push(['크롬: 기본 스킬 · 다 했다 치고 넘어가기 · 다음에 갈 곳 (영균 12/6)', 'node', [join(P, 'tests/e2e/progression.e2e.mjs')]]);
   steps.push(['크롬: CC0 소리 (http 로 읽기 · 스킬 소리 · 배경음)', 'node', [join(P, 'tests/e2e/sound.e2e.mjs')]]);
-  steps.push(['크롬: 그림(toon 기본 · hi · off)', 'node', [join(P, 'tests/e2e/gfx.e2e.mjs')]]);
+  steps.push(['크롬: 그림(hi 기본 · toon · off)', 'node', [join(P, 'tests/e2e/gfx.e2e.mjs')]]);
   steps.push(['크롬: CC0 모델(토벌 파티 · 경기장 · 실패 시 예전 그림)', 'node', [join(P, 'tests/e2e/models.e2e.mjs')]]);
   steps.push(['크롬: 섬 그림(아이 · 소품 · 코스터 · 마이룸 CC0 모델, 실패 시 찰흙)', 'node', [join(P, 'tests/e2e/island-art.e2e.mjs')]]);
   steps.push(['크롬: 인터넷 없음 (CDN · 글꼴 막고 vendor/ 바빌론 → 섬 · 모델 · 오류 0)', 'node', [join(P, 'tests/e2e/offline.e2e.mjs')]]);
