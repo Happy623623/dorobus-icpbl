@@ -2,7 +2,7 @@
 // ① 스킬 얻는 순간: 롤러코스터 · 관람차 '끝까지 했다 치고' → 섬으로 → 내 캐릭터 빛기둥 · 아이콘 넷이 가운데에서 스킬 칸으로 날아와 꽂힘(같은 모양 칸에 바로 끼워짐) → 바로 써 봄
 // ② 보스 상자: 토벌에서 이기면 경기장 가운데에 상자가 떨어지고(기다림) → 클릭하면 열림 → 롤롤이 헬멧이 내 머리(KayKit 머리 뼈)로 → 결과 화면
 // ③ 섬 · 마이룸에서도 쓰고 있음(같은 모양) · 인벤토리(I)에서 벗기 · 다시 쓰기 = 상태 player.wear 한 곳 · 우편함엔 받은 편지
-// ④ 두 번째 이김: 상자는 오지만 치장은 다시 안 줌 ⑤ 운영자 보상표에 치장 고르기 ⑥ 콘솔 오류 0
+// ④ 두 번째 이김: 상자는 오지만 치장은 다시 안 줌 · 상자 중에 떠나도 결과 · 치장 · 씌우기는 남음(정산은 한 번) ⑤ 운영자 보상표에 치장 고르기 ⑥ 콘솔 오류 0
 import { launch } from './cdp.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -89,6 +89,7 @@ try {
   const chestPos = await RD('(function(){ var n = G.scene().getTransformNodeByName("lt-chest"); return n ? { x: n.position.x, z: n.position.z } : null; })()');
   ok('상자 = 경기장 가운데(0, 0)', !!chestPos && Math.hypot(chestPos.x, chestPos.z) < 0.01, JSON.stringify(chestPos));
   ok('쿵 → 기다림(누르기 전엔 결과로 안 감)', await b.waitFor('DL.appDebug.loot() && DL.appDebug.loot().state() === "wait"', 4000, 40) && (await D('D.step()')) === 6);
+  ok('이긴 순간 정산: 헬멧은 이미 내 것 · 씌움(상태) — 그래도 토벌 아바타엔 상자에서 날아올 때까지 안 보임', (await b.eval('DL.Cosmetics.owns(DL.state.player, "rollo-helmet") && DL.state.player.wear.head === "rollo-helmet"')) && (await wornAt('DL.appDebug.raid().scene()', 'ch0')).id === null);
   await b.sleep(500);
   await shot('chest-drop');
   const cp = await RD('DL.Loot.toClient(G.scene(), new BABYLON.Vector3(0, 0.6, 0))');
@@ -97,7 +98,7 @@ try {
   await b.sleep(900);
   await shot('chest-open');
   ok('열면 첫 토벌 성공 치장이 인벤토리 · 우편함(받은 편지)에', await b.waitFor('DL.Cosmetics.owns(DL.state.player, "rollo-helmet") && DL.state.player.mail.some(function (m) { return m.id === "m-first-rollo-helmet" && m.claimed; })', 3000));
-  ok('헬멧이 날아가 내 머리에 씌워짐 (상태 wear.head)', await b.waitFor('DL.state.player.wear.head === "rollo-helmet"', 5000, 50));
+  ok('헬멧이 날아가 내 머리에 씌워짐 (토벌 아바타 · 상태 wear.head)', await b.waitFor('(function(){ var G = DL.appDebug.raid(), sc = G && G.scene(), r = sc && sc.getTransformNodeByName("ch0"); return !!(r && r.__dlCos && !r.__dlCos.dead && r.__dlCos.id === "rollo-helmet"); })() && DL.state.player.wear.head === "rollo-helmet"', 5000, 50));
   const rw = await wornAt('DL.appDebug.raid() && DL.appDebug.raid().scene()', 'ch0');
   ok('토벌 아바타: 롤롤이 헬멧이 KayKit 머리 뼈에 · 원래 모자는 숨김', !!rw && rw.id === 'rollo-helmet' && rw.bone && rw.parts > 10 && rw.hatHidden, JSON.stringify(rw));
   await b.sleep(250);
@@ -147,6 +148,39 @@ try {
   await tap('KeyE');   // E 로도 연다
   ok('E 로 열기 → 결과 · 치장 · 첫 토벌 편지 그대로', await b.waitFor('DL.appDebug.step() === 7', 12000, 100) && (await b.eval('DL.state.player.inventory.length')) === inv0 && (await b.eval('DL.state.player.mail.filter(function (m) { return /^m-first-/.test(m.id); }).length')) === mails0);
   await b.waitFor('DL.appDebug.done()', 15000, 200);
+
+  // ④-2 상자가 떨어지는 동안 · 연 뒤에 화면을 떠나도 이긴 결과 · 첫 치장 · 씌우기는 남는다(정산은 이긴 순간 한 번, 상자는 보여 주기만 — Codex 12/5 P2)
+  const clearFirst = `DL.update(function (s) { var p = s.player; p.raid.firstClear = null; p.inventory = (p.inventory || []).filter(function (it) { return it.kind !== 'cosmetic'; }); p.mail = p.mail.filter(function (m) { return !/^m-first-/.test(m.id); }); p.wear = { head: null }; }); true`;
+  const snap = () => b.eval('(function(){ var p = DL.state.player; return { runs: p.raid.runs, hp: DL.state.worldBoss.hpLeft, cells: p.cells, last: p.raid.last && { cleared: p.raid.last.cleared, real: p.raid.last.real }, owns: DL.Cosmetics.owns(p, "rollo-helmet"), wear: p.wear && p.wear.head, first: p.mail.some(function (m) { return m.id === "m-first-rollo-helmet"; }), box: p.mail.some(function (m) { return m.id === "m-raid-" + p.raid.runs; }) }; })()');
+  const winToChest = async (st) => {
+    await D('D.go(6)');
+    await b.waitFor('!!DL.appDebug.raid() && DL.appDebug.raid().inIntro()', 12000, 50);
+    await RD('G.skipIntro()'); await b.waitFor('DL.appDebug.raid().state().phase === "fight"', 5000, 50);
+    await RD('G.skip()');
+    return b.waitFor('!!DL.appDebug.loot() && DL.appDebug.loot().state() === ' + JSON.stringify(st), 8000, 30);
+  };
+  const settled = (a, z) => z.runs === a.runs + 1 && z.hp < a.hp && z.cells > a.cells && !!z.last && z.last.cleared && z.last.real && z.owns && z.wear === 'rollo-helmet' && z.first && z.box;
+  for (const [label, st, act] of [['떨어지는 중', 'drop', null], ['연 바로 뒤', 'wait', 'D.loot().open()']]) {
+    await b.eval(clearFirst);
+    const a = await snap();
+    ok('(' + label + ') 이겨서 상자가 나옴', await winToChest(st) && (await D('!!D.loot().cosmetic')));
+    if (act) { await D(act); await b.waitFor('DL.appDebug.loot() && DL.appDebug.loot().state() === "open"', 1500, 20); }
+    await b.eval('DL.Main.go("room"); true');
+    await b.waitFor('DL.state.screen === "room"', 8000, 100); await b.sleep(400);
+    const z = await snap();
+    ok('(' + label + ') 마이룸으로 떠나도: 판 수 +1 · 섬 HP 줄고 · 셀 · 보상 편지 · 결과 저장 · 헬멧 받고 · 씌움', settled(a, z), JSON.stringify({ a, z }));
+    ok('(' + label + ') 상자는 치워짐', !(await D('D.loot()')) && !(await b.eval('DL.Loot.active()')));
+    await b.eval('DL.Main.go("island"); true');
+    await b.waitFor('DL.state.screen === "island" && DL.RaidFlow.ready() && !document.querySelector(".d-ov.on")', 15000, 100);
+  }
+  // 정산은 한 번만: 상자를 끝까지 봐도 판 수 · 셀이 두 번 오르지 않는다
+  await b.eval(clearFirst);
+  const a3 = await snap();
+  await winToChest('wait'); await D('D.loot().finish()');
+  await b.waitFor('DL.appDebug.step() === 7 && DL.appDebug.done()', 15000, 100);
+  const z3 = await snap();
+  ok('상자를 끝까지 보고 결과 화면까지: 판 수 +1 · 셀 +1번만 · 헬멧', z3.runs === a3.runs + 1 && z3.cells - a3.cells === (await b.eval('DL.data.raid.cellsPerRaid')) && z3.wear === 'rollo-helmet', JSON.stringify({ a3, z3 }));
+  ok('결과 화면 = 이번 판(섬 HP 가 줄어드는 막대 · 셀 +)', /셀 \+/.test(await b.eval('(document.querySelector("[data-rcell]") || {}).textContent || ""')) && (await b.eval('(document.querySelector("[data-rminus]") || {}).textContent || ""')) !== '− 0', await b.eval('(document.querySelector("[data-rminus]") || {}).textContent || ""'));
 
   // ⑤ 운영자 보상표: 처음 토벌 성공 치장 고르기
   await b.eval('DL.Main.go("operator", { section: "rewards" }); true');

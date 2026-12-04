@@ -373,7 +373,8 @@
     if (S.seq) S.seq.stale = true;
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
     if (S.rain) { try { S.rain.destroy(); } catch (e) { /* */ } S.rain = null; }
-    if (S.loot) { try { S.loot.cancel(); } catch (e) { /* */ } S.loot = null; }   // 보스 상자(loot.js) — 토벌 장면과 같이 치운다
+    if (S.loot) { try { S.loot.cancel(); } catch (e) { /* */ } S.loot = null; }   // 보스 상자(loot.js) — 토벌 장면과 같이 치운다(보여 주기만 — 정산은 이긴 순간 이미 끝)
+    S.lootHide = false;
     if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; }
     if (S.lobby) { try { S.lobby.destroy(); } catch (e) { /* */ } S.lobby = null; }
     if (S.raidNet) {   // 진짜 파티 판을 떠남: 싸우는 중이었으면 파티에서도 나간다(내 자리 → 파티장 판의 봇 · 파티장이면 모두 끝)
@@ -386,6 +387,7 @@
     hud.hidden = !S.on; $('[data-month]', root).hidden = true; $('[data-prompt]', root).hidden = true;
     confetti.stop();
     if (DL.SkillBook) DL.SkillBook.close();   // 장면이 바뀌면 스킬북은 닫는다
+    if (DL.BigMap) DL.BigMap.close();   // 큰 지도(M)도 — 남으면 그림 · 매 프레임이 돌고, 섬에 돌아와도 '열림'이라 E · K · 스킬이 막혔다(Codex 12/5)
     hint('');
   }
   function ensure(n) {
@@ -399,6 +401,7 @@
     if (!onIsland() || !S.on || !S.ready) { S.pend = n; if (!S.on && MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면(준비까지) enter() 가 이어서 연다 — 그사이 요청은 마지막 것 하나만
     clearStage(); ensure(n);
     if (n !== 2 && n !== 4) S.gotSkills = null;   // '스킬 얻는 순간'은 미니게임에서 섬으로 바로 돌아올 때만(다른 장면으로 건너뛰면 버린다)
+    if (n !== 7) S.shown = null;   // 결과 화면이 보여 줄 앞뒤 값(applyRaid 가 떠 둠)도 결과 화면으로 바로 갈 때만
     S.step = n; S.ride = null; S.phases = STEPS[n](); renderSkills(); renderMe();
     bgm();
     runPhase(0);
@@ -583,10 +586,15 @@
   }
   function stepRain() {
     var F = SK.family('rain'), go = null, wasOpen = SK.famOpen(M.skills, 'rain'), result = null;
-    function grant(res) {
-      if (!go) return; var g = go; go = null; result = res || null; S.skipKey = null;
+    // 비 넷 열기 = 판이 끝난 그 순간(상태). 연출(성장 카드 · 스킬 얻는 순간)만 뒤에 — 그사이 '섬으로 나가기'를 눌러도 스킬은 남는다(Codex 12/5)
+    function unlock(res) {
+      if (res) result = res;
       F.skills.forEach(function (id) { var st = M.skills[id]; if (!(st.level > 0)) { st.level = 1; st.xp = 0; } });
-      renderSkills(); changed(); g();
+      renderSkills(); changed();
+    }
+    function grant(res) {
+      if (!go) return; var g = go; go = null; S.skipKey = null;
+      unlock(res); g();
     }
     function skipAll(seq) { if (!go || seq.stale) return; if (S.rain) { try { S.rain.destroy(); } catch (e) { /* */ } S.rain = null; } grant(null); }
     return [{
@@ -601,7 +609,7 @@
         return new Promise(function (resolve) {
           go = resolve;
           var box = $('[data-game]', ov);
-          try { S.rain = DL.AcidRain.mount(box, { seconds: 30, onEnd: function (r) { if (!seq.stale) later(seq, function () { grant(r); }, 1400); } }); }
+          try { S.rain = DL.AcidRain.mount(box, { seconds: 30, onEnd: function (r) { if (seq.stale) return; unlock(r); later(seq, function () { grant(r); }, 1400); } }); }
           catch (e) { console.warn('[RaidFlow] 산성비', e); box.innerHTML = '<div class="d-fake">산성비를 열지 못했어요</div>'; }
           $('[data-skip]', ov).onclick = function () { skipAll(seq); };
           $('[data-leave]', ov).onclick = function () { go = null; goStep(islandStep()); };
@@ -706,23 +714,23 @@
 
   /* ═════════ 보스 상자 (토벌에서 이기면 — 결과 화면 전에) ═════════
      경기장 가운데 쿵 → 누르면(클릭 · E · Space) 열림 → 처음 토벌 성공 치장(운영자 보상표 firstClear)이 내 머리로 날아가 씌워진다.
-     이미 받았으면 보상 상자 물건만 통통. 상태는 cosmetics.js 한 곳(grantFirstClear = 인벤토리 · 편지, setWear = 머리) */
-  function bossChest(fin) {
+     이미 받았으면 보상 상자 물건만 통통. 상자는 보여 주기만: 치장 받기 · 씌우기는 이긴 순간 settleRaid 가 이미 했다(상자 중에 떠나도 남게, Codex 12/5).
+     cos = 이번에 받은 치장(없으면 null). 그동안 토벌 아바타엔 안 보이게 두었다가(S.lootHide) 상자에서 날아와 닿을 때 보인다 */
+  function bossChest(fin, cos) {
     var R = S.raid, sc = null, meI = 0;
     try { sc = R.scene(); var me = R.state().players.filter(function (p) { return p.me; })[0]; meI = me ? me.i : 0; } catch (e) { sc = null; }
-    if (!sc || !DL.Cosmetics) { fin(); return; }
-    var def = DL.Cosmetics.firstClear(P());
+    if (!sc) { S.lootHide = false; fin(); return; }
     S.loot = DL.Loot.chest({
-      scene: sc, cosmetic: def,
+      scene: sc, cosmetic: cos || null,
       me: function () { return sc.isDisposed ? null : sc.getTransformNodeByName('ch' + meI); },
-      onOpen: function (c) { if (c) DL.update(function (s) { DL.Cosmetics.grantFirstClear(s.player, 'chest'); }); },
-      onWear: function (c) { DL.update(function (s) { DL.Cosmetics.setWear(s.player, c.id); }); },
-      onDone: function () { S.loot = null; fin(); }
+      onWear: function () { S.lootHide = false; },   // 이어서 loot.js 가 Cosmetics.apply() — 이제 토벌 아바타에도 씌워진다
+      onDone: function () { S.loot = null; S.lootHide = false; fin(); }
     });
   }
   // 토벌의 내 아바타도 상태(player.wear)를 따른다 — 판마다(다시 도전 포함) 장면이 새로 생기니 그때그때 찾는다
+  // (보스 상자에서 치장이 날아오는 동안만 쉰다 — 상태엔 이미 씌워져 있다)
   if (DL.Cosmetics) DL.Cosmetics.track('raid', function () {
-    var R = S.raid; if (!R) return null;
+    var R = S.raid; if (!R || S.lootHide) return null;
     var sc = R.scene(), me = R.state().players.filter(function (p) { return p.me; })[0];
     return sc && me ? { scene: sc, root: 'ch' + me.i } : null;
   });
@@ -780,9 +788,23 @@
 
   /* ═════════ 6. 토벌 ═════════ */
   function stepRaid() {
-    var resolveRaid = null;
-    // 끝난 판의 결과는 그 판이 아직 살아 있을 때만 받는다 — 예약한 뒤 처음부터 · 섬 떠나기가 끼면 버린다(검수 12/5 #4)
-    function end(res, seq) { if (!resolveRaid || (seq && seq.stale)) return; M.raid = Object.assign({}, FAKE_RAID, res || {}, { real: !!res }); M.applied = false; var r = resolveRaid; resolveRaid = null; r(); }
+    var resolveRaid = null, settled = false;
+    // 정산은 판이 끝난 그 순간 한 번(결과 · 섬 HP · 셀 · 우편함 · 칭호 · 처음 토벌 치장과 씌우기). 상자 · 결과 화면은 그다음 보여 주기만이라
+    // 그사이 화면을 떠나도 이긴 결과가 사라지지 않는다(Codex 12/5). 판이 살아 있을 때만 불린다(끝나기 전 처음부터 · 섬 떠나기면 판째로 버려짐, 검수 12/5 #4).
+    // chest = 보스 상자를 보여 줄 판 → 처음 토벌 치장은 상자에서(인벤토리에 바로 · 씌움), 아니면 applyRaid 가 우편함 편지로. 돌려주는 값 = 상자에서 날릴 치장
+    function settleRaid(res, chest) {
+      if (settled) return null; settled = true;
+      var cos = null;
+      M.raid = Object.assign({}, FAKE_RAID, res || {}, { real: !!res }); M.applied = false;
+      if (chest && res && res.cleared && DL.Cosmetics) {
+        S.lootHide = true;   // 씌우기는 지금 상태에 — 토벌 아바타엔 상자에서 날아와 닿을 때 보인다(bossChest)
+        DL.update(function (s) { cos = DL.Cosmetics.grantFirstClear(s.player, 'chest'); if (cos) DL.Cosmetics.setWear(s.player, cos.id); });
+        if (!cos) S.lootHide = false;
+      }
+      applyRaid();
+      return cos;
+    }
+    function end(seq) { if (!resolveRaid || (seq && seq.stale)) return; var r = resolveRaid; resolveRaid = null; r(); }
     return [{
       label: '토벌 넘기기',
       run: function (seq) {
@@ -804,9 +826,12 @@
             world: { bossName: M.island.boss, hpMax: M.island.hpMax, hpLeft: M.island.hpLeft },
             onEnd: function (res) {
               if (net && net.role === 'host') DL.RaidNet.finish();
-              var fin = function () { later(seq, function () { end(res, seq); }, 300); };
+              if (seq.stale) return;
               // 이겼으면 결과 화면 전에 경기장 가운데 보스 상자(loot.js) — 토벌 화면이 보일 때만(운영자 화면 등 뒤에서 끝나면 바로 결과, 첫 치장은 우편함으로)
-              if (res && res.cleared && DL.Loot && onIsland() && !seq.stale) bossChest(fin); else fin();
+              var chest = !!(res && res.cleared && DL.Loot && onIsland());
+              var cos = settleRaid(res, chest);
+              var fin = function () { later(seq, function () { end(seq); }, 300); };
+              if (chest) bossChest(fin, cos); else fin();
             },
             onQuit: function () { goStep(islandStep()); }, quitLabel: '섬으로', autostart: true,
             resultCard: false   // 결과는 7단계 화면이 보여 준다(토벌 안 결과 카드가 잠깐 떴다 사라지지 않게)
@@ -820,15 +845,17 @@
         // 진짜 파티: 판을 지우고 가짜 결과를 만들면 파티를 떠나 친구는 '파티장이 나갔어요'가 된다(Codex G #3) →
         // 파티장은 진짜 넘기기(남은 체력을 깎고 끝은 판이 내서 친구에게도 감), 친구는 아무것도 안 함(넘기기는 파티장만)
         if (S.raid && S.raidNet) { if (S.raidNet.role === 'host') S.raid.skip(); return; }
-        if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; } end(null, S.seq);
+        if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; } settleRaid(null, false); end(S.seq);
       },
       auto: true
     }];
   }
 
   /* ═════════ 7. 결과 → 앱 그릇(셀 · 우편함 · 랭킹 · 칭호) ═════════ */
+  // 정산 한 곳(한 판에 한 번 — M.applied). 결과 화면이 보여 줄 앞 값(섬 HP · 순위 · 레벨)과 받은 것을 S.shown 에 떠 둔다
   function applyRaid() {
     if (M.applied) return null; M.applied = true;
+    var before = { hp: M.island.hpLeft, rank: myRank().rank, lv: M.level, exp: M.exp };
     var r = M.raid || FAKE_RAID, R = DL.data.raid, out = { cells: R.cellsPerRaid, title: null };
     DL.update(function (s) {
       var w = s.worldBoss, p = s.player;
@@ -844,6 +871,7 @@
     });
     out.title = checkTitles();
     syncMonth();   // 이번 판으로 섬 전체 HP 가 0 이 되면 이달 토벌 완료 · 순위 정산(우편함)
+    S.shown = { before: before, got: out };
     return out;
   }
   // 이달 상태 규칙 한 곳: 섬 전체 HP 0 = 완료, 완료면 한 번 정산(순위 보상 편지 · 칭호). 결과 적용 · 운영자 저장(ops 이벤트) · 처음부터(state '*') 모두 여기로 (검수 G #8)
@@ -880,8 +908,10 @@
     return [{
       label: '결과 넘기기', nextLabel: '섬으로',
       run: function (seq) {
-        var r = M.raid || FAKE_RAID, hp0 = M.island.hpLeft, rank0 = myRank().rank, lv0 = M.level, exp0 = M.exp;
-        var got = applyRaid() || { cells: 0, title: null };
+        applyRaid();   // 보통은 토벌이 끝난 순간 이미 했다(settleRaid) — 발표자가 결과로 바로 건너뛰면 여기서
+        var sh = S.shown || { before: { hp: M.island.hpLeft, rank: myRank().rank, lv: M.level, exp: M.exp }, got: { cells: 0, title: null } };   // 이미 보여 준 판이면 바뀐 것 없음
+        S.shown = null;
+        var r = M.raid || FAKE_RAID, hp0 = sh.before.hp, rank0 = sh.before.rank, lv0 = sh.before.lv, exp0 = sh.before.exp, got = sh.got;
         var hp1 = M.island.hpLeft, rank1 = myRank().rank, lv1 = M.level, exp1 = M.exp;
         var dm0 = dmgOf('dash', lv0), dm1 = dmgOf('dash', lv1), up = dm0 ? Math.round((dm1 / dm0 - 1) * 100) : 0, h0 = hpOf(lv0), h1 = hpOf(lv1);
         var items = DL.data.raid.items.map(function (it) { return '<span>' + esc(it.name) + ' ×' + it.n + '</span>'; }).join('');

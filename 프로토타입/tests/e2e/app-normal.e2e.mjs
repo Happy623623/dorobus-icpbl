@@ -110,7 +110,8 @@ try {
   await b.eval('window.__raidEnd = null; window.__onEnd = "room"; document.querySelector(".rd [data-skip]").click(); true');
   await b.waitFor('!!window.__raidEnd', 20000, 50); await b.sleep(700);
   const left = await b.eval('({ screen: DL.state.screen, step: DL.appDebug.step(), runs: DL.state.player.raid.runs, applied: DL.state.player.raid.applied, ov: !!document.querySelector(".d-ov.on") })');
-  ok('토벌이 끝난 바로 그 순간 마이룸으로 떠나면 결과를 다시 적용하지 않는다(늦게 온 예약 버림)', left.screen === 'room' && left.runs === runs0 && left.applied === true && !left.ov, JSON.stringify(left));
+  // 정산은 끝난 그 순간 한 번(Codex 12/5 — 상자 · 결과 화면 중에 떠나도 이긴 결과가 남게) → 판 수 +1 한 번 · 늦게 온 예약(결과 화면 열기)은 버림
+  ok('토벌이 끝난 바로 그 순간 마이룸으로 떠나면: 결과는 끝난 순간 한 번만 적용 · 늦게 온 예약(결과 화면)은 버림', left.screen === 'room' && left.runs === runs0 + 1 && left.applied === true && left.step !== 7 && !left.ov, JSON.stringify(left));
   await b.eval('DL.Main.go("island"); true');
   await b.waitFor('DL.state.screen === "island" && DL.RaidFlow.active() && DL.appDebug.step() === 4', 15000);
   await toRaidFight();
