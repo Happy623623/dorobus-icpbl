@@ -1,9 +1,10 @@
 // node 프로토타입/tests/e2e/operator.e2e.mjs [사진폴더] — 운영자 화면(토벌 운영)에서 바꾼 숫자가 앱에 바로 반영되는가 (12/4 E단계 · 기획/29)
-// ① 시작 화면 → 운영자 화면: 다섯 칸(이번 달 월드 보스 · 보상표 · 스킬 숫자 · 안전 · 통계) · 미리 보기
+// ① 시작 화면 → 운영자 화면: 여섯 칸(이번 달 월드 보스 · 보상표 · 스킬 숫자 · 보스 퀴즈 · 안전 · 통계) · 미리 보기
 // ② 보스 섬 전체 HP 20,000,000 · 남은 15,000,000 저장 → 틀린 값(남은 > 전체)은 거절 · 상태 그대로
 // ③ 보상표 판마다 셀 77 저장 ④ 닫기 → 대시보드 카드 = 새 HP · 75.0% ⑤ 섬 3D 전광판 · 보스 판 = 75%
 // ⑥ 섬에 있는 채로 다시 운영자 화면 → 남은 HP 14,000,000 → 닫으면 전광판이 70% 로 (운영 바뀜 이벤트)
 // ⑦ 결과(7단계) = 섬 전체 HP 가 새 값에서 줄고 · 셀 +77 · 내 셀 +77 ⑧ 스킬 숫자 · 안전(쉬어 가기 1분 → 안내) ⑨ 콘솔 오류 0
+// ⑩ 보스 퀴즈(문제 은행, 기획/31): 고치기 · 더하기 · 지우기 → 저장하면 DL.data.raid.quiz 가 바로 · 빈 문제 · 정답 안 고름은 거절 · 미리 보기 카드
 import { launch } from './cdp.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -32,8 +33,8 @@ try {
 
   console.log('\n[① 운영자 화면]');
   await b.eval('[].filter.call(document.querySelectorAll(".title .btn"), function (x) { return /운영자 화면/.test(x.textContent); })[0].click(); true');
-  ok('시작 → 운영자 화면 · 다섯 칸 메뉴 · 첫 칸 = 이번 달 월드 보스', await b.waitFor('!!document.querySelector(".pg--operator [data-form=boss]")', 4000) &&
-    (await b.eval('[].map.call(document.querySelectorAll(".op-nav__item"), function (x) { return x.textContent; }).join("|")')) === '이번 달 월드 보스|보상표|스킬 숫자|안전|통계');
+  ok('시작 → 운영자 화면 · 여섯 칸 메뉴 · 첫 칸 = 이번 달 월드 보스', await b.waitFor('!!document.querySelector(".pg--operator [data-form=boss]")', 4000) &&
+    (await b.eval('[].map.call(document.querySelectorAll(".op-nav__item"), function (x) { return x.textContent; }).join("|")')) === '이번 달 월드 보스|보상표|스킬 숫자|보스 퀴즈|안전|통계');
   ok('옛 칸(AI 고장 만들기 · 오늘·내일 고장 · 고장 틀)은 없다', !(await b.eval('/고장 틀|AI로 고장|내일 고장/.test(document.querySelector(".op").textContent)')));
   ok('보스 칸 = 지금 상태 (롤롤이 · 10,000,000 · 6,200,000)', (await b.eval('document.querySelector("[data-k=name]").value')) === '롤롤이' && (await b.eval('+document.querySelector("[data-k=hpMax]").value')) === 10000000 && (await b.eval('+document.querySelector("[data-k=hpLeft]").value')) === 6200000);
   await shot('1-boss');
@@ -64,6 +65,29 @@ try {
   await save('skills');
   ok('물살 돌진 쿨타임 3초 저장 → DL.Skills', await b.waitFor('DL.Skills.get("dash").cd === 3', 2000));
   await shot('4-skills');
+  // ⑩ 보스 퀴즈
+  const qn0 = await b.eval('DL.data.raid.quiz.length');
+  ok('보스 퀴즈 칸: 문제 은행 그대로(O · X 줄 · 보기 넷 줄) · 미리 보기 카드 둘', await view('quiz') && (await b.eval('document.querySelectorAll(".op-q").length')) === qn0 &&
+    (await b.eval('document.querySelectorAll(".op-q__ans.is-ox").length')) === (await b.eval('DL.data.raid.quiz.filter(function (x) { return x.a.length === 2; }).length')) && (await b.eval('document.querySelectorAll(".op-qprev:not(.is-empty)").length')) === 2);
+  await setIn('q.0.q', '운영자가 고친 O X 문제예요.');
+  ok('고치면 오른쪽 미리 보기 카드가 바로 바뀜(저장 전)', /운영자가 고친 O X 문제예요/.test(await text('[data-calc=quiz]')));
+  await b.eval('document.querySelector(\'[data-act="qadd"][data-n="4"]\').click(); true');
+  ok('+ 보기 넷 문제 더하기 → 빈 줄 하나 · 고친 글은 그대로', await b.waitFor(`document.querySelectorAll('.op-q').length === ${qn0 + 1}`, 2000) && (await b.eval(`document.querySelector('[data-k="q.0.q"]').value`)) === '운영자가 고친 O X 문제예요.');
+  await save('quiz');
+  ok('빈 문제 · 정답 안 고른 채 저장 → 거절 · 문제 은행 그대로', await b.waitFor('!!document.querySelector("[data-note=quiz] .op-warn")', 2000) && (await b.eval('DL.data.raid.quiz.length')) === qn0 && /빈 보기|문제 글|정답/.test(await text('[data-note=quiz]')), await text('[data-note=quiz]'));
+  await setIn(`q.${qn0}.q`, '도로랜드 한가운데 있는 장치는?');
+  for (const [j, v] of ['하모니아', '등대', '항구', '풍차'].entries()) await setIn(`q.${qn0}.a.${j}`, v);
+  await b.eval(`(function(){ var r = document.querySelectorAll('[data-k="q.${qn0}.c"]')[0]; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  await shot('10-quiz-edit');
+  await save('quiz');
+  ok('채워서 저장 → 문제 은행에 바로(고친 글 · 새 문제 · 정답 번호)', await b.waitFor('!!document.querySelector("[data-note=quiz] .op-done")', 2000) &&
+    (await b.eval(`JSON.stringify(DL.data.raid.quiz[${qn0}])`)) === JSON.stringify({ f: 'AI', q: '도로랜드 한가운데 있는 장치는?', a: ['하모니아', '등대', '항구', '풍차'], c: 0 }) && (await b.eval('DL.data.raid.quiz[0].q')) === '운영자가 고친 O X 문제예요.', await b.eval(`JSON.stringify(DL.data.raid.quiz[${qn0}])`));
+  await b.eval(`document.querySelector('[data-act="qdel"][data-i="${qn0}"]').click(); true`);
+  await save('quiz');
+  ok('지우기 → 저장 → 문제 수가 처음대로', await b.waitFor(`DL.data.raid.quiz.length === ${qn0}`, 2000));
+  await b.eval('document.querySelector(\'[data-act="reset"][data-part="quiz"]\').click(); true');
+  ok('처음 값으로 → 문제 은행이 처음 글로', await b.waitFor(`DL.data.raid.quiz[0].q === '내 비밀번호는 친한 친구에게는 알려 줘도 괜찮아요.'`, 2000));
+  await shot('10-quiz');
   ok('안전 칸: 늘 켜짐 셋 · 쉬어 가기 · 보호자 · 선생님', await view('safety') && (await b.eval('document.querySelectorAll(".op-pill.is-ok").length')) === 3 && (await b.eval('document.querySelectorAll(".op-check").length')) === 8);
   await setIn('nudgeMin', 1);
   await setIn('parent.reports', true);

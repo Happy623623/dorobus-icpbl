@@ -4,6 +4,7 @@
 // ③ Q W E R = 겨누기 표시 → 왼쪽 클릭으로 스킬 → 보스 체력이 줄고 딜 숫자가 뜬다 · 우클릭 · Esc 취소 ④ D 구르기 · 카메라(가장자리 밀기 · Space 나에게 · Y 고정 · 마우스 가두기) ⑤ 우클릭 롤롤이 = 물총 계속
 // ⑥ 새 명령 규칙(섬과 같다): 구르기 · 스킬은 공격 대상 · 쫓기를 끊는다 · 걷다가 스킬 = 그 자리에 선다 · 구르는 중 누른 스킬은 끝나고 나간다
 // ⑦ 버그 다시 안 나게: 시험이 지운 범위 그림이 바닥에 남지 않음 · 딜 숫자 16개 넘게 안 쌓임 · 쓰러지면 흑백 · 조작 안 받음 · 창을 떠나면 멈춤
+// ⑦' 보스 퀴즈 땅(문제 카드 · 바닥 글씨 · 정답 칸으로 걸어가면 산다 · 안 맞음) · 2단계 변신(어두워짐 · 반지름 13.5 · 안으로 밀림) · 보기 넷 퀴즈
 // ⑧ '시연: 넘기기' → 승리 → 결과 카드 · onEnd ⑨ 다시 도전 세 번 해도 창 이벤트 · 캔버스가 쌓이지 않음 ⑩ 시간 0 = 도망 결과 ⑪ 1440×900 겹침 없음 ⑫ 콘솔 오류 0.
 // 모두 진짜 마우스 · 키 이벤트(CDP Input.*)로 — 사람이 할 수 있는 조작인지 본다. 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
@@ -90,6 +91,7 @@ try {
   await b.sleep(150);
   const in1 = await b.eval(`({ intro: ${G}.inIntro(), phase: ${G}.state().phase, keys: document.querySelector('.rd').classList.contains('keys-on'), card: document.querySelector('[data-namecard]').classList.contains('on'), dodge: !!${G}.state().players[0].dodge })`);
   ok('Space = 오프닝 건너뛰기 → 바로 싸움 · 조작 안내가 뜬다 (그 Space 는 구르기로 새지 않음)', !in1.intro && in1.phase === 'fight' && in1.keys && !in1.card && !in1.dodge, JSON.stringify(in1));
+  await b.eval(`(function(){ ${G}.state().quizDone = [true, true]; return true; })()`);   // 봇이 깎다 75% 를 넘어도 퀴즈가 앞 시험을 흔들지 않게 — 퀴즈는 아래 ⑦' 에서 직접 연다
   await b.sleep(600);
   const skipGone = await b.eval(`(function(){ var e = document.querySelector('[data-introskip]'), hit = document.elementFromPoint(${skipBtn.x}, ${skipBtn.y}); return { display: getComputedStyle(e).display, hit: !!(hit && hit.closest('[data-introskip]')) }; })()`);
   ok('오프닝이 끝나면 건너뛰기 단추가 사라진다 (그 자리 클릭 · Tab 을 먹지 않음)', skipBtn.w > 0 && skipGone.display === 'none' && !skipGone.hit, JSON.stringify(skipGone));
@@ -310,6 +312,71 @@ try {
   await click(await at(0, 0), 'left'); await b.sleep(300);
   const tp2 = (await st()).t;
   ok('창을 떠나면 싸움이 멈추고(시간이 안 감) · 클릭하면 이어서', pauseShown && tp1 === tp0 && tp2 > tp1 && !(await b.eval('DL.raidDebug.game().stats().paused')), tp0.toFixed(2) + ' → ' + tp1.toFixed(2) + ' → ' + tp2.toFixed(2));
+  // ⑦' 보스 퀴즈 땅 · 2단계 변신 (기획/31): 문제 카드 · 바닥 글씨 · 정답 칸으로 걸어가면 산다 · 변신 = 어두워짐 · 반지름 13.5 · 바깥 사람은 안으로
+  await calm();
+  const env0 = await b.eval(`${G}.quizView()`);
+  await b.eval(`DL.raidDebug.quiz(0)`);
+  ok('퀴즈 1(O · X): 위 가운데 문제 카드 · 바닥 글씨 둘이 화면 안 · 카드는 클릭을 막지 않음', await b.waitFor(`${G}.quizView().on && ${G}.quizView().labels.length === 2`, 4000));
+  await b.sleep(700);   // 카메라가 경기장 전체로 물러날 때까지
+  const qv = await b.eval(`(function(){ var v = ${G}.quizView(), s = ${G}.state(), Q = DL.RaidCore.quizBank()[s.quiz.q], c = document.querySelector('.rd-canvas').getBoundingClientRect(), sk = document.querySelector('.rd-skills').getBoundingClientRect();
+    return { v: v, want: Q.q, a: Q.a, c: s.quiz.c, n: s.quiz.n, inView: v.labels.every(function (l) { return l.x > c.left && l.x < c.right && l.y > v.card.bottom && l.y < sk.top; }), bossBar: getComputedStyle(document.querySelector('.rd-boss')).opacity }; })()`);
+  ok('문제 카드 글 = 문제 은행의 그 번호 글 · 바닥 글씨 = O · X · 카드 아래 · 스킬 칸 위 · 보스 막대는 잠깐 숨김', qv.v.text === qv.want && qv.v.labels.map((l) => l.text).join('') === 'OX' && qv.inView && qv.v.card.pe === 'none' && qv.bossBar === '0', JSON.stringify({ text: qv.v.text, labels: qv.v.labels, card: qv.v.card, bossBar: qv.bossBar }));
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-quiz-ox.png'));
+  // 정답 칸으로 걸어간다(우클릭) — 내가 있는 쪽 반의 정답 자리
+  const qgoal = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0], p = DL.RaidCore.quizSpot(2, s.quiz.c, 5.5); return { x: p.x, z: p.z, scr: ${G}.ground(p.x, p.z), from: [m.x, m.z] }; })()`);
+  await click(qgoal.scr, 'right');
+  await b.waitFor(`(function(){ var m = ${G}.state().players[0]; return Math.hypot(m.x - ${qgoal.x}, m.z - ${qgoal.z}) < 0.6; })()`, 5000);
+  const hpQ0 = await b.eval(`${G}.state().boss.hp`);
+  await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; m.cds.basic = 0; return true; })()`);
+  await click(await b.eval(`${G}.ground(${G}.state().boss.x, ${G}.state().boss.z)`), 'right');   // 롤롤이를 우클릭 = 물총 — 퀴즈 동안은 안 맞는다
+  await b.sleep(600);
+  await click(qgoal.scr, 'right');   // 다시 정답 자리로(물총을 쏘러 다가갔으면)
+  const hpQ1 = await b.eval(`${G}.state().boss.hp`);
+  ok('퀴즈 동안 롤롤이는 안 맞는다 (물총을 쏴도 체력 그대로)', hpQ1 === hpQ0, hpQ0 + ' → ' + hpQ1);
+  await b.waitFor(`!${G}.state().quiz`, 12000, 100);
+  await b.sleep(250);
+  const qr = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0], v = ${G}.quizView(); return { down: m.down, buff: m.buffT, res: v.res, hint: v.hint, badge: !document.querySelector('[data-buff]').hidden, zone: DL.RaidCore.quizZone(2, m.x, m.z) }; })()`);
+  ok('정답 칸에 서 있으면 산다 · "정답!" · 결과 카드 "정답은 …" · 공격력 ×1.2 버프 표시', !qr.down && qr.buff > 8 && qr.res && /정답은/.test(qr.hint) && qr.badge && qr.zone === qv.c, JSON.stringify(qr));
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-quiz-ox-result.png'));
+  await b.sleep(2600);
+  ok('결과 카드가 사라지면 보스 막대가 돌아온다', (await b.eval(`getComputedStyle(document.querySelector('.rd-boss')).opacity`)) === '1' && !(await b.eval(`${G}.quizView().on`)));
+
+  // 2단계 변신: 나를 가장자리(14.2)에 세워 두고
+  await calm();
+  await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0], a = Math.atan2(m.x, m.z); m.x = Math.sin(a) * 14.2; m.z = Math.cos(a) * 14.2; m.moveTo = null; return true; })()`);
+  const hpMe0 = await b.eval(`${G}.state().players[0].hp`);
+  await b.eval(`DL.raidDebug.transform()`);
+  await b.waitFor(`!!${G}.state().trans`, 3000, 30);
+  await b.sleep(1000);
+  const tm = await b.eval(`(function(){ var v = ${G}.quizView(), s = ${G}.state(); return { dusk: v.dusk, arenaR: s.arenaR, trans: !!s.trans, phase: s.boss.phase }; })()`);
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-transform-mid.png'));
+  ok('변신 시작: 2단계 · 경기장이 어두워지는 중 · 1.5초 경고 동안은 반지름 그대로', tm.trans && tm.phase === 2 && tm.dusk > 0.2 && tm.arenaR === 15, JSON.stringify(tm));
+  await b.waitFor(`!${G}.state().trans`, 4000, 30);
+  const tp = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; return { r: Math.hypot(m.x, m.z), hp: m.hp }; })()`);   // 끝난 바로 그때(롤롤이가 다시 공격하기 전)
+  await b.sleep(900);
+  const ta = { v: await b.eval(`${G}.quizView()`), r: tp.r, hp: tp.hp };
+  ok('변신 뒤: 반지름 13.5 · 가장자리에 있던 나는 피해 없이 안으로 밀림 · 장면이 어두워짐(빛 · 보랏빛 안개) · 롤롤이가 커지고 모습이 바뀜', ta.v.arenaR === 13.5 && ta.r <= 12.9 + 1e-6 && ta.hp === hpMe0 && ta.v.dusk === 1 && ta.v.hemi < env0.hemi * 0.7 && ta.v.fog !== env0.fog && ta.v.transformed && ta.v.bossScale > 1.1,
+    JSON.stringify({ r: ta.r, hp: [hpMe0, ta.hp], dusk: ta.v.dusk, hemi: [env0.hemi, ta.v.hemi], fog: [env0.fog, ta.v.fog], scale: ta.v.bossScale }));
+  await b.eval(`${G}.zoom(34)`); await b.sleep(900);
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-transform-after.png'));
+  await b.eval(`${G}.zoom(0)`);
+
+  // 퀴즈 2(보기 넷): 네 귀퉁이 · 바닥 글씨 넷 — 어두워진 2단계에서도 읽히게
+  await calm();
+  await b.eval(`DL.raidDebug.quiz(1)`);
+  await b.waitFor(`${G}.quizView().on && ${G}.quizView().labels.length === 4`, 4000);
+  await b.sleep(900);
+  const q4 = await b.eval(`(function(){ var v = ${G}.quizView(), s = ${G}.state(), Q = DL.RaidCore.quizBank()[s.quiz.q], c = document.querySelector('.rd-canvas').getBoundingClientRect(), sk = document.querySelector('.rd-skills').getBoundingClientRect();
+    return { text: v.text, want: Q.q, labels: v.labels.map(function (l) { return l.text; }), a: Q.a, inView: v.labels.every(function (l) { return l.x > c.left + 40 && l.x < c.right - 40 && l.y > v.card.bottom + 10 && l.y < sk.top - 10; }), chips: document.querySelectorAll('[data-qans] span').length }; })()`);
+  ok('퀴즈 2(보기 넷): 카드 글 · 보기 넷 칩 · 바닥 글씨 넷 = 문제 은행 · 모두 화면 안', q4.text === q4.want && q4.labels.join('|') === q4.a.join('|') && q4.chips === 4 && q4.inView, JSON.stringify(q4));
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-quiz-four.png'));
+  await b.waitFor(`!${G}.state().quiz`, 14000, 100);
+  await b.sleep(400);
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-quiz-four-result.png'));
+  await b.sleep(2400);
+  await b.eval(`(function(){ var s = ${G}.state(); s.players.forEach(function (p) { if (p.down) { p.downT = 0.01; } }); return true; })()`);
+  await b.sleep(300);
+
   // 2단계 화면(약점 · 기절 게이지)
   await b.eval(`(function(){ var s = ${G}.state(); s.boss.hp = Math.floor(s.boss.hpMax * 0.45); s.boss.phase = 2; s.boss.weak = true; s.boss.stagger = 0.6; s.boss.idleT = 0.4; s.boss.act = { kind: 'idle', until: 0 }; return true; })()`);
   await b.sleep(900);

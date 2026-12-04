@@ -1,6 +1,7 @@
 // node 프로토타입/tests/e2e/party.e2e.mjs — 월드 보스 토벌 '진짜 파티'(파티장 중계, 기획/28 D)를 서버 + 크롬 둘로.
 // 지안(파티장) · 민서(친구). 확인: 방 만들기 → 코드로 들어감 → 빈자리 둘 = 봇 → 시작 → 민서 우클릭 걷기가 파티장 판에서 민서를 움직임
-// → 민서 물방울 폭탄이 두 화면 모두에서 보스 체력을 깎음(민서 화면에 내 스킬 그림) → 상태 크기 · 빠르기 → 민서 창이 꺼지면 그 자리 = 봇, 판은 계속
+// → 민서 물방울 폭탄이 두 화면 모두에서 보스 체력을 깎음(민서 화면에 내 스킬 그림) → 보스 퀴즈 · 변신(기획/31): 민서 화면에도 같은 문제 번호 · 글 · 줄어든 경기장
+// → 상태 크기 · 빠르기 → 민서 창이 꺼지면 그 자리 = 봇, 판은 계속
 // → 서버 없이(file://) 열면 혼자(봇 셋) 그대로. 크롬마다 저장 공간이 따로라 다른 아이로 들어간다.
 // api.eval 은 CDP Runtime.evaluate 로 우리 시험 페이지 안에서 우리가 쓴 식만 돌린다 (시험 전용). 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
@@ -25,7 +26,7 @@ const click = async (b, p, button) => { await mouse(b, 'mouseMoved', p.x, p.y); 
 const key = async (b, code, vk) => { await b.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: code.slice(3).toLowerCase(), windowsVirtualKeyCode: vk }); await b.sleep(40); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: code.slice(3).toLowerCase(), windowsVirtualKeyCode: vk }); await b.sleep(60); };
 const p1 = (b) => b.eval(`(function(){ var s = ${G}.state(), p = s.players[1]; return { x: p.x, z: p.z, human: !!p.human, bot: p.bot, name: p.name, dmg: p.damage, use: p.skillUse, phase: s.phase, hp: s.boss.hp }; })()`);
 // 롤롤이가 시험 동안 공격 · 걷기를 쉬게 (파티장 판에서만 — 친구 화면은 그 판을 그대로 받는다)
-const calm = () => A.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 999; s.boss.move = null; s.boss.act = { kind: 'hold', until: 1e9 }; s.teles.forEach(function(t){ t.done = true; }); s.teles = []; s.queue = []; return true; })()`);
+const calm = () => A.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 999; s.boss.move = null; s.boss.act = { kind: 'hold', until: 1e9 }; s.teles.forEach(function(t){ t.done = true; }); s.teles = []; s.queue = []; s.quizDone = [true, true]; return true; })()`);   // 퀴즈는 아래에서 직접 연다
 
 try {
   console.log('\n[방]');
@@ -98,6 +99,23 @@ try {
   await B.sleep(300);
   const hpB = await B.eval(`${G}.state().boss.hp`);
   ok('보스 체력: 민서 화면 ≈ 파티장 판 (0.5초 어치 안)', Math.abs(hpB - hpA) <= (await A.eval(`${G}.state().boss.hpMax`)) * 0.03, JSON.stringify({ hpA, hpB }));
+
+  console.log('\n[보스 퀴즈 · 변신 → 민서 화면도 같은 문제]');
+  await calm();
+  ok('민서(친구)는 퀴즈를 못 연다 — 파티장만', (await B.eval('DL.raidDebug.quiz(0)')) === false);
+  await A.eval('DL.raidDebug.quiz(0)');
+  ok('두 화면 모두 문제 카드', await A.waitFor(`${G}.quizView().on`, 4000) && await B.waitFor(`${G}.quizView().on && ${G}.quizView().labels.length === 2`, 4000));
+  await B.sleep(500);
+  const qa = await A.eval(`(function(){ var v = ${G}.quizView(); return { q: v.q, text: v.text, labels: v.labels.map(function (l) { return l.text; }) }; })()`);
+  const qb = await B.eval(`(function(){ var v = ${G}.quizView(), s = ${G}.state(); return { q: v.q, text: v.text, labels: v.labels.map(function (l) { return l.text; }), sq: s.quiz && s.quiz.q, left: s.quiz ? s.quiz.until - s.t : -1, bank: DL.RaidCore.quizBank()[v.q].q }; })()`);
+  ok('민서 화면 = 같은 문제 번호 · 같은 글(번호로 제 문제 은행에서) · 같은 바닥 글씨 · 남은 시간', qa.q === qb.q && qb.sq === qa.q && qa.text === qb.text && qb.text === qb.bank && qa.labels.join() === qb.labels.join() && qb.left > 3 && qb.left <= 8, JSON.stringify({ qa, qb }));
+  await shot(B, 'party-member-quiz.png');
+  ok('퀴즈가 끝나면 민서 화면에도 결과("정답은 …")', await B.waitFor(`${G}.quizView().res && /정답은/.test(${G}.quizView().hint)`, 12000), await B.eval(`${G}.quizView().hint`));
+  await A.sleep(2600);
+  await A.eval('DL.raidDebug.transform()');
+  ok('파티장이 변신 → 민서 화면도 어두워지고 경기장 반지름 13.5', await B.waitFor(`${G}.state().arenaR === 13.5 && ${G}.quizView().transformed`, 6000) && await B.waitFor(`${G}.quizView().dusk === 1`, 4000), JSON.stringify(await B.eval(`(function(){ var v = ${G}.quizView(); return { r: v.arenaR, dusk: v.dusk, t: v.transformed }; })()`)));
+  await shot(B, 'party-member-transform.png');
+  await calm();
 
   console.log('\n[상태 크기 · 빠르기]');
   const s0 = await A.eval(`JSON.stringify(${N}.stats)`), tA0 = Date.now();
