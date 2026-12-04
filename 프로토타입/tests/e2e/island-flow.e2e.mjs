@@ -2,8 +2,8 @@
 // ① 처음 서는 자리에서 산성비 오락기가 화면 안에 보이고, 화면 그림이 돈다 · 오락기 앞 · 점검대 앞에 사람이 있다
 // ② 섬을 걷는 봇 몇이 롤롤이 헬멧을 쓰고 있다(KayKit 머리 뼈에) · 봇이 걸으며 비 스킬을 쓴다(비 색)
 // ③ 보스 하늘: 나무 터널 위 소용돌이 기둥 · 먹구름 고리 · 보랏빛 · 롤롤이가 고개를 내민다(롤러코스터 쪽에서 화면 안)
-// ④ 오락기에 다가가 E = 산성비 판(진짜로 쳐서 낱말이 사라짐) → 끝 = 비 스킬 넷 열림 → 성장 연출 · 다시 잠그고 'P' = 같은 결과
-// ⑤ M · 작은 지도 누르기 = 큰 지도(장소 이름 · 나 · 보스 구역 · 오락기, 설명 글 없음) · M · Esc 닫기 · 우클릭 = 걷기
+// ④ 오락기에 다가가 E = 산성비 판(진짜로 쳐서 낱말이 사라짐) → 끝 = 비 스킬 넷 열림 → 성장 연출 · 다시 잠그고 'P' = 같은 결과 · 끝내고 바로 나가도 열림
+// ⑤ M · 작은 지도 누르기 = 큰 지도(장소 이름 · 나 · 보스 구역 · 오락기, 설명 글 없음) · M · Esc 닫기 · 우클릭 = 걷기 · 장면 · 화면이 바뀌면 닫힘
 // ⑥ 대시보드 미니게임 탭: 산성비 카드 + '섬 오락기에서도 할 수 있어요 · 비 스킬' · 플레이하기 = 같은 판(연습, 스킬 안 열림) ⑦ 콘솔 오류 0
 import { launch } from './cdp.mjs';
 import { join, dirname } from 'node:path';
@@ -122,6 +122,14 @@ try {
   await b.waitFor('DL.appDebug.done()', 20000, 200);
   await D('(D.next(), true)');
   await b.waitFor('DL.appDebug.step() === 2 && !document.querySelector(".d-ov.on")', 8000);
+  // 30초를 끝내고 곧바로(1.4초 안) '섬으로 나가기' — 비 스킬은 끝난 순간 이미 내 것(연출만 건너뜀, Codex 12/5 P2)
+  await D('(DL.Skills.family("rain").skills.forEach(function (id) { D.model().skills[id].level = 0; D.model().skills[id].xp = 0; }), true)');
+  await D(`(H.teleport(${arc.hx}, ${arc.hz}), true)`); await b.sleep(600);
+  await tap('KeyE');
+  await b.waitFor('DL.appDebug.rain() && DL.appDebug.rain().state().running', 6000);
+  await D('D.rain().finish()'); await b.sleep(250);
+  await clickSel('.d-ov.rain [data-leave]');
+  ok('산성비 끝 → 바로 섬으로 나가도 비 스킬 넷은 열려 있다', await b.waitFor('DL.appDebug.step() === 2 && !document.querySelector(".d-ov.on")', 5000) && await b.waitFor('DL.Skills.famOpen(DL.appDebug.model().skills, "rain")', 2500), await D('DL.Skills.family("rain").skills.map(function (id) { return D.model().skills[id].level; }).join()'));
 
   // ⑤ 큰 지도
   await D('(H.teleport(0, -36), W.view.center(), true)'); await b.sleep(600);
@@ -150,6 +158,25 @@ try {
   await click({ x: cvr.x + pt.x, y: cvr.y + pt.y - 30 }, 'right'); await b.sleep(1600);
   const me1 = await D('H.me()');
   ok('큰 지도 우클릭 = 닫히고 그 자리로 걸어간다', !(await b.eval('DL.BigMap.isOpen()')) && Math.hypot(me1.x - me0.x, me1.z - me0.z) > 2, JSON.stringify({ me0, me1 }));
+  // 장면 · 화면이 바뀌면 큰 지도도 닫힌다 — 남아 있으면 섬에 돌아와도 E · K · 스킬이 막혔다(Codex 12/5 P2)
+  await tap('KeyM');
+  ok('큰 지도를 연 채로', await b.eval('DL.BigMap.isOpen()'));
+  await D('(D.go(2), true)'); await b.sleep(300);
+  ok('단계가 바뀌면(섬 다시 열기) 큰 지도가 닫힌다', !(await b.eval('DL.BigMap.isOpen()')) && !(await b.eval('!!document.querySelector("[data-bigmap]")')));
+  await b.waitFor('DL.appDebug.step() === 2 && !document.querySelector(".d-ov.on")', 5000);
+  await b.eval('DL.BigMap.close()');   // (앞 시험이 실패했어도 이 시험은 따로 본다)
+  await tap('KeyM');
+  ok('다시 큰 지도', await b.eval('DL.BigMap.isOpen()'));
+  await b.eval('DL.Main.go("room"); true');
+  await b.waitFor('DL.state.screen === "room"', 8000, 100);
+  ok('화면이 바뀌면(마이룸) 큰 지도가 닫힌다', !(await b.eval('DL.BigMap.isOpen()')) && !(await b.eval('!!document.querySelector("[data-bigmap]")')));
+  await b.eval('DL.Main.go("island"); true');
+  await b.waitFor('DL.state.screen === "island" && DL.RaidFlow.ready() && !document.querySelector(".d-ov.on")', 15000, 100);
+  await D(`(H.teleport(${arc.hx}, ${arc.hz}), true)`); await b.sleep(700);
+  await tap('KeyE');
+  ok('섬에 돌아오면 E 가 다시 된다(오락기 = 산성비 판)', await b.waitFor('!!document.querySelector(".d-ov.rain [data-acidrain]")', 5000));
+  await clickSel('.d-ov.rain [data-leave]');
+  await b.waitFor('DL.appDebug.step() === 2 && !document.querySelector(".d-ov.on")', 5000);
 
   // ⑥ 대시보드 미니게임 탭
   const skillsBefore = await D('DL.Skills.family("rain").skills.map(function (id) { return D.model().skills[id].level; }).join()');

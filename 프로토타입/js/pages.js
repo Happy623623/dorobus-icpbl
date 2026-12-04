@@ -812,7 +812,8 @@
           '<button type="button" class="pg-btn is-quiet op-q__add" data-act="qadd" data-n="2">+ O · X 문제 더하기</button></fieldset>' +
         '<fieldset class="op-fs"><legend>보기 넷 문제 <span class="op-sub">' + four.length + '개 · 두 번째 퀴즈(10초)</span></legend>' + four.join('') +
           '<button type="button" class="pg-btn is-quiet op-q__add" data-act="qadd" data-n="4">+ 보기 넷 문제 더하기</button></fieldset>' +
-        '<p class="op-calc__note">문제는 ' + Qc.textMax + '자 · 보기는 ' + Qc.answerMax + '자까지(바닥에 크게 써요). 정답 칸을 꼭 골라 주세요. 쉬운 상식 한 줄 — 분야는 DIMC 넷(디지털 · AI · 메이킹 · 컴퓨팅)과 도로랜드 세계관.</p>',
+        '<p class="op-calc__note">문제는 ' + Qc.textMax + '자 · 보기는 ' + Qc.answerMax + '자까지(바닥에 크게 써요). 정답 칸을 꼭 골라 주세요. 쉬운 상식 한 줄 — 분야는 DIMC 넷(디지털 · AI · 메이킹 · 컴퓨팅)과 도로랜드 세계관.</p>' +
+        '<p class="op-calc__note" data-quizparty>진짜 파티 판은 처음 문제 은행으로 나와요(운영 서버에 저장하면 같이 바뀌어요).</p>',
         quizCalc(list));
   }
   function quizCalc(list) {

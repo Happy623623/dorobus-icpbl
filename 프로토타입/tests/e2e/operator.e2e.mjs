@@ -69,6 +69,7 @@ try {
   const qn0 = await b.eval('DL.data.raid.quiz.length');
   ok('보스 퀴즈 칸: 문제 은행 그대로(O · X 줄 · 보기 넷 줄) · 미리 보기 카드 둘', await view('quiz') && (await b.eval('document.querySelectorAll(".op-q").length')) === qn0 &&
     (await b.eval('document.querySelectorAll(".op-q__ans.is-ox").length')) === (await b.eval('DL.data.raid.quiz.filter(function (x) { return x.a.length === 2; }).length')) && (await b.eval('document.querySelectorAll(".op-qprev:not(.is-empty)").length')) === 2);
+  ok('진짜 파티는 처음 문제 은행이라는 한 줄 (Codex 12/5 P1)', /진짜 파티 판은 처음 문제 은행으로 나와요/.test(await text('[data-quizparty]')));
   await setIn('q.0.q', '운영자가 고친 O X 문제예요.');
   ok('고치면 오른쪽 미리 보기 카드가 바로 바뀜(저장 전)', /운영자가 고친 O X 문제예요/.test(await text('[data-calc=quiz]')));
   await b.eval('document.querySelector(\'[data-act="qadd"][data-n="4"]\').click(); true');

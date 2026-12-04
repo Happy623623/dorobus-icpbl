@@ -183,5 +183,34 @@ t("reset('quiz') = 문제 은행만 처음으로", () => {
   O.reset('quiz'); assert.strictEqual(DL.data.raid.quiz.length, 17);
 });
 
+t('진짜 파티 판은 처음 문제 은행 — 이 브라우저에서 고친 은행은 혼자 · 봇 판에만 (Codex 12/5 P1: 번호만 오가서 파티장 · 친구 글 · 정답이 갈렸다)', () => {
+  require(path.join(REPO, '프로토타입/js/raid-core.js'));
+  require(path.join(REPO, '프로토타입/js/raid-net.js'));
+  const R = DL.RaidCore, RN = DL.RaidNet, base = O.quiz();
+  function fakeSock() { const h = {}; return { on(ev, fn) { (h[ev] = h[ev] || []).push(fn); }, off(ev, fn) { h[ev] = (h[ev] || []).filter((f) => f !== fn); }, emit(ev, p, ack) { if (typeof ack === 'function') ack({ ok: true }); } }; }
+  const roster = [{ id: 'uHOST', name: '지안', color: '#ff9f43', level: 7, bot: false }, { id: 'uMEMB', name: '민서', color: '#ff7eb6', level: 9, bot: false }, { name: '하준', color: '#7c9cff', level: 12, bot: true }, { name: '도윤', color: '#5ad17a', level: 6, bot: true }];
+  const START = { code: 'ABCD', run: 7, seed: 5, leader: 'uHOST', roster };
+  // 이 브라우저의 운영자가 글과 정답을 모두 고쳤다(친구 브라우저는 모른다)
+  assert.ok(O.setQuiz(base.map((x) => Object.assign({}, x, { q: '고친 ' + x.q.slice(0, 20), c: (x.c + 1) % x.a.length }))).ok);
+  const edited = O.quiz();
+  try {
+    assert.ok(edited.every((x, i) => x.q !== base[i].q && x.c !== base[i].c), '글 · 정답이 모두 바뀜');
+    assert.deepStrictEqual(O.quizBank(), edited, '혼자 판 = 고친 은행'); assert.deepStrictEqual(O.quizBank({ party: true }), base, '진짜 파티 = 처음 은행');
+    const solo = R.create({ seed: 5 }); R.start(solo); solo.boss.idleT = 999; R.force(solo, 'quiz', 0); R.step(solo, 1 / 30);
+    assert.strictEqual(solo.quiz.c, edited[solo.quiz.q].c, '혼자 판 정답 = 고친 은행'); assert.strictEqual(R.quizBank(solo)[solo.quiz.q].q, edited[solo.quiz.q].q);
+    // 파티장: 판정(정답 c)도, 그리는 글(raid-3d 가 R.quizBank(st) 로 찾음)도 처음 은행
+    RN._useSocket(fakeSock(), { id: 'uHOST' });
+    const W = RN.adapter(START, {}).core(R), st = W.create({ world: {} }); W.start(st); st.boss.idleT = 999;
+    assert.ok(W.force(st, 'quiz', 0)); W.step(st, 1 / 30);
+    const q = st.quiz.q;
+    assert.strictEqual(st.quiz.c, base[q].c, '파티장 정답 = 처음 은행'); assert.strictEqual(W.quizBank(st)[q].q, base[q].q, '파티장 글 = 처음 은행');
+    // 친구: 같은 번호 → 같은 글
+    RN._useSocket(fakeSock(), { id: 'uMEMB' });
+    const W2 = RN.adapter(START, {}).core(R), st2 = W2.create({ world: {} });
+    assert.strictEqual(W2.quizBank(st2)[q].q, base[q].q, '친구 글 = 처음 은행');
+    assert.deepStrictEqual(W2.quizBank(st2)[q].a, W.quizBank(st)[q].a, '보기도 같다');
+  } finally { O.reset('quiz'); }
+});
+
 console.log('\n결과: ' + pass + '개 통과, ' + fail + '개 실패');
 process.exit(fail ? 1 : 0);

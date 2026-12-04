@@ -814,7 +814,7 @@
     var QCOL = { 2: ['#3f9dff', '#ff4f74'], 4: ['#ffb31f', '#2fc47e', '#3f9dff', '#a66bff'] };   // O 파랑 · X 빨강 / 1 노랑 · 2 초록 · 3 파랑 · 4 보라
     var QFONT = "'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
     var quizG = null, quizK = 0, quizMats = {};
-    function quizQ(q) { var bk = R.quizBank ? R.quizBank() : []; return bk[q] || null; }
+    function quizQ(q) { var bk = R.quizBank ? R.quizBank(st) : []; return bk[q] || null; }   // 이 판의 은행(진짜 파티 = 처음 은행)
     function qmat(hex, alpha, z) {   // 빛 안 받는 반투명 색(칸 · 선) — 같은 색은 같이 쓴다
       var k = hex + '|' + alpha + '|' + z; if (quizMats[k]) return quizMats[k];
       var m = new B.StandardMaterial('qm' + k, scene); m.disableLighting = true; m.emissiveColor = C3.FromHexString(hex); m.alpha = alpha;
