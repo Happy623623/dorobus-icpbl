@@ -150,6 +150,57 @@ t('계열 스킬(햇살 돌진)을 끼운 파티장: 상태 묶음 쿨타임 칸
   assert.ok(host.cds['wheel-dash'] > 4, JSON.stringify(host.cds));
 });
 
+t('보스 퀴즈 · 변신(기획/31): 파티장 상태 묶음이 서버 검사를 통과 · 글 없이 번호만 · 친구 화면은 같은 문제 번호 · 남은 초 · 반지름 · 내 자리로 바꾼 맞힌 사람', async () => {
+  const { cleanSnap } = await import(path.join(REPO, 'server/party.mjs'));
+  const hadData = !!(globalThis.DL.data && globalThis.DL.data.raid);
+  if (!hadData) require(path.join(REPO, '프로토타입/js/data.js'));   // 문제 은행(친구 화면도 같은 표)
+  try {
+    const s = fakeSock();
+    RN._useSocket(s, { id: 'uHOST' });
+    const W = RN.adapter(START, {}).core(R), st = W.create({ world: {} });
+    W.start(st); st.boss.idleT = 999;
+    let clock = 0; RN._clock = () => clock;
+    const run = (sec) => { for (let i = 0; i < sec * 60; i++) { clock += 1 / 60; W.step(st, 1 / 60); } };
+    assert.strictEqual(W.force(st, 'quiz', 0), true);
+    run(0.5);
+    // 민서(자리 1, 사람 — 명령이 없으니 제자리)를 정답 칸에 세워 둔다 → 판정 '맞힘'
+    const Z = st.quiz, good = R.quizSpot(2, Z.c, 6); st.players[1].x = good.x; st.players[1].z = good.z;
+    run(Z.dur + 0.3);
+    assert.ok(W.force(st, 'transform')); run(3);
+    RN._clock = null;
+    const snaps = s.sent.filter((x) => x.ev === 'raid:snap').map((x) => x.p);
+    const bad = snaps.filter((x) => !cleanSnap(x, 7));
+    assert.strictEqual(bad.length, 0, '서버가 버린 묶음: ' + JSON.stringify(bad[0] || {}).slice(0, 240));
+    const evs = snaps.flatMap((x) => x.e), types = evs.map((e) => e.type);
+    ['quiz', 'quizEnd', 'phase2', 'transform', 'shrink'].forEach((k) => assert.ok(types.indexOf(k) >= 0, k));
+    const qe = evs.find((e) => e.type === 'quiz'), qend = evs.find((e) => e.type === 'quizEnd');
+    assert.strictEqual(qe.q, Z.q); assert.ok(JSON.stringify(evs.filter((e) => /quiz/.test(e.type))).match(/[가-힣]/) === null, '퀴즈 사건에 글 없음');
+    assert.ok(qend.good.indexOf(1) >= 0, '민서 맞힘');
+    const qzQuiz = snaps.find((x) => x.qz && x.qz[0] === Z.q);
+    assert.ok(qzQuiz && qzQuiz.qz[1] === 2 && qzQuiz.qz[2] > 0 && qzQuiz.qz[4] === 15, JSON.stringify(qzQuiz && qzQuiz.qz));
+    assert.strictEqual(snaps[snaps.length - 1].qz[4], 13.5, '변신 뒤 반지름');
+    // 친구(민서) 화면: 서버가 다시 지은 묶음을 받는다
+    const m = fakeSock();
+    RN._useSocket(m, { id: 'uMEMB' });
+    const W2 = RN.adapter(START, {}).core(R), st2 = W2.create({ world: {} });
+    W2.start(st2);
+    assert.strictEqual(W2.force(st2, 'quiz', 0), false, '친구는 퀴즈를 못 연다');
+    let got = [], sawQuiz = null;
+    snaps.forEach((x, i) => {
+      m.fire('raid:snap', cleanSnap(x, 7));
+      W2.step(st2, 1 / 15); got = got.concat(st2.events);
+      if (st2.quiz && !sawQuiz) sawQuiz = Object.assign({}, st2.quiz);
+    });
+    for (let i = 0; i < 30; i++) { W2.step(st2, 1 / 30); got = got.concat(st2.events); }
+    const mq = got.find((e) => e.type === 'quiz'), mend = got.find((e) => e.type === 'quizEnd');
+    assert.ok(mq && mq.q === Z.q && R.quizBank()[mq.q].q === R.quizBank()[Z.q].q, '같은 문제 번호 → 같은 글');
+    assert.ok(sawQuiz && sawQuiz.q === Z.q && sawQuiz.n === 2 && sawQuiz.until > st2.t - 99, JSON.stringify(sawQuiz));
+    assert.ok(mend.good.indexOf(0) >= 0, '민서 화면에선 나(0번)가 맞힘: ' + JSON.stringify(mend));
+    assert.ok(got.some((e) => e.type === 'transform') && got.some((e) => e.type === 'shrink'));
+    assert.strictEqual(st2.arenaR, 13.5);
+  } finally { RN._clock = null; if (!hadData) delete globalThis.DL.data; }
+});
+
 t('#9 앱 소켓이 끊겼다 다시 붙으면(net:online) 파티도 다시 온라인 — 방 만들기가 offline 으로 거절되지 않음', async () => {
   const s = fakeSock(), on = {};
   globalThis.location = { protocol: 'http:', hostname: 'localhost', search: '' };

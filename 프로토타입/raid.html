@@ -38,6 +38,7 @@ header p { margin: 0; color: var(--muted); font-size: 13px; }
 <script src="js/models.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/skills.js"></script>
+<script src="js/data.js"></script><!-- 보스 퀴즈 문제 은행(DL.data.raid.quiz, 기획/31) — 토벌 규칙이 번호로 문제를 고른다 -->
 <script src="js/skill-fx.js"></script>
 <script src="js/minimap.js"></script>
 <script src="js/skillbook.js"></script>
@@ -58,7 +59,7 @@ header p { margin: 0; color: var(--muted); font-size: 13px; }
       seed: q.has('seed') ? +q.get('seed') : undefined,
       onEnd: function (r) { window.__raidResult = r; }
     });
-    DL.raidDebug = { game: function () { return game; } };   // 크롬 시험용
+    DL.raidDebug = { game: function () { return game; }, quiz: function (k) { return game.force('quiz', k); }, transform: function () { return game.force('transform'); } };   // 크롬 시험용(퀴즈 k = 0 O · X · 1 보기 넷 · 2단계 변신 바로)
   }
   if (!q.has('net')) { solo(); return; }
   // ?net=1 — 진짜 파티 시험: 서버(node server/index.mjs)로 열면 방 화면 → 파티장이 시작하면 모두 같은 판. ?name=지안 · ?lv=9 로 아이를 고른다

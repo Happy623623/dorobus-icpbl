@@ -2,9 +2,12 @@
    기획/27: 귀여운 폭주 코스터 괴물 · 바닥 공격 범위를 보고 피하기 · QWER 물 스킬 · 2단계에 약점 → 기절 · 3분 안 · 게임 오버 없음.
    좌표: 바닥 x · z (아레나 가운데 0,0 · 반지름 CFG.arenaR). 각도 a 의 앞 = (sin a, cos a) — 바빌론 rotation.y 와 같다.
    DL.RaidCore = { CFG, PATTERNS, create(opts), start(st), step(st, dt), order(st, who, cmd), toBot(st, who), skip(st), result(st), runHp(members),
-                   hitTest(tele, x, z, pad), inLine, inCircle, inCone, inDonut, weakPos(boss), estDps(member) }
+                   hitTest(tele, x, z, pad), inLine, inCircle, inCone, inDonut, weakPos(boss), estDps(member),
+                   quizBank(), quizZone(n, x, z), quizSpot(n, i, d), force(st, 'quiz' | 'transform', k) }
    st.events 는 step 마다 새로 찬다: cast · hit · tele · slam · cancel · hurt · down · revive · dodge · stagger · recover · phase2 · enrage ·
-   pattern · minion · minionHit · minionDie · say · end · skip */
+   pattern · minion · minionHit · minionDie · say · end · skip · quiz · quizEnd · transform · shrink
+   보스 기믹(기획/31 · 영균 12/5): 퀴즈 땅 두 번(HP 75% O · X · 변신 뒤 35% 보기 넷 — 정답 칸에 서 있어야 산다) · 2단계 변신(2.5초 · 경기장 반지름 15 → 13.5).
+     싸울 수 있는 반지름은 st.arenaR 하나(줄면 모든 가두기 · 봇 자리 · 정령 자리가 이것을 읽는다). 문제 글은 DL.data.raid.quiz(운영자 화면) — 사건에는 번호(q)만. */
 (function () {
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
@@ -19,7 +22,12 @@
     critChance: 0.2, critMul: 1.8, dizzyMul: 1.5, weakMul: 1.3, weakR: 1.5, weakBack: 1.75,
     dizzyTime: 5, staggerPer: 0.017, phase2: 0.5, enrage: 0.2, enrageAt: 150,
     minionMax: 6, minionSpeed: 3.0, minionDmg: 90, summonEvery: 15,
-    startAng: -3 * Math.PI / 4   // 파티가 서는 쪽(쿼터뷰 카메라가 비스듬히 45° 에서 보면 보스가 내 바로 위에 보인다)
+    startAng: -3 * Math.PI / 4,  // 파티가 서는 쪽(쿼터뷰 카메라가 비스듬히 45° 에서 보면 보스가 내 바로 위에 보인다)
+    // 보스 퀴즈 (기획/31 1절): 나오는 HP · 칸 수마다 시간 · 버프 · 봇 정답률. 칸은 화면 기준 — quizAng = 화면 위쪽(raid-3d 쿼터뷰 카메라가 보는 쪽)
+    //   O · X = 화면 왼쪽(O) · 오른쪽(X) 반쪽, 보기 넷 = 화면 네 귀퉁이(1 2 / 3 4). 칸 가운데(글씨 · 봇이 서는 곳)까지 quizSpot
+    quizAt: [0.75, 0.35], quizTime: { 2: 8, 4: 10 }, quizAfter: 1.2, quizBuff: 10, quizBuffMul: 1.2, quizBotOk: 0.85, quizAng: Math.PI / 4, quizSpot: 7.2,
+    // 2단계 변신 (기획/31 2절): 멈춰서 2.5초 · 처음 1.5초 바깥 띠가 붉게 깜빡이고 · 반지름 15 → 13.5 로 0.4초 동안 줄며 바깥 사람을 안으로 민다(피해 없음)
+    transformTime: 2.5, shrinkWarn: 1.5, shrinkTime: 0.4, arenaR2: 13.5
   };
   // 롤롤이 공격 — 이름(화면에 뜨는 말) · 무게(고를 확률) · 피해
   var PATTERNS = {
@@ -93,9 +101,11 @@
     return SK.attack(m.level) * per * (1 + CFG.critChance * (CFG.critMul - 1));
   }
   var UPTIME = 0.9;   // 피하고 · 다가가고 · 빗나가는 시간을 뺀 몫 — 봇 넷이 돌려 본 값으로 맞춤(tests/raid-core.test.js)
+  // 퀴즈 둘 · 변신 동안은 딜이 거의 없다(보스가 안 맞거나 멈춤) — 한 판 길이(targetSeconds)가 그대로 2분 안팎이게 그만큼 체력을 덜 둔다
+  function gimmickSeconds() { return (quizBank().length ? CFG.quizTime[2] + CFG.quizTime[4] + 2 * CFG.quizAfter : 0) + CFG.transformTime; }   // 문제 은행이 비면 퀴즈는 안 나온다
   function runHp(members) {
     var sum = 0; members.forEach(function (m) { sum += estDps(m); });
-    return Math.round(sum * UPTIME * CFG.targetSeconds / 1000) * 1000;
+    return Math.round(sum * UPTIME * (CFG.targetSeconds - gimmickSeconds()) / 1000) * 1000;
   }
 
   /* ───────── 판 만들기 ───────── */
@@ -111,14 +121,15 @@
       i: i, name: m.name || (me ? '나' : '친구'), color: m.color || '#ff9f43', level: Math.max(1, +m.level || 1), me: !!me, human: !me && !!m.human, bot: me ? !!m.bot : !m.human,
       x: Math.sin(a) * 9, z: Math.cos(a) * 9, face: 0, hp: hpMax, hpMax: hpMax,
       down: false, downT: 0, invulnT: 0, lock: 0, moveTo: null, dodge: null, dodgeCd: 0, dash: null, revive: null,
-      cds: cds, skills: sk, damage: 0, hits: 0, skillUse: {},
+      cds: cds, skills: sk, damage: 0, hits: 0, skillUse: {}, buffT: 0,   // buffT = 퀴즈 정답 버프 남은 초(피해 ×quizBuffMul)
       say: '', sayT: 0, sayCd: 0,
       ai: { think: st.rnd() * 0.2, slot: i * Math.PI / 2 + st.rnd() * 0.4, pref: 5 + st.rnd() * 1.6, hold: 0, flee: false, aggro: 0.3 + st.rnd() * 0.25 }
     };
   }
   function create(opts) {
     var o = opts || {}, seed = o.seed != null ? o.seed : Math.floor(Math.random() * 1e9);
-    var st = { t: 0, phase: 'ready', seed: seed, rnd: rng(seed), events: [], teles: [], hits: [], minions: [], queue: [], uid: 1, skipped: false, endT: 0 };
+    var st = { t: 0, phase: 'ready', seed: seed, rnd: rng(seed), events: [], teles: [], hits: [], minions: [], queue: [], uid: 1, skipped: false, endT: 0,
+      arenaR: CFG.arenaR, quiz: null, quizDone: [false, false], quizPlan: quizPlan(seed), trans: null, forced: null };
     var me = Object.assign({ name: '나', color: '#ff9f43', level: 7 }, o.player || {});
     var party = (o.party || []).slice(0, 3);
     st.players = [mkPlayer(st, me, 0, true)].concat(party.map(function (m, k) { return mkPlayer(st, m, k + 1, false); }));
@@ -135,7 +146,8 @@
   function ev(st, type, o) { o = o || {}; o.type = type; st.events.push(o); return o; }
   function alive(st) { return st.players.filter(function (p) { return !p.down; }); }
   // 봇 말풍선은 이 표의 말만 (진짜 파티에선 글 대신 번호 s 가 오간다 — 서버가 글을 하나도 나르지 않게, Codex 12/5 D #3). 새 말은 여기에 더한다
-  var SAYS = ['약점!', '기절했다! 지금이야!', '등에 톱니 약점!', '폭주한다! 조심!', '내가 일으켜 줄게!', '아야!', '가운데로!', '피해!', '일어나!'];
+  var SAYS = ['약점!', '기절했다! 지금이야!', '등에 톱니 약점!', '폭주한다! 조심!', '내가 일으켜 줄게!', '아야!', '가운데로!', '피해!', '일어나!',
+    'O 같아!', 'X 같아!', '1번 같아!', '2번 같아!', '3번 같아!', '4번 같아!', '정답이다!', '앗, 틀렸다!'];   // 뒤 여덟 = 보스 퀴즈(번호가 바뀌지 않게 늘 끝에 더한다)
   function say(st, p, text, force) {
     if (!force && (p.sayCd > 0 || p.me || p.human)) return;   // 사람(나 · 진짜 친구) 머리 위엔 봇 말을 띄우지 않는다
     var s = SAYS.indexOf(text); if (s < 0) return;
@@ -145,7 +157,7 @@
     var bots = st.players.filter(function (p) { return !p.me && !p.human && !p.down && p.sayCd <= 0; });
     if (bots.length) fn(bots[Math.floor(st.rnd() * bots.length)]);
   }
-  function inArena(x, z, m) { var r = CFG.arenaR - (m || 0.6), d = hyp(x, z); return d <= r ? { x: x, z: z } : { x: x / d * r, z: z / d * r }; }
+  function inArena(st, x, z, m) { var r = st.arenaR - (m || 0.6), d = hyp(x, z); return d <= r ? { x: x, z: z } : { x: x / d * r, z: z / d * r }; }   // 지금 반지름(변신 뒤 13.5)
 
   /* ───────── 내 명령 (나 · 봇 같은 길) ───────── */
   // 겨눈 자리 = 섬과 같은 식(skills.js aimAt): 사거리 안이면 커서 자리, 밖이면 사거리 끝, 발밑이면 바라보는 쪽 1칸
@@ -154,12 +166,12 @@
   function order(st, who, cmd) {
     var p = typeof who === 'number' ? st.players[who] : who;
     if (!p || st.phase !== 'fight' || !cmd) return 'off';
-    if (cmd.type === 'move') { if (p.down) return 'down'; p.moveTo = inArena(cmd.x, cmd.z); return 'ok'; }
+    if (cmd.type === 'move') { if (p.down) return 'down'; p.moveTo = inArena(st, cmd.x, cmd.z); return 'ok'; }
     if (cmd.type === 'stop') { p.moveTo = null; return 'ok'; }
     if (cmd.type === 'dodge') {
       if (busy(p)) return 'busy'; if (p.dodgeCd > 0) return 'cd';
       var a = SK.aimAt('dodge', p.x, p.z, p.face, cmd.x == null ? p.x + Math.sin(p.face) : cmd.x, cmd.z == null ? p.z + Math.cos(p.face) : cmd.z);
-      var to = inArena(p.x + Math.sin(a.ang) * CFG.dodgeDist, p.z + Math.cos(a.ang) * CFG.dodgeDist);
+      var to = inArena(st, p.x + Math.sin(a.ang) * CFG.dodgeDist, p.z + Math.cos(a.ang) * CFG.dodgeDist);
       p.dodge = { t: 0, dur: CFG.dodgeTime, fx: p.x, fz: p.z, tx: to.x, tz: to.z }; p.face = a.ang;
       p.invulnT = Math.max(p.invulnT, CFG.dodgeInvuln); p.dodgeCd = CFG.dodgeCd; p.moveTo = null; p.lock = 0;
       ev(st, 'dodge', { who: p.i, fx: p.x, fz: p.z, tx: to.x, tz: to.z });
@@ -207,7 +219,7 @@
         var back = Math.max(0, hyp(ip2.x - p.x, ip2.z - p.z) - CFG.playerR - 0.25);
         end = { x: p.x + Math.sin(a.ang) * back, z: p.z + Math.cos(a.ang) * back };
       }
-      end = inArena(end.x, end.z);
+      end = inArena(st, end.x, end.z);
       e.tx = end.x; e.tz = end.z;
       p.dash = { t: 0, dur: S.impact, fx: p.x, fz: p.z, tx: end.x, tz: end.z };
       p.invulnT = Math.max(p.invulnT, S.impact + 0.12); p.moveTo = null;
@@ -231,18 +243,19 @@
       if (m.hp <= 0) return;
       if (h.only != null && h.only !== m.uid) return;
       if (!shapeTouches(h, m.x, m.z, 0.6)) return;
-      var amt = Math.round(SK.damage(h.id, p.level) * (0.9 + st.rnd() * 0.2));
+      var amt = Math.round(SK.damage(h.id, p.level) * (0.9 + st.rnd() * 0.2) * (p.buffT > 0 ? CFG.quizBuffMul : 1));
       m.hp -= amt; m.hitT = 0.15;
       ev(st, 'minionHit', { who: p.i, uid: m.uid, amount: amt, x: m.x, z: m.z, id: h.id });
       if (m.hp <= 0) ev(st, 'minionDie', { uid: m.uid, x: m.x, z: m.z, who: p.i });
     });
     st.minions = st.minions.filter(function (m) { return m.hp > 0; });
     if (b.hp <= 0 || (h.only != null && h.only !== 'boss')) return;
+    if (st.quiz) return;   // 퀴즈 동안 롤롤이는 가운데 떠서 안 맞는다(기획/31)
     if (!shapeTouches(h, b.x, b.z, CFG.bossR)) return;
     var ip = impactPoint(h, b), wp = weakPos(b);
     var weak = b.weak && b.dizzyT <= 0 && hyp(ip.x - wp.x, ip.z - wp.z) <= CFG.weakR;
     var crit = st.rnd() < CFG.critChance;
-    var amt = SK.damage(h.id, p.level) * (0.92 + st.rnd() * 0.16) * (crit ? CFG.critMul : 1) * (weak ? CFG.weakMul : 1) * (b.dizzyT > 0 ? CFG.dizzyMul : 1);
+    var amt = SK.damage(h.id, p.level) * (0.92 + st.rnd() * 0.16) * (crit ? CFG.critMul : 1) * (weak ? CFG.weakMul : 1) * (b.dizzyT > 0 ? CFG.dizzyMul : 1) * (p.buffT > 0 ? CFG.quizBuffMul : 1);
     amt = Math.max(1, Math.round(amt));
     var dealt = Math.min(amt, b.hp);
     b.hp -= dealt; p.damage += dealt; p.hits += 1; b.hitT = 0.12;
@@ -258,29 +271,166 @@
   function stagger(st) {
     var b = st.boss;
     b.dizzyT = CFG.dizzyTime; b.stagger = 0; b.weak = false; b.move = null; b.act = { kind: 'dizzy', until: st.t + CFG.dizzyTime };
-    st.teles.forEach(function (t) { if (!t.done) { t.done = true; ev(st, 'cancel', { tele: t }); } });
-    st.teles = []; st.queue = [];
+    cancelTeles(st);
     ev(st, 'stagger', { x: b.x, z: b.z });
     someBot(st, function (p) { say(st, p, '기절했다! 지금이야!'); });
   }
+  function cancelTeles(st) {
+    st.teles.forEach(function (t) { if (!t.done) { t.done = true; ev(st, 'cancel', { tele: t }); } });
+    st.teles = []; st.queue = [];
+  }
+  function inGimmick(st) { return !!(st.quiz || st.trans || st.boss.act.kind === 'quizEnd'); }
+  // 체력 눈금: 퀴즈 1(75%) → 2단계 변신(50%) → 퀴즈 2(35%, 2단계에서만) → 폭주(20%). 기믹 동안 넘은 눈금은 기믹이 끝날 때 다시 본다(한 번에 둘이 겹치지 않게)
   function checkHp(st) {
     var b = st.boss, k = b.hp / b.hpMax;
-    if (b.phase === 1 && k <= CFG.phase2) {
-      b.phase = 2; b.weak = b.dizzyT <= 0; b.summonT = 3;
-      ev(st, 'phase2', {});
-      someBot(st, function (p) { say(st, p, '등에 톱니 약점!'); });
-    }
+    if (b.hp <= 0) { finish(st, true); return; }
+    if (inGimmick(st)) return;
+    if (!st.quizDone[0] && k <= CFG.quizAt[0] && startQuiz(st, 0)) return;
+    if (b.phase === 1 && k <= CFG.phase2) { b.phase = 2; ev(st, 'phase2', {}); startTransform(st); return; }
+    if (b.phase === 2 && !st.quizDone[1] && k <= CFG.quizAt[1] && startQuiz(st, 1)) return;
     if (!b.enraged && k <= CFG.enrage) enrage(st);
-    if (b.hp <= 0) finish(st, true);
   }
   function enrage(st) { st.boss.enraged = true; ev(st, 'enrage', {}); someBot(st, function (p) { say(st, p, '폭주한다! 조심!'); }); }
   function finish(st, cleared) {
     if (st.phase !== 'fight') return;
     st.phase = cleared ? 'won' : 'timeup'; st.endT = st.t;
-    st.teles.forEach(function (t) { if (!t.done) { t.done = true; ev(st, 'cancel', { tele: t }); } });
-    st.teles = []; st.queue = []; st.hits = [];
+    dropQuiz(st); st.trans = null;
+    cancelTeles(st); st.hits = [];
     st.minions.forEach(function (m) { ev(st, 'minionDie', { uid: m.uid, x: m.x, z: m.z }); }); st.minions = [];
     ev(st, 'end', { cleared: cleared });
+  }
+
+  /* ───────── 보스 퀴즈 땅 (기획/31 1절) ─────────
+     롤롤이가 가운데로 떠올라 문제를 낸다(안 맞음 · 바닥 공격 범위 모두 취소 · 정령도 멈춤). 바닥이 O · X 반쪽 또는 네 귀퉁이로 나뉘고,
+     시간이 끝나면 정답이 아닌 칸이 터진다: 거기 선 사람은 쓰러지고(원래 규칙대로 5초 뒤 일어남), 정답 칸 사람은 10초 동안 피해 ×1.2.
+     문제는 seed 로 판마다 미리 고른다(첫째 = O · X 중 · 둘째 = 보기 넷 중). 봇은 seed 난수로 85% 정답 칸으로 가고 정해진 말을 한다. */
+  function quizBank() { var d = DL.data && DL.data.raid && DL.data.raid.quiz; return Array.isArray(d) ? d : []; }   // 운영자 화면이 고치는 표(ops.js setQuiz)
+  function quizPlan(seed) {
+    var bank = quizBank(), r = rng(((seed >>> 0) ^ 0x51ED27) >>> 0), plan = [];
+    [2, 4].forEach(function (n) {
+      var list = []; bank.forEach(function (Q, i) { if (Q && Q.a && Q.a.length === n) list.push(i); });
+      if (!list.length) bank.forEach(function (Q, i) { if (Q && Q.a && (Q.a.length === 2 || Q.a.length === 4)) list.push(i); });   // 그 꼴이 하나도 없으면 아무 문제나
+      plan.push(list.length ? list[Math.floor(r() * list.length)] : -1);
+    });
+    return plan;
+  }
+  // 칸 판정: 화면 위쪽 f · 오른쪽 r 성분으로 — O · X: r < 0 = O(0) · 그 밖 X(1) / 보기 넷: 위(f ≥ 0) 0 1 · 아래 2 3, 왼쪽(r < 0) 짝수 · 오른쪽 홀수. 경계선 위는 오른쪽 · 위 칸
+  function quizZone(n, x, z) {
+    var a = CFG.quizAng, f = x * Math.sin(a) + z * Math.cos(a), r = x * Math.cos(a) - z * Math.sin(a);
+    if (n === 2) return r < 0 ? 0 : 1;
+    return (f >= 0 ? 0 : 2) + (r >= 0 ? 1 : 0);
+  }
+  // 칸 i 의 가운데 쪽 자리(가운데에서 d) — 바닥 글씨 · 봇이 서는 곳. off = 칸 안에서 옆으로 비켜 서기
+  function quizSpot(n, i, d, off) {
+    var a = CFG.quizAng, fx = Math.sin(a), fz = Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a), sf, sr;
+    if (n === 2) { sf = 0; sr = i === 0 ? -1 : 1; } else { sf = (i < 2 ? 1 : -1) * Math.SQRT1_2; sr = (i % 2 ? 1 : -1) * Math.SQRT1_2; }
+    d = d == null ? CFG.quizSpot : d; off = off || 0;
+    var pf = -sr, pr = sf;   // 칸 가운데 줄에 수직(화면 기준)
+    return { x: (fx * sf + rx * sr) * d + (fx * pf + rx * pr) * off, z: (fz * sf + rz * sr) * d + (fz * pf + rz * pr) * off };
+  }
+  var QSAY2 = ['O 같아!', 'X 같아!'], QSAY4 = ['1번 같아!', '2번 같아!', '3번 같아!', '4번 같아!'];
+  function startQuiz(st, k) {
+    var bank = quizBank(), qi = st.quizPlan[k], Q = qi >= 0 ? bank[qi] : null;
+    st.quizDone[k] = true;
+    if (!Q || !Q.a || !(Q.a.length === 2 || Q.a.length === 4)) return false;   // 문제 은행이 비면 넘어간다
+    var b = st.boss, n = Q.a.length, dur = CFG.quizTime[n];
+    cancelTeles(st);
+    b.dizzyT = 0; b.weak = false;
+    b.move = hyp(b.x, b.z) > 0.05 ? { t: 0, dur: 0.6, fx: b.x, fz: b.z, tx: 0, tz: 0 } : null;   // 가운데로 떠간다
+    b.act = { kind: 'quiz', until: st.t + dur };
+    var Z = st.quiz = { k: k, q: qi, n: n, c: Q.c, t0: st.t, dur: dur, until: st.t + dur, bots: {} };
+    st.players.forEach(function (p) {
+      if (!p.bot) return;
+      var right = st.rnd() < CFG.quizBotOk, zone = right ? Q.c : (Q.c + 1 + Math.floor(st.rnd() * (n - 1))) % n;
+      Z.bots[p.i] = { zone: zone, right: right, at: st.t + 0.7 + st.rnd() * 1.6, said: false };
+      p.revive = null; p.moveTo = null; p.ai.think = 0;
+    });
+    ev(st, 'quiz', { q: qi, n: n, dur: dur, k: k });
+    return true;
+  }
+  function botQuiz(st, p) {
+    var Z = st.quiz, m = Z.bots[p.i];
+    p.revive = null;
+    if (!m || st.t < m.at) { p.moveTo = null; return; }   // 잠깐 고민
+    if (!m.said) { m.said = true; if (!p.me && !p.human) say(st, p, (Z.n === 2 ? QSAY2 : QSAY4)[m.zone], true); }
+    // 칸 안에서 사람마다 다른 자리(바닥 글씨 위를 비켜서 · 겹치지 않게): O · X = 글씨 위 · 아래, 보기 넷 = 글씨보다 바깥쪽 대각선
+    var s = Z.n === 2 ? quizSpot(2, m.zone, CFG.quizSpot - 1 + (p.i >> 1) * 1.6, (p.i % 2 ? 1 : -1) * 4) : quizSpot(4, m.zone, CFG.quizSpot + 2 + (p.i >> 1) * 0.9, ((p.i % 2) - 0.5) * 1.6);
+    var to = inArena(st, s.x, s.z, 1);
+    p.moveTo = hyp(to.x - p.x, to.z - p.z) > 0.25 ? to : null;
+  }
+  function knockDown(st, p) {
+    p.hp = 0; p.down = true; p.downT = CFG.downTime; p.moveTo = null; p.dodge = null; p.dash = null; p.revive = null;
+    ev(st, 'down', { who: p.i });
+    if (p.me || p.human) someBot(st, function (q) { say(st, q, '내가 일으켜 줄게!'); });
+  }
+  function endQuiz(st) {
+    var Z = st.quiz, good = [], bad = [];
+    st.quiz = null;
+    st.players.forEach(function (p) {
+      if (p.down) return;   // 이미 쓰러진 사람은 판정하지 않는다
+      if (quizZone(Z.n, p.x, p.z) === Z.c) { p.buffT = CFG.quizBuff; good.push(p.i); } else bad.push(p.i);
+    });
+    ev(st, 'quizEnd', { q: Z.q, n: Z.n, c: Z.c, good: good, bad: bad });
+    bad.forEach(function (i) { knockDown(st, st.players[i]); });   // 구르기 무적도 소용없다(바닥이 터진다) — 정답으로만 산다
+    var gb = good.filter(function (i) { return st.players[i].bot && !st.players[i].me; }), bb = bad.filter(function (i) { return st.players[i].bot && !st.players[i].me; });
+    if (bb.length) say(st, st.players[bb[0]], '앗, 틀렸다!', true);
+    if (gb.length) say(st, st.players[gb[gb.length - 1]], '정답이다!', true);
+    st.boss.act = { kind: 'quizEnd', until: st.t + CFG.quizAfter };
+  }
+  function dropQuiz(st) {   // 넘기기 · 끝: 판정 없이 지운다
+    if (!st.quiz) return;
+    var Z = st.quiz; st.quiz = null;
+    ev(st, 'quizEnd', { q: Z.q, n: Z.n, c: Z.c, good: [], bad: [], skip: true });
+  }
+
+  /* ───────── 2단계 변신 (기획/31 2절) — 멈춰서 몸을 떨며 커지고 · 경기장이 어두워지고 · 바깥 띠가 떨어져 나간다 ───────── */
+  function startTransform(st) {
+    var b = st.boss;
+    cancelTeles(st);
+    b.move = null; b.weak = false;
+    b.act = { kind: 'transform', until: st.t + CFG.transformTime };
+    st.trans = { t0: st.t, until: st.t + CFG.transformTime, shrinkAt: st.t + CFG.shrinkWarn, shrunk: false };
+    ev(st, 'transform', { dur: CFG.transformTime, rad: CFG.arenaR2, warn: CFG.shrinkWarn });
+  }
+  function shrinkNow(st) { st.trans.shrunk = true; ev(st, 'shrink', { rad: CFG.arenaR2 }); }
+  function endTransform(st) {
+    var b = st.boss;
+    if (!st.trans.shrunk) shrinkNow(st);
+    st.trans = null; st.arenaR = CFG.arenaR2;
+    b.act = { kind: 'idle', until: 0 }; b.idleT = 0.6; b.weak = b.dizzyT <= 0; b.summonT = 3;
+    someBot(st, function (p) { say(st, p, '등에 톱니 약점!'); });
+    checkHp(st);
+  }
+  // 기믹 동안의 롤롤이: 반지름 줄이기 · 시간이 되면 끝 (가운데로 떠가기는 step 의 b.move)
+  function gimmickStep(st, dt) {
+    var b = st.boss, T = st.trans;
+    if (st.quiz || b.act.kind === 'quizEnd') b.face += clamp(angDiff(CFG.startAng, b.face), -dt * 4, dt * 4);   // 문제를 낼 땐 화면(파티) 쪽을 본다
+    if (T) {
+      if (!T.shrunk && st.t >= T.shrinkAt) shrinkNow(st);
+      if (T.shrunk) st.arenaR = CFG.arenaR - (CFG.arenaR - CFG.arenaR2) * Math.min(1, (st.t - T.shrinkAt) / CFG.shrinkTime);   // 0.4초 동안 줄며 바깥 사람을 민다
+      if (st.t >= T.until) endTransform(st);
+      return;
+    }
+    if (st.quiz) { if (st.t >= st.quiz.until) endQuiz(st); return; }
+    if (b.act.kind === 'quizEnd' && st.t >= b.act.until) { b.act = { kind: 'idle', until: 0 }; b.idleT = 0.8; b.weak = b.phase === 2; checkHp(st); }
+  }
+  // 시험 · 사진 · 발표 도구: 다음 걸음에 퀴즈 k(0 = O · X, 1 = 보기 넷) · 변신을 바로 연다 (파티장 판이면 사건이 친구에게도 간다)
+  function force(st, what, k) {
+    if (!st || st.phase !== 'fight' || (what !== 'quiz' && what !== 'transform')) return false;
+    st.forced = { what: what, k: k ? 1 : 0 };
+    return true;
+  }
+  function doForce(st, f) {
+    var b = st.boss;
+    if (st.quiz || st.trans) return;
+    if (f.what === 'transform') {
+      if (b.phase !== 1) return;
+      st.quizDone[0] = true; b.hp = Math.min(b.hp, Math.floor(b.hpMax * CFG.phase2));
+      b.dizzyT = 0; b.phase = 2; ev(st, 'phase2', {}); startTransform(st);
+      return;
+    }
+    for (var j = 0; j < f.k; j++) st.quizDone[j] = true;
+    startQuiz(st, f.k);
   }
 
   /* ───────── 롤롤이: 고르기 → 바닥 공격 범위 → 쾅 ───────── */
@@ -300,8 +450,8 @@
     if (!me.down && st.rnd() < 0.4) return me;
     return al[Math.floor(st.rnd() * al.length)];
   }
-  function rayToEdge(x, z, ang) {
-    var dx = Math.sin(ang), dz = Math.cos(ang), bq = x * dx + z * dz, c = x * x + z * z - CFG.arenaR * CFG.arenaR;
+  function rayToEdge(st, x, z, ang) {
+    var dx = Math.sin(ang), dz = Math.cos(ang), bq = x * dx + z * dz, c = x * x + z * z - st.arenaR * st.arenaR;
     return -bq + Math.sqrt(Math.max(0, bq * bq - c));
   }
   function choose(st) {
@@ -318,7 +468,7 @@
     b.last = kind; b.target = tg.i;
     ev(st, 'pattern', { kind: kind, name: P.name });
     if (kind === 'charge') {
-      var ang = angTo(b.x, b.z, tg.x, tg.z), len = Math.min(17, rayToEdge(b.x, b.z, ang) - CFG.bossR - 0.6), fill = F(st, 1.15);
+      var ang = angTo(b.x, b.z, tg.x, tg.z), len = Math.min(17, rayToEdge(st, b.x, b.z, ang) - CFG.bossR - 0.6), fill = F(st, 1.15);
       b.face = ang;
       addTele(st, { kind: kind, shape: 'line', x: b.x, z: b.z, ang: ang, len: Math.max(4, len) + CFG.bossR, width: 3.6, fill: fill, dmg: P.dmg });
       end = fill + 0.35 + 0.55;
@@ -340,7 +490,7 @@
       var n = Math.min(3, CFG.minionMax - st.minions.length), base = st.rnd() * Math.PI * 2, avgLv = 0;
       st.players.forEach(function (p) { avgLv += p.level / st.players.length; });
       for (var j = 0; j < n; j++) {
-        var aa = base + j * Math.PI * 2 / 3, mx = Math.sin(aa) * (CFG.arenaR - 1.5), mz = Math.cos(aa) * (CFG.arenaR - 1.5);
+        var aa = base + j * Math.PI * 2 / 3, mx = Math.sin(aa) * (st.arenaR - 1.5), mz = Math.cos(aa) * (st.arenaR - 1.5);
         var m = { uid: st.uid++, x: mx, z: mz, hp: Math.round(SK.attack(avgLv) * 3.2), hpMax: 0, target: st.players[(j + 1) % st.players.length].i, hitCd: 1, hitT: 0, t: 0 };
         m.hpMax = m.hp; st.minions.push(m); ev(st, 'minion', { m: m });
       }
@@ -359,7 +509,7 @@
     ev(st, 'slam', { tele: t, hit: hitList.map(function (p) { return p.i; }) });
     hitList.forEach(function (p) { hurt(st, p, t.dmg); });
     if (t.kind === 'charge') {
-      var tx = t.x + Math.sin(t.ang) * (t.len - CFG.bossR), tz = t.z + Math.cos(t.ang) * (t.len - CFG.bossR), to = inArena(tx, tz, CFG.bossR + 0.3);
+      var tx = t.x + Math.sin(t.ang) * (t.len - CFG.bossR), tz = t.z + Math.cos(t.ang) * (t.len - CFG.bossR), to = inArena(st, tx, tz, CFG.bossR + 0.3);
       b.move = { t: 0, dur: 0.35, fx: b.x, fz: b.z, tx: to.x, tz: to.z };
     }
   }
@@ -367,11 +517,8 @@
     if (p.down) return;
     p.hp -= dmg; p.hurtT = 0.3;
     ev(st, 'hurt', { who: p.i, amount: dmg, x: p.x, z: p.z });
-    if (p.hp <= 0) {
-      p.hp = 0; p.down = true; p.downT = CFG.downTime; p.moveTo = null; p.dodge = null; p.dash = null; p.revive = null;
-      ev(st, 'down', { who: p.i });
-      if (p.me || p.human) someBot(st, function (q) { say(st, q, '내가 일으켜 줄게!'); });
-    } else if (dmg >= 400 && !p.me && st.rnd() < 0.4) say(st, p, '아야!');
+    if (p.hp <= 0) knockDown(st, p);
+    else if (dmg >= 400 && !p.me && st.rnd() < 0.4) say(st, p, '아야!');
   }
   function reviveP(st, p, by) {
     p.down = false; p.hp = Math.round(p.hpMax * (by ? CFG.reviveHp : CFG.autoReviveHp)); p.invulnT = CFG.reviveInvuln; p.downT = 0;
@@ -383,7 +530,7 @@
     return st.teles.filter(function (t) { return !t.done && (all || st.t >= t.t0 + (t.react[p.i] || 0.3)); });
   }
   function safeAt(st, list, x, z, pad) {
-    if (hyp(x, z) > CFG.arenaR - 0.9) return false;
+    if (hyp(x, z) > st.arenaR - 0.9) return false;
     if (hyp(x - st.boss.x, z - st.boss.z) < CFG.bossR + 0.6) return false;
     for (var i = 0; i < list.length; i++) if (hitTest(list[i], x, z, list[i].shape === 'donut' ? 0.5 : pad)) return false;
     return true;
@@ -402,6 +549,7 @@
   function botThink(st, p) {
     var b = st.boss;
     p.ai.think = 0.12 + st.rnd() * 0.1;
+    if (st.quiz) { botQuiz(st, p); return; }   // 퀴즈: 고른 칸으로 걸어간다(공격 · 일으키기 쉼)
     // 0) 사람(나 · 진짜 친구)이 쓰러졌으면 가까운 봇 하나가 일으키러 간다 (나 먼저)
     var me = st.players.filter(function (q) { return q.down && (q.me || q.human); })[0] || st.players[0];
     if (!p.me && me.down && !p.down) {
@@ -431,7 +579,7 @@
       var slot = p.ai.slot + st.t * 0.05;
       if (b.weak && p.i % 2 === 1) slot = b.face + Math.PI + (p.i === 1 ? -0.45 : 0.45);
       if (b.weak && p.me && p.bot) slot = b.face + Math.PI;
-      var want = inArena(b.x + Math.sin(slot) * p.ai.pref, b.z + Math.cos(slot) * p.ai.pref, 1.2);
+      var want = inArena(st, b.x + Math.sin(slot) * p.ai.pref, b.z + Math.cos(slot) * p.ai.pref, 1.2);
       if (safeAt(st, list, want.x, want.z, 0.8) && hyp(want.x - p.x, want.z - p.z) > 0.8) p.moveTo = want;
       else if (hyp(want.x - p.x, want.z - p.z) <= 0.8) p.moveTo = null;
     }
@@ -471,6 +619,7 @@
     if (st.phase !== 'fight') return st;
     st.t += dt;
     var b = st.boss;
+    if (st.forced) { var fo = st.forced; st.forced = null; doForce(st, fo); }
     // 맞힘 · 범위 · 늦게 생기는 범위
     var due = st.hits.filter(function (h) { return h.at <= st.t; });
     if (due.length) { st.hits = st.hits.filter(function (h) { return h.at > st.t; }); due.forEach(function (h) { if (st.phase === 'fight') resolveHit(st, h); }); }
@@ -480,7 +629,7 @@
       if (q.tele) { st.teles.push(q.tele); ev(st, 'tele', { tele: q.tele }); }
       else if (q.stomp != null) {
         var w = st.players[q.who]; if (!w || w.down) w = alive(st)[0] || st.players[0];
-        var at = inArena(w.x, w.z, 1);
+        var at = inArena(st, w.x, w.z, 1);
         addTele(st, { kind: 'stomp', shape: 'circle', x: at.x, z: at.z, r: 2.7, fill: F(st, 0.95), dmg: PATTERNS.stomp.dmg, i: q.stomp });
       }
       return false;
@@ -488,7 +637,10 @@
     st.teles = st.teles.filter(function (t) { if (!t.done && st.t >= t.t0 + t.fill) resolveTele(st, t); return !t.done; });
     // 보스
     b.hitT = Math.max(0, b.hitT - dt);
-    if (b.dizzyT > 0) {
+    if (inGimmick(st)) {
+      if (b.move) { b.move.t += dt; var gk = Math.min(1, b.move.t / b.move.dur); b.x = b.move.fx + (b.move.tx - b.move.fx) * gk; b.z = b.move.fz + (b.move.tz - b.move.fz) * gk; if (gk >= 1) b.move = null; }
+      gimmickStep(st, dt);
+    } else if (b.dizzyT > 0) {
       b.dizzyT -= dt;
       if (b.dizzyT <= 0) { b.dizzyT = 0; b.weak = b.phase === 2; b.act = { kind: 'idle', until: 0 }; b.idleT = 0.8; ev(st, 'recover', {}); }
     } else {
@@ -503,7 +655,7 @@
         var want = angTo(b.x, b.z, tg.x, tg.z), turn = angDiff(want, b.face);
         b.face += clamp(turn, -dt * 2.6, dt * 2.6);
         var d = hyp(tg.x - b.x, tg.z - b.z), sp = b.enraged ? 3.4 : b.phase === 2 ? 3.0 : 2.4;
-        if (d > 4.2) { b.x += Math.sin(b.face) * sp * dt; b.z += Math.cos(b.face) * sp * dt; var ia = inArena(b.x, b.z, CFG.bossR + 0.3); b.x = ia.x; b.z = ia.z; }
+        if (d > 4.2) { b.x += Math.sin(b.face) * sp * dt; b.z += Math.cos(b.face) * sp * dt; var ia = inArena(st, b.x, b.z, CFG.bossR + 0.3); b.x = ia.x; b.z = ia.z; }
         b.idleT -= dt;
         if (b.idleT <= 0) startPattern(st, choose(st));
       } else if (st.t >= b.act.until && !st.teles.length && !st.queue.length) {
@@ -516,7 +668,7 @@
     // 사람들
     st.players.forEach(function (p) {
       p.invulnT = Math.max(0, p.invulnT - dt); p.lock = Math.max(0, p.lock - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt);
-      p.sayT = Math.max(0, p.sayT - dt); p.sayCd = Math.max(0, p.sayCd - dt); p.hurtT = Math.max(0, (p.hurtT || 0) - dt);
+      p.sayT = Math.max(0, p.sayT - dt); p.sayCd = Math.max(0, p.sayCd - dt); p.hurtT = Math.max(0, (p.hurtT || 0) - dt); p.buffT = Math.max(0, (p.buffT || 0) - dt);
       Object.keys(p.cds).forEach(function (k) { p.cds[k] = Math.max(0, p.cds[k] - dt); });
       if (p.down) {
         p.downT -= dt;
@@ -543,10 +695,11 @@
       // 보스 몸 · 아레나 밖으로 못 나감
       var dx = p.x - b.x, dz = p.z - b.z, dd = hyp(dx, dz), minD = CFG.bossR + CFG.playerR;
       if (dd < minD && !p.dash) { if (dd < 0.01) { dx = 1; dz = 0; dd = 1; } p.x = b.x + dx / dd * minD; p.z = b.z + dz / dd * minD; }
-      var ia2 = inArena(p.x, p.z); p.x = ia2.x; p.z = ia2.z;
+      var ia2 = inArena(st, p.x, p.z); p.x = ia2.x; p.z = ia2.z;   // 변신으로 반지름이 줄면 바깥 사람이 여기서 안으로 밀린다(피해 없음)
     });
-    // 고장 정령
-    st.minions.forEach(function (m) {
+    // 고장 정령 (퀴즈 동안은 멈춤 — 문제를 푸는 동안 물지 않게)
+    if (!st.quiz) st.minions.forEach(function (m) {
+      var im = inArena(st, m.x, m.z, 0.8); m.x = im.x; m.z = im.z;
       m.t += dt; m.hitCd = Math.max(0, m.hitCd - dt); m.hitT = Math.max(0, m.hitT - dt);
       var tg = st.players[m.target]; if (!tg || tg.down) { var al = alive(st); if (!al.length) return; tg = al[m.uid % al.length]; m.target = tg.i; }
       var dx = tg.x - m.x, dz = tg.z - m.z, d = hyp(dx, dz);
@@ -563,6 +716,7 @@
     st.events = [];   // 넘기기도 한 걸음처럼: 지난 걸음의 사건을 다시 보내지 않는다(그리는 쪽이 같은 맞힘 · 끝을 두 번 그리지 않게)
     if (st.phase === 'ready') start(st);
     if (st.phase !== 'fight') return false;
+    dropQuiz(st); st.quizDone = [true, true]; st.forced = null;   // 퀴즈 · 변신은 마무리만 보여 줄 땐 건너뛴다(변신 모습은 바로)
     var keep = Math.round(b.hpMax * 0.02), remain = b.hp - keep;
     if (remain > 0) {
       var w = st.players.map(function (p) { return estDps(p); }), sum = w.reduce(function (a, c) { return a + c; }, 0);
@@ -570,9 +724,13 @@
       b.hp = keep;
       st.t = Math.min(CFG.timeMax - 12, Math.max(st.t, st.t + remain / (sum * UPTIME)));
     }
-    st.teles.forEach(function (t) { if (!t.done) { t.done = true; ev(st, 'cancel', { tele: t }); } });
-    st.teles = []; st.queue = []; st.hits = [];
+    cancelTeles(st); st.hits = [];
     if (b.phase === 1) { b.phase = 2; ev(st, 'phase2', {}); }
+    if (st.arenaR > CFG.arenaR2 || st.trans) {   // 변신 모습 · 줄어든 경기장으로 바로
+      if (!st.trans || !st.trans.shrunk) { ev(st, 'transform', { dur: 0, rad: CFG.arenaR2, warn: 0 }); ev(st, 'shrink', { rad: CFG.arenaR2 }); }
+      st.trans = null; st.arenaR = CFG.arenaR2;
+      st.players.forEach(function (p) { var ia = inArena(st, p.x, p.z); p.x = ia.x; p.z = ia.z; });
+    }
     if (!b.enraged) { b.enraged = true; ev(st, 'enrage', {}); }
     b.dizzyT = 4; b.stagger = 0; b.weak = false; b.move = null; b.act = { kind: 'dizzy', until: st.t + 4 };
     ev(st, 'stagger', { x: b.x, z: b.z });
@@ -600,7 +758,8 @@
 
   DL.RaidCore = {
     CFG: CFG, PATTERNS: PATTERNS, SAYS: SAYS, cdKeys: cdKeys, create: create, start: start, step: step, order: order, toBot: toBot, skip: skip, result: result, runHp: runHp, estDps: estDps,
-    hitTest: hitTest, inLine: inLine, inCircle: inCircle, inCone: inCone, inDonut: inDonut, weakPos: weakPos, shapeTouches: shapeTouches, impactPoint: impactPoint
+    hitTest: hitTest, inLine: inLine, inCircle: inCircle, inCone: inCone, inDonut: inDonut, weakPos: weakPos, shapeTouches: shapeTouches, impactPoint: impactPoint,
+    quizBank: quizBank, quizZone: quizZone, quizSpot: quizSpot, force: force
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DL.RaidCore;
 })();

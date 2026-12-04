@@ -24,11 +24,13 @@ const FAMILY_IDS = ['wheel', 'harmonia', 'board', 'safari'];
 export const ALL_SKILL_IDS = SKILL_IDS.concat(FAMILY_IDS.flatMap((f) => SKILL_IDS.map((k) => f + '-' + k)));
 const ORDER_TYPES = new Set(['move', 'stop', 'basic', 'cast', 'dodge']);
 // 상태 묶음에 들어올 수 있는 것 (raid-core.js 사건 · raid-net.js encode 와 같은 모양)
+// 보스 퀴즈 · 2단계 변신(기획/31): quiz · quizEnd · transform · shrink — 문제 글은 보내지 않고 번호(q)만. 친구 화면이 자기 문제 은행에서 글을 찾는다
 const EVENT_TYPES = new Set(['go', 'cast', 'hit', 'tele', 'slam', 'cancel', 'pattern', 'hurt', 'down', 'revive', 'dodge', 'stagger', 'recover', 'phase2', 'enrage',
-  'minion', 'minionHit', 'minionDie', 'minionBite', 'say', 'skip', 'end', 'left']);
+  'minion', 'minionHit', 'minionDie', 'minionBite', 'say', 'skip', 'end', 'left', 'quiz', 'quizEnd', 'transform', 'shrink']);
 const WORDS = { id: new Set(['basic'].concat(ALL_SKILL_IDS)), kind: new Set(['charge', 'stomp', 'sweep', 'loop', 'summon', 'idle']), shape: new Set(['line', 'circle', 'cone', 'donut']) };
 const PHASES = new Set(['ready', 'fight', 'won', 'timeup']);
-export const SNAP_MAX = { players: 4, pLen: 22, bLen: 12, minions: 12, mLen: 6, teles: 16, events: 160, keys: 24, bytes: 12 * 1024 };
+export const SNAP_MAX = { players: 4, pLen: 22, bLen: 12, qzLen: 10, minions: 12, mLen: 6, teles: 16, events: 160, keys: 24, bytes: 12 * 1024 };
+export const QUIZ_MAX = 60;   // 문제 은행 크기 한도(프로토타입/js/ops.js QUIZ.max 와 같은 수) — 문제 번호는 0 ~ 59
 const LEVEL_MAX = 30, SKILL_MAX = 10, COORD_MAX = 60;
 
 // 아이가 보낸 내 정보: 레벨 · 스킬은 숫자만. 이름 · 색은 앱 화면의 것을 hello 이름과 같은 규칙(한글 · 영문 · 숫자 8자)으로 가려 받고, 없으면 hello 때 것
@@ -87,7 +89,9 @@ const nums = (a, len) => Array.isArray(a) && a.length === len && a.every(num);
 const F = {
   who: 'idx', by: 'idx', target: 'idx', hit: 'idxs', id: 'word', kind: 'word', shape: 'word',
   amount: 'num', x: 'num', z: 'num', fx: 'num', fz: 'num', tx: 'num', tz: 'num', ang: 'num', tier: 'num', uid: 'int', s: 'int',
-  crit: 'bool', weak: 'bool', dizzy: 'bool', big: 'bool', cleared: 'bool', tele: 'tele', m: 'm'
+  crit: 'bool', weak: 'bool', dizzy: 'bool', big: 'bool', cleared: 'bool', tele: 'tele', m: 'm',
+  // 보스 퀴즈 · 변신: q = 문제 번호 · n = 칸 수(2 · 4) · c = 정답 칸 · k = 몇 번째 퀴즈(0 · 1) · good · bad = 맞힌 · 쓰러진 자리 · dur · warn = 초 · rad = 반지름
+  q: 'quizNo', n: 'zones', c: 'zone', k: 'zone', good: 'idxs', bad: 'idxs', skip: 'bool', dur: 'num', warn: 'num', rad: 'num'
 };
 const TELE_F = { id: 'int', kind: 'word', shape: 'word', x: 'num', z: 'num', ang: 'num', len: 'num', width: 'num', r: 'num', r0: 'num', r1: 'num', spread: 'num', t0: 'num', fill: 'num', dmg: 'num', i: 'num', done: 'bool' };
 const M_F = { uid: 'int', x: 'num', z: 'num', hp: 'num', hpMax: 'num', target: 'idx', hitCd: 'num', hitT: 'num', t: 'num' };
@@ -95,7 +99,8 @@ const M_F = { uid: 'int', x: 'num', z: 'num', hp: 'num', hpMax: 'num', target: '
 const NEED = {
   cast: ['who', 'id', 'fx', 'fz', 'tx', 'tz'], hit: ['who', 'id', 'amount', 'x', 'z'], tele: ['tele'], slam: ['tele', 'hit'], cancel: ['tele'],
   pattern: ['kind'], hurt: ['who', 'amount', 'x', 'z'], down: ['who'], revive: ['who'], dodge: ['who', 'fx', 'fz', 'tx', 'tz'],
-  minion: ['m'], minionHit: ['uid', 'x', 'z', 'amount'], minionDie: ['uid', 'x', 'z'], minionBite: ['uid', 'who'], say: ['who', 's'], left: ['who'], end: ['cleared']
+  minion: ['m'], minionHit: ['uid', 'x', 'z', 'amount'], minionDie: ['uid', 'x', 'z'], minionBite: ['uid', 'who'], say: ['who', 's'], left: ['who'], end: ['cleared'],
+  quiz: ['q', 'n', 'dur'], quizEnd: ['q', 'c', 'good', 'bad'], transform: ['dur', 'rad'], shrink: ['rad']
 };
 const TELE_NEED = ['id', 'shape', 'x', 'z', 't0', 'fill'], M_NEED = ['uid', 'x', 'z'];
 function cleanFields(e, table, nPeople) {
@@ -109,6 +114,9 @@ function cleanFields(e, table, nPeople) {
     else if (ty === 'bool') ok = typeof v === 'boolean';
     else if (ty === 'word') ok = typeof v === 'string' && WORDS[k] && WORDS[k].has(v);
     else if (ty === 'idx') ok = Number.isInteger(v) && v >= 0 && v < nPeople;
+    else if (ty === 'quizNo') ok = Number.isInteger(v) && v >= 0 && v < QUIZ_MAX;
+    else if (ty === 'zones') ok = v === 2 || v === 4;
+    else if (ty === 'zone') ok = Number.isInteger(v) && v >= 0 && v < 4;
     else if (ty === 'idxs') ok = Array.isArray(v) && v.length <= SNAP_MAX.players && v.every((x) => Number.isInteger(x) && x >= 0 && x < nPeople);
     else if (ty === 'tele' || ty === 'm') {
       const c = v && typeof v === 'object' && !Array.isArray(v) ? cleanFields(v, ty === 'tele' ? TELE_F : M_F, nPeople) : null;
@@ -127,15 +135,25 @@ export function cleanEvent(x, nPeople) {
   c.type = x.type;
   return c;
 }
+/* 퀴즈 · 경기장 칸 qz (raid-net.js encode): [문제 번호(-1 = 없음), 칸 수(0 · 2 · 4), 남은 초, 전체 초, 경기장 반지름, 변신 남은 초, 자리 0~3 정답 버프 남은 초]
+   없어도 된다(옛 파티장) · 있으면 숫자 열 개가 정해진 범위 안이어야 한다(문제 번호는 정수, 반지름은 경기장 크기 안) */
+function okQz(a) {
+  if (!nums(a, SNAP_MAX.qzLen)) return false;
+  const [q, n, left, dur, rad, trans] = a;
+  return Number.isInteger(q) && q >= -1 && q < QUIZ_MAX && (q < 0 ? n === 0 : n === 2 || n === 4) &&
+    left >= 0 && left <= 30 && dur >= 0 && dur <= 30 && rad >= 5 && rad <= 20 && trans >= 0 && trans <= 10 && a.slice(6).every((v) => v >= 0 && v <= 30);
+}
 export function cleanSnap(s, run) {
   if (!s || typeof s !== 'object' || s.r !== run || !Number.isInteger(s.n) || !num(s.t) || !PHASES.has(s.ph)) return null;
   if (!nums(s.b, SNAP_MAX.bLen)) return null;
+  if (s.qz !== undefined && !okQz(s.qz)) return null;
   if (!Array.isArray(s.p) || !s.p.length || s.p.length > SNAP_MAX.players || !s.p.every((p) => nums(p, SNAP_MAX.pLen))) return null;
   if (!Array.isArray(s.m) || s.m.length > SNAP_MAX.minions || !s.m.every((m) => nums(m, SNAP_MAX.mLen))) return null;
   if (!Array.isArray(s.te) || s.te.length > SNAP_MAX.teles || !s.te.every(Number.isInteger)) return null;
   if (!Array.isArray(s.e) || s.e.length > SNAP_MAX.events) return null;
   const e = s.e.map((x) => cleanEvent(x, s.p.length)).filter(Boolean);
   const out = { r: s.r, n: s.n, t: s.t, ph: s.ph, b: s.b.slice(), p: s.p.map((p) => p.slice()), m: s.m.map((m) => m.slice()), te: s.te.slice(), e };
+  if (s.qz !== undefined) out.qz = s.qz.slice();
   if (JSON.stringify(out).length > SNAP_MAX.bytes) return null;   // 합친 크기도 본다
   return out;
 }

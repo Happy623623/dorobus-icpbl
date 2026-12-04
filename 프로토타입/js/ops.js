@@ -1,12 +1,12 @@
 /* ops.js — 운영 숫자 한 곳 (기획/29 E단계 · 평가 기준 '상용화 가능성: 운영자가 문제 · 보상 · 아이템을 추가 · 수정할 수 있는가').
    운영자 화면(pages.js)은 숫자를 여기서만 읽고 여기로만 쓴다. 여기가 쓰는 곳은 넷뿐이다:
-     DL.data.raid   이번 달 월드 보스(raid.boss) · 보상표(판마다 셀 · 물건 · 순위 보상 · 칭호)
+     DL.data.raid   이번 달 월드 보스(raid.boss) · 보상표(판마다 셀 · 물건 · 순위 보상 · 칭호) · 보스 퀴즈 문제 은행(raid.quiz, 기획/31)
      DL.Skills      스킬마다 체급 1 피해(power) · 쿨타임 · 사거리, 미니게임 · 쓰기 경험치
      DL.data.safety 과몰입 안내 분 · 보호자 · 선생님이 보는 것
      DL.state.worldBoss  지금 이달 보스 상태(섬 전체 HP · 남은 날) — 앱 상태 하나
    바꾸면 'state'(path 'worldBoss') · 'ops' 이벤트를 낸다 → 대시보드(ui.js) · 섬 보스 판 · 3D 전광판(raid-flow.js)이 다시 그린다.
    토벌(raid-core · raid-3d) · 결과 · 우편함 · 칭호북은 쓸 때마다 위 값을 읽으므로 따로 알리지 않아도 새 값이다.
-   DL.Ops = { boss(), setBoss(v), rewards(), setRewards(v), skills(), setSkills(v), safety(), setSafety(v), reset(part?), BASE_ATTACK }
+   DL.Ops = { boss(), setBoss(v), rewards(), setRewards(v), skills(), setSkills(v), safety(), setSafety(v), quiz(), setQuiz(list), reset(part?), BASE_ATTACK, QUIZ }
    set*(v) → { ok, errors: [쉬운 글], value } — 하나라도 틀리면 아무것도 바꾸지 않는다(반쯤 바뀐 상태가 생기지 않게).
    node 에서도 돈다(tests/ops.test.js). */
 (function () {
@@ -39,7 +39,8 @@
     boss: copy(R().boss),
     rewards: copy({ cellsPerRaid: R().cellsPerRaid, monthCells: R().monthCells, items: R().items, tiers: R().tiers, titles: R().titles }),
     skills: SK() ? copy({ list: SK().LIST.concat([SK().BASIC]).map(function (s) { return { id: s.id, power: s.power, cd: s.cd, range: s.range }; }), xpMinigame: SK().XP_MINIGAME, xpUse: SK().XP_USE }) : null,
-    safety: copy(SF())
+    safety: copy(SF()),
+    quiz: copy(R().quiz || [])
   };
 
   /* ───────── 이번 달 월드 보스 ───────── */
@@ -175,6 +176,40 @@
     return { ok: true, errors: [], value: safety() };
   }
 
+  /* ───────── 보스 퀴즈 문제 은행 (기획/31 1절) ─────────
+     문제 하나 = { f: 분야, q: 문제 글, a: 보기(O · X 둘 또는 넷), c: 정답 칸 번호(0부터) }. 토벌(raid-core)이 판마다 seed 로 O · X 하나 · 보기 넷 하나를 고른다.
+     통째로 바꾼다(더하기 · 고치기 · 지우기 = 고친 목록을 저장) — 하나라도 틀리면 아무것도 안 바뀐다. 진짜 파티에선 번호만 오가므로 지운 자리는 뒤가 당겨진다. */
+  var QUIZ = { textMax: 40, answerMax: 10, max: 60, fields: ['디지털', 'AI', '메이킹', '컴퓨팅', '세계관'] };
+  function quiz() { return copy(R().quiz || []); }
+  function setQuiz(list) {
+    var e = [];
+    if (!Array.isArray(list)) return { ok: false, errors: ['문제 목록이 비었어요'], value: quiz() };
+    var out = list.map(function (x, i) {
+      x = x || {};
+      var no = (i + 1) + '번 문제', a = Array.isArray(x.a) ? x.a.map(function (y) { return text(y, 40); }) : [];
+      var o = { f: QUIZ.fields.indexOf(x.f) >= 0 ? x.f : '세계관', q: text(x.q, 200), a: a, c: x.c == null || x.c === '' ? NaN : int(x.c) };
+      if (!o.q) e.push(no + ': 문제 글을 적어 주세요');
+      else if (o.q.length > QUIZ.textMax) e.push(no + ': 문제는 ' + QUIZ.textMax + '자까지예요(지금 ' + o.q.length + '자) — 5초 안에 읽히게');
+      if (a.length !== 2 && a.length !== 4) e.push(no + ': 보기는 O · X 둘이나 넷이에요');
+      else {
+        if (a.some(function (y) { return !y; })) e.push(no + ': 빈 보기가 있어요');
+        if (a.some(function (y) { return y.length > QUIZ.answerMax; })) e.push(no + ': 보기는 ' + QUIZ.answerMax + '자까지예요(바닥에 크게 써요)');
+        if (a.length === 4 && new Set(a).size !== 4) e.push(no + ': 보기 넷이 서로 달라야 해요');
+        if (!isInt(o.c, 0, a.length - 1)) e.push(no + ': 정답을 골라 주세요');
+      }
+      return o;
+    });
+    if (out.length > QUIZ.max) e.push('문제는 ' + QUIZ.max + '개까지예요');
+    if (!out.some(function (x) { return x.a.length === 2; })) e.push('O · X 문제가 하나는 있어야 해요(첫 번째 퀴즈)');
+    if (!out.some(function (x) { return x.a.length === 4; })) e.push('보기 넷 문제가 하나는 있어야 해요(두 번째 퀴즈)');
+    if (e.length) return { ok: false, errors: e, value: quiz() };
+    var bank = R().quiz || (R().quiz = []);
+    bank.length = 0;
+    out.forEach(function (x) { bank.push(x); });   // 같은 배열을 고친다(토벌 · 친구 화면이 같은 표를 읽음)
+    emit('quiz');
+    return { ok: true, errors: [], value: quiz() };
+  }
+
   /* ───────── 처음 값으로 ───────── */
   function reset(part) {
     var all = !part;
@@ -198,11 +233,16 @@
       sf.nudgeMin = c.nudgeMin; sf.parent = c.parent; sf.teacher = c.teacher;
       emit('safety');
     }
+    if (all || part === 'quiz') {
+      var bank = R().quiz || (R().quiz = []);
+      bank.length = 0; copy(BASE.quiz).forEach(function (x) { bank.push(x); });
+      emit('quiz');
+    }
   }
 
   DL.Ops = {
     boss: boss, setBoss: setBoss, rewards: rewards, setRewards: setRewards,
-    skills: skills, setSkills: setSkills, safety: safety, setSafety: setSafety,
-    reset: reset, BASE_ATTACK: BASE_ATTACK, LOOK: LOOK
+    skills: skills, setSkills: setSkills, safety: safety, setSafety: setSafety, quiz: quiz, setQuiz: setQuiz,
+    reset: reset, BASE_ATTACK: BASE_ATTACK, LOOK: LOOK, QUIZ: QUIZ
   };
 })();

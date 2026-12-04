@@ -2,6 +2,7 @@
 // ① 읽기 = 보상표 · 스킬 · 안전 · 지금 보스 상태 그대로 ② 쓰기는 검사를 통과해야만, 하나라도 틀리면 아무것도 안 바뀜
 // ③ 쓰면 앱이 읽는 곳(DL.data.raid · DL.Skills · DL.data.safety · DL.state.worldBoss)이 바로 바뀌고 'ops' · 'state' 이벤트가 난다
 // ④ 처음 값으로 되돌리기 ⑤ 처음 상태(initialState)도 운영자가 바꾼 보스에서 나온다
+// ⑥ 보스 퀴즈 문제 은행(기획/31): 더하기 · 고치기 · 지우기 = 고친 목록 저장, 틀린 입력(빈 문제 · 정답 번호 범위 밖 · 보기 수)은 통째로 거절
 'use strict';
 const path = require('path');
 const assert = require('assert');
@@ -119,6 +120,53 @@ t('쉬어 가기 분 · 보호자 · 선생님 보기', () => {
   assert.ok(!O.setSafety({ nudgeMin: 999 }).ok);
 });
 
+console.log('\n[보스 퀴즈 문제 은행]');
+t('읽기 = DL.data.raid.quiz 의 복사본 (O · X 와 보기 넷 · 정답 번호)', () => {
+  const q = O.quiz();
+  assert.ok(q.length >= 12); assert.deepStrictEqual(q, DL.data.raid.quiz);
+  q[0].q = '바꿔도'; assert.notStrictEqual(DL.data.raid.quiz[0].q, '바꿔도', '복사본이라 원본은 그대로');
+});
+t('더하기 · 고치기 · 지우기 → 같은 배열이 바로 바뀌고(토벌이 읽는 표) · ops:quiz 이벤트', () => {
+  heard.length = 0;
+  const bank = DL.data.raid.quiz, list = O.quiz();
+  list[0].q = '  고친 문제예요.  ';
+  list.splice(1, 1);                                                        // 지우기
+  list.push({ f: 'AI', q: '새 보기 넷 문제', a: ['하나', '둘', '셋', '넷'], c: '2' });   // 더하기 (정답 번호는 글자로 와도 된다)
+  const r = O.setQuiz(list);
+  assert.ok(r.ok, r.errors.join(' / '));
+  assert.strictEqual(DL.data.raid.quiz, bank, '같은 배열');
+  assert.strictEqual(bank[0].q, '고친 문제예요.');
+  assert.strictEqual(bank.length, list.length);
+  assert.deepStrictEqual(bank[bank.length - 1], { f: 'AI', q: '새 보기 넷 문제', a: ['하나', '둘', '셋', '넷'], c: 2 });
+  assert.deepStrictEqual(heard, ['ops:quiz']);
+});
+t('틀린 입력은 통째로 거절 · 아무것도 안 바뀜: 빈 문제 · 40자 넘음 · 정답 번호 범위 밖 · 정답 안 고름 · 보기 수 · 빈 보기 · 같은 보기 · 꼴 하나가 없음', () => {
+  const before = JSON.stringify(DL.data.raid.quiz);
+  const ok = O.quiz();
+  const bad = [
+    [Object.assign({}, ok[0], { q: '   ' })],
+    [Object.assign({}, ok[0], { q: '가'.repeat(41) })],
+    [Object.assign({}, ok[0], { c: 2 })],
+    [Object.assign({}, ok[0], { c: '' })],
+    [Object.assign({}, ok[0], { a: ['O', 'X', '세모'] })],
+    [{ f: 'AI', q: '빈 보기', a: ['하나', '', '셋', '넷'], c: 0 }],
+    [{ f: 'AI', q: '같은 보기', a: ['하나', '하나', '셋', '넷'], c: 0 }],
+    [{ f: 'AI', q: '보기가 길어요', a: ['열한 글자가 넘는 보기예요', '둘', '셋', '넷'], c: 0 }]
+  ];
+  bad.forEach((b, i) => { const r = O.setQuiz(b.concat(ok.slice(1))); assert.ok(!r.ok && r.errors.length >= 1, i + '번 틀린 입력이 통과함'); });
+  assert.ok(!O.setQuiz(ok.filter((x) => x.a.length === 4)).ok, 'O · X 가 하나도 없음');
+  assert.ok(!O.setQuiz(ok.filter((x) => x.a.length === 2)).ok, '보기 넷이 하나도 없음');
+  assert.ok(!O.setQuiz(null).ok && !O.setQuiz([]).ok);
+  const r = O.setQuiz([Object.assign({}, ok[0], { c: 9 })].concat(ok.slice(1)));
+  assert.ok(/1번 문제/.test(r.errors.join(' ')), '몇 번 문제인지 알려 줌: ' + r.errors.join(' / '));
+  assert.strictEqual(JSON.stringify(DL.data.raid.quiz), before);
+});
+t('글자 가리기: < > · 제어 문자는 빠지고 · 분야는 다섯 중 하나(아니면 세계관)', () => {
+  const list = O.quiz(); list[0] = { f: '해킹', q: '<b>굵게</b> 문제', a: ['O', 'X'], c: 0 };
+  assert.ok(O.setQuiz(list).ok);
+  assert.strictEqual(DL.data.raid.quiz[0].q, 'b굵게/b 문제'); assert.strictEqual(DL.data.raid.quiz[0].f, '세계관');
+});
+
 console.log('\n[처음 값으로]');
 t('reset() = 보스 · 보상표 · 스킬 · 안전 모두 처음 값', () => {
   O.reset();
@@ -128,6 +176,11 @@ t('reset() = 보스 · 보상표 · 스킬 · 안전 모두 처음 값', () => {
   assert.strictEqual(DL.data.raid.titles[0].name, '첫 토벌');
   assert.strictEqual(SK.get('dash').cd, 6); assert.strictEqual(SK.BASIC.cd, 0.42); assert.strictEqual(SK.XP_MINIGAME, 300);
   assert.strictEqual(DL.data.safety.nudgeMin, 30); assert.strictEqual(DL.data.safety.parent.reports, false);
+  assert.strictEqual(DL.data.raid.quiz[0].q, '내 비밀번호는 친한 친구에게는 알려 줘도 괜찮아요.'); assert.strictEqual(DL.data.raid.quiz.length, 17);
+});
+t("reset('quiz') = 문제 은행만 처음으로", () => {
+  const list = O.quiz(); list.pop(); assert.ok(O.setQuiz(list).ok); assert.strictEqual(DL.data.raid.quiz.length, 16);
+  O.reset('quiz'); assert.strictEqual(DL.data.raid.quiz.length, 17);
 });
 
 console.log('\n결과: ' + pass + '개 통과, ' + fail + '개 실패');
