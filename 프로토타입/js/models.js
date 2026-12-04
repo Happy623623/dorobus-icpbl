@@ -215,6 +215,7 @@
       s.meshes.forEach(function (x) { var t = x.material && (x.material.albedoTexture || x.material.diffuseTexture); if (t) tex = t; });
       if (cv) { var pt = new B.DynamicTexture('kit-pastel', cv, scene, true, B.Texture.TRILINEAR_SAMPLINGMODE); pt.update(false); pt.wrapU = pt.wrapV = B.Texture.CLAMP_ADDRESSMODE; if (tex) tex.dispose(); tex = pt; }
       var m = toonMat(scene, 'kenney-' + path, tex); m.backFaceCulling = false; m.emissiveColor = new B.Color3(0.13, 0.12, 0.14);
+      m.specularColor = new B.Color3(0, 0, 0);   // 소품은 반짝임 없이 — 만화 명암 계단 때문에 평평한 면마다 흰 타원 얼룩이 생겼다(영균 12/6, 크게 키운 홀로그램 고목 잎에서 가장 크게)
       Object.keys(s.byName).forEach(function (k) {
         if (k.indexOf('kit:') !== 0) return;
         var name = k.slice(4), node = s.byName[k], parts = node.getChildMeshes(false);

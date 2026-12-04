@@ -5146,7 +5146,7 @@ void main(void){
     glowSelector(glow);
     ctl.glow = glow;
     const pipe = new B.DefaultRenderingPipeline('dl-pipe', true, scene, [follow, cineCam]);
-    pipe.samples = engine.webGLVersion >= 2 ? 4 : 1;
+    pipe.samples = engine.webGLVersion >= 2 ? ((window.devicePixelRatio || 1) >= 1.5 ? 2 : 4) : 1;   // 레티나는 픽셀이 촘촘해 2 로도 매끈(4 는 2배 해상도에서 무거움)
     pipe.fxaaEnabled = engine.webGLVersion < 2;
     pipe.bloomEnabled = true; pipe.bloomThreshold = 0.8; pipe.bloomWeight = 0.22; pipe.bloomKernel = 48; pipe.bloomScale = 0.5;
     pipe.imageProcessingEnabled = true;
@@ -6127,7 +6127,8 @@ void main(void){
       canvas = canvasEl || document.getElementById('world-canvas');
       const overlay = overlayEl || document.getElementById('world-overlay');
       engine = new B.Engine(canvas, true, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', premultipliedAlpha: false }, false);
-      engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.25));
+      // 화면 픽셀 그대로(레티나 = 2배까지) — 영균 12/6 레티나 맥에서 1.25배 상한 때문에 3D 가 62% 해상도로 늘어나 테두리 · 경계가 뭉개지고 계단짐. 느리면 자동 품질이 1배로 내린다(gfx.js msaa 칸)
+      engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
       registerShaders();
       ovInit(overlay);
       buildIslandScene();
