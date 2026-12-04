@@ -101,7 +101,7 @@
   //   level = 원래 섬(index.html) · quarter = 비스듬히 내려다보는 쿼터뷰 · close = 연출용으로 가까이
   const CAM_PRESETS = {
     level: { beta: 1.46, radius: 13.5, lift: 5.0, fov: 0.92, betaMin: 0.6, betaMax: 1.52 },
-    quarter: { beta: 0.9, radius: 25, lift: 1.2, fov: 0.78, alpha: -HALF - 0.55, betaMin: 0.72, betaMax: 1.08 },
+    quarter: { beta: 0.9, radius: 44, lift: 1.2, fov: 0.78, alpha: -HALF - 0.55, betaMin: 0.72, betaMax: 1.08, rMin: 16, rMax: 72 },   // 영균 12/6 '맵 축소, 더 뒤에서' — 25 → 44, 휠로 16 ~ 72
     close: { beta: 1.18, radius: 12.5, lift: 1.6, fov: 0.8, betaMin: 0.72, betaMax: 1.3 }
   };
   // 그림 비교판(?gfx=hi | toon, js/gfx.js) — 안 붙이면 null. &cam=low 면 쿼터뷰를 더 낮게 · 좁은 화각으로
