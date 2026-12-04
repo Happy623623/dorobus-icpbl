@@ -51,7 +51,7 @@ try {
 
   // ② 헬멧 · 비 스킬
   await b.waitFor('DL.appDebug.hub.life().helmets >= 3', 15000);
-  const hel = await b.eval(`(function(){ var s = DL.World.scene(), hs = s.meshes.filter(function (m) { return /^cosm-rollol-helmet-/.test(m.name) && m.isEnabled(); });
+  const hel = await b.eval(`(function(){ var s = DL.World.scene(), hs = s.transformNodes.filter(function (m) { return m.name === 'cos-rollo-helmet' && m.isEnabled(); });   // 헬멧 한 벌 = 맨 위 노드 하나(cosmetics.js build)
     var onHead = hs.filter(function (m) { for (var p = m.parent; p; p = p.parent) if (p.name === 'head') return true; return false; }).length;
     var who = hs.map(function (m) { for (var p = m.parent; p; p = p.parent) if (/^av-/.test(p.name)) return p.name; return '?'; });
     return { n: hs.length, onHead: onHead, who: who, api: !!(DL.Cosmetics && DL.Cosmetics.attach) }; })()`);

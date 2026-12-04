@@ -36,6 +36,9 @@
     cellsPerRaid: 60,
     monthCells: 200,      // 토벌 완료 때 순위 보상 편지에 함께 오는 셀
     items: [{ id: 'drop', name: '물방울 결정', n: 12 }, { id: 'bolt', name: '코스터 나사', n: 3 }],
+    // 처음 보스를 깨면(토벌 성공) 받는 치장 — 경기장 가운데 보스 상자에서 나와 머리에 씌워진다 · 우편함에도 편지(기획/32 작업자 2).
+    // 운영자 화면 '보상표'가 아래 cosmetics 중에서 고른다('' = 없음). 한 아이가 한 번만(player.raid.firstClear)
+    firstClear: 'rollo-helmet',
     // 칭호(칭호북 T) — 토벌로만 받는다
     titles: [
       { id: 'first-raid', name: '첫 토벌', how: '월드 보스 토벌에 처음 들어가 끝까지 싸우기', goal: 1 },
@@ -80,6 +83,14 @@
     ]
   };
 
+  /* 치장(머리에 쓰는 것) — 그림은 cosmetics.js 가 도형으로 빚는다(KayKit 머리 뼈에 붙여 섬 · 마이룸 · 토벌에서 같은 모습).
+     롤롤이 헬멧 = 이달 보스 「롤롤이」(정비동에서 폭주한 롤러코스터 차량, 기획/27) 생김새를 작게 — 분홍 코스터 차 · 큰 눈 · 볼터치 · 전조등.
+     화난 눈썹은 뺀다(보스를 잡고 받는 '내 것'이라 순한 얼굴). 셀로 살 수 없다(토벌로만) */
+  var cosmetics = [
+    { id: 'rollo-helmet', name: '롤롤이 헬멧', slot: 'head', look: 'rollo', shell: '#ff8fa3', trim: '#fff3e0', desc: '롤롤이를 처음 잡으면 보스 상자에서 나와요' },
+    { id: 'rollo-helmet-gold', name: '황금 롤롤이 헬멧', slot: 'head', look: 'rollo', shell: '#ffcf5a', trim: '#fff8e6', desc: '반짝이는 황금 롤롤이 — 운영자가 고른 달에만' }
+  ];
+
   /* 안전 · 과몰입 — 운영자 화면 '안전'이 바꾼다 (ops.js)
      파티 말은 늘 정해진 말만(서버가 글을 나르지 않음) · 섬 채팅은 서버가 가린 뒤 · 신고하면 그 아이 글은 내 화면에서 바로 가림 — 셋은 끌 수 없다 */
   var safety = {
@@ -95,6 +106,7 @@
       screen: 'title',
       player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 7,
         titles: [], inventory: [], playSec: 0,
+        wear: { head: null },   // 지금 쓰고 있는 치장(머리) — 인벤토리(I)에서 쓰고 벗는다. 섬 · 마이룸 · 토벌 아바타가 모두 여기를 읽는다(cosmetics.js)
         /* 사람 레벨 · 스킬 · 단축키 · 이번 달 내 딜 · 우편함
            시연 아이: Lv7(경험치 62%) · 기본 스킬 = 롤러코스터 물 넷이 처음부터 Lv1(영균 12/6) → 롤러코스터 미니게임이 크게 키운다 · 다른 기구 계열은 그 점검대에서 연다 */
         tag: null,            // 섬 이름표 '지안 Lv7' (raid-flow.js 가 붙인다)
@@ -142,6 +154,8 @@
     friendByName: function (name) { return friends.filter(function (f) { return f.name === name; })[0] || null; },
     initialState: initialState,
     raid: raid,
+    cosmetics: cosmetics,
+    cosmetic: function (id) { return cosmetics.filter(function (c) { return c.id === id; })[0] || null; },
     safety: safety,
     sign: sign,
     emotes: emotes,

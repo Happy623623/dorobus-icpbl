@@ -153,7 +153,7 @@
       var av = W.bots.avatar && W.bots.avatar(id);
       if (!av || !DL.Cosmetics) { if ((tries || 0) < 40) setTimeout(function () { wear(id, (tries || 0) + 1); }, 250); return; }
       (av.modelP || Promise.resolve()).catch(function () {}).then(function () {
-        if (!av.gone && DL.Cosmetics.attach(scene, av.root, 'rollol-helmet')) st.helmets++;
+        if (!av.gone && DL.Cosmetics.attach(scene, av.root, 'rollo-helmet')) st.helmets++;
       });
     }
     WEAR.forEach(function (id) { wear(id, 0); });

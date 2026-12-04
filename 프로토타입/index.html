@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="css/minimap.css">
 <link rel="stylesheet" href="css/skillbook.css">
 <link rel="stylesheet" href="css/acid-rain.css"><!-- 산성비 판 · 섬 오락기 덮개 · 미니게임 탭 카드 · 큰 지도 (기획/32) -->
+<link rel="stylesheet" href="css/loot.css">
 </head>
 <body>
 <div id="app">
@@ -45,6 +46,7 @@
 <script src="js/sound.js"></script>
 <script src="js/skills.js"></script>
 <script src="js/data.js"></script>
+<script src="js/cosmetics.js"></script><!-- 치장(롤롤이 헬멧): 상태 player.wear 한 곳 → 섬 · 마이룸 · 토벌의 내 머리 뼈에 같은 모양 (기획/32) -->
 <script src="js/island-data.js"></script><!-- 섬 배치(DL.ISLAND, faults/places.json 을 tools/pack-faults.mjs 가 묶음) — world.js 가 읽는다 -->
 <script src="js/ops.js"></script><!-- 운영 숫자 한 곳(DL.Ops): 이번 달 보스 · 보상표 · 스킬 숫자 · 안전 — 운영자 화면이 바꾸면 바로 반영 -->
 <script src="js/island.js"></script>
@@ -53,11 +55,11 @@
 <script src="js/coaster-run.js"></script>
 <script src="js/coaster-3d.js"></script>
 <script src="js/skill-fx.js"></script>
+<script src="js/loot.js"></script><!-- 스킬 얻는 순간 빛기둥 · 날아와 꽂히는 아이콘 · 보스 상자 (기획/32) -->
 <script src="js/minimap.js"></script>
 <script src="js/skillbook.js"></script>
-<!-- 섬이 보여 주는 한 바퀴(기획/32): 산성비 타자 판 · 치장(롤롤이 헬멧 자리 표시) · 오락기 · 섬 사람들 · 보스 하늘 · 큰 지도 -->
+<!-- 섬이 보여 주는 한 바퀴(기획/32): 산성비 타자 판 · 오락기 · 섬 사람들(헬멧은 위 cosmetics.js) · 보스 하늘 · 큰 지도 -->
 <script src="js/acid-rain.js"></script>
-<script src="js/cosmetics.js"></script>
 <script src="js/island-life.js"></script>
 <script src="js/bigmap.js"></script>
 <script src="js/raid-core.js"></script>

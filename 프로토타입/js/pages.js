@@ -594,6 +594,13 @@
       '<input type="' + (o.type || 'text') + '" class="is-text' + (o.wide ? ' is-wide' : '') + '" data-k="' + key + '" value="' + esc(value) + '"' + (o.max ? ' maxlength="' + o.max + '"' : '') + '>' +
       '<i aria-hidden="true"></i></span></label>';
   }
+  // 고르기 한 줄(치장처럼 정해진 목록에서): list = [{ id, name }] · '' = 없음
+  function selectRow(label, key, value, list, o) {
+    o = o || {};
+    return '<label class="op-num"><span>' + label + (o.sub ? '<small class="op-sub">' + o.sub + '</small>' : '') + '</span><span class="op-num__in">' +
+      '<select class="is-text is-wide" data-k="' + key + '">' + [{ id: '', name: o.none || '없음' }].concat(list).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === value ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' +
+      '<i aria-hidden="true"></i></span></label>';
+  }
   function acts(part) {
     var n = note[part];
     return '<div class="op-editor__act"><button type="button" class="pg-btn" data-act="save" data-part="' + part + '">저장 · 바로 반영</button>' +
@@ -704,6 +711,9 @@
           }).join('') +
           numRow('토벌 완료 셀', 'monthCells', r.monthCells, '셀', { min: 0, max: 5000 }) +
         '</fieldset>' +
+        '<fieldset class="op-fs"><legend>처음 토벌 성공 (보스 상자 · 우편함)</legend>' +
+          selectRow('치장', 'firstClear', r.firstClear || '', r.cosmetics || [], { sub: '한 아이에 한 번 · 머리에 씌워지고 인벤토리(I)에서 쓰고 벗어요' }) +
+        '</fieldset>' +
         '<fieldset class="op-fs"><legend>칭호 (칭호북 T)</legend>' +
           r.titles.map(function (t, i) {
             return textRow('칭호 이름', 'titles.' + i + '.name', t.name, { max: 16, sub: esc(t.how) }) +
@@ -712,6 +722,7 @@
         '</fieldset>',
         rewardsCalc(r));
   }
+  function firstClearName(id) { var c = id && DL.data && DL.data.cosmetic ? DL.data.cosmetic(id) : null; return c ? c.name + ' — 보스 상자에서 나와 머리에 씌워져요' : '치장 없음 — 보스 상자에선 보상 상자 물건만'; }
   function rewardsCalc(r) {
     var per = num(r.cellsPerRaid), month = num(r.monthCells), runs = 20;
     var warn = [];
@@ -723,6 +734,7 @@
       calcRow('상점 가구 하나(예시 300셀)까지', per > 0 ? '<b class="pg-num">' + Math.ceil(300 / per) + '</b>판' : '닿지 않음') +
       '</dl>' +
       '<p class="op-calc__h" style="margin-top:16px">순위 보상</p><ul class="op-tierlist">' + tiersTxt + '</ul>' +
+      '<p class="op-calc__h" style="margin-top:16px">처음 토벌 성공</p><ul class="op-tierlist"><li data-firstclear>' + esc(firstClearName(r.firstClear)) + '</li></ul>' +
       '<p class="op-calc__note">셀로 스킬 레벨이나 보스 HP 를 살 수 없어요. 칭호의 조건 글은 칭호북에 그대로 보입니다.</p>' +
       (warn.length ? '<ul class="op-warn">' + warn.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '');
   }

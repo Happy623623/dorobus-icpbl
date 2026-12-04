@@ -172,7 +172,7 @@ try {
   ok('토벌: Q = 햇살 돌진 — 규칙 · 기록은 제 id · 그림은 관람차 색', ru['wheel-dash'] === 1 && !!rc && rc.color === '#f2b53a', JSON.stringify({ ru, rc }));
   ok('토벌 스킬 칸 Q = 햇살 돌진 그림 · 이름', /햇살 돌진/.test(await text('.rd-skills [data-slot="wheel-dash"]')));
   await RD('G.skip()');
-  await b.waitFor('DL.appDebug.step() === 7', 9000, 100);
+  await b.waitFor('DL.appDebug.step() === 7', 20000, 100);   // 이기면 결과 전에 보스 상자(기획/32 — 누르지 않으면 3.5초 뒤 저절로 열림)
 
   // ⑤ 처음부터 → 다시 잠김 (상태 한 곳)
   await b.eval('DL.RaidFlow.reset()');
