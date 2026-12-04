@@ -37,6 +37,6 @@
 - 소리 · assets/cc0/audio/oga-rubberduck-water/ — rubberduck "40 CC0 water / splash / slime SFX" · CC0 · https://opengameart.org/content/40-cc0-water-splash-slime-sfx
 - 음악 · assets/cc0/audio/music/island-happy-vibes.mp3 — Ruskerdax "Happy Vibes" · CC0 · https://opengameart.org/content/happy-vibes (원본 mp3 그대로, 12/6 — 공유 페이지가 AAC mp4 를 검토 못 해서)
 - 음악 · assets/cc0/audio/music/coaster-flowerbed-fields.ogg — Zane Little Music "Flowerbed Fields [Loop]" · CC0 · https://opengameart.org/content/flowerbed-fields-loop
-- 음악 · assets/cc0/audio/music/raid-junkala-level2.mp4 — Juhani Junkala (SubspaceAudio) "5 Chiptunes (Action)" 중 Level 2 · CC0 · https://opengameart.org/content/5-chiptunes-action (wav → AAC 128kbps)
+- 음악 · assets/cc0/audio/music/raid-junkala-level2.mp3 — Juhani Junkala (SubspaceAudio) "5 Chiptunes (Action)" 중 Level 2 · CC0 · https://opengameart.org/content/5-chiptunes-action (원본 mp3 그대로, 12/6)
 - 음악 · assets/cc0/audio/music/result-party-happy-theme.ogg — gilzoide "Party and Gameover loop" 중 happy theme · CC0 · https://opengameart.org/content/party-and-gameover-loop
 - 음악 · assets/cc0/audio/music/lobby-qubodup-menu.ogg — qubodup "Two Simple Game Music Loops" 중 menumusicloop-tiggo · CC0 · https://opengameart.org/content/two-simple-game-music-loops
