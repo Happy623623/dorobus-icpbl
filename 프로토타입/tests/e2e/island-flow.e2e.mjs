@@ -131,6 +131,17 @@ try {
   await clickSel('.d-ov.rain [data-leave]');
   ok('산성비 끝 → 바로 섬으로 나가도 비 스킬 넷은 열려 있다', await b.waitFor('DL.appDebug.step() === 2 && !document.querySelector(".d-ov.on")', 5000) && await b.waitFor('DL.Skills.famOpen(DL.appDebug.model().skills, "rain")', 2500), await D('DL.Skills.family("rain").skills.map(function (id) { return D.model().skills[id].level; }).join()'));
 
+  // 한 판 더(이미 연 뒤) 끝내고 곧바로 나가도 경험치(+XP_MINIGAME)는 받는다 — 경험치도 끝난 순간 정산, 연출은 보여 주기만(Codex 12/5 '같은 원인' 전수)
+  const xp0 = await D('(function(){ var s = D.model().skills[DL.Skills.family("rain").skills[0]]; return { level: s.level, xp: s.xp || 0 }; })()');
+  await D(`(H.teleport(${arc.hx}, ${arc.hz}), true)`); await b.sleep(600);
+  await tap('KeyE');
+  await b.waitFor('DL.appDebug.rain() && DL.appDebug.rain().state().running', 6000);
+  await D('D.rain().finish()'); await b.sleep(250);
+  await clickSel('.d-ov.rain [data-leave]');
+  await b.waitFor('DL.appDebug.step() === 2 && !document.querySelector(".d-ov.on")', 5000); await b.sleep(1800);
+  const xp1 = await D('(function(){ var s = D.model().skills[DL.Skills.family("rain").skills[0]]; return { level: s.level, xp: s.xp || 0 }; })()');
+  ok('산성비 한 판 더 → 바로 나가도 첫 비 스킬 경험치가 올라 있다', xp1.level > xp0.level || (xp1.level === xp0.level && xp1.xp > xp0.xp), JSON.stringify({ xp0, xp1 }));
+
   // ⑤ 큰 지도
   await D('(H.teleport(0, -36), W.view.center(), true)'); await b.sleep(600);
   await tap('KeyM');

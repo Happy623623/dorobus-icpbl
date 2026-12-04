@@ -399,7 +399,7 @@
     if (n === 1) { leaveStage(); roomIdle(); if (onIsland() && MAIN()) MAIN().go('room'); return; }
     if ((n === 5 || n === 6) && M.island.done) { toast(DONE_MSG, 2600); n = islandStep(); }   // 끝난 달엔 파티 · 토벌로 못 간다 — 순위 보상(우편함)과 이달 순위가 어긋나지 않게
     if (!onIsland() || !S.on || !S.ready) { S.pend = n; if (!S.on && MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면(준비까지) enter() 가 이어서 연다 — 그사이 요청은 마지막 것 하나만
-    clearStage(); ensure(n);
+    clearStage(); ensure(n); S.growth = null;   // 다른 단계로 가면 못 본 성장 연출은 버린다(경험치는 이미 받음)
     if (n !== 2 && n !== 4) S.gotSkills = null;   // '스킬 얻는 순간'은 미니게임에서 섬으로 바로 돌아올 때만(다른 장면으로 건너뛰면 버린다)
     if (n !== 7) S.shown = null;   // 결과 화면이 보여 줄 앞뒤 값(applyRaid 가 떠 둠)도 결과 화면으로 바로 갈 때만
     S.step = n; S.ride = null; S.phases = STEPS[n](); renderSkills(); renderMe();
@@ -487,7 +487,7 @@
       if (!passed.length) return false;
       grown = growCoaster(passed, false);
       renderTasks();
-      if (done) { var d = done; done = null; later(S.seq, d, forced ? 200 : 1400); }
+      if (done) { settleGrowth(grown, false); var d = done; done = null; later(S.seq, d, forced ? 200 : 1400); }   // 경험치는 지금(연출 전에 나가도 남게)
       return true;
     }
     function renderTasks() {
@@ -541,8 +541,7 @@
     var F = SK.family(famId), go = null, wasOpen = SK.famOpen(M.skills, famId);
     function grant() {
       if (!go) return; var g = go; go = null;
-      F.skills.forEach(function (id) { var st = M.skills[id]; if (!(st.level > 0)) { st.level = 1; st.xp = 0; } });
-      renderSkills(); changed(); g();
+      settleGrowth(F.skills.slice(), !wasOpen); g();
     }
     return [{
       label: '끝까지 했다 치고 넘어가기',
@@ -587,10 +586,10 @@
   function stepRain() {
     var F = SK.family('rain'), go = null, wasOpen = SK.famOpen(M.skills, 'rain'), result = null;
     // 비 넷 열기 = 판이 끝난 그 순간(상태). 연출(성장 카드 · 스킬 얻는 순간)만 뒤에 — 그사이 '섬으로 나가기'를 눌러도 스킬은 남는다(Codex 12/5)
+    var settled = false;
     function unlock(res) {
       if (res) result = res;
-      F.skills.forEach(function (id) { var st = M.skills[id]; if (!(st.level > 0)) { st.level = 1; st.xp = 0; } });
-      renderSkills(); changed();
+      if (!settled) { settled = true; settleGrowth(F.skills.slice(), !wasOpen); }
     }
     function grant(res) {
       if (!go) return; var g = go; go = null; S.skipKey = null;
@@ -631,6 +630,19 @@
     }];
   }
 
+  /* 미니게임 보상 정산 한 곳(Codex 12/5 — 상자 · 산성비와 같은 규칙: 끝난 순간 상태에 다 주고, 연출은 보여 주기만).
+     ids 를 열고(Lv1) · 첫 스킬에 XP_MINIGAME(처음 연 스킬이면 2단계 모양까지) · 나머지에 XP_MINIGAME. 연출이 쓸 '받기 전' 모습을 S.growth 에 둔다 */
+  function settleGrowth(ids, isNew) {
+    ids = (ids && ids.length ? ids : ['dash']).filter(function (k) { return M.skills[k]; });
+    ids.forEach(function (k) { var s0 = M.skills[k]; if (!(s0.level > 0)) { s0.level = 1; s0.xp = 0; isNew = true; } });
+    var first = M.skills[ids[0]], before = { level: first.level, xp: first.xp || 0 };
+    ids.slice(1).forEach(function (k) { addXp(M.skills[k], XP_MINIGAME()); });
+    addXp(first, XP_MINIGAME());
+    if (isNew && tierOf(first.level) < 2) addXp(first, xpToTier2(first));
+    renderSkills(); checkTitles(); changed();
+    S.gotSkills = { ids: ids.slice(), isNew: !!isNew };   // 연출 전에 섬으로 나가도 '스킬 얻는 순간'은 나온다
+    return (S.growth = { ids: ids.slice(), isNew: !!isNew, before: before });
+  }
   // 지금 스킬 상태에서 2단계 모양(Lv5)까지 남은 경험치
   function xpToTier2(st) { var need = 0, lv = st.level, xp = st.xp || 0; while (tierOf(lv) < 2 && lv < 99) { need += Math.max(0, needOf(lv) - xp); xp = 0; lv++; } return Math.max(1, need); }
   /* 성장 연출(롤러코스터 과제 · 다른 기구 '끝까지 했다 치고' 같이): 첫 스킬의 경험치 막대가 차오르며 이펙트가 바뀌는 것을 보여 주고,
@@ -638,9 +650,11 @@
   function growCinematic(seq, o) {
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
     var ids = (o.ids && o.ids.length ? o.ids : ['dash']).filter(function (k) { return M.skills[k]; });
-    var id = ids[0], inf = info(id), st = M.skills[id], isNew = !!o.isNew;
-    ids.forEach(function (k) { var s0 = M.skills[k]; if (!(s0.level > 0)) { s0.level = 1; s0.xp = 0; isNew = true; } });
-    ids.slice(1).forEach(function (k) { addXp(M.skills[k], XP_MINIGAME()); });
+    var id = ids[0], inf = info(id), real = M.skills[id];
+    // 경험치는 미니게임이 끝난 그 순간 settleGrowth 가 이미 줬다(없으면 — 발표자 건너뛰기 등 — 여기서 준다).
+    // 막대 연출은 받기 전 모습(st = 사본)에서 같은 양을 조금씩 부어 다시 보여 주기만 한다
+    var g = S.growth && S.growth.ids[0] === id ? S.growth : settleGrowth(ids, !!o.isNew); S.growth = null;
+    var isNew = g.isNew, st = { level: g.before.level, xp: g.before.xp };
     var more = ids.slice(1).map(function (k) { return '「' + info(k).name + '」 Lv' + M.skills[k].level; });
     S.gotSkills = { ids: ids.slice(), isNew: isNew };   // 섬으로 돌아가면 '스킬 얻는 순간'(skillGet)이 이 스킬들을 칸으로 날린다
     ov.innerHTML = ''; ov.className = 'd-ov'; document.body.classList.remove('rl-full');
@@ -682,7 +696,7 @@
         }
         return pour();
       })
-      .then(function () { show(); renderSkills(); checkTitles(); changed(); return seq.wait(600); })
+      .then(function () { st.level = real.level; st.xp = real.xp; show(); renderSkills(); return seq.wait(600); })   // 연출 끝 = 실제 값(이미 받은 것)
       .then(function () { fx(tierOf(st.level)); var b = $('[data-ugo]', ov); if (b) { b.hidden = false; b.onclick = function () { advance(); }; b.focus(); } });
   }
 
