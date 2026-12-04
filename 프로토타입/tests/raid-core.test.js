@@ -554,5 +554,41 @@ t('변신으로 경기장이 줄면 쓰러진 사람 · 정령도 안으로 (Cod
   st.players.concat(st.minions).forEach((o) => assert.ok(Math.hypot(o.x, o.z) <= R.CFG.arenaR2 + 1e-6, JSON.stringify({ x: o.x, z: o.z })));
 });
 
+t('퀴즈 도중 봇이 된 자리(친구가 나감 · toBot)도 시작 때 봇과 같은 규칙(seed)으로 칸을 골라 걸어간다 (Codex 12/5 P2)', () => {
+  const party = PARTY.map((m, i) => Object.assign({}, m, { human: i === 0 }));   // 1번 자리 = 진짜 친구
+  for (const seed of [3, 4, 5, 6]) {
+    const st = R.create({ seed, player: ME, party }); R.start(st); st.boss.idleT = 999;
+    const a = st.players[1]; assert.ok(a.human && !a.bot);
+    R.force(st, 'quiz', seed % 2); R.step(st, 1 / 30);
+    assert.ok(st.quiz && !st.quiz.bots[1], '사람 자리는 처음엔 계획 없음');
+    a.x = 0; a.z = -2; a.moveTo = null;   // 칸 경계 가까이 서 있다가 나감
+    stepFor(st, 0.3);
+    assert.ok(R.toBot(st, 1));
+    const plan = st.quiz && st.quiz.bots[1];
+    assert.ok(plan && plan.zone >= 0 && plan.zone < st.quiz.n && typeof plan.right === 'boolean', '봇이 된 순간 칸 계획: ' + JSON.stringify(plan));
+    const n = st.quiz.n, evs = stepFor(st, st.quiz.dur), end = evs.find((e) => e.type === 'quizEnd');
+    assert.ok(end, '퀴즈 끝');
+    assert.strictEqual(R.quizZone(n, a.x, a.z), plan.zone, 'seed ' + seed + ': 고른 칸으로 걸어감');
+    assert.strictEqual(end.good.indexOf(1) >= 0, plan.right, 'seed ' + seed + ': 판정 = 고른 대로');
+  }
+  // 같은 seed · 같은 때 나가면 같은 계획(파티장 판이 하나라도 다시 돌리면 같다)
+  const again = (seed) => { const st = R.create({ seed, player: ME, party }); R.start(st); st.boss.idleT = 999; R.force(st, 'quiz', 0); R.step(st, 1 / 30); stepFor(st, 0.3); R.toBot(st, 1); return JSON.stringify(st.quiz.bots[1]); };
+  assert.strictEqual(again(8), again(8));
+});
+
+t('경기장이 줄면 롤롤이 몸도 안으로 — 가운데 12.6 · 몸 끝 14.7 이 13.5 밖에 남지 않게 (Codex 12/5 P2)', () => {
+  const st = fight(); st.boss.idleT = 999;
+  const b = st.boss; b.x = 15 - R.CFG.bossR - 0.3; b.z = 0;   // 1단계에서 갈 수 있는 가장 바깥(12.6)
+  st.players.forEach((p) => { p.bot = false; p.moveTo = null; p.x = b.x - 3; p.z = 0.5; });   // 모두 롤롤이 바로 앞(4.2 안) — 롤롤이가 걸어서 저절로 들어오지 않게
+  const body = () => Math.hypot(b.x, b.z) + R.CFG.bossR;
+  assert.ok(R.force(st, 'transform'));
+  // 줄어드는 동안 · 다 줄고 변신이 끝나기 전 · 끝난 뒤 모두
+  for (let i = 0; i < Math.round((R.CFG.transformTime + 1) * 30); i++) {
+    R.step(st, 1 / 30);
+    assert.ok(body() <= st.arenaR + 1e-6, st.t.toFixed(2) + '초: 몸 끝 ' + body().toFixed(2) + ' > 반지름 ' + st.arenaR.toFixed(2));
+  }
+  assert.strictEqual(st.arenaR, R.CFG.arenaR2);
+});
+
 console.log(`\n월드 보스 토벌 결과: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

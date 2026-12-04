@@ -6,7 +6,7 @@
      DL.state.worldBoss  지금 이달 보스 상태(섬 전체 HP · 남은 날) — 앱 상태 하나
    바꾸면 'state'(path 'worldBoss') · 'ops' 이벤트를 낸다 → 대시보드(ui.js) · 섬 보스 판 · 3D 전광판(raid-flow.js)이 다시 그린다.
    토벌(raid-core · raid-3d) · 결과 · 우편함 · 칭호북은 쓸 때마다 위 값을 읽으므로 따로 알리지 않아도 새 값이다.
-   DL.Ops = { boss(), setBoss(v), rewards(), setRewards(v), skills(), setSkills(v), safety(), setSafety(v), quiz(), setQuiz(list), reset(part?), BASE_ATTACK, QUIZ }
+   DL.Ops = { boss(), setBoss(v), rewards(), setRewards(v), skills(), setSkills(v), safety(), setSafety(v), quiz(), setQuiz(list), quizBank({ party? }), reset(part?), BASE_ATTACK, QUIZ }
    set*(v) → { ok, errors: [쉬운 글], value } — 하나라도 틀리면 아무것도 바꾸지 않는다(반쯤 바뀐 상태가 생기지 않게).
    node 에서도 돈다(tests/ops.test.js). */
 (function () {
@@ -182,9 +182,13 @@
 
   /* ───────── 보스 퀴즈 문제 은행 (기획/31 1절) ─────────
      문제 하나 = { f: 분야, q: 문제 글, a: 보기(O · X 둘 또는 넷), c: 정답 칸 번호(0부터) }. 토벌(raid-core)이 판마다 seed 로 O · X 하나 · 보기 넷 하나를 고른다.
-     통째로 바꾼다(더하기 · 고치기 · 지우기 = 고친 목록을 저장) — 하나라도 틀리면 아무것도 안 바뀐다. 진짜 파티에선 번호만 오가므로 지운 자리는 뒤가 당겨진다. */
+     통째로 바꾼다(더하기 · 고치기 · 지우기 = 고친 목록을 저장) — 하나라도 틀리면 아무것도 안 바뀐다. 진짜 파티 판은 처음 은행으로 나온다(quizBank). */
   var QUIZ = { textMax: 40, answerMax: 10, max: 60, fields: ['디지털', 'AI', '메이킹', '컴퓨팅', '세계관'] };
   function quiz() { return copy(R().quiz || []); }
+  // 토벌이 읽는 문제 은행은 여기 하나(raid-core quizBank → raid-3d 문제 카드). 진짜 파티(o.party)는 번호만 오가므로
+  // 파티장 · 친구 모두 처음 은행(BASE, data.js 그대로)을 쓴다 — 이 브라우저에서만 고친 글 · 정답이 친구 화면과 갈리지 않게(Codex 12/5).
+  // 혼자 · 봇 판은 운영자가 고친 은행. 읽기만 한다(고치면 안 됨).
+  function quizBank(o) { return o && o.party ? BASE.quiz : (R().quiz || []); }
   function setQuiz(list) {
     var e = [];
     if (!Array.isArray(list)) return { ok: false, errors: ['문제 목록이 비었어요'], value: quiz() };
@@ -247,7 +251,7 @@
 
   DL.Ops = {
     boss: boss, setBoss: setBoss, rewards: rewards, setRewards: setRewards,
-    skills: skills, setSkills: setSkills, safety: safety, setSafety: setSafety, quiz: quiz, setQuiz: setQuiz,
+    skills: skills, setSkills: setSkills, safety: safety, setSafety: setSafety, quiz: quiz, setQuiz: setQuiz, quizBank: quizBank,
     reset: reset, BASE_ATTACK: BASE_ATTACK, LOOK: LOOK, QUIZ: QUIZ
   };
 })();

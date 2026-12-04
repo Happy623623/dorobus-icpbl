@@ -183,7 +183,7 @@
       var W = Object.create(R), st = null, out = [], lastSend = -1, seq = 0;
       W.create = function (o) {
         var opts = Object.assign({}, o, {
-          seed: msg.seed,
+          seed: msg.seed, realParty: true,   // 문제 은행 = 처음 은행(친구 화면과 같은 번호 → 같은 글 · 정답, ops.js quizBank)
           player: Object.assign({}, o.player || {}, { name: msg.roster[0].name, color: msg.roster[0].color, level: msg.roster[0].level, skills: msg.roster[0].skills || (o.player && o.player.skills) }),
           party: msg.roster.slice(1).map(profileOfSeat)
         });
@@ -260,7 +260,7 @@
       W.create = function (o) {
         var mine = msg.roster[seat];
         st = net.state = R.create({
-          seed: msg.seed, world: o.world,
+          seed: msg.seed, world: o.world, realParty: true,
           player: Object.assign({}, o.player || {}, { name: mine.name, color: mine.color, level: mine.level, skills: mine.skills || (o.player && o.player.skills) }),
           party: order.slice(1).map(function (h) { return profileOfSeat(msg.roster[h]); })
         });

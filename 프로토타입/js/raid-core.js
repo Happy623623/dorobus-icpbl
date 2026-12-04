@@ -3,11 +3,12 @@
    좌표: 바닥 x · z (아레나 가운데 0,0 · 반지름 CFG.arenaR). 각도 a 의 앞 = (sin a, cos a) — 바빌론 rotation.y 와 같다.
    DL.RaidCore = { CFG, PATTERNS, create(opts), start(st), step(st, dt), order(st, who, cmd), toBot(st, who), skip(st), result(st), runHp(members),
                    hitTest(tele, x, z, pad), inLine, inCircle, inCone, inDonut, weakPos(boss), estDps(member),
-                   quizBank(), quizZone(n, x, z), quizSpot(n, i, d), force(st, 'quiz' | 'transform', k) }
+                   quizBank(st?), quizZone(n, x, z), quizSpot(n, i, d), force(st, 'quiz' | 'transform', k) }
+                   create(opts): opts.realParty = 진짜 파티 판(문제 은행 = 처음 은행, ops.js quizBank)
    st.events 는 step 마다 새로 찬다: cast · hit · tele · slam · cancel · hurt · down · revive · dodge · stagger · recover · phase2 · enrage ·
    pattern · minion · minionHit · minionDie · say · end · skip · quiz · quizEnd · transform · shrink
    보스 기믹(기획/31 · 영균 12/5): 퀴즈 땅 두 번(HP 75% O · X · 변신 뒤 35% 보기 넷 — 정답 칸에 서 있어야 산다) · 2단계 변신(2.5초 · 경기장 반지름 15 → 13.5).
-     싸울 수 있는 반지름은 st.arenaR 하나(줄면 모든 가두기 · 봇 자리 · 정령 자리가 이것을 읽는다). 문제 글은 DL.data.raid.quiz(운영자 화면) — 사건에는 번호(q)만. */
+     싸울 수 있는 반지름은 st.arenaR 하나(줄면 모든 가두기 · 봇 자리 · 정령 자리가 이것을 읽는다). 문제 글은 quizBank(st)(운영자 화면 · 진짜 파티는 처음 은행) — 사건에는 번호(q)만. */
 (function () {
   'use strict';
   var DL = (globalThis.DL = globalThis.DL || {});
@@ -129,7 +130,9 @@
   function create(opts) {
     var o = opts || {}, seed = o.seed != null ? o.seed : Math.floor(Math.random() * 1e9);
     var st = { t: 0, phase: 'ready', seed: seed, rnd: rng(seed), events: [], teles: [], hits: [], minions: [], queue: [], uid: 1, skipped: false, endT: 0,
-      arenaR: CFG.arenaR, quiz: null, quizDone: [false, false], quizPlan: quizPlan(seed), trans: null, forced: null };
+      arenaR: CFG.arenaR, quiz: null, quizDone: [false, false], trans: null, forced: null,
+      realParty: !!o.realParty };   // 진짜 파티 판(raid-net 어댑터가 연다) — 문제 은행이 처음 은행(quizBank)
+    st.quizPlan = quizPlan(st, seed);
     var me = Object.assign({ name: '나', color: '#ff9f43', level: 7 }, o.player || {});
     var party = (o.party || []).slice(0, 3);
     st.players = [mkPlayer(st, me, 0, true)].concat(party.map(function (m, k) { return mkPlayer(st, m, k + 1, false); }));
@@ -304,9 +307,13 @@
      롤롤이가 가운데로 떠올라 문제를 낸다(안 맞음 · 바닥 공격 범위 모두 취소 · 정령도 멈춤). 바닥이 O · X 반쪽 또는 네 귀퉁이로 나뉘고,
      시간이 끝나면 정답이 아닌 칸이 터진다: 거기 선 사람은 쓰러지고(원래 규칙대로 5초 뒤 일어남), 정답 칸 사람은 10초 동안 피해 ×1.2.
      문제는 seed 로 판마다 미리 고른다(첫째 = O · X 중 · 둘째 = 보기 넷 중). 봇은 seed 난수로 85% 정답 칸으로 가고 정해진 말을 한다. */
-  function quizBank() { var d = DL.data && DL.data.raid && DL.data.raid.quiz; return Array.isArray(d) ? d : []; }   // 운영자 화면이 고치는 표(ops.js setQuiz)
-  function quizPlan(seed) {
-    var bank = quizBank(), r = rng(((seed >>> 0) ^ 0x51ED27) >>> 0), plan = [];
+  // 이 판의 문제 은행: 어느 은행인지는 ops.js quizBank 한 곳이 정한다(진짜 파티 st.realParty = 처음 은행). ops.js 가 없는 화면(raid.html)은 고칠 수도 없으니 data.js 표 그대로
+  function quizBank(st) {
+    if (DL.Ops && DL.Ops.quizBank) return DL.Ops.quizBank({ party: !!(st && st.realParty) });
+    var d = DL.data && DL.data.raid && DL.data.raid.quiz; return Array.isArray(d) ? d : [];
+  }
+  function quizPlan(st, seed) {
+    var bank = quizBank(st), r = rng(((seed >>> 0) ^ 0x51ED27) >>> 0), plan = [];
     [2, 4].forEach(function (n) {
       var list = []; bank.forEach(function (Q, i) { if (Q && Q.a && Q.a.length === n) list.push(i); });
       if (!list.length) bank.forEach(function (Q, i) { if (Q && Q.a && (Q.a.length === 2 || Q.a.length === 4)) list.push(i); });   // 그 꼴이 하나도 없으면 아무 문제나
@@ -330,7 +337,7 @@
   }
   var QSAY2 = ['O 같아!', 'X 같아!'], QSAY4 = ['1번 같아!', '2번 같아!', '3번 같아!', '4번 같아!'];
   function startQuiz(st, k) {
-    var bank = quizBank(), qi = st.quizPlan[k], Q = qi >= 0 ? bank[qi] : null;
+    var bank = quizBank(st), qi = st.quizPlan[k], Q = qi >= 0 ? bank[qi] : null;
     st.quizDone[k] = true;
     if (!Q || !Q.a || !(Q.a.length === 2 || Q.a.length === 4)) return false;   // 문제 은행이 비면 넘어간다
     var b = st.boss, n = Q.a.length, dur = CFG.quizTime[n];
@@ -338,15 +345,16 @@
     b.dizzyT = 0; b.weak = false;
     b.move = hyp(b.x, b.z) > 0.05 ? { t: 0, dur: 0.6, fx: b.x, fz: b.z, tx: 0, tz: 0 } : null;   // 가운데로 떠간다
     b.act = { kind: 'quiz', until: st.t + dur };
-    var Z = st.quiz = { k: k, q: qi, n: n, c: Q.c, t0: st.t, dur: dur, until: st.t + dur, bots: {} };
-    st.players.forEach(function (p) {
-      if (!p.bot) return;
-      var right = st.rnd() < CFG.quizBotOk, zone = right ? Q.c : (Q.c + 1 + Math.floor(st.rnd() * (n - 1))) % n;
-      Z.bots[p.i] = { zone: zone, right: right, at: st.t + 0.7 + st.rnd() * 1.6, said: false };
-      p.revive = null; p.moveTo = null; p.ai.think = 0;
-    });
+    st.quiz = { k: k, q: qi, n: n, c: Q.c, t0: st.t, dur: dur, until: st.t + dur, bots: {} };
+    st.players.forEach(function (p) { if (p.bot) quizBotPlan(st, p); });
     ev(st, 'quiz', { q: qi, n: n, dur: dur, k: k });
     return true;
+  }
+  // 봇 하나의 칸 고르기(seed 난수: quizBotOk 만큼 정답 칸 · 잠깐 고민한 뒤 걷기) — 퀴즈 시작 때 봇도, 퀴즈 도중 봇이 된 자리(toBot)도 이것 하나
+  function quizBotPlan(st, p) {
+    var Z = st.quiz, right = st.rnd() < CFG.quizBotOk, zone = right ? Z.c : (Z.c + 1 + Math.floor(st.rnd() * (Z.n - 1))) % Z.n;
+    Z.bots[p.i] = { zone: zone, right: right, at: st.t + 0.7 + st.rnd() * 1.6, said: false };
+    p.revive = null; p.moveTo = null; p.ai.think = 0;
   }
   function botQuiz(st, p) {
     var Z = st.quiz, m = Z.bots[p.i];
@@ -392,11 +400,12 @@
     st.trans = { t0: st.t, until: st.t + CFG.transformTime, shrinkAt: st.t + CFG.shrinkWarn, shrunk: false };
     ev(st, 'transform', { dur: CFG.transformTime, rad: CFG.arenaR2, warn: CFG.shrinkWarn });
   }
-  // 반지름은 여기서만 바꾼다 — 바꾸는 순간 쓰러진 사람 · 정령까지 모두 안으로(Codex 12/5: 쓰러진 채 14.4 에 남던 것)
+  // 반지름은 여기서만 바꾼다 — 바꾸는 순간 쓰러진 사람 · 정령 · 롤롤이까지 모두 안으로(Codex 12/5: 쓰러진 채 14.4 에 남던 것 · 몸 끝 14.7)
   function setArenaR(st, r) {
     st.arenaR = r;
     st.players.forEach(function (p) { var ia = inArena(st, p.x, p.z); p.x = ia.x; p.z = ia.z; });
     st.minions.forEach(function (m) { var ia = inArena(st, m.x, m.z); m.x = ia.x; m.z = ia.z; });
+    var b = st.boss, ib = inArena(st, b.x, b.z, CFG.bossR + 0.3); b.x = ib.x; b.z = ib.z;   // 롤롤이는 몸 반지름까지(걸을 때 가두기와 같은 값) — 몸이 줄어든 경기장 밖에 남지 않게(Codex 12/5)
   }
   function shrinkNow(st) { st.trans.shrunk = true; ev(st, 'shrink', { rad: CFG.arenaR2 }); }
   function endTransform(st) {
@@ -749,6 +758,7 @@
     var p = st.players[who];
     if (!p || p.me) return false;
     p.human = false; p.bot = true; p.moveTo = null; p.ai.think = 0;
+    if (st.quiz && !st.quiz.bots[p.i]) quizBotPlan(st, p);   // 퀴즈 도중이면 칸 계획부터(없으면 제자리에 서 있다 쓰러진다 — Codex 12/5)
     return true;
   }
   function result(st) {
