@@ -476,6 +476,7 @@
 .op-num > span:first-child { min-width: 0; }
 .op-num input.is-text { width: 200px; text-align: left; font-size: 15px; }
 .op-num input.is-text.is-wide { width: 260px; }
+.op-num select.is-text { width: 260px; height: 40px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; color: var(--ink); }   /* 처음 토벌 성공 치장 고르기 (기획/32) */
 .op-num input[type="date"] { width: 168px; text-align: left; font-size: 15px; }
 .op-num .op-pill { flex: none; }
 .op-hpbar { position: relative; height: 26px; margin-top: 12px; border-radius: 13px; background: #E8EDF5; overflow: hidden; }

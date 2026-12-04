@@ -40,7 +40,7 @@
   function fallbackState() {
     return {
       screen: 'title',
-      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, exp: 0, titles: [], inventory: [], mail: [], playSec: 0,
+      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, exp: 0, titles: [], inventory: [], mail: [], playSec: 0, wear: { head: null },
         skills: {}, loadout: {}, raidTasks: {}, raid: { myMonth: 0, runs: 0, last: null, applied: true } },
       worldBoss: { month: '12월', boss: '롤롤이', hpMax: 10000000, hpLeft: 10000000, days: 30, done: false, scale: 1 },
       online: 23, channel: '가상의 섬 3채널'

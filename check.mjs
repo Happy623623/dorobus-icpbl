@@ -21,6 +21,7 @@ const steps = [
   ['월드 보스 토벌 (스킬 · 레이드 규칙)', 'node', [join(P, 'tests/raid-core.test.js')]],
   ['토벌 진짜 파티 어댑터 (가짜 소켓 · 서버 검사와 같은 모양)', 'node', [join(P, 'tests/raid-net.test.js')]],
   ['운영 숫자 한 곳 (보스 · 보상표 · 스킬 · 안전 — 운영자 화면)', 'node', [join(P, 'tests/ops.test.js')]],
+  ['치장 상태 한 곳 (처음 토벌 성공 치장 · 쓰고 벗기 · 보상표 고르기)', 'node', [join(P, 'tests/cosmetics.test.js')]],
   ['자동 품질 규칙 (느리면 내리고 · 빠르면 되돌리고 · 깜빡임 막기)', 'node', [join(P, 'tests/gfx-quality.test.js')]],
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
   ['섬 접속점 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
@@ -39,6 +40,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 운영 숫자 × 토벌 흐름 경계 (검수 G)', 'node', [join(P, 'tests/e2e/app-ops.e2e.mjs')]]);
   steps.push(['크롬: 작은 지도 · 스킬북', 'node', [join(P, 'tests/e2e/hud.e2e.mjs')]]);
   steps.push(['크롬: 기본 스킬 · 다 했다 치고 넘어가기 · 다음에 갈 곳 (영균 12/6)', 'node', [join(P, 'tests/e2e/progression.e2e.mjs')]]);
+  steps.push(['크롬: 얻은 게 내 몸에 남음 (스킬 얻는 순간 · 보스 상자 · 롤롤이 헬멧 — 기획/32)', 'node', [join(P, 'tests/e2e/loot.e2e.mjs')]]);
   steps.push(['크롬: CC0 소리 (http 로 읽기 · 스킬 소리 · 배경음)', 'node', [join(P, 'tests/e2e/sound.e2e.mjs')]]);
   steps.push(['크롬: 그림(hi 기본 · toon · off)', 'node', [join(P, 'tests/e2e/gfx.e2e.mjs')]]);
   steps.push(['크롬: CC0 모델(토벌 파티 · 경기장 · 실패 시 예전 그림)', 'node', [join(P, 'tests/e2e/models.e2e.mjs')]]);

@@ -370,6 +370,7 @@
     timers.forEach(clearTimeout); timers = []; S.month = false; S.skipKey = null;
     if (S.seq) S.seq.stale = true;
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
+    if (S.loot) { try { S.loot.cancel(); } catch (e) { /* */ } S.loot = null; }   // 보스 상자(loot.js) — 토벌 장면과 같이 치운다
     if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; }
     if (S.lobby) { try { S.lobby.destroy(); } catch (e) { /* */ } S.lobby = null; }
     if (S.raidNet) {   // 진짜 파티 판을 떠남: 싸우는 중이었으면 파티에서도 나간다(내 자리 → 파티장 판의 봇 · 파티장이면 모두 끝)
@@ -394,6 +395,7 @@
     if ((n === 5 || n === 6) && M.island.done) { toast(DONE_MSG, 2600); n = islandStep(); }   // 끝난 달엔 파티 · 토벌로 못 간다 — 순위 보상(우편함)과 이달 순위가 어긋나지 않게
     if (!onIsland() || !S.on || !S.ready) { S.pend = n; if (!S.on && MAIN()) MAIN().go('island'); return; }   // 섬에 들어가면(준비까지) enter() 가 이어서 연다 — 그사이 요청은 마지막 것 하나만
     clearStage(); ensure(n);
+    if (n !== 2 && n !== 4) S.gotSkills = null;   // '스킬 얻는 순간'은 미니게임에서 섬으로 바로 돌아올 때만(다른 장면으로 건너뛰면 버린다)
     S.step = n; S.ride = null; S.phases = STEPS[n](); renderSkills(); renderMe();
     bgm();
     runPhase(0);
@@ -441,7 +443,11 @@
   function islandPhase(label, text, onEnter) {
     return {
       label: label,
-      run: function () { hint(text); if (onEnter) onEnter(); return new Promise(function () {}); },
+      run: function (seq) {
+        hint(text); if (onEnter) onEnter();
+        if (S.gotSkills) { var g = S.gotSkills; S.gotSkills = null; later(seq, function () { skillGet(g); }, 250); }   // 미니게임에서 막 돌아옴 → 빛기둥 · 아이콘이 칸으로
+        return new Promise(function () {});
+      },
       skip: function () { advance(); }
     };
   }
@@ -573,6 +579,7 @@
     ids.forEach(function (k) { var s0 = M.skills[k]; if (!(s0.level > 0)) { s0.level = 1; s0.xp = 0; isNew = true; } });
     ids.slice(1).forEach(function (k) { addXp(M.skills[k], XP_MINIGAME()); });
     var more = ids.slice(1).map(function (k) { return '「' + info(k).name + '」 Lv' + M.skills[k].level; });
+    S.gotSkills = { ids: ids.slice(), isNew: isNew };   // 섬으로 돌아가면 '스킬 얻는 순간'(skillGet)이 이 스킬들을 칸으로 날린다
     ov.innerHTML = ''; ov.className = 'd-ov'; document.body.classList.remove('rl-full');
     hud.hidden = false; hub.pause(false); hub.setInput(false); hub.cinematic(true);
     var cz = o.at; if (cz) hub.teleport(cz.x + 1.2, cz.z - 1.6); hub.faceScreen(-1);
@@ -582,7 +589,7 @@
       (isNew ? '<h2>새 스킬 <em>「' + esc(inf.name) + '」</em>!</h2>' : '<h2><em>「' + esc(inf.name) + '」</em> 쑥쑥!</h2>') +
       '<div class="d-ulv"><b data-ulv>Lv1</b><div class="d-bar sxp"><i data-uxp></i></div><span data-utier>1단계 모양</span></div>' +
       '<p class="d-unote" data-unote>스킬 레벨이 오르면 <b>이펙트 모양</b>이 바뀌어요 (Lv1 · 5 · 10)</p>' +
-      (more.length ? '<p class="d-umore" data-umore>' + esc(more.join(' · ')) + (isNew ? ' — 같이 열렸어요 · 도감(K)에서 Q W E R 에 끼워요' : ' — 같이 자랐어요') + '</p>' : '') +
+      (more.length ? '<p class="d-umore" data-umore>' + esc(more.join(' · ')) + (isNew ? ' — 같이 열렸어요' : ' — 같이 자랐어요') + '</p>' : '') +
       '<button type="button" class="d-btn main" data-ugo hidden>' + esc(o.goLabel || '섬에서 써 보기 ▶') + '</button></div>');
     hub.setInput(false); hud.hidden = false; hub.pause(false);
     var ulv = $('[data-ulv]', ov), uxp = $('[data-uxp]', ov), ut = $('[data-utier]', ov), un = $('[data-unote]', ov);
@@ -615,6 +622,55 @@
       .then(function () { show(); renderSkills(); checkTitles(); changed(); return seq.wait(600); })
       .then(function () { fx(tierOf(st.level)); var b = $('[data-ugo]', ov); if (b) { b.hidden = false; b.onclick = function () { advance(); }; b.focus(); } });
   }
+
+  /* ═════════ 스킬 얻는 순간 (기획/32 작업자 2 — 설명 글 대신 캐릭터 · 화면이 보여 준다) ═════════
+     미니게임에서 섬으로 돌아오면: 내 캐릭터가 빛기둥 속에서 빛나고(loot.js pillar), 얻은 스킬 아이콘이 화면 가운데에서 스킬 칸으로 날아와 꽂힌다.
+     새로 연 계열 스킬은 같은 모양(kind) 칸에 바로 끼워진다 = 섬에서 바로 써 볼 수 있다(도감 K 에서 언제든 다시 바꾼다).
+     키운 스킬(이미 있던 것)은 끼워져 있는 칸으로, 칸에 없으면 도감 단추로 날아간다. 조작은 막지 않는다 */
+  function slotForKind(id) { var k = SK.kind(id); for (var i = 0; i < SLOTS.length; i++) if (SK.kind(M.loadout[SLOTS[i]]) === k) return SLOTS[i]; return null; }
+  function skillGet(g) {
+    if (!DL.Loot || !hub || !hub.ready() || !S.on || !onIsland()) return false;
+    var ids = (g.ids || []).filter(function (k) { return M.skills[k] && M.skills[k].level > 0; }).slice(0, 4);
+    if (!ids.length) return false;
+    var sc = DL.World.scene(), av = sc && sc.getTransformNodeByName('av-me');
+    hub.cinematic(true); later(S.seq, function () { if (onIsland() && hub.ready()) hub.cinematic(false); }, 2600);   // 잠깐 가까이 — 빛기둥 속 내 캐릭터가 크게
+    if (av) DL.Loot.pillar(sc, av, { color: info(ids[0]).color, ms: 2300 });
+    S.skillGetAt = performance.now(); S.skillGetIds = ids.slice();
+    ids.forEach(function (id, i) {
+      var code = g.isNew ? slotForKind(id) : keyOfId(id);
+      DL.Loot.fly({ svg: svg(id), color: info(id).color, delay: 750 + i * 170,   // 빛기둥 속 캐릭터를 먼저 보여 주고, 아이콘은 내 머리 위에서 톡
+        from: function () { var m = hub.me(), p = hub.screen(m.x, m.z, 4.2); return p && p.ok ? { x: p.x + (i - (ids.length - 1) / 2) * 78, y: p.y } : null; },
+        to: function () { return code ? $('.d-skills [data-key="' + code + '"]', root) : $('.d-skills [data-book]', root); },
+        onLand: function () {
+          if (g.isNew && code && M.loadout[code] !== id && !S.raid) { SK.equip(M.loadout, code, id); changed(); }
+          renderSkills();
+        } });
+    });
+    return true;
+  }
+
+  /* ═════════ 보스 상자 (토벌에서 이기면 — 결과 화면 전에) ═════════
+     경기장 가운데 쿵 → 누르면(클릭 · E · Space) 열림 → 처음 토벌 성공 치장(운영자 보상표 firstClear)이 내 머리로 날아가 씌워진다.
+     이미 받았으면 보상 상자 물건만 통통. 상태는 cosmetics.js 한 곳(grantFirstClear = 인벤토리 · 편지, setWear = 머리) */
+  function bossChest(fin) {
+    var R = S.raid, sc = null, meI = 0;
+    try { sc = R.scene(); var me = R.state().players.filter(function (p) { return p.me; })[0]; meI = me ? me.i : 0; } catch (e) { sc = null; }
+    if (!sc || !DL.Cosmetics) { fin(); return; }
+    var def = DL.Cosmetics.firstClear(P());
+    S.loot = DL.Loot.chest({
+      scene: sc, cosmetic: def,
+      me: function () { return sc.isDisposed ? null : sc.getTransformNodeByName('ch' + meI); },
+      onOpen: function (c) { if (c) DL.update(function (s) { DL.Cosmetics.grantFirstClear(s.player, 'chest'); }); },
+      onWear: function (c) { DL.update(function (s) { DL.Cosmetics.setWear(s.player, c.id); }); },
+      onDone: function () { S.loot = null; fin(); }
+    });
+  }
+  // 토벌의 내 아바타도 상태(player.wear)를 따른다 — 판마다(다시 도전 포함) 장면이 새로 생기니 그때그때 찾는다
+  if (DL.Cosmetics) DL.Cosmetics.track('raid', function () {
+    var R = S.raid; if (!R) return null;
+    var sc = R.scene(), me = R.state().players.filter(function (p) { return p.me; })[0];
+    return sc && me ? { scene: sc, root: 'ch' + me.i } : null;
+  });
 
   /* ═════════ 5. 파티 찾기 (보스 포털) — 기본 봇, 진짜 사람은 DL.RaidNet(D단계)이 있을 때 ═════════ */
   var party = PARTY.slice();
@@ -671,7 +727,7 @@
   function stepRaid() {
     var resolveRaid = null;
     // 끝난 판의 결과는 그 판이 아직 살아 있을 때만 받는다 — 예약한 뒤 처음부터 · 섬 떠나기가 끼면 버린다(검수 12/5 #4)
-    function end(res, seq) { if (!resolveRaid || (seq && seq.stale)) return; M.raid = Object.assign({}, FAKE_RAID, res || {}); M.applied = false; var r = resolveRaid; resolveRaid = null; r(); }
+    function end(res, seq) { if (!resolveRaid || (seq && seq.stale)) return; M.raid = Object.assign({}, FAKE_RAID, res || {}, { real: !!res }); M.applied = false; var r = resolveRaid; resolveRaid = null; r(); }
     return [{
       label: '토벌 넘기기',
       run: function (seq) {
@@ -691,7 +747,12 @@
             player: { name: ME().name, color: ME().color, level: M.level, skills: skills }, party: party.slice(),
             loadout: Object.assign({}, M.loadout),   // 섬에서 도감으로 고른 단축키 그대로(싸우는 동안은 안 바뀜)
             world: { bossName: M.island.boss, hpMax: M.island.hpMax, hpLeft: M.island.hpLeft },
-            onEnd: function (res) { if (net && net.role === 'host') DL.RaidNet.finish(); later(seq, function () { end(res, seq); }, 300); },
+            onEnd: function (res) {
+              if (net && net.role === 'host') DL.RaidNet.finish();
+              var fin = function () { later(seq, function () { end(res, seq); }, 300); };
+              // 이겼으면 결과 화면 전에 경기장 가운데 보스 상자(loot.js) — 토벌 화면이 보일 때만(운영자 화면 등 뒤에서 끝나면 바로 결과, 첫 치장은 우편함으로)
+              if (res && res.cleared && DL.Loot && onIsland() && !seq.stale) bossChest(fin); else fin();
+            },
             onQuit: function () { goStep(islandStep()); }, quitLabel: '섬으로', autostart: true,
             resultCard: false   // 결과는 7단계 화면이 보여 준다(토벌 안 결과 카드가 잠깐 떴다 사라지지 않게)
           });
@@ -699,6 +760,7 @@
       },
       // N: 보스 등장 오프닝 중이면 오프닝만 넘기고(싸움을 보여 줄 수 있게), 싸우는 중이면 토벌째로 넘긴다
       skip: function () {
+        if (S.loot) { S.loot.finish(); return; }   // 보스 상자: 바로 열고(치장도 씌우고) 결과로
         if (S.raid && S.raid.inIntro && S.raid.inIntro()) { S.raid.skipIntro(); return; }
         // 진짜 파티: 판을 지우고 가짜 결과를 만들면 파티를 떠나 친구는 '파티장이 나갔어요'가 된다(Codex G #3) →
         // 파티장은 진짜 넘기기(남은 체력을 깎고 끝은 판이 내서 친구에게도 감), 친구는 아무것도 안 함(넘기기는 파티장만)
@@ -720,6 +782,8 @@
       p.raid.runs += 1;
       p.exp += 0.55; if (p.exp >= 1) { p.level += 1; p.exp -= 1; }
       p.cells += R.cellsPerRaid;
+      // 처음 토벌 성공 치장: 보스 상자에서 못 열었으면(토벌이 화면 뒤에서 끝남) 우편함 편지로 — 한 아이에 한 번(cosmetics.js)
+      if (r.real && r.cleared && DL.Cosmetics) DL.Cosmetics.grantFirstClear(p, 'mail');
       p.mail.unshift({ id: 'm-raid-' + p.raid.runs, from: '도로랜드 운영실', title: '「' + w.boss + '」 토벌 보상 상자', body: '내 딜 ' + fmt(r.damage || 0) + ' · 파티 딜 ' + fmt(r.partyDamage || 0) + ' · ' + Math.round(r.seconds || 0) + '초. 섬 전체 HP 를 같이 깎아 줘서 고마워요!',
         items: R.items.map(function (it) { return { id: it.id, name: it.name, n: it.n }; }), cells: 0, read: false, claimed: false, at: w.month + ' ' + (31 - w.days) + '일' });
     });
@@ -1050,7 +1114,9 @@
     raid: function () { return S.raid; }, minimap: function () { return mini; }, loadout: function () { return Object.assign({}, M.loadout); },
     resetCooldowns: function () { for (var k in cds) cds[k] = 0; return true; },
     goal: function () { return goalNow(); },   // 시험용: 지금 다음에 갈 곳 { id, x, z, label }
-    ride: function (f) { return openRide(f); }   // 시험용: 섬 스킬 쿨타임을 0 으로(같은 입력 재기를 기다림 없이)
+    ride: function (f) { return openRide(f); },   // 시험용: 섬 스킬 쿨타임을 0 으로(같은 입력 재기를 기다림 없이)
+    loot: function () { return S.loot; },   // 시험용: 지금 보스 상자(loot.js handle — state() · open() · finish())
+    skillGot: function () { return S.skillGetAt ? { at: S.skillGetAt, ids: S.skillGetIds.slice() } : null; }   // 시험용: 마지막 '스킬 얻는 순간'
   };
   if (PRESENT) {
     roomIdle();

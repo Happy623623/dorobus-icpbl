@@ -390,6 +390,34 @@
     return pushModal(back);
   }
 
+  /* 인벤토리 치장 한 칸: 그림(롤롤이 헬멧 — 분홍 코스터 차 · 큰 눈) · 쓰기/벗기. 누르면 그 자리에서 단추만 바뀐다(창은 그대로) */
+  function cosSVG(c) {
+    var sh = (c && c.shell) || '#ff8fa3', tr = (c && c.trim) || '#fff3e0';
+    return '<svg viewBox="0 0 120 90" aria-hidden="true"><ellipse cx="60" cy="80" rx="40" ry="6" fill="rgba(74,63,92,.12)"/>' +
+      '<circle cx="28" cy="70" r="9" fill="#6a5a86"/><circle cx="92" cy="70" r="9" fill="#6a5a86"/><circle cx="28" cy="70" r="3.5" fill="' + tr + '"/><circle cx="92" cy="70" r="3.5" fill="' + tr + '"/>' +
+      '<rect x="14" y="24" width="92" height="50" rx="25" fill="' + sh + '"/><rect x="14" y="56" width="92" height="9" rx="4.5" fill="' + tr + '"/>' +
+      '<ellipse cx="60" cy="22" rx="26" ry="8" fill="#7a5a96"/><path d="M44 20 Q60 6 76 20" fill="none" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>' +
+      '<ellipse cx="46" cy="42" rx="9" ry="10.5" fill="#fff"/><ellipse cx="74" cy="42" rx="9" ry="10.5" fill="#fff"/><ellipse cx="47" cy="43" rx="5" ry="6" fill="#3b3350"/><ellipse cx="75" cy="43" rx="5" ry="6" fill="#3b3350"/>' +
+      '<circle cx="45" cy="40" r="1.8" fill="#fff"/><circle cx="73" cy="40" r="1.8" fill="#fff"/><ellipse cx="31" cy="52" rx="5" ry="3" fill="#ffa3bb"/><ellipse cx="89" cy="52" rx="5" ry="3" fill="#ffa3bb"/>' +
+      '<circle cx="22" cy="44" r="4" fill="#fff6c2"/><circle cx="98" cy="44" r="4" fill="#fff6c2"/><ellipse cx="60" cy="54" rx="4" ry="2" fill="#5a3050"/></svg>';
+  }
+  function cosItem(it) {
+    var C = DL.Cosmetics, c = C ? C.get(it.id) : null;
+    function on() { return !!C && C.wearOf(S().player, (c && c.slot) || 'head') === it.id; }
+    var btn = el('button', { type: 'button', 'class': 'cos-btn', 'data-wear': it.id });
+    var card = el('div', { 'class': 'inv cos', 'data-cos': it.id }, el('div', { 'class': 'inv-pic cos', html: cosSVG(c) }), el('h3', null, it.name), it.desc ? el('p', null, it.desc) : null, btn);
+    function draw() { var w = on(); btn.textContent = w ? '벗기' : '쓰기'; btn.classList.toggle('off', w); card.classList.toggle('on', w); btn.setAttribute('aria-pressed', w ? 'true' : 'false'); }
+    btn.onclick = function () {
+      if (!C) return;
+      var w = on(), changedNow = false;
+      DL.update(function (s) { changedNow = C.setWear(s.player, w ? null : it.id); });
+      if (changedNow && DL.audio && DL.audio.chime && !w) DL.audio.chime();
+      draw();
+    };
+    draw();
+    return card;
+  }
+
   var PANELS = {
     menu: function () {
       var back = el('div', { 'class': 'sheet-back', onclick: function (e) { if (e.target === back) closeTop(); } },
@@ -467,8 +495,8 @@
           s.player.cells += m.cells || 0;
           (m.items || []).forEach(function (it) {
             var have = s.player.inventory.filter(function (x) { return x.id === it.id; })[0];
-            if (have) have.n = (have.n || 1) + (it.n || 1);
-            else s.player.inventory.push({ id: it.id, kind: 'raid', name: it.name, n: it.n || 1, desc: m.title });
+            if (have) { if (have.kind !== 'cosmetic') have.n = (have.n || 1) + (it.n || 1); }   // 치장은 하나면 된다(겹쳐 쌓지 않음)
+            else s.player.inventory.push({ id: it.id, kind: it.kind || 'raid', name: it.name, n: it.n || 1, desc: it.kind === 'cosmetic' ? ((DL.data.cosmetic && DL.data.cosmetic(it.id) || {}).desc || m.title) : m.title });
           });
         });
         if (got) { DL.audio.chime(); toast('보상을 받았어요', { sub: (got.items || []).map(function (it) { return it.name + (it.n > 1 ? ' ×' + it.n : ''); }).concat(got.cells ? ['셀 +' + got.cells] : []).join(' · ') + ' · 인벤토리(I)에 들어왔어요' }); }
@@ -499,6 +527,7 @@
     I: function () {
       var inv = S().player.inventory;
       var items = inv.length ? inv.map(function (it) {
+        if (it.kind === 'cosmetic') return cosItem(it);   // 치장: 쓰기 · 벗기(상태 player.wear 한 곳 — 섬 · 마이룸 · 토벌 머리가 같이 바뀐다)
         var pic = el('div', { 'class': 'inv-pic' + (it.kind === 'raid' ? ' raid' : '') });
         if (it.src) pic.appendChild(el('img', { src: it.src, alt: it.name }));
         else if (it.kind === 'raid') pic.appendChild(el('span', { 'class': 'inv-raid', html: DL.SkillIcons ? DL.SkillIcons.svg(/결정|물방울/.test(it.name) ? 'bubble' : /인형/.test(it.name) ? 'whirl' : 'tide') : '' }));   // 토벌 보상(우편함에서 받은 것)

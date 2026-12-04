@@ -1,6 +1,6 @@
 /* ops.js — 운영 숫자 한 곳 (기획/29 E단계 · 평가 기준 '상용화 가능성: 운영자가 문제 · 보상 · 아이템을 추가 · 수정할 수 있는가').
    운영자 화면(pages.js)은 숫자를 여기서만 읽고 여기로만 쓴다. 여기가 쓰는 곳은 넷뿐이다:
-     DL.data.raid   이번 달 월드 보스(raid.boss) · 보상표(판마다 셀 · 물건 · 순위 보상 · 칭호)
+     DL.data.raid   이번 달 월드 보스(raid.boss) · 보상표(판마다 셀 · 물건 · 순위 보상 · 칭호 · 처음 토벌 성공 치장 firstClear)
      DL.Skills      스킬마다 체급 1 피해(power) · 쿨타임 · 사거리, 미니게임 · 쓰기 경험치
      DL.data.safety 과몰입 안내 분 · 보호자 · 선생님이 보는 것
      DL.state.worldBoss  지금 이달 보스 상태(섬 전체 HP · 남은 날) — 앱 상태 하나
@@ -37,7 +37,7 @@
   /* 처음 값 — 되돌리기용. 불러온 그때의 값을 떠 둔다 */
   var BASE = {
     boss: copy(R().boss),
-    rewards: copy({ cellsPerRaid: R().cellsPerRaid, monthCells: R().monthCells, items: R().items, tiers: R().tiers, titles: R().titles }),
+    rewards: copy({ cellsPerRaid: R().cellsPerRaid, monthCells: R().monthCells, items: R().items, tiers: R().tiers, titles: R().titles, firstClear: R().firstClear || '' }),
     skills: SK() ? copy({ list: SK().LIST.concat([SK().BASIC]).map(function (s) { return { id: s.id, power: s.power, cd: s.cd, range: s.range }; }), xpMinigame: SK().XP_MINIGAME, xpUse: SK().XP_USE }) : null,
     safety: copy(SF())
   };
@@ -84,7 +84,8 @@
   /* ───────── 보상표 ───────── */
   function rewards() {
     var r = R();
-    return copy({ cellsPerRaid: r.cellsPerRaid, monthCells: r.monthCells, items: r.items, tiers: r.tiers, titles: r.titles });
+    return copy({ cellsPerRaid: r.cellsPerRaid, monthCells: r.monthCells, items: r.items, tiers: r.tiers, titles: r.titles, firstClear: r.firstClear || '',
+      cosmetics: (DL.data.cosmetics || []).map(function (c) { return { id: c.id, name: c.name }; }) });   // 처음 토벌 성공 치장을 고를 목록(보기만)
   }
   function setRewards(v) {
     v = v || {};
@@ -94,7 +95,8 @@
       monthCells: v.monthCells != null ? int(v.monthCells) : cur.monthCells,
       items: cur.items.map(function (it, i) { var x = (v.items || [])[i] || {}; return { id: it.id, name: x.name != null ? text(x.name, 20) : it.name, n: x.n != null ? int(x.n) : it.n }; }),
       tiers: cur.tiers.map(function (t, i) { var x = (v.tiers || [])[i] || {}; return { id: t.id, max: t.max === Infinity ? Infinity : (x.max != null ? int(x.max) : t.max), name: t.name, title: t.title, item: x.item != null ? text(x.item, 30) : t.item }; }),
-      titles: cur.titles.map(function (t, i) { var x = (v.titles || [])[i] || {}; return { id: t.id, name: x.name != null ? text(x.name, 16) : t.name, how: x.how != null ? text(x.how, 60) : t.how, goal: x.goal != null ? int(x.goal) : t.goal }; })
+      titles: cur.titles.map(function (t, i) { var x = (v.titles || [])[i] || {}; return { id: t.id, name: x.name != null ? text(x.name, 16) : t.name, how: x.how != null ? text(x.how, 60) : t.how, goal: x.goal != null ? int(x.goal) : t.goal }; }),
+      firstClear: v.firstClear != null ? text(v.firstClear, 40) : cur.firstClear
     };
     // 셀은 조금만: 셀로 진행을 사지 못하게 · 단순 셀 획득이 되지 않게(회사 10/12 답)
     if (!isInt(o.cellsPerRaid, 0, 500)) e.push('판마다 셀은 0 ~ 500 사이 정수예요');
@@ -104,6 +106,7 @@
     cut.forEach(function (t) { if (!isInt(t.max, 1, 100)) e.push('순위 보상의 “몇 위까지”는 1 ~ 100 사이 정수예요'); if (!t.item) e.push('순위 보상 물건 이름이 비었어요'); });
     for (var i = 1; i < cut.length; i++) if (!(cut[i].max > cut[i - 1].max)) e.push('순위 보상은 위 칸이 아래 칸보다 앞 순위여야 해요(' + cut[i - 1].max + '위 < ' + cut[i].max + '위)');
     o.titles.forEach(function (t) { if (!t.name) e.push('칭호 이름이 비었어요'); if (!isInt(t.goal, 1, 99)) e.push('칭호 「' + (t.name || t.id) + '」 목표는 1 ~ 99'); });
+    if (o.firstClear && !(DL.data.cosmetic && DL.data.cosmetic(o.firstClear))) e.push('처음 토벌 성공 치장은 목록에서 골라 주세요');   // 치장 표(DL.data.cosmetics)에 있는 것만 · '' = 없음
     if (e.length) return { ok: false, errors: e, value: cur };
     // 순위 칸 이름은 몇 위까지에서 만든다(1~3위 · 4~10위 · 모두에게)
     var from = 1;
@@ -113,6 +116,7 @@
     o.items.forEach(function (it, i) { r.items[i].name = it.name; r.items[i].n = it.n; });
     o.tiers.forEach(function (t, i) { r.tiers[i].max = t.max; r.tiers[i].name = t.name; r.tiers[i].item = t.item; });
     o.titles.forEach(function (t, i) { r.titles[i].name = t.name; r.titles[i].how = t.how; r.titles[i].goal = t.goal; });
+    r.firstClear = o.firstClear;
     emit('rewards');
     return { ok: true, errors: [], value: rewards() };
   }
@@ -185,6 +189,7 @@
       b.items.forEach(function (it, i) { Object.assign(r.items[i], it); });
       b.tiers.forEach(function (t, i) { Object.assign(r.tiers[i], t); });
       b.titles.forEach(function (t, i) { Object.assign(r.titles[i], t); });
+      r.firstClear = b.firstClear;
       emit('rewards');
     }
     if ((all || part === 'skills') && BASE.skills) {
