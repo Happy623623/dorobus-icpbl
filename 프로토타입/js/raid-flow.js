@@ -312,7 +312,7 @@
   var S = { on: false, step: 0, pi: 0, phases: [], seq: null, coaster: null, raid: null, pend: 0, lobby: null };
   function panelOpen() { return !!(UI() && UI().panelOpen && UI().panelOpen()); }
   function onIsland() { return ST().screen === 'island'; }
-  function islandOn() { return S.on && onIsland() && !ov.children.length && hud.hidden === false && !panelOpen(); }
+  function islandOn() { return S.on && onIsland() && !ov.children.length && hud.hidden === false && !panelOpen() && !(DL.BigMap && DL.BigMap.isOpen()); }   // 큰 지도(M)가 떠 있으면 섬 단축키(K · E …)도 쉰다
   // 롤러코스터 과제를 하나라도 깼나(물 스킬은 처음부터 열려 있으니 '깼나'는 과제 표 raidTasks 한 곳에서 본다)
   function coasterDone() { return SK.coasterTasks.some(function (t) { return !!M.tasks[t.id]; }); }
   function islandStep() { return coasterDone() ? 4 : 2; }
