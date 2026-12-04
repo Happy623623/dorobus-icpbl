@@ -24,9 +24,12 @@ t('스킬 넷 = 롤러코스터 물 계열, 처음 단축키 Q W E R, 계약 필
   SK.LIST.forEach((s) => ['cd', 'range', 'shape', 'power', 'desc', 'color', 'impact'].forEach((k) => assert.ok(s[k] != null, s.id + '.' + k)));
 });
 
-t('도감 줄 = 놀이기구 다섯 · 칸 20 · 줄마다 스킬 넷 (롤러코스터 물 = 기본, 나머지 = 그 기구 계열)', () => {
-  assert.deepStrictEqual(SK.FAMILIES.map((f) => f.ride + ':' + f.name), ['롤러코스터:물', '관람차:햇빛 · 숲', '하모니아:소리', '전광판:소식 · 신호', '사파리:동물']);
-  assert.strictEqual(SK.TOTAL, 20); assert.strictEqual(SK.ALL.length, 20);
+t('도감 줄 = 놀이기구 다섯 + 산성비 오락기 · 칸 24 · 줄마다 스킬 넷 (롤러코스터 물 = 기본, 나머지 = 그 기구 · 오락기 계열)', () => {
+  assert.deepStrictEqual(SK.FAMILIES.map((f) => f.ride + ':' + f.name), ['롤러코스터:물', '관람차:햇빛 · 숲', '하모니아:소리', '전광판:소식 · 신호', '사파리:동물', '산성비:비']);
+  assert.strictEqual(SK.TOTAL, 24); assert.strictEqual(SK.ALL.length, 24);
+  // 여는 곳: 놀이기구는 '○○ 점검대', 산성비는 광장 오락기(기획/32)
+  assert.deepStrictEqual(SK.FAMILIES.map((f) => f.where), ['롤러코스터 점검대', '관람차 점검대', '하모니아 점검대', '전광판 점검대', '사파리 점검대', '산성비 오락기']);
+  assert.deepStrictEqual(SK.family('rain').skills.map((id) => SK.get(id).name), ['소나기 돌진', '빗방울 폭탄', '비구름 회오리', '장대비']);
   assert.deepStrictEqual(SK.FAMILIES[0].skills, SK.LIST.map((s) => s.id));
   assert.ok(SK.FAMILIES[0].base && SK.FAMILIES.slice(1).every((f) => !f.base && f.skills.length === 4 && f.size === 4));
   assert.strictEqual(SK.familyOf('whirl').id, 'coaster'); assert.strictEqual(SK.familyOf('basic'), null);
@@ -47,7 +50,7 @@ t('계열 스킬 = 같은 모양 물 스킬의 숫자를 그대로 읽는다 (�
 
 t('기본 스킬: 처음 상태(normalize)는 물 넷 Lv1 · 나머지 0 · 옛 저장(물 0, 칸 없음)도 고쳐진다 · famOpen 은 상태 한 곳에서', () => {
   const s = SK.normalize({});
-  assert.strictEqual(Object.keys(s).length, 20);
+  assert.strictEqual(Object.keys(s).length, 24);
   assert.ok(SK.LIST.every((x) => s[x.id].level === 1) && SK.KIN.every((x) => s[x.id].level === 0));
   assert.ok(SK.famOpen(s, 'coaster') && !SK.famOpen(s, 'wheel'));
   const old = SK.normalize({ dash: { level: 0, xp: 0 }, bubble: { level: 3, xp: 7 } });

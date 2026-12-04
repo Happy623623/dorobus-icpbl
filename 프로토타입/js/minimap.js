@@ -1,17 +1,19 @@
 /* minimap.js — 오른쪽 아래 작은 지도. 섬(demo-flow.js → world.js 섬)과 토벌(raid-3d.js 경기장)이 같이 쓴다. 그리기는 <canvas> 2D 하나, 초당 12번.
    지도는 화면과 같은 쪽을 위로 돌려 그린다(카메라가 보는 쪽 = 지도 위) — 지도에서 오른쪽을 누르면 화면에서도 오른쪽으로 간다.
    조작: 왼쪽 클릭 · 끌기 = 카메라를 거기로(onLook) · 우클릭 = 거기로 걷기(onMove). 뿌리에 data-ui 를 단다(마우스를 가둔 동안 조작이 화면 단추로 넘겨주는 표시).
+         onOpen 을 주면(섬, 기획/32): 왼쪽 클릭(끌지 않고 뗌) = 큰 지도 열기(onOpen) · 왼쪽 끌기 = 카메라를 거기로.
 
    DL.Minimap.mount(box, opts) → { el, update(), destroy(), toClient(x, z) → { x, y }, toWorld(cx, cy) → { x, z }, drawn() }
      opts = { title?,
               shape() → { outline?: [[x, z]…], paths?: [[[x, z]…]…], plaza?: { x, z, r }, circle?: { x, z, r } } | null(아직 준비 안 됨 — 다음에 다시 부른다),
-              points() → [{ x, z, kind: 'me' | 'ally' | 'enemy' | 'boss' | 'place' | 'portal' | 'zone' | 'landmark' | 'ride' | 'goal', label?, yaw?, r?, color?, open? }],
+              points() → [{ x, z, kind: 'me' | 'ally' | 'enemy' | 'boss' | 'place' | 'portal' | 'zone' | 'landmark' | 'ride' | 'goal' | 'arcade', label?, yaw?, r?, color?, open?, boss? }],
+                arcade = 산성비 오락기(보라 오락기 그림) · zone 에 boss 면 가운데 롤롤이 얼굴,
                 ride = 놀이기구 점검대(open 이면 '열림' 표) · goal = 다음에 갈 곳(크게 숨쉬는 핀 + 이름표, 지도 밖이면 가장자리에 붙어 쪽을 가리킴),
               view?() → { x, z, quad? } | null(카메라가 보는 땅 자리 — 없으면 카메라 틀을 안 그림. quad = 화면 네 귀퉁이 땅 자리 [[x, z]×4], groundQuad 로 만든다),
               viewSize?: { w, h } | () → { w, h }(quad 가 없을 때 대강 네모, m),
               up?() → 각도(땅에서 지도 위쪽 = (sin a, cos a), 기본 0 = +z),
               span: 지도 한 변이 덮는 m, home?: { x, z }(처음 가운데), follow?: bool(내가 가장자리 가까이 가면 지도가 따라 밀린다),
-              onLook?(x, z), onMove?(x, z), fps?(기본 12) }
+              onLook?(x, z), onMove?(x, z), onOpen?(), fps?(기본 12) }
    DL.Minimap.groundQuad(camera, y?, maxD?) → [[x, z]×4] — 카메라 화면 네 귀퉁이가 닿는 땅(view().quad 에 넣는다)
      좌표는 섬 · 토벌 모두 x 오른쪽 · z 앞(world.js mapGeometry 와 같다). yaw 는 (sin, cos) 쪽을 본다(바빌론 rotation.y). */
 (function () {
@@ -102,14 +104,21 @@
       }
       cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, S, S);
       drawGround();
-      var labels = [], order = { zone: 0, landmark: 1, place: 2, portal: 2, ride: 2, enemy: 3, ally: 4, boss: 5, goal: 6, me: 7 };
+      var labels = [], order = { zone: 0, landmark: 1, place: 2, portal: 2, ride: 2, arcade: 2, enemy: 3, ally: 4, boss: 5, goal: 6, me: 7 };
       // 땅 이름(흐린 글자)은 장소 표 가까이(지도에서 26px 안)면 뺀다 — 광장 둘레가 글자로 덮이지 않게
-      var marks = pts.filter(function (p) { return p.kind === 'place' || p.kind === 'portal' || p.kind === 'ride' || p.kind === 'goal'; }).map(function (p) { return toMap(p.x, p.z); });
+      var marks = pts.filter(function (p) { return p.kind === 'place' || p.kind === 'portal' || p.kind === 'ride' || p.kind === 'goal' || p.kind === 'arcade'; }).map(function (p) { return toMap(p.x, p.z); });
       function crowded(m) { for (var i = 0; i < marks.length; i++) if (Math.hypot(marks[i].x - m.x, marks[i].y - m.y) < 26) return true; return false; }
       pts.slice().sort(function (p, q) { return (order[p.kind] || 0) - (order[q.kind] || 0); }).forEach(function (p) {
         var m = toMap(p.x, p.z), col = p.color || COL[p.kind] || COL.ink;
         if (p.kind === 'zone') {   // 이상 현상 구역: 보랏빛으로 물든 둥근 땅
           circle(p.x, p.z, p.r || 8); cx.fillStyle = 'rgba(110,80,160,.42)'; cx.fill(); cx.setLineDash([3, 3]); cx.lineWidth = 1.5; cx.strokeStyle = '#b48cff'; cx.stroke(); cx.setLineDash([]);
+          if (p.boss) {   // 롤롤이 얼굴(분홍 코스터 앞차 · 큰 눈) — 가장자리 밖이면 가장자리에 붙어 쪽을 가리킨다
+            var eb = clampEdge(m, 12);
+            cx.save(); cx.translate(eb.x, eb.y); cx.globalAlpha = eb.out ? 0.75 : 1;
+            cx.beginPath(); cx.roundRect(-10, -7.5, 20, 15, 7); cx.fillStyle = '#ff8fa3'; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.stroke();
+            [-4, 4].forEach(function (ex) { cx.beginPath(); cx.arc(ex, -1, 3, 0, Math.PI * 2); cx.fillStyle = '#fff'; cx.fill(); cx.beginPath(); cx.arc(ex, -0.6, 1.7, 0, Math.PI * 2); cx.fillStyle = '#3b3350'; cx.fill(); });
+            cx.restore();
+          }
           if (p.label && inside(m, 6)) labels.push({ text: p.label, x: m.x, y: m.y - (p.r || 8) * k - 16, pri: 3 });
         } else if (p.kind === 'landmark') {   // 땅 이름(흐린 글자)은 지도가 작으면(좁은 창) 뺀다
           if (p.label && S >= 160 && inside(m, 4) && !crowded(m)) labels.push({ text: p.label, x: m.x, y: m.y - 7, pri: 9 });
@@ -120,6 +129,14 @@
           else { cx.fillStyle = '#fff'; cx.beginPath(); cx.roundRect(e.x - 6, e.y - 6, 12, 12, 3); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.roundRect(e.x - 4, e.y - 4, 8, 8, 2); cx.fill(); }
           cx.globalAlpha = 1;
           if (p.label && !e.out) labels.push({ text: p.label, x: e.x, y: e.y + 8, pri: 1 });
+        } else if (p.kind === 'arcade') {   // 산성비 오락기: 보라 오락기 + 화면
+          var ea = clampEdge(m, 8);
+          cx.globalAlpha = ea.out ? 0.6 : 1;
+          cx.fillStyle = '#fff'; cx.beginPath(); cx.roundRect(ea.x - 6.5, ea.y - 8, 13, 16, 3); cx.fill();
+          cx.fillStyle = p.color || '#6f8fce'; cx.beginPath(); cx.roundRect(ea.x - 5, ea.y - 6.5, 10, 13, 2); cx.fill();
+          cx.fillStyle = '#3d4680'; cx.fillRect(ea.x - 3.5, ea.y - 5, 7, 5);
+          cx.globalAlpha = 1;
+          if (p.label && !ea.out && S >= 160) labels.push({ text: p.label, x: ea.x, y: ea.y + 9, pri: 2 });
         } else if (p.kind === 'ride') {   // 놀이기구 점검대: 계열 색 동그라미 · 열렸으면 초록 '열림' 표
           var er = clampEdge(m, 8);
           cx.globalAlpha = er.out ? 0.55 : 1;
@@ -187,17 +204,24 @@
 
     /* ───── 클릭 ───── */
     function at(e) { var rc = cv.getBoundingClientRect(); return toWorld((e.clientX - rc.left) * (S / (rc.width || S)), (e.clientY - rc.top) * (S / (rc.height || S))); }
-    var dragging = false, lastRight = 0;
+    var dragging = false, lastRight = 0, press = null;   // press = 큰 지도를 여는 누름(끌면 카메라 옮기기로 바뀜)
     function move(e) { if (!o.onMove || !center) return; var w = at(e); pings.push({ x: w.x, z: w.z, t: performance.now() }); o.onMove(w.x, w.z); draw(); }
     function look(e) { if (!o.onLook || !center) return; var w = at(e); o.onLook(w.x, w.z); }
     el.addEventListener('pointerdown', function (e) {
       e.preventDefault(); e.stopPropagation();
       if (e.button === 2) { lastRight = performance.now(); move(e); }
-      else if (e.button === 0) { dragging = true; try { el.setPointerCapture(e.pointerId); } catch (er) { /* 가짜 이벤트면 못 잡는다 */ } look(e); }
+      else if (e.button === 0) {
+        dragging = true; try { el.setPointerCapture(e.pointerId); } catch (er) { /* 가짜 이벤트면 못 잡는다 */ }
+        if (o.onOpen) press = { x: e.clientX, y: e.clientY, moved: false }; else look(e);
+      }
     });
-    el.addEventListener('pointermove', function (e) { if (dragging && (e.buttons & 1)) look(e); });
-    el.addEventListener('pointerup', function () { dragging = false; });
-    el.addEventListener('pointercancel', function () { dragging = false; });
+    el.addEventListener('pointermove', function (e) {
+      if (!dragging || !(e.buttons & 1)) return;
+      if (press && !press.moved) { if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return; press.moved = true; }
+      look(e);
+    });
+    el.addEventListener('pointerup', function (e) { var p = press; press = null; dragging = false; if (p && !p.moved && e.button === 0 && o.onOpen) o.onOpen(); });
+    el.addEventListener('pointercancel', function () { dragging = false; press = null; });
     // 우클릭은 pointerdown 에서 이미 걸었다. contextmenu 만 오는 경우(가짜 이벤트)에만 여기서 건다
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); if (performance.now() - lastRight > 300) move(e); });
 

@@ -11,9 +11,10 @@
               loadout?() → { KeyQ: 스킬 id, KeyW, KeyE, KeyR }(단축키 칸 — 매번 읽어 도감에서 바꾸면 바로 따른다. 없으면 skills.js 처음 칸) }
      id(가까운 곳) = 'sign' | 'coaster' | 'gate'(보스 포털) | 'portal'(마이룸) | 'info'(광장 인포메이션)
                    | 'ride-wheel' · 'ride-harmonia' · 'ride-board' · 'ride-safari'(다른 기구 점검대 — 미니게임 대신 '끝까지 했다 치고', 영균 12/6)
+                   | 'arcade'(광장 산성비 오락기 — 진짜 30초 타자 판, 기획/32. 오락기 · 섬 사람들 · 보스 하늘은 island-life.js)
      api  = { ready() → bool, whenReady: Promise, places, near(), me(), mobs(), cast(id, tier, o?), attack(target?), aim(id), setInput(on), pause(on),
               setLevel(lv), setBoard(d), setTarget({ x, z, label, color? } | null)(다음에 갈 곳 표시 — 떠 있는 핀 · 빛기둥 · 이름표), teleport(x, z, yaw?), faceTo(x, z), faceScreen(sx), clearAim(), cinematic(on), say(i | 'me', text, ms),
-              pop(text, cls), fireworks(), screen(x, z) → { x, y }(화면 자리, 시험용), controls }
+              pop(text, cls), fireworks(), screen(x, z) → { x, y }(화면 자리, 시험용), life() → 오락기 · 헬멧 · 보스 하늘 상태(시험용), controls }
    DL.IslandRaid.roomControls({ enabled(), holdCursor?(), onUse(id) }) → 조작 — 마이룸: 우클릭 걷기(포털 · 창문 · 선반 위를 누르면 걸어가 씀) · D 구르기 · E 가까운 곳 · Space · Y · 가장자리 밀기(섬과 같다) */
 (function () {
   'use strict';
@@ -50,7 +51,7 @@
     // 다른 기구(관람차 · 하모니아 · 전광판 점검대 의자, 사파리 문 앞 점검대) = 미니게임은 준비 중 — '끝까지 했다 치고 넘어가기' 카드(영균 12/6)
     var HOT_MAP = { sign: 'sign', 'coaster-seat-circuit': 'coaster', 'coaster-seat-code': 'coaster', 'boss-portal': 'gate', 'island-portal': 'portal', 'info-desk': 'info',
       'wheel-seat-circuit': 'ride-wheel', 'wheel-seat-code': 'ride-wheel', 'harmonia-seat-circuit': 'ride-harmonia', 'harmonia-seat-code': 'ride-harmonia',
-      'sign-seat-circuit': 'ride-board', 'sign-seat-code': 'ride-board', 'safari-stand': 'ride-safari' };
+      'sign-seat-circuit': 'ride-board', 'sign-seat-code': 'ride-board', 'safari-stand': 'ride-safari', arcade: 'arcade' };
     function hotList() { return W().hotspots(); }
     function hot(id) { return hotList().filter(function (h) { return h.id === id; })[0]; }
 
@@ -382,10 +383,11 @@
       if (!bots.length) return;
       var b = bots[Math.floor(Math.random() * bots.length)], p = W().bots.pos(b.id); if (!p) return;
       var me = meEnt(); if (Math.hypot(p.x - me.x, p.z - me.z) > 30) return;
-      var ids = ['dash', 'bubble', 'whirl', 'tide'], id = ids[Math.floor(Math.random() * ids.length)];
+      // 물 넷 + 비 넷(산성비 오락기에서 여는 스킬 — 남이 쓰는 걸 보고 '저건 어디서?' 하게, 기획/32)
+      var ids = ['dash', 'bubble', 'whirl', 'tide', 'rain-dash', 'rain-bubble', 'rain-whirl', 'rain-tide'], k = Math.floor(Math.random() * ids.length), id = ids[k];
       var a = p.yaw || 0, to = { x: p.x + Math.sin(a) * 6, z: p.z + Math.cos(a) * 6 };
       cast(id, 3, { by: { x: p.x, z: p.z, yaw: a }, to: to, noHit: true });
-      if (Math.random() < 0.6) W().bots.say(b.id, ['물살 돌진 최고 단계~', '물방울 폭탄 크기 봐!', '만렙 소용돌이 봐 봐!', '해일 Lv10 찍었다!'][ids.indexOf(id)], 2400);
+      if (Math.random() < 0.6) W().bots.say(b.id, ['물살 돌진 최고 단계~', '물방울 폭탄 크기 봐!', '만렙 소용돌이 봐 봐!', '해일 Lv10 찍었다!', '소나기 돌진~', '빗방울 폭탄 봐!', '비구름 회오리!', '장대비 쏟아진다!'][k], 2400);
     }
 
     /* ───────── 장면이 준비된 뒤 ───────── */
@@ -399,6 +401,8 @@
         bots.push({ id: id, wait: 1 + botR() * 3, b: b });
       });
       buildSafariStand();
+      // 오락기 · 점검대 앞 사람들 · 롤롤이 헬멧 · 보스 하늘(island-life.js) — 터널 롤롤이가 고개를 내밀면 먹구름이 번쩍
+      life = DL.IslandLife ? DL.IslandLife.build({ scene: scene, W: W(), gy: gy, zone: ZONE, flash: function () { return zone ? zone.flash : 0; }, onPeek: function () { if (zone) zone.flash = 1; } }) : null;
       var sp = hot('sign'), cs = hot('coaster-seat-code') || hot('coaster-seat-circuit'), gt = hot('boss-portal'), pt = hot('island-portal');
       function stand(id, label) { var h = hot(id); return h && { x: h.x, z: h.z, nx: h.x, nz: h.z, r: h.r, label: label }; }
       api.places = {
@@ -408,6 +412,7 @@
         gate: gt && { x: gt.x, z: gt.z, nx: gt.x, nz: gt.z, r: gt.r, label: '보스 포털' },
         portal: pt && { x: pt.x, z: pt.z, nx: pt.x, nz: pt.z, r: pt.r, label: '마이룸 포털' },
         zone: { x: ZONE.x, z: ZONE.z, r: ZONE.r },
+        arcade: life ? life.place : null,   // 광장 산성비 오락기(앞 핫스폿 자리)
         // 다른 기구 점검대(계열 스킬을 여는 곳) — 이름은 회사 섬 지도 이름 + '점검대'(자료/도로랜드-섬-지도-2026-10-19.md 28 · 29 · 31행, 전광판 = 웹툰 171행)
         rides: {
           wheel: stand('wheel-seat-code', '관람차 점검대'), harmonia: stand('harmonia-seat-code', '하모니아 점검대'),
@@ -419,7 +424,7 @@
       ctl = DL.MobaControls.attach({
         canvas: canvas, scene: scene,
         player: function () { var p = W().playerPos(); return { x: p.x, z: p.z, y: p.y, face: p.yaw }; },
-        enabled: function () { return isReady && inputOn && !paused && (!o.enabled || o.enabled()); },
+        enabled: function () { return isReady && inputOn && !paused && (!o.enabled || o.enabled()) && !bigMapOpen(); },
         enemyAt: function (x, z) { var best = null, bd = 1.5; mobs.forEach(function (m) { if (m.dead) return; var d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; best = m; } }); return best; },
         enemyPos: function (m) { return m.dead ? null : { x: m.x, z: m.z }; },
         attackRange: SK.BASIC.range - 1.2,               // 토벌의 정령과 같은 사거리(raid-3d.js attackRange)
@@ -452,7 +457,7 @@
         // 카메라(롤 방식): 가장자리 밀기 · Space 나에게 · Y 고정 — 섬 카메라는 world.js view
         view: { follow: function (m) { W().view.follow(m); }, pan: function (dx, dz) { W().view.pan(dx, dz); }, center: function () { W().view.center(); } },
         // 전광판 판 · 안내 카드 동안에도 가둬 둔다(단추는 그린 커서로 누름). 미니게임 · 토벌이 덮으면 풂 · 스킬 도감이 열리면 풂(진짜 마우스로 카드를 끌어야 해서)
-        holdCursor: function () { return isReady && !paused && (!o.holdCursor || o.holdCursor()) && !(DL.SkillBook && DL.SkillBook.isOpen()); }
+        holdCursor: function () { return isReady && !paused && (!o.holdCursor || o.holdCursor()) && !(DL.SkillBook && DL.SkillBook.isOpen()) && !bigMapOpen(); }
       });
       api.controls = ctl;
       scene.onBeforeRenderObservable.add(tick);
@@ -470,11 +475,13 @@
       if (info && info.click) { var h = hotList().filter(function (hh) { return HOT_MAP[hh.id] && Math.hypot(hh.x - x, hh.z - z) < Math.max(1.6, hh.r * 0.75); })[0]; if (h && W().player.goUse(h.id)) return; }
       W().player.walkTo(x, z);
     }
-    var chatT = 2.5, castT = 4;
+    var chatT = 2.5, castT = 4, life = null;
+    function bigMapOpen() { return !!(DL.BigMap && DL.BigMap.isOpen()); }   // 큰 지도(M)가 떠 있는 동안 섬 조작 · 마우스 가두기를 쉰다(지도를 진짜 마우스로)
     function tick() {
       var dt = Math.min(0.05, scene.getEngine().getDeltaTime() / 1000);
       if (pendMove && !castLocked()) { var pm = pendMove; pendMove = null; doMove(pm.x, pm.z, pm.info); }
       zoneMood(dt); beaconTick(dt);
+      if (life) life.tick(dt);
       // 봇: 광장 둘레를 걷다 서고, 말하고, 가끔 만렙 스킬을 뽐낸다
       bots.forEach(function (bt) { bt.wait -= dt; if (bt.wait <= 0) { var p = W().bots.pos(bt.id); if (p && !p.moving) { W().bots.walkTo(bt.id, botSpot()); bt.wait = 3 + botR() * 4; } else bt.wait = 0.5; } });
       chatT -= dt; if (chatT <= 0 && bots.length && o.chat.length) {
@@ -553,6 +560,7 @@
       say: function (i, text, ms) { if (!isReady) return; if (i === 'me') W().bots.say('me', text, ms); else if (bots[i]) W().bots.say(bots[i].id, text, ms); },
       pop: function (text, cls) { if (!isReady) return; var p = W().playerPos(); popAt(new V3(p.x, (p.y || 0) + 2.6, p.z), text, cls); },
       fireworks: function () { if (isReady) W().fireworks({}); },
+      life: function () { return life ? life.state() : null; },   // 시험용
       screen: function (x, z, h) { var r = canvas.getBoundingClientRect(), s = project(new V3(x, gy(x, z) + (h || 0), z)); return { x: r.left + s.x, y: r.top + s.y, ok: s.ok }; }
     });
     return api;

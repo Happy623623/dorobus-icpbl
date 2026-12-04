@@ -92,13 +92,16 @@ try {
   await b.sleep(2800);
   const p2 = await D('H.me()');
   ok('섬: 지도를 우클릭하면 그 자리로 걸어간다', moving && Math.hypot(p2.x - tgt.x, p2.z - tgt.z) < 1.5, '남은 거리 ' + Math.hypot(p2.x - tgt.x, p2.z - tgt.z).toFixed(2) + 'm (지도 한 칸 ≈ ' + (100 / 200).toFixed(2) + 'm)');
-  // 지도 왼쪽 클릭 = 카메라를 거기로 (카메라가 풀린 free 일 때 — 섬은 free 로 시작)
+  // 지도 왼쪽 끌기 = 카메라를 거기로 (카메라가 풀린 free 일 때 — 섬은 free 로 시작). 끌지 않고 누르기만 = 큰 지도(기획/32, island-flow.e2e 가 본다)
   const mode = await D('H.view().mode');
   const far = await D('(function(){ var p = H.me(); return { x: p.x - 18, z: p.z + 10 }; })()');
   const fc = await D(`D.minimap().toClient(${far.x}, ${far.z})`);
-  await click(fc, 'left'); await b.sleep(400);
+  await mouse('mouseMoved', fc.x - 14, fc.y); await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: fc.x - 14, y: fc.y, button: 'left', buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 4; i++) { await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: fc.x - 14 + 14 * i / 4, y: fc.y, button: 'left', buttons: 1 }); await b.sleep(30); }
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: fc.x, y: fc.y, button: 'left', buttons: 0, clickCount: 1 }); await b.sleep(400);
+  ok('섬: 지도를 끌면 큰 지도는 안 열린다', !(await b.eval('DL.BigMap && DL.BigMap.isOpen()')));
   const v1 = await D('H.view()'), p3 = await D('H.me()');
-  ok('섬: 지도 왼쪽 클릭 = 카메라만 거기로 (나는 그대로)', mode === 'free' && Math.hypot(v1.x - far.x, v1.z - far.z) < 2 && Math.hypot(p3.x - p2.x, p3.z - p2.z) < 0.05, mode + ' · 카메라 ' + Math.hypot(v1.x - far.x, v1.z - far.z).toFixed(2) + 'm 앞');
+  ok('섬: 지도 왼쪽 끌기 = 카메라만 거기로 (나는 그대로)', mode === 'free' && Math.hypot(v1.x - far.x, v1.z - far.z) < 2 && Math.hypot(p3.x - p2.x, p3.z - p2.z) < 0.05, mode + ' · 카메라 ' + Math.hypot(v1.x - far.x, v1.z - far.z).toFixed(2) + 'm 앞');
   const mv = await islandMap(), fm = await b.eval(`(function(){ var r = document.querySelector(".d-hud .mm canvas").getBoundingClientRect(); return { x: ${fc.x} - r.left, y: ${fc.y} - r.top }; })()`);
   ok('섬: 지도 위 카메라 틀이 옮긴 자리로', !!mv.view && Math.hypot(mv.view.x - fm.x, mv.view.y - fm.y) < 4, JSON.stringify({ view: mv.view && [Math.round(mv.view.x), Math.round(mv.view.y)], click: [Math.round(fm.x), Math.round(fm.y)] }));
   await shot('island-look');
@@ -113,14 +116,14 @@ try {
   const model = await D('(function(){ var s = D.model().skills, o = {}; Object.keys(s).forEach(function (k) { o[k] = String(s[k].level); }); return o; })()');
   const have = Object.values(model).filter((v) => +v > 0).length;
   ok('K = 스킬 도감이 열린다 (책 단추도 켜짐)', !!book && book.btn, book ? book.count : '안 열림');
-  ok('도감: 놀이기구 다섯 줄 — 롤러코스터 · 관람차 · 하모니아 · 전광판 · 사파리, 줄마다 4칸', !!book && book.fams.map((f) => f.id).join() === 'coaster,wheel,harmonia,board,safari' && book.fams.every((f) => f.cards.length === 4), book && book.fams.map((f) => f.id + f.cards.length).join(' '));
+  ok('도감: 놀이기구 다섯 줄 + 산성비 오락기 — 롤러코스터 · 관람차 · 하모니아 · 전광판 · 사파리 · 산성비, 줄마다 4칸', !!book && book.fams.map((f) => f.id).join() === 'coaster,wheel,harmonia,board,safari,rain' && book.fams.every((f) => f.cards.length === 4), book && book.fams.map((f) => f.id + f.cards.length).join(' '));
   const coaster = book.fams[0];
   ok('도감: 롤러코스터 줄 = 물 스킬 넷, 처음부터 모두 열림(기본 스킬 · Lv1 이상) · 레벨 = 앱 모델', coaster.cards.map((c) => c.id).join() === 'dash,bubble,whirl,tide' && coaster.cards.every((c) => c.lv === model[c.id] && !c.lock && +c.lv >= 1) && /물을 순환/.test(coaster.t), JSON.stringify(coaster.cards.map((c) => c.id + c.lv)));
-  ok('도감: 다른 줄은 열기 전 ??? 실루엣 · 「○○ 점검대에서 열려요」', book.fams.slice(1).every((f) => f.cards.every((c) => c.id === '?' && /\?\?\?/.test(c.t)) && new RegExp(['관람차', '하모니아', '전광판', '사파리'][book.fams.indexOf(f) - 1] + ' 점검대에서 열려요').test(f.t)));
-  ok('도감: 수집 ' + have + ' / 20 · 기본(물총 우클릭 · 구르기 D)은 따로', book.count.replace(/\s+/g, ' ').trim() === '수집 ' + have + ' / 20' && book.base.join() === 'basic:우클릭,dodge:D', book.count + ' · ' + book.base.join(' '));
+  ok('도감: 다른 줄은 열기 전 ??? 실루엣 · 「○○ 점검대(산성비는 오락기)에서 열려요」', book.fams.slice(1).every((f) => f.cards.every((c) => c.id === '?' && /\?\?\?/.test(c.t)) && new RegExp(['관람차 점검대', '하모니아 점검대', '전광판 점검대', '사파리 점검대', '산성비 오락기'][book.fams.indexOf(f) - 1] + '에서 열려요').test(f.t)));
+  ok('도감: 수집 ' + have + ' / 24 · 기본(물총 우클릭 · 구르기 D)은 따로', book.count.replace(/\s+/g, ' ').trim() === '수집 ' + have + ' / 24' && book.base.join() === 'basic:우클릭,dodge:D', book.count + ' · ' + book.base.join(' '));
   const bookOv = await overlap(['.sb-card', '.d-me', '.d-boss', '.d-skills', '.d-steps', '.d-hud .mm', '.lbar']);   // 앱 메뉴 줄(.lbar)은 도감이 열린 동안 비킨다(보이면 겹침으로 센다)
   ok('도감 판이 1280×720 에서 위 HUD(나 · 보스 · 단계) · 아래 스킬 칸 · 작은 지도를 가리지 않는다', bookOv.out.length === 0 && bookOv.seen.length === 6, bookOv.out.join(', ') || bookOv.seen.join(' '));
-  ok('도감: 1280×720 에서 다섯 줄이 스크롤 없이 다 보인다', await b.eval('(function(){ var e = document.querySelector(".sb-body"); return e.scrollHeight <= e.clientHeight + 1; })()'));
+  ok('도감: 1280×720 에서 여섯 줄이 스크롤 없이 다 보인다', await b.eval('(function(){ var e = document.querySelector(".sb-body"); return e.scrollHeight <= e.clientHeight + 1; })()'));
   await shot('book-1280');
   // 카드 → 설명(숫자 = skills.js) → ← 도감
   await clickSel('[data-sbcard=bubble]');
@@ -129,7 +132,7 @@ try {
   ok('도감: 카드를 누르면 그 스킬 설명 — 피해 · 체력 = skills.js · 경험치 +' + (nums && nums.xp) + ' / +' + (nums && nums.use), !!nums && nums.id === 'bubble' && nums.t.includes(nums.dmg) && nums.t.includes(nums.hp) && nums.t.includes('+' + nums.xp) && nums.t.includes('+' + nums.use), nums && nums.id + ' 피해 ' + nums.dmg);
   await shot('book-detail-1280');
   await clickSel('[data-sbback]');
-  ok('도감: ← 도감으로 = 줄 목록', await b.eval('!document.querySelector("[data-sbdetail]") && document.querySelectorAll("[data-sbfam]").length === 5'));
+  ok('도감: ← 도감으로 = 줄 목록', await b.eval('!document.querySelector("[data-sbdetail]") && document.querySelectorAll("[data-sbfam]").length === 6'));
   // 기본 스킬 설명: 처음부터 있음 · 롤러코스터 과제로 크게 자람(해일 = 1,000m)
   const L0 = await LOAD();
   await clickSel('[data-sbcard=tide]');
@@ -146,7 +149,7 @@ try {
   if (await b.eval('!!document.querySelector("[data-sbback]")')) await clickSel('[data-sbback]');
   // 관람차 계열이 열리면(앱 상태 player.skills — 점검대 '끝까지 했다 치고'가 하는 일) 그 줄 카드 넷이 바로 보이고 끌 수 있게, 수집 +4
   await D('(DL.Skills.family("wheel").skills.forEach(function (id) { D.model().skills[id].level = 1; }), true)'); await b.sleep(600);
-  ok('도감: 관람차 계열이 열리면 그 줄 카드 넷이 바로 바뀌고 수집 +4', await b.eval('(function(){ var c = document.querySelectorAll("[data-sbfam=wheel] [data-sbcard][data-drag]"); return c.length === 4 && c[0].getAttribute("data-sbcard") === "wheel-dash" && /햇살 돌진/.test(c[0].textContent) && /수집\\s*' + (have + 4) + '\\s*\\/\\s*20/.test(document.querySelector("[data-sbcount]").textContent); })()'));
+  ok('도감: 관람차 계열이 열리면 그 줄 카드 넷이 바로 바뀌고 수집 +4', await b.eval('(function(){ var c = document.querySelectorAll("[data-sbfam=wheel] [data-sbcard][data-drag]"); return c.length === 4 && c[0].getAttribute("data-sbcard") === "wheel-dash" && /햇살 돌진/.test(c[0].textContent) && /수집\\s*' + (have + 4) + '\\s*\\/\\s*24/.test(document.querySelector("[data-sbcount]").textContent); })()'));
   // 진짜 마우스로 소용돌이 카드 → Q 칸
   await drag('[data-sbcard=whirl]', '[data-sbslot=KeyQ]');
   const L1 = await LOAD(), m1msg = await bookMsg();

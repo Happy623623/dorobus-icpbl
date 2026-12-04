@@ -271,6 +271,43 @@
     ));
   }
 
+  /* ───────── 대시보드 미니게임 탭 (기획/32) ─────────
+     도로버스 미니게임 화면 결(자료/화면/05-미니게임.jpeg: 파란 띠 · '전체 · 타자' · 카드 · 플레이하기)에 산성비 카드 하나.
+     산성비 = 도로버스 타자 미니게임(자료/IC-PBL-안내서-2026-2-원문.txt 417행). 여기는 연습장(혼자 · 내 기록만, 영균 11/30 '문은 둘') —
+     비 스킬은 섬 광장 오락기에서 연다(카드 한 줄이 그걸 말한다). 플레이하기 = 같은 판(acid-rain.js)을 창으로 */
+  var dashTab = 'dash';
+  function rainArt() {
+    var w = ['우산', '소나기', '무지개', '관람차'], pos = [[18, 34], [120, 60], [210, 26], [70, 96]];
+    return '<span class="mg-cloud"></span>' + w.map(function (t, i) { return '<i style="left:' + pos[i][0] + 'px;top:' + pos[i][1] + 'px">' + t + '</i>'; }).join('') +
+      '<span class="mg-town"><svg viewBox="0 0 330 46" preserveAspectRatio="none"><g fill="currentColor"><rect y="32" width="330" height="14"/><circle cx="60" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="3"/><path d="M110 34 Q150 4 190 26 T270 18" fill="none" stroke="currentColor" stroke-width="4"/><path d="M280 32 L300 14 L320 32 Z"/></g></svg></span>' +
+      '<span class="mg-new">NEW</span>';
+  }
+  function minigameTab() {
+    var rec = el('b', { 'data-mgbest': '' }, S().player.rainBest ? U.fmt(S().player.rainBest) + '점' : '기록 없음');
+    var card = el('article', { 'class': 'mg-card', 'data-mgcard': 'acid-rain' },
+      el('div', { 'class': 'mg-art', html: rainArt() }),
+      el('div', { 'class': 'mg-meta', html: '<b>타자</b> | 보통 | 30초' }),
+      el('h3', null, '산성비'),
+      el('p', null, '하늘에서 떨어지는 낱말을 땅에 닿기 전에 쳐서 없애요.'),
+      el('div', { 'class': 'mg-isle', 'data-mgisle': '' }, '섬 오락기에서도 할 수 있어요 · 비 스킬'),
+      el('div', { 'class': 'mg-rec' }, el('span', null, '내 기록'), rec),
+      el('button', { type: 'button', 'class': 'mg-play', 'data-mgplay': '', onclick: function () { playRain(function (r) { rec.textContent = U.fmt(r.score) + '점'; }); } }, '플레이하기'));
+    return el('main', { 'class': 'dash-body mg', 'data-minigames': '' },
+      el('section', { 'class': 'mg-band' }, el('h1', null, '미니게임'), el('p', null, '짧고 재미있는 게임으로 실력을 키워보세요.')),
+      el('div', { 'class': 'mg-body' }, el('div', { 'class': 'mg-chips' }, el('span', { 'class': 'on' }, '전체'), el('span', null, '타자')), el('div', { 'class': 'mg-cards' }, card)));
+  }
+  function playRain(onBest) {
+    if (!DL.AcidRain || document.querySelector('[data-mgmodal]')) return;
+    var box = el('div', { 'class': 'mg-modal-box' }), game = null;
+    var wrap = el('div', { 'class': 'mg-modal', 'data-mgmodal': '' }, box);
+    function close() { if (game) game.destroy(); wrap.remove(); }
+    box.appendChild(el('div', { 'class': 'mg-modal-h' }, el('span', null, '산성비'), el('button', { type: 'button', 'data-mgclose': '', onclick: close }, '닫기')));
+    document.body.appendChild(wrap);
+    game = DL.AcidRain.mount(box, { seconds: 30, onEnd: function (r) {
+      var p = S().player; if (!(p.rainBest >= r.score)) { p.rainBest = r.score; if (onBest) onBest(r); DL.emit('state', { path: 'player', value: p }); }
+    } });
+  }
+
   function dashboardScreen() {
     clearScreen();
     var st = S();
@@ -281,6 +318,17 @@
     var onlineEl = el('span', { 'class': 'num' });
     var top3 = el('ol', { 'class': 'raid-top' });
     var mail = mailBtn('icon-btn');
+    // 탭: 대시보드 · 미니게임(기획/32 — 도로버스 미니게임 탭에 산성비 카드. 다른 탭은 이 시연에 없다)
+    var dashMain = null, gamesMain = null;
+    function tab(name) {
+      if (name === 'games' && !gamesMain) gamesMain = minigameTab();
+      var on = name === 'games' ? gamesMain : dashMain, off = name === 'games' ? dashMain : gamesMain;
+      if (off && off.parentNode) off.parentNode.replaceChild(on, off);
+      tabDash.classList.toggle('on', name !== 'games'); tabGames.classList.toggle('on', name === 'games');
+      dashTab = name;
+    }
+    var tabDash = el('button', { type: 'button', 'class': 'tab-btn on', 'data-dashtab': 'dash', onclick: function () { tab('dash'); } }, '대시보드');
+    var tabGames = el('button', { type: 'button', 'class': 'tab-btn', 'data-dashtab': 'games', onclick: function () { tab('games'); } }, '미니게임');
 
     var page = el('div', { 'class': 'dash' },
       el('header', { 'class': 'dash-top' },
@@ -292,8 +340,8 @@
         el('span', { 'class': 'profile' }, el('span', { 'class': 'avatar', html: KID }), el('span', null, st.player.name), icon('chev', 's'))
       ),
       el('nav', { 'class': 'dash-tabs', 'aria-label': '도로버스 탭' },
-        el('span', { 'class': 'on' }, '대시보드'), el('span', null, '내 수업'), el('span', null, '공작소'), el('span', null, '실제 계정 전환'), el('span', null, '미니게임')),
-      el('main', { 'class': 'dash-body' },
+        tabDash, el('span', null, '내 수업'), el('span', null, '공작소'), el('span', null, '실제 계정 전환'), tabGames),
+      dashMain = el('main', { 'class': 'dash-body' },
         el('section', { 'class': 'hello' },
           el('div', { 'class': 'hello-text' },
             el('div', { 'class': 'hello-live' }, el('i'), '접속중'),
@@ -331,6 +379,7 @@
       )
     );
     R.screen.appendChild(page);
+    if (dashTab === 'games') tab('games');
     dashTicker = DL.Dot.ticker(cv, { rows: 14, speed: 22, font: '"IBM Plex Sans KR"' });
 
     function draw() {

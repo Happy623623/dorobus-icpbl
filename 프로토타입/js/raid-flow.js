@@ -177,7 +177,7 @@
   var cds = { basic: 0 }, lastSkill = null; IDS.forEach(function (id) { cds[id] = 0; });
   var svg = DL.SkillIcons.svg;   // 스킬 그림은 skillbook.js 한 곳(섬 스킬 칸 · 새 스킬 카드 · 스킬북이 같이 쓴다)
   // 잠긴 스킬이 어디서 열리나 = 그 기구 점검대(물 스킬은 처음부터 열려 있어 잠길 일이 없다)
-  function lockText(id) { var f = SK.familyOf(id); return (f ? f.ride : '다른 기구') + ' 점검대'; }
+  function lockText(id) { var f = SK.familyOf(id); return f ? f.where : '다른 기구 점검대'; }   // 여는 곳(skills.js FAMILIES where — 산성비는 오락기)
   function renderSkills() {
     var html = '<div class="d-slot basic" data-slot="basic"><div class="d-ic">' + svg('basic') + '</div><kbd>우클릭</kbd><span class="d-sn">물총</span><i class="d-cd"></i></div>';
     SLOTS.forEach(function (code) {   // 칸 차례 = Q W E R, 그 칸에 끼운 스킬(M.loadout)
@@ -287,19 +287,21 @@
   /* ═════════ 가까운 곳 · E ═════════ */
   var DONE_MSG = '이번 달 토벌은 끝났어요! 순위 보상은 우편함에 · 다음 달 새 보스를 기다려요';
   var PROMPTS = { sign: '전광판 · 이번 달 토벌', coaster: '롤러코스터 점검대 · 과제', gate: '보스 포털 · 토벌 입장', portal: '마이룸 포털', info: '광장 인포메이션 · 이번 달 토벌' };
+  function arcadeLabel() { return '산성비 오락기 · ' + (SK.famOpen(M.skills, 'rain') ? '비 스킬 열림' : '비 스킬'); }
   // 다른 기구 점검대 → 그 기구 계열(skills.js FAMILIES). 미니게임은 준비 중 — '끝까지 했다 치고 넘어가기' 카드(영균 12/6)
   var RIDES = { 'ride-wheel': 'wheel', 'ride-harmonia': 'harmonia', 'ride-board': 'board', 'ride-safari': 'safari' };
   function rideLabel(id) { var f = SK.family(RIDES[id]); return f ? f.ride + ' 점검대 · ' + (SK.famOpen(M.skills, f.id) ? f.name + ' 스킬 열림' : f.name + ' 스킬') : ''; }
   function showPrompt(id) {
     var p = $('[data-prompt]', root);
     if (!id || !islandOn()) { p.hidden = true; return; }
-    p.innerHTML = '<kbd>E</kbd> ' + esc(id === 'gate' && M.island.done ? '보스 포털 · 이번 달 토벌 끝' : RIDES[id] ? rideLabel(id) : PROMPTS[id]); p.hidden = false;
+    p.innerHTML = '<kbd>E</kbd> ' + esc(id === 'gate' && M.island.done ? '보스 포털 · 이번 달 토벌 끝' : RIDES[id] ? rideLabel(id) : id === 'arcade' ? arcadeLabel() : PROMPTS[id]); p.hidden = false;
   }
   function interact(at) {
     var id = at || hub.near(); if (!id) return false;
     if (id === 'portal') { if (MAIN()) MAIN().go('room'); return true; }
     if (id === 'sign' || id === 'info') { openBoard(); return true; }
     if (RIDES[id]) { openRide(RIDES[id]); return true; }   // 다른 기구 점검대: 미니게임 준비 중 카드 → 끝까지 했다 치고 그 계열 넷을 연다
+    if (id === 'arcade') { openRain(); return true; }   // 광장 산성비 오락기: 진짜 30초 타자 판 → 비 스킬 넷
     if (id === 'coaster') { goStep(3); return true; }
     if (id === 'gate' && M.island.done) { toast(DONE_MSG, 2600); return true; }   // 정산이 끝난 달은 포털이 닫힌다(검수 12/5 #5)
     if (id === 'gate') { goStep(5); return true; }   // 물 스킬은 처음부터 있다(영균 12/6) — 롤러코스터를 안 깨도 토벌에 갈 수 있다
@@ -310,7 +312,7 @@
   var S = { on: false, step: 0, pi: 0, phases: [], seq: null, coaster: null, raid: null, pend: 0, lobby: null };
   function panelOpen() { return !!(UI() && UI().panelOpen && UI().panelOpen()); }
   function onIsland() { return ST().screen === 'island'; }
-  function islandOn() { return S.on && onIsland() && !ov.children.length && hud.hidden === false && !panelOpen(); }
+  function islandOn() { return S.on && onIsland() && !ov.children.length && hud.hidden === false && !panelOpen() && !(DL.BigMap && DL.BigMap.isOpen()); }   // 큰 지도(M)가 떠 있으면 섬 단축키(K · E …)도 쉰다
   // 롤러코스터 과제를 하나라도 깼나(물 스킬은 처음부터 열려 있으니 '깼나'는 과제 표 raidTasks 한 곳에서 본다)
   function coasterDone() { return SK.coasterTasks.some(function (t) { return !!M.tasks[t.id]; }); }
   function islandStep() { return coasterDone() ? 4 : 2; }
@@ -370,6 +372,7 @@
     timers.forEach(clearTimeout); timers = []; S.month = false; S.skipKey = null;
     if (S.seq) S.seq.stale = true;
     if (S.coaster) { try { S.coaster.destroy(); } catch (e) { /* */ } S.coaster = null; }
+    if (S.rain) { try { S.rain.destroy(); } catch (e) { /* */ } S.rain = null; }
     if (S.raid) { try { S.raid.destroy(); } catch (e) { /* */ } S.raid = null; }
     if (S.lobby) { try { S.lobby.destroy(); } catch (e) { /* */ } S.lobby = null; }
     if (S.raidNet) {   // 진짜 파티 판을 떠남: 싸우는 중이었으면 파티에서도 나간다(내 자리 → 파티장 판의 봇 · 파티장이면 모두 끝)
@@ -555,6 +558,58 @@
     }, {
       label: '연출 넘기기', nextLabel: '섬으로',
       run: function (seq) { return growCinematic(seq, { ids: F.skills.slice(), eyebrow: F.ride + ' 미니게임 — 끝까지 했다 치고!', isNew: !wasOpen, at: hub.places.rides && hub.places.rides[famId], goLabel: '섬에서 써 보기 ▶' }); },
+      auto: false
+    }, {
+      label: '섬으로',
+      run: function () { goStep(islandStep()); return new Promise(function () {}); }
+    }];
+  }
+
+  /* ═════════ 광장 산성비 오락기 (기획/32 · 영균 12/5 "산성비도 연동") ═════════
+     도로버스 타자 미니게임 '산성비'(acid-rain.js) 진짜 30초 판 → 끝나면(또는 '다 했다 치고 넘어가기' P · 발표자 N) 비 계열 넷이 열린다(Lv1)
+     → 다른 기구와 같은 성장 연출(growCinematic). 길은 다른 기구 점검대(openRide)와 같다: 상태 = player.skills 한 곳(SK.famOpen). */
+  function openRain() {
+    if (!S.on || !S.ready || !SK.family('rain')) return false;
+    clearStage();
+    S.ride = 'rain'; S.phases = stepRain(); renderSkills(); renderMe(); bgm();
+    runPhase(0);
+    return true;
+  }
+  function stepRain() {
+    var F = SK.family('rain'), go = null, wasOpen = SK.famOpen(M.skills, 'rain'), result = null;
+    function grant(res) {
+      if (!go) return; var g = go; go = null; result = res || null; S.skipKey = null;
+      F.skills.forEach(function (id) { var st = M.skills[id]; if (!(st.level > 0)) { st.level = 1; st.xp = 0; } });
+      renderSkills(); changed(); g();
+    }
+    function skipAll(seq) { if (!go || seq.stale) return; if (S.rain) { try { S.rain.destroy(); } catch (e) { /* */ } S.rain = null; } grant(null); }
+    return [{
+      label: '다 했다 치고 넘어가기',
+      run: function (seq) {
+        var list = F.skills.map(function (id) { var I = info(id), lv = M.skills[id].level; return '<li class="' + (lv > 0 ? 'on' : '') + '" style="--sc:' + I.color + '"><span class="d-ride-ic">' + svg(lv > 0 ? id : 'lock') + '</span><b>' + esc(I.name) + '</b><small>' + (lv > 0 ? 'Lv' + lv : '???') + '</small></li>'; }).join('');
+        overlay('rain', '<div class="d-cz" data-rain><header class="d-cz-h d-card"><b>산성비</b><span>30초 · 떨어지는 낱말을 치고 Enter</span></header>' +
+          '<div class="d-cz-b"><div class="d-cz-game" data-game></div><aside class="d-cz-side d-card"><h3>비 스킬</h3><ul class="d-rain-skills">' + list + '</ul>' +
+          '<p class="d-cz-note">' + (wasOpen ? '한 판 더 하면 넷 모두 <b>+' + XP_MINIGAME() + '</b>' : '한 판 끝까지 하면 넷이 열려요') + '</p>' +
+          '<button type="button" class="d-btn main d-skipall" data-skip>다 했다 치고 넘어가기 <kbd>P</kbd></button>' +
+          '<button type="button" class="d-btn" data-leave>섬으로 나가기</button></aside></div></div>', true);
+        return new Promise(function (resolve) {
+          go = resolve;
+          var box = $('[data-game]', ov);
+          try { S.rain = DL.AcidRain.mount(box, { seconds: 30, onEnd: function (r) { if (!seq.stale) later(seq, function () { grant(r); }, 1400); } }); }
+          catch (e) { console.warn('[RaidFlow] 산성비', e); box.innerHTML = '<div class="d-fake">산성비를 열지 못했어요</div>'; }
+          $('[data-skip]', ov).onclick = function () { skipAll(seq); };
+          $('[data-leave]', ov).onclick = function () { go = null; goStep(islandStep()); };
+          S.skipKey = function () { skipAll(seq); };
+        });
+      },
+      skip: function (seq) { skipAll(seq); },
+      auto: true
+    }, {
+      label: '연출 넘기기', nextLabel: '섬으로',
+      run: function (seq) {
+        if (S.rain) { try { S.rain.destroy(); } catch (e) { /* */ } S.rain = null; }
+        return growCinematic(seq, { ids: F.skills.slice(), eyebrow: result ? '산성비 ' + result.score.toLocaleString('ko-KR') + '점!' : '산성비 — 다 했다 치고!', isNew: !wasOpen, at: hub.places.arcade, goLabel: '섬에서 써 보기 ▶' });
+      },
       auto: false
     }, {
       label: '섬으로',
@@ -918,7 +973,7 @@
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (PRESENT && e.code === 'KeyN') { e.preventDefault(); next(); return; }
-    if (e.code === SKIP_KEY && S.skipKey && S.step === 3) { e.preventDefault(); e.stopImmediatePropagation(); S.skipKey(); return; }   // 롤러코스터: 다 했다 치고 넘어가기
+    if (e.code === SKIP_KEY && S.skipKey && (S.step === 3 || S.ride === 'rain')) { e.preventDefault(); e.stopImmediatePropagation(); S.skipKey(); return; }   // 롤러코스터: 다 했다 치고 넘어가기
     if (S.on && onIsland() && e.code === 'KeyE' && UI() && UI().panelOpen && UI().panelOpen() === 'raid') { e.preventDefault(); e.stopImmediatePropagation(); UI().closePanels(); return; }   // 닫는 E 가 섬 조작(소용돌이)으로 새지 않게
     if (islandOn()) sfx.unlock();
   }, true);
@@ -947,12 +1002,44 @@
       return ch;
     }
   });
+  // 큰 지도(M · 작은 지도 누르기, bigmap.js): 섬이 손에 잡힐 때만 열린다. 열린 동안 섬 조작 · 마우스 가두기는 쉰다(island-raid.js). 우클릭 = 거기로 걷기
+  if (DL.BigMap) DL.BigMap.bind({
+    enabled: function () { return islandOn() && !!hub && hub.ready(); },
+    geometry: function () { return mapGeo || (hub && hub.ready() ? (mapGeo = DL.World.mapGeometry()) : null); },
+    points: function () { return mapPoints(true); },
+    up: function () { var c = islandCam(); return c && c.alpha != null ? Math.atan2(-Math.cos(c.alpha), -Math.sin(c.alpha)) : 0; },
+    onWalk: function (x, z) { if (!islandOn()) return; sfx.unlock(); if (hub.controls) hub.controls.clear(); hub.walkTo(x, z); }
+  });
   // 지도 글자는 회사 섬 지도의 이름만 쓴다: 자료/도로랜드-섬-지도-2026-10-19.md — 롤러코스터 · 나무 터널(32행) · 관리동 · 정비동(63행) · 하모니아 · 관람차 · 회전목마 · 사파리.
   // 전광판 · 점검대 · 보스 포털 · 마이룸 포털은 섬의 진짜 핫스폿 자리(island-raid.js places).
   // 땅 이름은 줄인다(영균 12/6 "uiux 가 구린 듯"): 큰 기구 넷만 · 광장 둘레(점검대 · 전광판과 겹치는 곳)는 지도가 알아서 뺀다
   var LANDMARKS = ['회전목마'];   // 롤러코스터 · 관람차 · 하모니아 · 전광판 · 사파리는 점검대 점이 이름을 단다(같은 이름 두 번 안 쓰게)
   var mapGeo = null, mini = null;
   function islandCam() { var sc = hub && hub.ready() && DL.World.scene(); return sc ? sc.activeCamera : null; }
+  // 작은 지도 · 큰 지도(M)가 같이 읽는 섬 위 점들 — big = 큰 지도(장소 이름은 지도가 다 달고, 작은 이상 현상 점 · '다음:' 글자는 뺀다)
+  function mapPoints(big) {
+    if (!hub.ready() || (hud.hidden && !big)) return [];
+    var Pl = hub.places, out = [], me = hub.me();
+    if (Pl.zone) out.push({ kind: 'zone', x: Pl.zone.x, z: Pl.zone.z, r: Pl.zone.r, label: '나무 터널', boss: true });
+    if (Pl.arcade) out.push({ kind: 'arcade', x: Pl.arcade.x, z: Pl.arcade.z, label: big ? '산성비 오락기' : '산성비', color: SK.family('rain').color });   // 광장 산성비 오락기(기획/32)
+    if (!big) ((mapGeo && mapGeo.places) || []).forEach(function (p) { if (LANDMARKS.indexOf(p.name) >= 0) out.push({ kind: 'landmark', x: p.x, z: p.z, label: p.name }); });   // 큰 지도는 장소 이름을 스스로 다 단다
+    var g = goalNow();
+    // 장소 이름표는 짧게(지도는 작다). 다음에 갈 곳은 이름표를 핀이 단다
+    [['sign', 'place', '#ffb627', '전광판'], ['coaster', 'ride', '#38c6f4', '롤러코스터'], ['gate', 'portal', '#9a7bff', '보스 포털'], ['portal', 'portal', '#5fb8f0', '마이룸']].forEach(function (d) {
+      var p = Pl[d[0]]; if (!p) return;
+      if (g && g.id === d[0]) return;   // 다음에 갈 곳이면 큰 핀이 대신 그린다(같은 자리에 두 번 겹치지 않게)
+      var o = { kind: d[1], x: p.x, z: p.z, label: d[3], color: d[2] };
+      if (d[0] === 'coaster') o.open = true;   // 물 스킬 = 처음부터 열림
+      out.push(o);
+    });
+    // 다른 기구 점검대: 계열 색 점 · 열렸으면 '열림' 표(상태 한 곳: player.skills → SK.famOpen)
+    Object.keys(Pl.rides || {}).forEach(function (f) { var p = Pl.rides[f], F = SK.family(f); if (p && F) out.push({ kind: 'ride', x: p.x, z: p.z, color: F.color, open: SK.famOpen(M.skills, f), label: F.ride }); });
+    if (g) out.push({ kind: 'goal', x: g.x, z: g.z, color: g.color, label: big ? '' : '다음: ' + g.label.split(' · ')[0] });
+    if (!big) hub.mobs().forEach(function (m) { if (!m.dead) out.push({ kind: 'enemy', x: m.x, z: m.z }); });
+    BOTS.forEach(function (b, i) { var p = DL.World.bots.pos('isl-bot-' + i); if (p) out.push({ kind: 'ally', x: p.x, z: p.z, color: b.color }); });   // 봇 id = island-raid.js 가 붙인 이름
+    out.push({ kind: 'me', x: me.x, z: me.z, yaw: me.face });
+    return out;
+  }
   function mountMini() {
     if (mini || !DL.Minimap) return;
     mini = DL.Minimap.mount(hud, {
@@ -960,29 +1047,9 @@
       shape: function () { if (!hub.ready()) return null; mapGeo = DL.World.mapGeometry(); return mapGeo && { outline: mapGeo.outline, paths: mapGeo.paths, plaza: mapGeo.plaza }; },
       up: function () { var c = islandCam(); return c && c.alpha != null ? Math.atan2(-Math.cos(c.alpha), -Math.sin(c.alpha)) : 0; },   // 쿼터뷰 카메라가 보는 쪽이 지도 위
       view: function () { var v = hub.view(), c = islandCam(); if (v && c) v.quad = DL.Minimap.groundQuad(c, 0); return v; },   // 카메라 틀 = 화면 네 귀퉁이가 닿는 땅
-      points: function () {
-        if (!hub.ready() || hud.hidden) return [];
-        var Pl = hub.places, out = [], me = hub.me();
-        if (Pl.zone) out.push({ kind: 'zone', x: Pl.zone.x, z: Pl.zone.z, r: Pl.zone.r, label: '나무 터널' });
-        ((mapGeo && mapGeo.places) || []).forEach(function (p) { if (LANDMARKS.indexOf(p.name) >= 0) out.push({ kind: 'landmark', x: p.x, z: p.z, label: p.name }); });
-        var g = goalNow();
-        // 장소 이름표는 짧게(지도는 작다). 다음에 갈 곳은 이름표를 핀이 단다
-        [['sign', 'place', '#ffb627', '전광판'], ['coaster', 'ride', '#38c6f4', '롤러코스터'], ['gate', 'portal', '#9a7bff', '보스 포털'], ['portal', 'portal', '#5fb8f0', '마이룸']].forEach(function (d) {
-          var p = Pl[d[0]]; if (!p) return;
-          if (g && g.id === d[0]) return;   // 다음에 갈 곳이면 큰 핀이 대신 그린다(같은 자리에 두 번 겹치지 않게)
-          var o = { kind: d[1], x: p.x, z: p.z, label: d[3], color: d[2] };
-          if (d[0] === 'coaster') o.open = true;   // 물 스킬 = 처음부터 열림
-          out.push(o);
-        });
-        // 다른 기구 점검대: 계열 색 점 · 열렸으면 '열림' 표(상태 한 곳: player.skills → SK.famOpen)
-        Object.keys(Pl.rides || {}).forEach(function (f) { var p = Pl.rides[f], F = SK.family(f); if (p && F) out.push({ kind: 'ride', x: p.x, z: p.z, color: F.color, open: SK.famOpen(M.skills, f), label: F.ride }); });
-        if (g) out.push({ kind: 'goal', x: g.x, z: g.z, color: g.color, label: '다음: ' + g.label.split(' · ')[0] });
-        hub.mobs().forEach(function (m) { if (!m.dead) out.push({ kind: 'enemy', x: m.x, z: m.z }); });
-        BOTS.forEach(function (b, i) { var p = DL.World.bots.pos('isl-bot-' + i); if (p) out.push({ kind: 'ally', x: p.x, z: p.z, color: b.color }); });   // 봇 id = island-raid.js 가 붙인 이름
-        out.push({ kind: 'me', x: me.x, z: me.z, yaw: me.face });
-        return out;
-      },
+      points: function () { return mapPoints(false); },
       onLook: function (x, z) { if (islandOn()) hub.look(x, z); },   // 카메라가 풀려 있을 때(free)만 옮겨진다 — Y 로 따라가기를 고정하면 그대로
+      onOpen: function () { if (islandOn() && DL.BigMap) DL.BigMap.open(); },   // 누르기(끌지 않고) = 큰 지도(기획/32)
       onMove: function (x, z) {
         if (!islandOn()) return;
         sfx.unlock();
@@ -1050,7 +1117,8 @@
     raid: function () { return S.raid; }, minimap: function () { return mini; }, loadout: function () { return Object.assign({}, M.loadout); },
     resetCooldowns: function () { for (var k in cds) cds[k] = 0; return true; },
     goal: function () { return goalNow(); },   // 시험용: 지금 다음에 갈 곳 { id, x, z, label }
-    ride: function (f) { return openRide(f); }   // 시험용: 섬 스킬 쿨타임을 0 으로(같은 입력 재기를 기다림 없이)
+    ride: function (f) { return openRide(f); },   // 시험용
+    rain: function () { return S.rain; }, openRain: function () { return openRain(); }   // 시험용: 산성비 판(acid-rain.js api) · 오락기 열기: 섬 스킬 쿨타임을 0 으로(같은 입력 재기를 기다림 없이)
   };
   if (PRESENT) {
     roomIdle();

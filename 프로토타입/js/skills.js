@@ -64,7 +64,13 @@
     kin('safari', 'dash', '얼룩말 돌진', '얼룩말처럼 커서 쪽으로 다다닥! 지나가는 길에 부딪혀요', '#6fc48a'),
     kin('safari', 'bubble', '코끼리 물폭탄', '코끼리가 코로 뿜은 물을 펑! 둘레가 다 젖어요', '#4fb7a0'),
     kin('safari', 'whirl', '플라밍고 회오리', '플라밍고 깃털이 빙글빙글 돌며 여러 번 맞혀요', '#ff8fa8'),
-    kin('safari', 'tide', '사자 포효', '사자가 크게 어흥! 앞을 통째로 쓸어요. 필살기!', '#e0a040')
+    kin('safari', 'tide', '사자 포효', '사자가 크게 어흥! 앞을 통째로 쓸어요. 필살기!', '#e0a040'),
+    // 산성비 = 도로버스에 이미 있는 타자 미니게임(자료/IC-PBL-안내서-2026-2-원문.txt 417행 '타자연습 · 산성비 타자') — 섬 광장 오락기에서 한 판 하면 열린다(기획/32 영균 12/5 "산성비도 연동")
+    // 이름 · 색은 비(파랑 · 잿빛). 그림은 물 스킬 모양 그대로 색만 바꾼다
+    kin('rain', 'dash', '소나기 돌진', '소나기를 타고 커서 쪽으로 쭉! 지나가는 길이 흠뻑 젖어요', '#5f8fd6'),
+    kin('rain', 'bubble', '빗방울 폭탄', '커다란 빗방울을 던져 퐁! 둘레에 빗방울이 튀어요', '#8fb4e6'),
+    kin('rain', 'whirl', '비구름 회오리', '커서 자리에 비구름이 빙글빙글 돌며 여러 번 맞혀요', '#7d8fb0'),
+    kin('rain', 'tide', '장대비', '굵은 장대비를 쏟아 앞을 통째로 쓸어요. 필살기!', '#4f6fb8')
   ];
   KIN.forEach(function (s) { BY[s.id] = s; });
   var ALL = LIST.concat(KIN);
@@ -133,15 +139,20 @@
        하모니아 = 소리   — "음악을 에너지로 바꿔 시스템 전체를 작동시키는 장치"(웹툰 345행 · 영상 26:32 · 섬 지도 29행)
        전광판 = 소식 · 신호 — "도로랜드의 모든 구역에 중요한 정보를 전달하던 대형 전광판"(웹툰 171행 · 영상 19:40)
        사파리 = 동물     — "기린 · 코끼리 · 얼룩말 · 사자 · 플라밍고가 사는 사파리"(자료/도로랜드-섬-지도-2026-10-19.md 28행)
-     base = 처음부터 열린 기본 계열(롤러코스터 물). 나머지는 그 기구 점검대에서 연다(지금은 미니게임 대신 '끝까지 했다 치고 넘어가기'). */
+     base = 처음부터 열린 기본 계열(롤러코스터 물). 나머지는 그 기구 점검대에서 연다(지금은 미니게임 대신 '끝까지 했다 치고 넘어가기').
+     rain(비) = 광장 산성비 오락기 — 진짜 30초 타자 판(acid-rain.js). where = 여는 곳 이름(기본 '○○ 점검대'). */
   function famSkills(f) { return KIN.filter(function (s) { return s.fam === f; }).map(function (s) { return s.id; }); }
   var FAMILIES = [
     { id: 'coaster', ride: '롤러코스터', name: '물', color: '#38c6f4', line: '물을 순환시켜 맑은 물이 흐르게 해요', size: 4, skills: ['dash', 'bubble', 'whirl', 'tide'], base: true },
     { id: 'wheel', ride: '관람차', name: '햇빛 · 숲', color: '#f2b53a', line: '햇빛을 모아 나무와 식물에게 빛과 물을 줘요', size: 4, skills: famSkills('wheel') },
     { id: 'harmonia', ride: '하모니아', name: '소리', color: '#a58bff', line: '음악을 에너지로 바꿔 도로랜드 전체를 움직여요', size: 4, skills: famSkills('harmonia') },
     { id: 'board', ride: '전광판', name: '소식 · 신호', color: '#ff8f5a', line: '도로랜드 모든 구역에 중요한 소식을 전해요', size: 4, skills: famSkills('board') },
-    { id: 'safari', ride: '사파리', name: '동물', color: '#5fbf7f', line: '기린 · 코끼리 · 얼룩말 · 사자 · 플라밍고가 살아요', size: 4, skills: famSkills('safari') }
+    { id: 'safari', ride: '사파리', name: '동물', color: '#5fbf7f', line: '기린 · 코끼리 · 얼룩말 · 사자 · 플라밍고가 살아요', size: 4, skills: famSkills('safari') },
+    // 산성비 = 놀이기구가 아니라 광장 오락기(도로버스 타자 미니게임) — 그래서 여는 곳(where)이 '점검대'가 아니다
+    { id: 'rain', ride: '산성비', where: '산성비 오락기', name: '비', color: '#6f8fce', line: '떨어지는 낱말을 쳐서 비를 다스려요', size: 4, skills: famSkills('rain') }
   ];
+  // 여는 곳 이름: 놀이기구는 '○○ 점검대', 오락기처럼 따로 적은 곳은 그 이름(도감 · 잠긴 스킬 칸이 같이 읽는다)
+  FAMILIES.forEach(function (f) { if (!f.where) f.where = f.ride + ' 점검대'; });
   var TOTAL = FAMILIES.reduce(function (n, f) { return n + f.size; }, 0);
   function familyOf(id) { return FAMILIES.filter(function (f) { return f.skills.indexOf(id) >= 0; })[0] || null; }
   function family(famId) { return FAMILIES.filter(function (f) { return f.id === famId; })[0] || null; }

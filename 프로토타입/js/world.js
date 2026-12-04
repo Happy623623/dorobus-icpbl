@@ -6276,7 +6276,10 @@ void main(void){
       emote: (id, symbol) => { const e = entOf(id); ovEmote(e, symbol); const b = G.bots.get(id) || (id === 'me' && (ctlActive() || I).me); if (b && b.av) { hop(b.av, 0.32); actAvatar(b.av, 'cheer'); } },
       act: (id, kind) => { const b = G.bots.get(id); return !!(b && actAvatar(b.av, kind)); },   // 덧붙임(기획/28 B): 모델 동작 한 번 — kind = DL.Models.ACT 열쇠
       setHelp: (id, on) => { const e = entOf(id); if (e) e.help.style.display = on ? '' : 'none'; },
-      pos: id => { const b = G.bots.get(id); return b ? { x: b.x, z: b.z, y: b.y, yaw: b.yaw, moving: !!(b.path && b.path.length) } : null; }   // 덧붙임
+      pos: id => { const b = G.bots.get(id); return b ? { x: b.x, z: b.z, y: b.y, yaw: b.yaw, moving: !!(b.path && b.path.length) } : null; },   // 덧붙임
+      // 덧붙임(기획/32 12/5): 봇 아바타(치장을 머리에 씌우려고 — DL.Cosmetics.attach(scene, av.root, id)) · 선 자리에서 바라보는 쪽 돌리기
+      avatar: id => { const b = G.bots.get(id); return b ? b.av : null; },
+      face: (id, yaw) => { const b = G.bots.get(id); if (b && !(b.path && b.path.length)) { b.yaw = yaw; placeAvatar(I, b); } }
     }
   };
 })();

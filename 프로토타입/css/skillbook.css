@@ -150,6 +150,8 @@
 body:has(.rd:not(.intro)) .sb { padding-top: 146px; }   /* 토벌 중엔 위 보스 막대를 가리지 않게 */
 @media (min-width: 1180px) { .sb-card { max-width: calc(100vw - 2 * 220px); } }   /* 넓은 화면: 오른쪽 아래 작은 지도(200px) · 토벌 양옆 칸에 닿지 않게 */
 @media (min-height: 860px) { .sb-fam { padding-top: 9px; padding-bottom: 9px; } .sb-c { min-height: 62px; } }
+/* 낮은 화면(1280×720 노트북): 줄이 여섯(산성비 오락기 비 계열, 기획/32)이라 한 줄 설명은 빼고 카드를 조금 낮게 — 스크롤 없이 다 보이게. 설명은 카드를 누르면 나온다 */
+@media (max-height: 800px) { .sb-fl { display: none; } .sb-c { min-height: 44px; padding-top: 4px; padding-bottom: 4px; } .sb-fam { padding-top: 3px; padding-bottom: 3px; } .sb-book { gap: 3px; } }
 @media (max-width: 1000px) {
   .sb-me span:last-child { display: none; }
   .sb-slot { width: 104px; }
