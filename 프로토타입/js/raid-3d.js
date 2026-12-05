@@ -900,10 +900,10 @@
       if (g.endT < 0) {
         var Z = st.quiz, left = Z ? Math.max(0, Z.until - st.t) : 0, dur = Z ? Z.dur : 1;
         setStyle(q('[data-qbar]'), 'width', (left / dur * 100).toFixed(1) + '%');
-        var sec = Math.ceil(left - 1e-6); if (sec !== g.last) { g.last = sec; q('[data-qsec]').textContent = String(sec); if (sec <= 3 && sec > 0 && g.t > 0.3) { sfx.blip(sec + 2); q('[data-quiz]').classList.add('hurry'); } }
+        var sec = Math.ceil(left - 1e-6); if (sec !== g.last) { g.last = sec; q('[data-qsec]').textContent = String(sec); if (sec <= 2 && sec > 0 && g.t > 0.3) { sfx.blip(sec + 2); q('[data-quiz]').classList.add('hurry'); } }   // 짧은 퀴즈(5 · 6.5초): 서두르라는 빨강은 마지막 2초만
         g.zones.forEach(function (zz, i) { zz.mesh.visibility = 0.85 + 0.15 * Math.sin(T * 4 + i); });
-        g.labels.forEach(function (L, i) { var s = 1 + Math.sin(T * 3 + i * 1.3) * 0.03 + (left < 3 ? Math.abs(Math.sin(T * 9)) * 0.05 : 0); L.mesh.scaling.set(s, 1, s); });
-        if (g.t > 2.4) q('[data-bsay]').classList.remove('on');   // "문제!"는 처음 잠깐만(그 뒤엔 위 카드가 말한다)
+        g.labels.forEach(function (L, i) { var s = 1 + Math.sin(T * 3 + i * 1.3) * 0.03 + (left < 2 ? Math.abs(Math.sin(T * 9)) * 0.05 : 0); L.mesh.scaling.set(s, 1, s); });
+        if (g.t > 1.2) q('[data-bsay]').classList.remove('on');   // "문제!"는 처음 잠깐만(그 뒤엔 위 카드가 말한다) — 짧은 퀴즈라 카드가 처음부터 끝까지 읽히게(기획/33)
         if (!Z && g.t > 1.5) quizClose(true);   // 끝 소식 없이 사라졌으면(넘기기 등) 치운다
       } else {
         var k = (g.t - g.endT) / 1.1;
@@ -945,7 +945,7 @@
       var card = q('[data-quiz]');
       card.className = 'rd-quiz on res ' + (mine || 'none') + ' n' + n;
       q('[data-qhint]').innerHTML = '정답은 <b>' + esc(ans) + '</b>' + (mine === 'good' ? ' · 공격력 ×' + R.CFG.quizBuffMul + ' (' + R.CFG.quizBuff + '초)' : mine === 'bad' ? ' · 5초 뒤 일어나요' : '');
-      unlater(quizEnd.t); quizEnd.t = later(function () { q('[data-quiz]').className = 'rd-quiz'; box.classList.remove('quiz-on'); }, 2400);
+      unlater(quizEnd.t); quizEnd.t = later(function () { q('[data-quiz]').className = 'rd-quiz'; box.classList.remove('quiz-on'); }, 1800);   // 정답 카드: 싸움이 다시 시작된(quizAfter) 뒤 잠깐 더
       if (mine === 'good') { big('정답!', 1300, 'good'); sfx.revive(); pop(me.x, 2.6, me.z, '공격력 ×' + R.CFG.quizBuffMul, 'weak', 1.2); }
       else if (mine === 'bad') big('틀렸어요…', 1300, 'mad');
       e.good.forEach(function (i) { var p = st.players[i]; if (!p) return; if (!p.me) pop(p.x, 2.5, p.z, '정답!', 'party', 0.9); FX.sparkle(scene, new V3(p.x, 1.4, p.z), { n: 8, speed: 2.5, up: 3, color: '#ffe066' }); });
@@ -1011,17 +1011,234 @@
       return { mesh: mesh, set: set };
     }
 
-    /* 2단계 변신: 롤롤이가 2.5초 동안 떨며 빛나다 커지고, 짙은 자홍 · 보라로 바뀌며 새 부품(뿔 모양 레일 조각 · 불꽃 굴뚝 · 빛나는 눈)이 붙는다.
-       경기장: 빛이 어두워지고 보랏빛 안개 · 바닥에 금이 퍼지고 · 처음 1.5초 바깥 띠가 붉게 깜빡인 뒤 가장자리 조각이 떨어져 나간다(반지름 15 → 13.5). */
-    var transFx = null, duskK = 0, falls = [], PH2 = null;
-    var DUSK = { fog: C3.FromHexString('#5e4a8c'), fogStart: 24, fogEnd: 62, hemi: 0.56, sun: 0.5, vig: 2.6, vigC: new B.Color4(0.26, 0.06, 0.36, 0) };
-    function setDusk(k) {
+    /* 2단계 변신 — 땅속 용암 굴로 떨어진다 (기획/31 2절 · 기획/33 4절 · 영균 12/5 "아래로 지하로 떨어지면서 용암 같은 곳으로 가는 느낌, 맵 구조도 더 다르고")
+       롤롤이: 떨며 빛나다 커지고, 짙은 자홍 · 보라로 바뀌며 새 부품(뿔 모양 레일 조각 · 불꽃 굴뚝 · 빛나는 눈)이 붙는다.
+       경기장(변신 R.CFG.transformTime = 4초): 포효 · 바닥에 금이 퍼지고 바깥 띠가 붉게 깜빡(경고 shrinkWarn) → 가장자리 조각이 떨어져 나가고(shrinkFx, 반지름 15 → 13.5)
+         → 경기장째 땅속으로 쑥(caveSink: 섬 풍경 · 하늘이 위로 빠져나가고 바위 굴 벽이 빠르게 위로 스친다 · 흔들림 · 우르릉)
+         → 쿵 내려앉음(caveLand: 큰 흔들림 · 먼지) → 용암 굴: 둘레를 감싼 끓는 용암 바다 · 멀리 어두운 바위 벽 · 바위 기둥 · 떠오르는 불씨 · 주황 빛,
+           바닥은 검은 현무암 + 빛나는 금, 용암 웅덩이 넷(자리는 규칙 R.CFG.lavaPools 하나 — 위에 서면 데인다).
+       설정: 롤러코스터가 멈춰 물이 돌지 못하자 땅속 물길이 이상 현상으로 끓어오른 곳 — 용암처럼 보이게(영균 12/5). 섬 지도에 없는 곳이라 이름을 붙이지 않는다.
+       규칙 좌표(사람 · 롤롤이 · 범위)는 그대로 y = 0 — 경기장이 내려가는 대신 바깥(섬 · 굴 벽)이 위로 올라간다(그림만). 섬 풍경은 2단계 동안 꺼 둔다.
+       성능: 용암 무늬 재질 하나(바다 · 웅덩이가 같이 씀)의 무늬 자리만 매 장면 움직인다 · 굴 소품은 한 메시로 합침 · 불씨는 thin instance 하나 · 장면 공용 설정은 변신 4초 동안에만 바꾼다. */
+    var transFx = null, duskK = 0, falls = [], PH2 = null, CAVE = null, ISLE = null;
+    var SINK = { at: 0.4, land: 0.85, rise: 130, shaftR: 19, shaftH: 110 };   // 변신 시간 비율: 쑥 내려가기 시작 · 쿵 / 섬 · 굴 벽이 올라가는 높이 · 굴 벽 반지름 · 높이
+    var CAVE_ENV = { fog: C3.FromHexString('#2a0e16'), fogStart: 26, fogEnd: 110, hemi: 0.5, sun: 0.42, vig: 2.4, vigC: new B.Color4(0.32, 0.06, 0.02, 0),
+      hemiC: C3.FromHexString('#ffc08a'), groundC: C3.FromHexString('#ff5a1e').scale(0.75), sunC: C3.FromHexString('#ffa060') };   // 어둑한 붉은 안개 · 아래(용암)에서 올라오는 주황 빛 · 따뜻한 해
+    var LIGHTC = { hemiC: hemi.diffuse.clone(), groundC: hemi.groundColor.clone(), sunC: sun.diffuse.clone() };
+    function setDusk(k) {   // 0 = 섬 낮 · 1 = 용암 굴 — 변신 동안에만 조금씩 바꾸고 그 뒤엔 그대로(맞을 때 장면 공용 설정을 건드리지 않는다)
       duskK = k;
-      hemi.intensity = LIGHT.hemi * (1 - (1 - DUSK.hemi) * k); sun.intensity = LIGHT.sun * (1 - (1 - DUSK.sun) * k);
-      C3.LerpToRef(LIGHT.fog, DUSK.fog, k, scene.fogColor); scene.clearColor.r = scene.fogColor.r; scene.clearColor.g = scene.fogColor.g; scene.clearColor.b = scene.fogColor.b;
-      scene.fogStart = 34 + (DUSK.fogStart - 34) * k; scene.fogEnd = 78 + (DUSK.fogEnd - 78) * k;
-      if (pipe) { pipe.imageProcessing.vignetteWeight = 1.2 + (DUSK.vig - 1.2) * k; pipe.imageProcessing.vignetteColor = new B.Color4(0.4 + (DUSK.vigC.r - 0.4) * k, 0.25 + (DUSK.vigC.g - 0.25) * k, 0.4 + (DUSK.vigC.b - 0.4) * k, 0); }
-      lamps.forEach(function (l) { l.beam.alpha = 0.12 * k; });   // 어두워지면 등불 빛기둥이 켜진다
+      hemi.intensity = LIGHT.hemi * (1 - (1 - CAVE_ENV.hemi) * k); sun.intensity = LIGHT.sun * (1 - (1 - CAVE_ENV.sun) * k);
+      C3.LerpToRef(LIGHTC.hemiC, CAVE_ENV.hemiC, k, hemi.diffuse); C3.LerpToRef(LIGHTC.groundC, CAVE_ENV.groundC, k, hemi.groundColor); C3.LerpToRef(LIGHTC.sunC, CAVE_ENV.sunC, k, sun.diffuse);
+      C3.LerpToRef(LIGHT.fog, CAVE_ENV.fog, k, scene.fogColor); scene.clearColor.r = scene.fogColor.r; scene.clearColor.g = scene.fogColor.g; scene.clearColor.b = scene.fogColor.b;
+      scene.fogStart = 34 + (CAVE_ENV.fogStart - 34) * k; scene.fogEnd = 78 + (CAVE_ENV.fogEnd - 78) * k;
+      if (pipe) { pipe.imageProcessing.vignetteWeight = 1.2 + (CAVE_ENV.vig - 1.2) * k; pipe.imageProcessing.vignetteColor = new B.Color4(0.4 + (CAVE_ENV.vigC.r - 0.4) * k, 0.25 + (CAVE_ENV.vigC.g - 0.25) * k, 0.4 + (CAVE_ENV.vigC.b - 0.4) * k, 0); }
+      lamps.forEach(function (l) { l.beam.alpha = 0.12 * k; });   // 어두워지면 등불 빛기둥이 켜진다(떨어지기 전까지 — 등불은 섬 풍경이라 그 뒤엔 꺼진다)
+    }
+    /* 용암 굴 그림 (처음 변신 때 한 번 빚고 꺼 둔다) */
+    function wrapDraw(c, W, H, fn) { [-W, 0, W].forEach(function (ox) { [-H, 0, H].forEach(function (oy) { c.save(); c.translate(ox, oy); fn(); c.restore(); }); }); }   // 이어 붙여도 이음매가 없게 아홉 번
+    function lavaTexture() {   // 끓는 용암: 붉은 주황 바탕 · 밝은 노랑 덩이 · 분홍 기운 · 검붉은 껍질 조각 · 갈라진 밝은 줄
+      var W = 512, t = new B.DynamicTexture('lavaTex', { width: W, height: W }, scene, true), c = t.getContext(), i;
+      c.fillStyle = '#d8401f'; c.fillRect(0, 0, W, W);
+      for (i = 0; i < 34; i++) { var x = hash(i, 201) * W, y = hash(i, 203) * W, r = 30 + hash(i, 205) * 70, col = i % 5 === 0 ? '255,110,160' : i % 2 ? '255,190,80' : '255,140,50';
+        wrapDraw(c, W, W, function () { var g = c.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, 'rgba(' + col + ',0.95)'); g.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+      for (i = 0; i < 22; i++) { var px = hash(i, 211) * W, py = hash(i, 213) * W, pr = 16 + hash(i, 215) * 30;
+        wrapDraw(c, W, W, function () { c.fillStyle = 'rgba(70,14,16,0.55)'; c.beginPath(); for (var k = 0; k < 7; k++) { var a = k / 7 * Math.PI * 2, rr = pr * (0.6 + hash(i * 7 + k, 217) * 0.5); c.lineTo(px + Math.cos(a) * rr, py + Math.sin(a) * rr); } c.closePath(); c.fill(); }); }
+      c.lineCap = 'round';
+      for (i = 0; i < 26; i++) { var lx = hash(i, 221) * W, ly = hash(i, 223) * W, la = hash(i, 225) * 6.3;
+        wrapDraw(c, W, W, function () { c.strokeStyle = 'rgba(255,236,150,0.85)'; c.lineWidth = 2 + hash(i, 227) * 3; c.beginPath(); c.moveTo(lx, ly); var x2 = lx, y2 = ly, a2 = la; for (var k = 0; k < 6; k++) { a2 += (hash(i * 9 + k, 229) - 0.5) * 1.4; x2 += Math.cos(a2) * 14; y2 += Math.sin(a2) * 14; c.lineTo(x2, y2); } c.stroke(); }); }
+      t.update(); t.wrapU = t.wrapV = B.Texture.WRAP_ADDRESSMODE;
+      return t;
+    }
+    function rockTexture() {   // 굴 바위: 위는 어두운 자주 밤색 · 아래(용암 쪽)는 주황으로 달아오름 · 세로 결(떨어질 때 줄무늬로 스친다)
+      var W = 256, t = new B.DynamicTexture('caveRock', { width: W, height: W }, scene, true), c = t.getContext(), i;
+      var g = c.createLinearGradient(0, 0, 0, W); g.addColorStop(0, '#1d1019'); g.addColorStop(0.62, '#3a1b20'); g.addColorStop(0.9, '#7a2c1c'); g.addColorStop(1, '#ff7a32');
+      c.fillStyle = g; c.fillRect(0, 0, W, W);
+      for (i = 0; i < 70; i++) { var x = hash(i, 241) * W, w = 1 + hash(i, 243) * 5, y0 = hash(i, 245) * W, h = 30 + hash(i, 247) * 140, dark = i % 3;
+        wrapDraw(c, W, W, function () { c.fillStyle = dark ? 'rgba(10,4,10,0.35)' : 'rgba(255,170,120,0.12)'; c.fillRect(x, y0, w, h); }); }
+      for (i = 0; i < 40; i++) { var cx2 = hash(i, 251) * W, cy2 = hash(i, 253) * W * 0.85, cr = 4 + hash(i, 255) * 14;
+        wrapDraw(c, W, W, function () { c.fillStyle = 'rgba(8,2,8,0.3)'; c.beginPath(); c.ellipse(cx2, cy2, cr, cr * 1.8, 0, 0, Math.PI * 2); c.fill(); }); }
+      t.update(); t.wrapU = t.wrapV = B.Texture.WRAP_ADDRESSMODE;
+      return t;
+    }
+    function basaltTextures() {   // 바닥: 검은 현무암 판(조각마다 결이 조금씩 다름) + 빛나는 금(따로 그린 빛 무늬 = 스스로 빛남)
+      var W = 1024, d = new B.DynamicTexture('basalt', { width: W, height: W }, scene, true), e = new B.DynamicTexture('basaltGlow', { width: W / 2, height: W / 2 }, scene, true);
+      var c = d.getContext(), c2 = e.getContext(), i, k;
+      c.fillStyle = '#2b2026'; c.fillRect(0, 0, W, W);
+      for (i = 0; i < 180; i++) { var x = hash(i, 301) * W, y = hash(i, 303) * W, r = 18 + hash(i, 305) * 46, sh = 30 + Math.floor(hash(i, 307) * 26);
+        c.fillStyle = 'rgb(' + (sh + 8) + ',' + (sh - 4) + ',' + (sh + 2) + ')'; c.beginPath(); for (k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2 + hash(i, 309), rr = r * (0.75 + hash(i * 6 + k, 311) * 0.35); c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(12,6,10,0.8)'; c.lineWidth = 3; c.stroke(); }
+      c2.fillStyle = '#000000'; c2.fillRect(0, 0, W / 2, W / 2); c2.lineCap = 'round'; c2.lineJoin = 'round';
+      function crack(x0, y0, a0, n, w) {   // 갈라진 금 한 줄(가지) — 현무암 판에는 어두운 홈, 빛 무늬에는 주황 빛
+        var pts = [[x0, y0]], x1 = x0, y1 = y0, a1 = a0;
+        for (var j = 0; j < n; j++) { a1 += (hash(x0 + j, y0 + 313) - 0.5) * 1.2; x1 += Math.cos(a1) * 22; y1 += Math.sin(a1) * 22; pts.push([x1, y1]); }
+        c.strokeStyle = '#120a0e'; c.lineWidth = w + 4; c.beginPath(); pts.forEach(function (p, q2) { if (q2) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke();
+        [[w * 2.4, 'rgba(255,90,30,0.35)'], [w, 'rgba(255,170,70,1)']].forEach(function (L) { c2.strokeStyle = L[1]; c2.lineWidth = L[0] / 2; c2.beginPath(); pts.forEach(function (p, q2) { if (q2) c2.lineTo(p[0] / 2, p[1] / 2); else c2.moveTo(p[0] / 2, p[1] / 2); }); c2.stroke(); });
+      }
+      for (i = 0; i < 26; i++) crack(hash(i, 321) * W, hash(i, 323) * W, hash(i, 325) * 6.3, 6 + Math.floor(hash(i, 327) * 10), 2 + hash(i, 329) * 3);
+      d.update(); e.update();
+      return { d: d, e: e };
+    }
+    function ringMesh(name, r0, r1, segs, y, tile) {   // 납작한 고리(r0 = 0 이면 원판) · 무늬는 세계 x · z 를 tile 로 나눈 자리(바다와 웅덩이 무늬가 이어진다)
+      var m = new B.Mesh(name, scene), pos = [], idx = [], nrm = [], uv = [];
+      for (var i = 0; i <= segs; i++) { var a = i / segs * Math.PI * 2, s = Math.sin(a), co = Math.cos(a);
+        [r0, r1].forEach(function (r) { pos.push(s * r, y, co * r); nrm.push(0, 1, 0); uv.push(s * r / tile, co * r / tile); }); }
+      for (var j = 0; j < segs; j++) { var b = j * 2; idx.push(b, b + 1, b + 3, b, b + 3, b + 2); }
+      var vd = new B.VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = nrm; vd.uvs = uv; vd.applyToMesh(m);
+      m.isPickable = false;
+      return m;
+    }
+    function buildCave() {
+      if (CAVE) return CAVE;
+      var o = CAVE = { root: new B.TransformNode('cave', scene), on: false, floorDone: false, burnFxT: {} };
+      // 용암(바다 · 웅덩이 같이): 빛 안 받고 스스로 빛남 · 매 장면 무늬 자리만 천천히(caveTick)
+      o.lavaTex = lavaTexture();
+      o.lavaM = new B.StandardMaterial('lavaM', scene); o.lavaM.disableLighting = true; o.lavaM.emissiveTexture = o.lavaTex; o.lavaM.diffuseColor = C3.Black(); o.lavaM.specularColor = C3.Black(); o.lavaM.emissiveColor = C3.Black(); o.lavaM.backFaceCulling = false;   // 빛 = 무늬만(emissiveColor 는 무늬에 더해지니 검정)
+      o.rockTex = rockTexture();
+      o.rockM = new B.StandardMaterial('caveRockM', scene); o.rockM.disableLighting = true; o.rockM.emissiveTexture = o.rockTex; o.rockM.diffuseColor = C3.Black(); o.rockM.specularColor = C3.Black();
+      o.rimM = mat('#3a2730', 0.06);   // 경기장 턱 · 웅덩이 둘레: 어두운 현무암(빛을 받아 주황으로 물든다)
+      var bt = basaltTextures(); o.basalt = bt.d; o.glow = bt.e;
+      // 둘레 용암 바다(경기장 옆면 바로 아래부터 멀리까지)
+      o.sea = ringMesh('caveSea', 13.9, 120, 96, -1.35, 8); o.sea.material = o.lavaM; o.sea.parent = o.root;
+      // 경기장 밑 바위(떨어질 때 보이는 경기장 아래 · 용암 위로 살짝 드러남)
+      o.base = MB.CreateCylinder('caveBase', { height: 6, diameterTop: 2 * 14.45, diameterBottom: 12, tessellation: 48, cap: B.Mesh.NO_CAP, faceUV: [new B.Vector4(0, 0, 1, 1), new B.Vector4(0, 0, 9, 1), new B.Vector4(0, 0, 1, 1)] }, scene);
+      o.base.position.y = -3.6; o.base.material = o.rockM; o.base.isPickable = false; o.base.setEnabled(false);
+      // 먼 바위 벽(안쪽 면만 그린다) · 바위 기둥 · 용암에 잠긴 낮은 바위 — 한 메시로
+      var wall = MB.CreateCylinder('caveWall', { height: 80, diameter: 128, tessellation: 64, cap: B.Mesh.NO_CAP, sideOrientation: B.Mesh.BACKSIDE, faceUV: [new B.Vector4(0, 0, 1, 1), new B.Vector4(0, 0, 12, 1), new B.Vector4(0, 0, 1, 1)] }, scene);
+      wall.position.y = 30; wall.material = o.rockM; wall.isPickable = false; wall.parent = o.root;
+      var rocks = [];
+      for (var i = 0; i < 9; i++) {   // 기둥은 화면 위쪽(카메라 맞은편) 반에만 — 앞쪽에 서서 싸움을 가리지 않게
+        var a = YAW + (hash(i, 401) - 0.5) * 3.6, r = 22 + hash(i, 403) * 24, h = 9 + hash(i, 405) * 16, pc = MB.CreateCylinder('cp', { height: h, diameterTop: 0.8 + hash(i, 407) * 1.4, diameterBottom: 3.2 + hash(i, 409) * 2.6, tessellation: 9, faceUV: [new B.Vector4(0, 0, 1, 1), new B.Vector4(0, 0, 2, 1), new B.Vector4(0, 0, 1, 1)] }, scene);
+        pc.position.set(Math.sin(a) * r, h / 2 - 1.6, Math.cos(a) * r); pc.rotation.set((hash(i, 411) - 0.5) * 0.25, hash(i, 413) * 3, (hash(i, 415) - 0.5) * 0.25); rocks.push(pc);
+      }
+      for (var j = 0; j < 10; j++) {
+        var a2 = j / 10 * Math.PI * 2 + hash(j, 421) * 0.4, r2 = 16.5 + hash(j, 423) * 5, rk = MB.CreateSphere('cr', { diameter: 2 + hash(j, 425) * 2.4, segments: 6 }, scene);
+        rk.position.set(Math.sin(a2) * r2, -1.4, Math.cos(a2) * r2); rk.scaling.set(1.3, 0.55, 1); rk.rotation.y = hash(j, 427) * 3; rocks.push(rk);
+      }
+      o.rocks = B.Mesh.MergeMeshes(rocks, true, true); o.rocks.name = 'caveRocks'; o.rocks.material = o.rockM; o.rocks.isPickable = false; o.rocks.parent = o.root;
+      // 용암 웅덩이(규칙 R.CFG.lavaPools 자리 그대로): 바닥보다 빛나는 용암 · 둘레 어두운 턱 · 바닥에 번지는 주황 빛
+      var pools = [], lips = [], halos = [];
+      R.CFG.lavaPools.forEach(function (L) {
+        var d = ringMesh('lp', 0, L.r, 40, 0.03, 8), uv = d.getVerticesData(B.VertexBuffer.UVKind), ps = d.getVerticesData(B.VertexBuffer.PositionKind);
+        for (var q2 = 0; q2 < uv.length / 2; q2++) { uv[q2 * 2] = (ps[q2 * 3] + L.x) / 8; uv[q2 * 2 + 1] = (ps[q2 * 3 + 2] + L.z) / 8; }   // 바다와 같은 무늬 자리
+        d.setVerticesData(B.VertexBuffer.UVKind, uv); d.position.set(L.x, 0, L.z); pools.push(d);
+        var lp = MB.CreateTorus('ll', { diameter: L.r * 2 + 0.1, thickness: 0.34, tessellation: 40 }, scene); lp.position.set(L.x, 0.05, L.z); lp.scaling.y = 0.45; lips.push(lp);
+        var hl = ringMesh('lh', 0, L.r + 1.2, 40, 0.02, 1), hu = hl.getVerticesData(B.VertexBuffer.UVKind);
+        for (var q3 = 0; q3 < hu.length / 2; q3++) { hu[q3 * 2] = hu[q3 * 2] / (L.r + 1.2) * 0.5 + 0.5; hu[q3 * 2 + 1] = hu[q3 * 2 + 1] / (L.r + 1.2) * 0.5 + 0.5; }
+        hl.setVerticesData(B.VertexBuffer.UVKind, hu); hl.position.set(L.x, 0, L.z); halos.push(hl);
+      });
+      if (pools.length) {
+        o.pools = B.Mesh.MergeMeshes(pools, true, true); o.pools.name = 'lavaPools'; o.pools.material = o.lavaM; o.pools.isPickable = false; o.pools.parent = o.root;
+        o.lips = B.Mesh.MergeMeshes(lips, true, true); o.lips.name = 'lavaLips'; o.lips.material = o.rimM; o.lips.isPickable = false; o.lips.parent = o.root; o.lips.receiveShadows = true;
+        var ht = new B.DynamicTexture('lavaHalo', { width: 128, height: 128 }, scene, true), hc = ht.getContext(), hg = hc.createRadialGradient(64, 64, 20, 64, 64, 64);
+        hg.addColorStop(0, 'rgba(255,120,50,0.85)'); hg.addColorStop(0.6, 'rgba(255,90,40,0.35)'); hg.addColorStop(1, 'rgba(255,80,40,0)'); hc.fillStyle = hg; hc.fillRect(0, 0, 128, 128); ht.hasAlpha = true; ht.update();
+        var hm = new B.StandardMaterial('lavaHaloM', scene); hm.disableLighting = true; hm.emissiveTexture = ht; hm.opacityTexture = ht; hm.diffuseColor = C3.Black(); hm.specularColor = C3.Black(); hm.disableDepthWrite = true; hm.backFaceCulling = false;
+        o.halos = B.Mesh.MergeMeshes(halos, true, true); o.halos.name = 'lavaHalos'; o.halos.material = hm; o.halos.isPickable = false; o.halos.parent = o.root;
+      }
+      // 떠오르는 불씨: 작은 빛 알갱이 하나를 thin instance 로 여럿(그리기 한 번) — 위치는 caveTick 이 옮긴다
+      var em = MB.CreateSphere('caveEmber', { diameter: 0.18, segments: 2 }, scene), emM = new B.StandardMaterial('caveEmberM', scene);
+      emM.disableLighting = true; emM.emissiveColor = C3.FromHexString('#ffb066'); emM.diffuseColor = C3.Black(); em.material = emM; em.isPickable = false; em.parent = o.root; em.alwaysSelectAsActiveMesh = true;
+      o.embers = []; o.emBuf = new Float32Array(70 * 16);
+      for (var e2 = 0; e2 < 70; e2++) o.embers.push(newEmber({}, e2, true));
+      em.thinInstanceSetBuffer('matrix', o.emBuf, 16, false); o.ember = em;
+      // 떨어지는 굴 벽(쑥 내려가는 동안만): 안쪽 면만 그린 긴 원통 — 위 끝이 풀밭 높이에서 시작해 위로 빠져나간다
+      o.shaft = MB.CreateCylinder('caveShaft', { height: SINK.shaftH, diameter: SINK.shaftR * 2, tessellation: 48, cap: B.Mesh.NO_CAP, sideOrientation: B.Mesh.BACKSIDE, faceUV: [new B.Vector4(0, 0, 1, 1), new B.Vector4(0, 0, 7, 5), new B.Vector4(0, 0, 1, 1)] }, scene);
+      o.shaft.material = o.rockM; o.shaft.isPickable = false; o.shaft.setEnabled(false);
+      o.root.getChildMeshes().forEach(function (m) { m.isPickable = false; });
+      o.root.setEnabled(false);
+      return o;
+    }
+    function newEmber(E, i, first) {   // 경기장 둘레 용암 위 아무 데서나 태어나 위로 떠오른다
+      var a = Math.random() * Math.PI * 2, r = 14.5 + Math.random() * 26;
+      E.x = Math.sin(a) * r; E.z = Math.cos(a) * r; E.y = first ? -1.2 + Math.random() * 9 : -1.2; E.vy = 0.9 + Math.random() * 1.6; E.top = 5 + Math.random() * 6; E.ph = Math.random() * 6; E.s = 0.6 + Math.random() * 0.9;
+      return E;
+    }
+    // 섬 풍경(산책길 · 울타리 · 풍선 · 레일 · 열차 · 관객 · 나무 · 꽃 · 먼 관람차 · 등불 · 부서진 레일 · CC0 모델 소품)을 한 노드 아래로 모은다 — 위로 올려 보내고 끈다
+    var ISLE_RX = /^(walk|post|cap|bar|bal|rail|tie|support|loop|tr|cw|tree|flower\d|wheelStand|lamp|broken|k-.+)$/;
+    function gatherIsland() {
+      if (ISLE) { sweepIsland(); return ISLE; }
+      ISLE = { up: new B.TransformNode('isleUp', scene), list: [], sweepT: 1 };
+      sweepIsland();
+      var g = scene.getMeshByName('grass'); if (g) g.setEnabled(false);   // 경기장 아래까지 깔린 풀밭은 끄고 → 가운데가 뚫린 풀밭 고리(굴 입구)로
+      var ring = ringMesh('grassRing', SINK.shaftR, 95, 72, -0.62, 1); ring.material = mat(PAL.grass, 0.2); ring.parent = ISLE.up; ring.receiveShadows = true; ISLE.ring = ring;
+      return ISLE;
+    }
+    function sweepIsland() {   // 늦게 읽힌 CC0 모델 소품 · 관객도(굴에 내려앉은 뒤라도) 같은 노드 아래로 — 그 노드가 꺼져 있으면 같이 꺼진다
+      var up = ISLE.up;
+      scene.rootNodes.slice().forEach(function (n) {
+        var fan = fans.some(function (f) { return f.n === n; });
+        if (n === up || !(fan || ISLE_RX.test(n.name))) return;
+        [n].concat(n.getDescendants ? n.getDescendants(false) : []).forEach(function (d) { if (d.isWorldMatrixFrozen && d.unfreezeWorldMatrix) d.unfreezeWorldMatrix(); });   // 굳힌 위치 계산을 풀어야 같이 올라간다
+        n.setParent(up); ISLE.list.push(n);
+      });
+      ISLE.list = ISLE.list.filter(function (n) { return !n.isDisposed(); });   // 모델이 와서 치운 찰흙 소품은 뺀다
+    }
+    // 바닥 · 경기장 테두리를 용암 굴 모습으로 (같은 바닥 재질이라 안쪽 원판 · 남은 조각이 같이 바뀐다)
+    function caveFloor() {
+      var C = buildCave(), F2 = transFx && transFx.floor;
+      if (!C.floorDone) { C.floorDone = true; FLOOR.fm.diffuseTexture = C.basalt; FLOOR.fm.emissiveTexture = C.glow; FLOOR.fm.emissiveColor = new C3(0.03, 0.02, 0.02); FLOOR.fm.specularColor = new C3(0.14, 0.11, 0.1); }
+      if (F2) { F2.side.material = C.rockM; F2.rim.material = C.rimM; F2.glowRim.material = qmat('#ff7a2a', 1, 0); F2.pit.setEnabled(false); }
+    }
+    function caveSink() {   // 쑥 내려가기 시작: 섬 풍경을 모으고 · 굴 벽 · 경기장 밑 바위를 켠다
+      var C = buildCave(), I = gatherIsland();
+      C.shaft.position.y = -0.62 - SINK.shaftH / 2; C.shaft.setEnabled(true); C.base.setEnabled(true);
+      if (transFx && transFx.floor) transFx.floor.pit.setEnabled(false);
+      I.up.position.y = 0;
+      sfx.hum(); sfx.whoosh(); addShake(0.6);
+      big('땅이 꺼진다!', 1000, 'mad');
+    }
+    function caveLift(y) { if (ISLE) ISLE.up.position.y = y; if (CAVE) CAVE.shaft.position.y = y - 0.62 - SINK.shaftH / 2; if (ISLE && y > 45 && ISLE.up.isEnabled()) ISLE.up.setEnabled(false); }   // 섬이 화면 위로 다 빠지면 끈다
+    function caveLand(instant) {   // 쿵: 용암 굴
+      var C = buildCave(), I = gatherIsland();
+      I.up.setEnabled(false); C.shaft.setEnabled(false); C.base.setEnabled(true);
+      C.root.setEnabled(true); C.on = true;
+      caveFloor(); setDusk(1);
+      if (instant) return;
+      addShake(1.3); hitstop(90); sfx.slam(); later(function () { sfx.whomp(); }, 80); cheer = 1.2;
+      FX.ring(scene, new V3(0, 0.1, 0), { size: 30, color: '#ff9a4a', dur: 0.7, thick: 3 });
+      for (var f = 0; f < 16; f++) { var fa = f / 16 * Math.PI * 2; FX.puff(scene, new V3(Math.sin(fa) * 13.6, 0.3, Math.cos(fa) * 13.6), { n: 2, size: 1.3, color: '#d8b8b0' }); }
+      for (var p = 0; p < R.CFG.lavaPools.length; p++) { var L = R.CFG.lavaPools[p]; FX.sparkle(scene, new V3(L.x, 0.4, L.z), { n: 14, speed: 3, up: 5, color: '#ffb066' }); }
+    }
+    // 매 장면(용암 굴이 켜진 뒤): 용암 무늬가 천천히 일렁이고 · 불씨가 떠오르고 · 웅덩이에 선 사람 발밑이 치익
+    function caveTick(dt) {
+      var C = CAVE; if (!C || !C.on || !dt) return;
+      var T = performance.now() / 1000;
+      C.lavaTex.uOffset = (T * 0.011) % 1; C.lavaTex.vOffset = Math.sin(T * 0.17) * 0.07 + T * 0.004;
+      C.lavaTex.level = 0.88 + 0.12 * Math.sin(T * 1.3);   // 숨 쉬듯 밝아졌다 어두워졌다(무늬 밝기 하나)
+      var buf = C.emBuf, mx = B.Matrix;
+      C.embers.forEach(function (E, i) {
+        E.y += E.vy * dt; if (E.y > E.top) newEmber(E, i, false);
+        var k = clamp((E.y + 1.2) / (E.top + 1.2), 0, 1), s = E.s * (1 - k * k) + 0.05;
+        mx.ScalingToRef(s, s, s, TMPM); TMPM.setTranslationFromFloats(E.x + Math.sin(T * 1.7 + E.ph) * 0.35, E.y, E.z + Math.cos(T * 1.3 + E.ph) * 0.35); TMPM.copyToArray(buf, i * 16);
+      });
+      C.ember.thinInstanceBufferUpdated('matrix');
+      if (ISLE && (ISLE.sweepT -= dt) <= 0) { ISLE.sweepT = 1; sweepIsland(); }
+      if (Math.random() < dt * 3) { var a = Math.random() * Math.PI * 2, r = 14.6 + Math.random() * 9; FX.sparkle(scene, new V3(Math.sin(a) * r, -1.2, Math.cos(a) * r), { n: 3, speed: 1.4, up: 2.4, color: '#ff9a4a' }); }   // 보글
+      if (!R.lavaOn(st)) return;
+      st.players.forEach(function (p) {
+        if (p.down || R.lavaAt(p.x, p.z, 0) < 0) return;
+        C.burnFxT[p.i] = (C.burnFxT[p.i] || 0) - dt; if (C.burnFxT[p.i] > 0) return; C.burnFxT[p.i] = 0.12;
+        FX.sparkle(scene, new V3(p.x, 0.25, p.z), { n: 2, speed: 1.6, up: 2.6, color: '#ffb066' });
+      });
+    }
+    var TMPM = B.Matrix.Identity();
+    // 시험용(quizView().cave): 용암 굴이 켜졌나 · 굴 메시가 보이나 · 섬 풍경이 꺼졌나 · 경기장 밖에 아직 보이는 다른 메시(stray)
+    function caveView() {
+      var C = CAVE, vis = function (m) { return !!m && m.isEnabled() && m.isVisible && m.visibility > 0; }, stray = [];
+      scene.meshes.forEach(function (m) {
+        if (!vis(m) || !m.getTotalVertices() || (C && (m === C.shaft || m === C.base || m.isDescendantOf(C.root)))) return;
+        var c = m.getBoundingInfo().boundingSphere.centerWorld; if (Math.hypot(c.x, c.z) > SINK.shaftR - 1 && c.y > -2 && c.y < 40) stray.push(m.name);
+      });
+      return { on: !!(C && C.on), sea: vis(C && C.sea), walls: vis(scene.getMeshByName('caveWall')) && !!(C && C.root.isEnabled()), rocks: vis(C && C.rocks), pools: vis(C && C.pools), embers: vis(C && C.ember), floor: !!(C && C.floorDone),
+        island: ISLE ? ISLE.list.length : 0, islandOn: ISLE ? ISLE.list.filter(function (n) { return n.isEnabled(); }).length : -1, grass: vis(scene.getMeshByName('grass')), strayN: stray.length, stray: stray.slice(0, 8) };
+    }
+    // 용암 웅덩이에 데임(raid-core burn) — 큰 맞음(hurt)보다 가볍게: 작은 숫자 · 치익 소리 · 살짝 붉게
+    function burnFx(ev) {
+      var p = st.players[ev.who], ch = p ? chars[p.i] : null; if (!p) return;
+      if (ch) ch.hurt = Math.max(ch.hurt || 0, 0.6);
+      FX.sparkle(scene, new V3(ev.x, 0.4, ev.z), { n: 5, speed: 2, up: 3, color: '#ff9a3c' });
+      if (!p.me) return;
+      pop(ev.x, 2.3, ev.z, '-' + fmt(ev.amount), 'ouch', 0.6); hurtFlash(0.35); addShake(0.12); sfx.steam();
+      if (!burnFx.told) { burnFx.told = true; tip('용암 웅덩이는 뜨거워요! 얼른 밖으로 나와요'); }
     }
     // 변신 부품(처음 변신 때 한 번 빚는다): 뿔 모양 레일 조각 둘 · 불꽃 굴뚝 · 빛나는 눈동자
     function buildPh2() {
@@ -1068,11 +1285,13 @@
     }
     function paletteK(k) { bossMats.forEach(function (bm) { if (!bm.d0) return; C3.LerpToRef(bm.d0, bm.d1, k, bm.m.diffuseColor); C3.LerpToRef(bm.e0, bm.e1, k, bm.base); }); }
     function transformOpen(e) {
-      var X = transFx = { t: 0, dur: e.dur || 0, warn: e.warn || 0, rad: e.rad, done: false, roared: false, rattleT: 0 };
+      var old = transFx; if (old && old.band) { old.band.dispose(); old.bandLine.dispose(); old.band = null; }   // 변신 도중 넘기기: 깜빡이던 띠를 치운다
+      var X = transFx = { t: 0, dur: e.dur || 0, warn: e.warn || 0, rad: e.rad, done: false, roared: false, rattleT: 0, sunk: false, landed: false, floor: old && old.floor };
       var bx = boss.x, bz = boss.z;
       var lines = crackLines(bx, bz, 9, e.rad + 0.6, null);
       X.cracks = crackMesh(lines, 0.24, qmat('#24102f', 0.92, -2), 0.02);
       X.glow = crackMesh(lines, 0.07, qmat('#ff5fd0', 0.95, -3), 0.025);
+      buildCave();   // 굴 그림은 미리 빚어 둔다(내려앉는 순간 멈칫하지 않게)
       if (X.dur > 0 && X.warn > 0) {
         var band = fan(Math.PI * 2, 72, e.rad / FLOOR.R0); band.scaling.set(FLOOR.R0, 1, FLOOR.R0); band.position.y = 0.04; band.renderingGroupId = 1; band.isPickable = false;
         band.material = qmat('#ff2d55', 0.4, -3); X.band = band;
@@ -1080,25 +1299,37 @@
         big(esc(world.bossName) + '가 변신한다!', 1500, 'mad');
         later(function () { tip('바깥 띠가 무너져요! 안쪽으로!'); }, 250);
         sfx.boss('mad'); sfx.roar(); addShake(0.5);
-      } else { swapPalette(); paletteK(1); bossN.scaling.setAll(1.16); cars.forEach(function (c) { c.n.scaling.setAll(1.1); }); setDusk(1); X.cracks.set(1); X.glow.set(1); X.done = true; }
+      } else {   // 넘기기 · 늦게 들어옴: 2단계 모습 · 용암 굴로 바로
+        swapPalette(); paletteK(1); bossN.scaling.setAll(1.16); cars.forEach(function (c) { c.n.scaling.setAll(1.1); });
+        X.cracks.set(1); X.glow.set(1); X.sunk = X.landed = true; caveLand(true); X.done = true;
+      }
     }
     function transformTick(dt) {
+      caveTick(dt);
       var X = transFx; if (!X || X.done) return;
-      X.t += dt; var k = X.dur > 0 ? Math.min(1, X.t / X.dur) : 1, T = performance.now() / 1000;
-      var dk = clamp(k / 0.85, 0, 1); setDusk(dk * dk * (3 - 2 * dk));
-      var ck = clamp((k - 0.06) / 0.8, 0, 1); X.cracks.set(ck); X.glow.set(ck);
-      if (k >= 0.55) { swapPalette(); paletteK(clamp((k - 0.55) / 0.25, 0, 1)); }
-      var grow = 1 + 0.16 * ease(clamp((k - 0.5) / 0.4, 0, 1)); bossN.scaling.setAll(grow); cars.forEach(function (c) { c.n.scaling.setAll(1 + (grow - 1) * 0.6); });
+      X.t += dt; var k = X.dur > 0 ? Math.min(1, X.t / X.dur) : 1;
+      var ks = SINK.at, kl = SINK.land, u = clamp((k - ks) / (kl - ks), 0, 1);
+      // 빛: 포효 · 금 동안 반쯤 어두워지고(경고) → 떨어지는 동안 용암 굴 빛으로
+      setDusk(k < ks ? 0.45 * Math.sin(Math.min(1, k / ks) * Math.PI / 2) : 0.45 + 0.55 * u);
+      var ck = clamp((k - 0.03) / (ks - 0.03), 0, 1); X.cracks.set(ck); X.glow.set(ck);
+      if (k >= 0.5) { swapPalette(); paletteK(clamp((k - 0.5) / 0.3, 0, 1)); }
+      var grow = 1 + 0.16 * ease(clamp((k - 0.45) / 0.4, 0, 1)); bossN.scaling.setAll(grow); cars.forEach(function (c) { c.n.scaling.setAll(1 + (grow - 1) * 0.6); });
       if (X.band) { X.band.visibility = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(X.t * 18)); X.bandLine.visibility = X.band.visibility; }
-      shake = Math.max(shake, 0.1 + 0.18 * k);
-      X.rattleT -= dt; if (X.rattleT <= 0) { X.rattleT = 0.22 - 0.1 * k; sfx.rattle(0.4 + 0.6 * k); }
-      if (Math.random() < 0.3) FX.sparkle(scene, new V3(boss.x + (Math.random() - 0.5) * 3, 1 + Math.random() * 3, boss.z + (Math.random() - 0.5) * 3), { n: 2, speed: 2, up: 3, color: k > 0.55 ? '#ff6fe0' : '#ffd1f0' });
+      // 쑥: 섬 풍경 · 굴 벽이 점점 빨리 위로(= 경기장이 떨어진다)
+      if (k >= ks && !X.sunk) { X.sunk = true; caveSink(); }
+      if (X.sunk && !X.landed) caveLift(SINK.rise * u * u);
+      if (k >= kl && !X.landed) { X.landed = true; caveLand(false); }
+      shake = Math.max(shake, X.sunk && !X.landed ? 0.18 + 0.22 * u : 0.1 + 0.18 * Math.min(1, k / ks));
+      X.rattleT -= dt; if (X.rattleT <= 0) { X.rattleT = X.sunk && !X.landed ? 0.1 : 0.22 - 0.1 * k; sfx.rattle(X.sunk && !X.landed ? 1 : 0.4 + 0.6 * k); }
+      if (Math.random() < 0.3) FX.sparkle(scene, new V3(boss.x + (Math.random() - 0.5) * 3, 1 + Math.random() * 3, boss.z + (Math.random() - 0.5) * 3), { n: 2, speed: 2, up: 3, color: k > 0.5 ? '#ff6fe0' : '#ffd1f0' });
+      if (X.sunk && !X.landed && Math.random() < 0.5) { var fa = Math.random() * Math.PI * 2; FX.sparkle(scene, new V3(Math.sin(fa) * 14.2, -0.4, Math.cos(fa) * 14.2), { n: 2, speed: 1.2, up: 6 + u * 10, color: '#ffd1c0' }); }   // 가장자리에서 흙 부스러기가 위로 날린다(떨어지는 느낌)
       if (k >= 1) {
         X.done = true; paletteK(1); setDusk(1);
-        sfx.roar(); addShake(0.7); bossSquash = 1; cheer = 1.2;
+        sfx.roar(); addShake(0.7); bossSquash = 1;
         FX.ring(scene, new V3(boss.x, 0.2, boss.z), { size: 10, color: '#ff6fe0', dur: 0.6, thick: 2 });
         big('2단계!', 1100, 'mad');
-        later(function () { tip('등 뒤의 빛나는 톱니를 맞히면 기절해요!'); }, 1200);
+        later(function () { tip('빛나는 용암 웅덩이는 밟지 마요!'); }, 500);
+        later(function () { tip('등 뒤의 빛나는 톱니를 맞히면 기절해요!'); }, 2400);
       }
     }
     function shrinkFx(e) {
@@ -1153,6 +1384,7 @@
       X.floor = { inner: inner, side: side, rim: rim, glowRim: glowRim, pit: pit };
       sfx.slam(); later(function () { sfx.whomp(); }, 120); addShake(1.0); hitstop(70);
       for (var f = 0; f < 12; f++) { var fa = f / 12 * Math.PI * 2; FX.puff(scene, new V3(Math.sin(fa) * (R0 - 0.7), 0.2, Math.cos(fa) * (R0 - 0.7)), { n: 1, size: 0.8, color: '#fff3f8' }); }
+      if (CAVE && CAVE.on) caveFloor();   // 넘기기(변신 모습으로 바로): 이미 용암 굴이면 새 테두리도 굴 모습으로
     }
     function fallTick(dt) {
       if (!falls.length) return;
@@ -1391,6 +1623,7 @@
         }
         case 'transform': transformOpen(ev); break;
         case 'shrink': shrinkFx(ev); break;
+        case 'burn': burnFx(ev); break;
         case 'quiz': quizOpen(ev); break;
         case 'quizEnd': quizEnd(ev); break;
         case 'enrage': big('폭주!', 1200, 'mad'); sfx.boss('mad'); addShake(0.5); break;
@@ -2112,12 +2345,12 @@
       pause: function (v) { setPaused(v, false); return paused; },
       zoom: function (d, onBoss) { zoomTo = d || 0; focusBoss = !!onBoss; return zoomTo; },   // 시험 · 사진용: 카메라 거리를 고정(0 = 원래대로)
       force: function (what, k) { return !!(R.force && R.force(st, what, k)); },   // 시험 · 사진 · 발표: 다음 걸음에 퀴즈 k(0 O · X · 1 보기 넷) · 2단계 변신 (진짜 파티는 파티장만)
-      quizView: function () {   // 시험용: 지금 문제 카드 · 바닥 글씨(화면 자리) · 경기장
+      quizView: function () {   // 시험용: 지금 문제 카드 · 바닥 글씨(화면 자리) · 경기장 · 용암 굴(cave)
         var c = q('[data-quiz]'), r = canvas.getBoundingClientRect();
         return { on: c.classList.contains('on'), res: c.classList.contains('res'), text: q('[data-qtext]').textContent, hint: q('[data-qhint]').textContent, sec: q('[data-qsec]').textContent,
           q: quizG ? quizG.q : null, n: quizG ? quizG.n : 0, card: (function () { var b = c.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, pe: getComputedStyle(c).pointerEvents }; })(),
           labels: quizG ? quizG.labels.map(function (L) { var s2 = project(new V3(L.x, 0, L.z)); return { text: L.text, x: r.left + s2.x, y: r.top + s2.y, on: L.mesh.isEnabled() && L.mesh.visibility > 0.05 }; }) : [],
-          arenaR: st.arenaR, dusk: +duskK.toFixed(2), hemi: +hemi.intensity.toFixed(3), fog: scene.fogColor.toHexString(), chunks: falls.length, transformed: !!(PH2 && PH2.swapped), bossScale: +bossN.scaling.x.toFixed(2) };
+          arenaR: st.arenaR, dusk: +duskK.toFixed(2), hemi: +hemi.intensity.toFixed(3), fog: scene.fogColor.toHexString(), chunks: falls.length, transformed: !!(PH2 && PH2.swapped), bossScale: +bossN.scaling.x.toFixed(2), cave: caveView() };
       },
       press: function (code) { return press(code); },
       controls: function () { return ctl; },   // 시험용: 겨누기 자리(aimPoint) · 기억해 둔 스킬

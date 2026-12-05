@@ -4,7 +4,7 @@
 // ③ Q W E R = 겨누기 표시 → 왼쪽 클릭으로 스킬 → 보스 체력이 줄고 딜 숫자가 뜬다 · 우클릭 · Esc 취소 ④ D 구르기 · 카메라(가장자리 밀기 · Space 나에게 · Y 고정 · 마우스 가두기) ⑤ 우클릭 롤롤이 = 물총 계속
 // ⑥ 새 명령 규칙(섬과 같다): 구르기 · 스킬은 공격 대상 · 쫓기를 끊는다 · 걷다가 스킬 = 그 자리에 선다 · 구르는 중 누른 스킬은 끝나고 나간다
 // ⑦ 버그 다시 안 나게: 시험이 지운 범위 그림이 바닥에 남지 않음 · 딜 숫자 16개 넘게 안 쌓임 · 쓰러지면 흑백 · 조작 안 받음 · 창을 떠나면 멈춤
-// ⑦' 보스 퀴즈 땅(문제 카드 · 바닥 글씨 · 정답 칸으로 걸어가면 산다 · 안 맞음) · 2단계 변신(어두워짐 · 반지름 13.5 · 안으로 밀림) · 보기 넷 퀴즈
+// ⑦' 보스 퀴즈 땅(문제 카드 · 바닥 글씨 · 정답 칸으로 걸어가면 산다 · 안 맞음) · 2단계 변신(땅속 용암 굴로 떨어짐 · 섬 풍경 꺼짐 · 반지름 13.5 · 안으로 밀림 · 용암 웅덩이) · 보기 넷 퀴즈
 // ⑧ '시연: 넘기기' → 승리 → 결과 카드 · onEnd ⑨ 다시 도전 세 번 해도 창 이벤트 · 캔버스가 쌓이지 않음 ⑩ 시간 0 = 도망 결과 ⑪ 1440×900 겹침 없음 ⑫ 콘솔 오류 0.
 // 모두 진짜 마우스 · 키 이벤트(CDP Input.*)로 — 사람이 할 수 있는 조작인지 본다. 바빌론은 CDN(인터넷 필요).
 import { launch } from './cdp.mjs';
@@ -58,7 +58,7 @@ const orderOf = () => b.eval('document.querySelector(".rd-canvas").getAttribute(
 const at = (x, z) => b.eval(`${G}.ground(${x}, ${z})`);
 const st = () => b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; return { phase: s.phase, t: s.t, me: [m.x, m.z], hp: s.boss.hp, hpMax: s.boss.hpMax, boss: [s.boss.x, s.boss.z], use: m.skillUse, dmg: m.damage, dodge: !!m.dodge || m.dodgeCd > 0, down: m.down, moveTo: m.moveTo }; })()`);
 // 롤롤이가 시험 동안 공격도 걷기도 쉬게(범위 · 몸이 시험을 흔들지 않게 — act 를 멈춤으로) · 나를 보스 앞 6칸에 세운다
-const calm = () => b.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 99; s.boss.move = null; s.boss.act = { kind: 'hold', until: 1e9 }; s.teles.forEach(function(t){ t.done = true; }); s.teles = []; s.queue = []; var m = s.players[0]; m.hp = m.hpMax; m.down = false; m.dodge = null; m.dash = null; m.dodgeCd = 0; var a = Math.atan2(m.x - s.boss.x, m.z - s.boss.z); m.x = s.boss.x + Math.sin(a) * 6; m.z = s.boss.z + Math.cos(a) * 6; m.moveTo = null; Object.keys(m.cds).forEach(function (k) { m.cds[k] = 0; }); return true; })()`);
+const calm = () => b.eval(`(function(){ var s = ${G}.state(); s.boss.idleT = 99; s.boss.move = null; s.boss.act = { kind: 'hold', until: 1e9 }; s.teles.forEach(function(t){ t.done = true; }); s.teles = []; s.queue = []; var m = s.players[0]; m.hp = m.hpMax; m.down = false; m.dodge = null; m.dash = null; m.dodgeCd = 0; var a = Math.atan2(m.x - s.boss.x, m.z - s.boss.z); m.x = s.boss.x + Math.sin(a) * 6; m.z = s.boss.z + Math.cos(a) * 6; if (DL.RaidCore.lavaOn(s)) { var o = DL.RaidCore.outOfLava(s, m.x, m.z, 1); m.x = o.x; m.z = o.z; } m.moveTo = null; Object.keys(m.cds).forEach(function (k) { m.cds[k] = 0; }); return true; })()`);
 // 장면마다(requestAnimationFrame) 내 자리를 잰다 — 크롬 안에서 재야 CDP 왕복이 끼지 않는다
 // 누른 순간(pointerdown · keydown)도 같은 시계로 적는다: window.__in = [시각, 종류]
 const recStart = (n = 120) => b.eval(`(function(){ var g = ${G}; window.__tr = []; window.__in = []; var t0 = performance.now();
@@ -347,16 +347,29 @@ try {
   const hpMe0 = await b.eval(`${G}.state().players[0].hp`);
   await b.eval(`DL.raidDebug.transform()`);
   await b.waitFor(`!!${G}.state().trans`, 3000, 30);
-  await b.sleep(1000);
-  const tm = await b.eval(`(function(){ var v = ${G}.quizView(), s = ${G}.state(); return { dusk: v.dusk, arenaR: s.arenaR, trans: !!s.trans, phase: s.boss.phase }; })()`);
+  await b.sleep(650);
+  const tm = await b.eval(`(function(){ var v = ${G}.quizView(), s = ${G}.state(); return { dusk: v.dusk, arenaR: s.arenaR, trans: !!s.trans, phase: s.boss.phase, cave: v.cave }; })()`);
   if (SHOTS) await b.shot(join(SHOTS, 'raid-transform-mid.png'));
-  ok('변신 시작: 2단계 · 경기장이 어두워지는 중 · 1.5초 경고 동안은 반지름 그대로', tm.trans && tm.phase === 2 && tm.dusk > 0.2 && tm.arenaR === 15, JSON.stringify(tm));
-  await b.waitFor(`!${G}.state().trans`, 4000, 30);
+  ok('변신 시작: 2단계 · 경기장이 어두워지는 중 · 경고 동안은 반지름 그대로 · 아직 섬 위', tm.trans && tm.phase === 2 && tm.dusk > 0.2 && tm.arenaR === 15 && !tm.cave.on && tm.cave.island === 0, JSON.stringify(tm));
+  // 쑥 떨어지는 중(변신 약 0.4 ~ 0.85): 섬 풍경이 위로 빠져나가고 굴 벽이 스친다
+  await b.waitFor(`(function(){ var s = ${G}.state(); return !!s.trans && s.t - s.trans.t0 > DL.RaidCore.CFG.transformTime * 0.62; })()`, 4000, 20);
+  const tf = await b.eval(`(function(){ var v = ${G}.quizView(), sh = ${G}.scene().getMeshByName('caveShaft'), up = ${G}.scene().getTransformNodeByName('isleUp'); return { cave: v.cave, shaft: !!sh && sh.isEnabled(), lift: up ? +up.position.y.toFixed(1) : -1 }; })()`);
+  if (SHOTS) await b.shot(join(SHOTS, 'raid-transform-fall.png'));
+  ok('떨어지는 중: 섬 풍경을 한 노드로 모아 위로 올려 보냄 · 바위 굴 벽이 보임 · 아직 용암 굴 전 · 바닥 풀밭은 꺼짐', tf.cave.island > 10 && tf.lift > 5 && tf.shaft && !tf.cave.on && !tf.cave.grass, JSON.stringify(tf));
+  await b.waitFor(`!${G}.state().trans`, 6000, 30);
   const tp = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0]; return { r: Math.hypot(m.x, m.z), hp: m.hp }; })()`);   // 끝난 바로 그때(롤롤이가 다시 공격하기 전)
   await b.sleep(900);
   const ta = { v: await b.eval(`${G}.quizView()`), r: tp.r, hp: tp.hp };
-  ok('변신 뒤: 반지름 13.5 · 가장자리에 있던 나는 피해 없이 안으로 밀림 · 장면이 어두워짐(빛 · 보랏빛 안개) · 롤롤이가 커지고 모습이 바뀜', ta.v.arenaR === 13.5 && ta.r <= 12.9 + 1e-6 && ta.hp === hpMe0 && ta.v.dusk === 1 && ta.v.hemi < env0.hemi * 0.7 && ta.v.fog !== env0.fog && ta.v.transformed && ta.v.bossScale > 1.1,
+  ok('변신 뒤: 반지름 13.5 · 가장자리에 있던 나는 피해 없이 안으로 밀림 · 장면이 바뀜(빛 · 붉은 안개) · 롤롤이가 커지고 모습이 바뀜', ta.v.arenaR === 13.5 && ta.r <= 12.9 + 1e-6 && ta.hp === hpMe0 && ta.v.dusk === 1 && ta.v.hemi < env0.hemi * 0.7 && ta.v.fog !== env0.fog && ta.v.transformed && ta.v.bossScale > 1.1,
     JSON.stringify({ r: ta.r, hp: [hpMe0, ta.hp], dusk: ta.v.dusk, hemi: [env0.hemi, ta.v.hemi], fog: [env0.fog, ta.v.fog], scale: ta.v.bossScale }));
+  const cv = ta.v.cave;
+  ok('용암 굴: 용암 바다 · 먼 바위 벽 · 기둥 · 불씨 · 용암 웅덩이가 보이고 바닥은 현무암', cv.on && cv.sea && cv.walls && cv.rocks && cv.embers && cv.pools && cv.floor, JSON.stringify(cv));
+  ok('섬 풍경(나무 · 레일 · 울타리 · 관객 · 등불 · 먼 관람차 · 풀밭)은 꺼지고 경기장 밖에 남은 섬 메시 0', cv.island > 10 && cv.islandOn === 0 && !cv.grass && cv.strayN === 0, JSON.stringify(cv));
+  // 웅덩이에 걸어 들어가면 데인다(내 발밑 치익 · 작은 숫자) — 규칙은 raid-core, 여기는 그림이 같이 가는지만
+  const burn = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0], L = DL.RaidCore.CFG.lavaPools[0], hp = m.hp; m.x = L.x; m.z = L.z; m.moveTo = null; m.invulnT = 0; return hp; })()`);
+  await b.sleep(700);
+  const burned = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0], o = DL.RaidCore.outOfLava(s, m.x, m.z, 1); var hp = m.hp; m.x = o.x; m.z = o.z; return { hp: hp, down: m.down }; })()`);
+  ok('용암 웅덩이에 서면 HP 가 준다', burned.hp < burn || burned.down, JSON.stringify({ before: burn, after: burned }));
   await b.eval(`${G}.zoom(34)`); await b.sleep(900);
   if (SHOTS) await b.shot(join(SHOTS, 'raid-transform-after.png'));
   await b.eval(`${G}.zoom(0)`);
