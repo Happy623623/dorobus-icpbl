@@ -240,14 +240,19 @@ test('G #5 사건마다 꼭 있어야 할 칸 · 자료형 · 자리 번호 범�
   assert.deepEqual(keep({ type: 'end', cleared: 'yes' }), []);
 });
 
-test('보스 퀴즈 · 2단계 변신 사건(기획/31): 번호 · 칸 수 · 자리만 지나가고 글은 하나도 안 지나감 · 꼴이 틀리면 버림', () => {
+test('보스 퀴즈 · 2단계 변신 · 용암 데임 사건(기획/31 · 33): 번호 · 칸 수 · 자리만 지나가고 글은 하나도 안 지나감 · 꼴이 틀리면 버림', () => {
   const keep = (e, n = 2) => cleanSnap(snapOf(1, 1, { e: [e], p: Array(n).fill(Array(22).fill(0)) }), 1).e;
   assert.deepEqual(keep({ type: 'quiz', q: 11, n: 2, dur: 8, k: 0, text: '하모니아는 음악을 에너지로', a: ['O', 'X'], name: '010-1234-5678' }), [{ type: 'quiz', q: 11, n: 2, dur: 8, k: 0 }], '문제 글 · 보기 글은 버림 — 친구 화면이 번호로 제 은행에서 찾는다');
   assert.deepEqual(keep({ type: 'quizEnd', q: 5, n: 4, c: 2, good: [0], bad: [1] }), [{ type: 'quizEnd', q: 5, n: 4, c: 2, good: [0], bad: [1] }]);
   assert.deepEqual(keep({ type: 'quizEnd', q: 5, c: 0, good: [], bad: [], skip: true })[0].skip, true);
   assert.deepEqual(keep({ type: 'quizEnd', q: 5, c: 0 }), [], '맞힌 · 쓰러진 자리 목록은 꼭 있어야 함');
-  assert.deepEqual(keep({ type: 'transform', dur: 2.5, rad: 13.5, warn: 1.5 }), [{ type: 'transform', dur: 2.5, rad: 13.5, warn: 1.5 }]);
+  assert.deepEqual(keep({ type: 'transform', dur: 4, rad: 13.5, warn: 1.2 }), [{ type: 'transform', dur: 4, rad: 13.5, warn: 1.2 }]);
   assert.deepEqual(keep({ type: 'shrink', rad: 13.5 }), [{ type: 'shrink', rad: 13.5 }]);
+  // 2단계 용암 웅덩이(기획/33): 데임 = 자리 · 숫자만 (말 · 이름은 버림)
+  assert.deepEqual(keep({ type: 'burn', who: 1, amount: 80, x: 5.7, z: 5.7, text: '앗 뜨거!' }), [{ type: 'burn', who: 1, amount: 80, x: 5.7, z: 5.7 }]);
+  assert.deepEqual(keep({ type: 'burn', who: 1, amount: '80', x: 0, z: 0 }), [], '숫자 자리에 글');
+  assert.deepEqual(keep({ type: 'burn', who: 4, amount: 80, x: 0, z: 0 }), [], '없는 자리 번호');
+  assert.deepEqual(keep({ type: 'burn', who: 0, amount: 80 }), [], '자리(x · z) 없음');
   // 꼴이 틀린 것
   assert.deepEqual(keep({ type: 'quiz', q: '11', n: 2, dur: 8 }), [], '문제 번호가 글');
   assert.deepEqual(keep({ type: 'quiz', q: 1.5, n: 2, dur: 8 }), [], '문제 번호가 정수가 아님');

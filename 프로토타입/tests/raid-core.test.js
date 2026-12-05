@@ -177,8 +177,8 @@ t('약점: 1단계엔 없다 · 2단계(50% 아래)에 등 뒤 톱니가 열리�
   R.order(st, 0, { type: 'basic', x: 0, z: 0 }); for (let i = 0; i < 10; i++) R.step(st, 1 / 30);
   assert.strictEqual(b.stagger, 0, '1단계엔 약점 없음');
   b.hp = Math.floor(b.hpMax * 0.49); me.cds.basic = 0; R.order(st, 0, { type: 'basic', x: 0, z: 0 }); for (let i = 0; i < 10; i++) R.step(st, 1 / 30);
-  assert.strictEqual(b.phase, 2); assert.ok(!b.weak, '변신하는 2.5초 동안은 톱니가 아직 없다');
-  for (let i = 0; i < 2.5 * 30; i++) R.step(st, 1 / 30);
+  assert.strictEqual(b.phase, 2); assert.ok(!b.weak, '변신하는 동안은 톱니가 아직 없다');
+  for (let i = 0; i < R.CFG.transformTime * 30; i++) R.step(st, 1 / 30);
   assert.ok(b.weak, '변신이 끝나면 2단계 약점이 열림'); b.face = 0;
   const s1 = b.stagger;
   me.x = 0; me.z = 7; me.cds.basic = 0; R.order(st, 0, { type: 'basic', x: 0, z: 0 }); for (let i = 0; i < 10; i++) R.step(st, 1 / 30);
@@ -375,9 +375,9 @@ function hitBossTo(st, k) {   // 내 물총 한 방으로 보스 체력을 k 바
 }
 function stepFor(st, sec) { const evs = []; for (let i = 0; i < Math.round(sec * 30); i++) { R.step(st, 1 / 30); evs.push(...st.events); } return evs; }
 
-t('문제 은행: 12개 넘게 · O · X(둘)와 보기 넷 · 정답 번호가 칸 안 · 한 줄 40자 · 보기 10자 · DIMC 넷 + 세계관', () => {
+t('문제 은행: 20개 넘게 · 학습 문제만(DIMC 넷이 고르게 · 세계관 없음) · O · X 반 · 보기 넷 반 · 정답 번호가 칸 안 · 한 줄 40자 · 보기 10자 (기획/33 3절)', () => {
   const bank = Q();
-  assert.ok(bank.length >= 12, bank.length + '개');
+  assert.ok(bank.length >= 20, bank.length + '개');
   assert.ok(bank.some((x) => x.a.length === 2) && bank.some((x) => x.a.length === 4));
   bank.forEach((x, i) => {
     assert.ok(x.a.length === 2 || x.a.length === 4, i + '번 보기 수');
@@ -386,9 +386,13 @@ t('문제 은행: 12개 넘게 · O · X(둘)와 보기 넷 · 정답 번호가 
     assert.ok(x.a.every((y) => y.length >= 1 && y.length <= 10), i + '번 보기 길이');
     if (x.a.length === 2) assert.deepStrictEqual(x.a, ['O', 'X']);
   });
-  assert.ok(bank.filter((x) => x.f === '세계관').length >= 3, '세계관 문제');
-  ['디지털', 'AI', '메이킹', '컴퓨팅'].forEach((f) => assert.ok(bank.some((x) => x.f === f), f));
+  const F4 = ['디지털', 'AI', '메이킹', '컴퓨팅'];
+  bank.forEach((x, i) => assert.ok(F4.includes(x.f), i + '번 분야 ' + x.f + ' — 학습 문제만(세계관 문제 뺌, 영균 12/5)'));
+  const per = F4.map((f) => bank.filter((x) => x.f === f).length);
+  assert.ok(Math.min(...per) >= 5 && Math.max(...per) - Math.min(...per) <= 1, '넷이 고르게 ' + per.join(' · '));
+  F4.forEach((f) => { const fx = bank.filter((x) => x.f === f); assert.ok(fx.some((x) => x.a.length === 2) && fx.some((x) => x.a.length === 4), f + ': O · X 와 보기 넷 둘 다'); });
   const ox = bank.filter((x) => x.a.length === 2);
+  assert.ok(Math.abs(ox.length * 2 - bank.length) <= 2, 'O · X 반 · 보기 넷 반: ' + ox.length + ' / ' + bank.length);
   assert.ok(ox.some((x) => x.c === 0) && ox.some((x) => x.c === 1), 'O 정답 · X 정답이 고루');
 });
 
@@ -470,7 +474,7 @@ t('봇 정답률: seed 난수라 같은 seed 면 같은 결과 · 여러 판이�
   }
 });
 
-t('2단계 변신: HP 50% 에서 2.5초 동안 패턴 없음 · 1.5초 경고 뒤 반지름 15 → 13.5 · 바깥 사람은 피해 없이 안으로 밀린다 · 그다음 퀴즈 2(보기 넷, 35%)', () => {
+t('2단계 변신: HP 50% 에서 변신 시간(transformTime) 동안 패턴 없음 · 경고(shrinkWarn) 뒤 반지름 15 → 13.5 · 바깥 사람은 피해 없이 안으로 밀린다 · 그다음 퀴즈 2(보기 넷, 35%)', () => {
   const st = quizFight(); st.quizDone = [true, false]; const b = st.boss, [me, a] = st.players;
   st.teles.push({ id: 5, kind: 'sweep', shape: 'circle', x: 9, z: 9, r: 2, t0: st.t, fill: 5, dmg: 300, done: false, react: {} });
   b.idleT = 0.01;   // 바로 공격하려던 참
@@ -479,7 +483,7 @@ t('2단계 변신: HP 50% 에서 2.5초 동안 패턴 없음 · 1.5초 경고 �
   const tr = evs.find((e) => e.type === 'transform'); assert.strictEqual(tr.dur, R.CFG.transformTime); assert.strictEqual(tr.rad, R.CFG.arenaR2); assert.strictEqual(tr.warn, R.CFG.shrinkWarn);
   assert.strictEqual(st.teles.length, 0, '변신 전 범위 취소'); assert.strictEqual(st.queue.length, 0);
   a.x = 0; a.z = 14.3; a.moveTo = null; const hpA = a.hp;
-  evs = stepFor(st, R.CFG.shrinkWarn - 0.6);   // 변신은 맞은 순간(hitBossTo 안 0.2초쯤) 시작했다
+  evs = stepFor(st, R.CFG.shrinkWarn - 0.5);   // 변신은 맞은 순간(hitBossTo 안 0.2초쯤) 시작했다
   assert.ok(st.trans && st.t < st.trans.shrinkAt); assert.strictEqual(st.arenaR, R.CFG.arenaR, '경고 동안은 그대로'); assert.ok(Math.abs(a.z - 14.3) < 1e-9);
   evs = evs.concat(stepFor(st, R.CFG.transformTime - R.CFG.shrinkWarn + 0.6));
   assert.ok(!evs.some((e) => e.type === 'pattern' || e.type === 'tele'), '변신 동안 패턴 없음');
@@ -588,6 +592,97 @@ t('경기장이 줄면 롤롤이 몸도 안으로 — 가운데 12.6 · 몸 끝 
     assert.ok(body() <= st.arenaR + 1e-6, st.t.toFixed(2) + '초: 몸 끝 ' + body().toFixed(2) + ' > 반지름 ' + st.arenaR.toFixed(2));
   }
   assert.strictEqual(st.arenaR, R.CFG.arenaR2);
+});
+
+
+/* ───────── 2단계 용암 굴 · 용암 웅덩이 (기획/33 4절 · 영균 12/5) ───────── */
+const POOLS = R.CFG.lavaPools;
+const inPool = (x, z) => R.lavaAt(x, z, 0) >= 0;
+t('퀴즈 시간이 짧다: O · X 5초 · 보기 넷 6.5초 · 터진 뒤 0.8초 · 변신 4초 — 한 판 보스 체력은 기믹 시간만큼 저절로 맞춰진다', () => {
+  assert.deepStrictEqual(R.CFG.quizTime, { 2: 5, 4: 6.5 }); assert.strictEqual(R.CFG.quizAfter, 0.8); assert.strictEqual(R.CFG.transformTime, 4);
+  const party = [ME].concat(PARTY), sum = party.reduce((a, m) => a + R.estDps(m), 0);
+  const gim = R.CFG.quizTime[2] + R.CFG.quizTime[4] + 2 * R.CFG.quizAfter + R.CFG.transformTime;   // raid-core gimmickSeconds 와 같은 식
+  assert.strictEqual(R.runHp(party), Math.round(sum * 0.9 * (R.CFG.targetSeconds - gim) / 1000) * 1000, '체력 = 딜 × (목표 시간 − 기믹 ' + gim + '초)');
+});
+t('웅덩이 자리: 3~4곳 · 경기장(13.5) 안에 가운데 · 서로 안 겹침 · 퀴즈 칸 자리(O · X 와 보기 넷, 봇 자리 · 바닥 글씨 자리) · 들어오는 자리 · 롤롤이 시작 자리와 안 겹침', () => {
+  assert.ok(POOLS.length >= 3 && POOLS.length <= 4, POOLS.length + '곳');
+  POOLS.forEach((L, i) => { assert.ok(Math.hypot(L.x, L.z) < R.CFG.arenaR2, i + '번 가운데가 경기장 안'); assert.ok(L.r >= 1 && L.r <= 3, i + '번 반지름'); });
+  for (let i = 0; i < POOLS.length; i++) for (let j = i + 1; j < POOLS.length; j++) assert.ok(Math.hypot(POOLS[i].x - POOLS[j].x, POOLS[i].z - POOLS[j].z) > POOLS[i].r + POOLS[j].r + 3, i + '·' + j + ' 사이 길');
+  const pad = R.CFG.lavaPad + 0.2, a = R.CFG.quizAng;
+  const spots = [];
+  [2, 4].forEach((n) => { for (let z = 0; z < n; z++) { spots.push(['칸 ' + n + '-' + z, R.quizSpot(n, z)]); for (let i = 0; i < 4; i++) spots.push(['봇 ' + n + '-' + z + '-' + i, R.quizBotSpot(n, z, i)]); } });
+  // 바닥 글씨 자리(raid-3d labelAt 과 같은 식) — 아이가 글씨를 보고 걸어가는 곳
+  const lab = (f, r) => ({ x: Math.sin(a) * f + Math.cos(a) * r, z: Math.cos(a) * f - Math.sin(a) * r });
+  [[0, -7], [0, 7], [4.2, -6.5], [4.2, 6.5], [-4.2, -6.5], [-4.2, 6.5]].forEach(([f, r]) => spots.push(['글씨 ' + f + ',' + r, lab(f, r)]));
+  const st = R.create({ seed: 1, player: ME, party: PARTY }); st.players.forEach((p) => spots.push(['들어오는 자리 ' + p.i, { x: p.x, z: p.z }]));
+  spots.forEach(([name, s]) => assert.strictEqual(R.lavaAt(s.x, s.z, pad), -1, name + ' (' + s.x.toFixed(1) + ', ' + s.z.toFixed(1) + ')가 웅덩이에 걸림'));
+  POOLS.forEach((L, i) => assert.ok(Math.hypot(L.x, L.z) > L.r + R.CFG.bossR + 1, i + '번이 롤롤이 시작 자리(가운데)에 걸림'));
+  // 바닥 글씨 판(6.4 칸) 둘레도 웅덩이 밖
+  [[0, -7], [0, 7]].forEach(([f, r]) => { for (let df = -3; df <= 3; df += 1) for (let dr = -3; dr <= 3; dr += 1) { const p = lab(f + df, r + dr); assert.ok(!inPool(p.x, p.z), 'O · X 글씨 판 ' + (f + df) + ',' + (r + dr)); } });
+});
+t('2단계 전엔 웅덩이 자리에 서도 안 데고 · 변신하는 동안도 안 데고 · 내려앉은 뒤엔 웅덩이 위 사람만 데인다(시간마다 · 0 이면 쓰러짐)', () => {
+  const st = fight(); calm(st); const [me, a, b2] = st.players, L = POOLS[0];
+  me.x = L.x; me.z = L.z; a.x = 0; a.z = -9;
+  let evs = stepFor(st, 2);
+  assert.ok(!R.lavaOn(st) && !evs.some((e) => e.type === 'burn'), '1단계엔 웅덩이 없음'); assert.strictEqual(me.hp, me.hpMax);
+  assert.ok(R.force(st, 'transform')); evs = stepFor(st, R.CFG.transformTime - 0.3);
+  assert.ok(st.trans && !R.lavaOn(st) && !evs.some((e) => e.type === 'burn'), '변신(떨어지는 중)엔 안 데임');
+  evs = stepFor(st, 0.5);
+  assert.ok(!st.trans && R.lavaOn(st), '내려앉음 → 웅덩이 켜짐');
+  assert.ok(!inPool(me.x, me.z), '내려앉을 때 웅덩이 자리에 있던 나는 피해 없이 둘레 밖으로'); assert.strictEqual(me.hp, me.hpMax);
+  // 웅덩이로 들어가면 데인다
+  me.x = L.x; me.z = L.z; a.x = -2; a.z = 4; b2.x = 0; b2.z = -9; me.invulnT = 0;
+  const hp0 = me.hp; evs = stepFor(st, 1.0);
+  const burns = evs.filter((e) => e.type === 'burn');
+  assert.ok(burns.length >= 4 && burns.length <= 5, '1초에 ' + burns.length + '번(0.25초마다)'); assert.ok(burns.every((e) => e.who === 0 && e.amount === Math.round(R.CFG.lavaBurn * R.CFG.lavaTick)));
+  assert.strictEqual(me.hp, hp0 - burns.reduce((s, e) => s + e.amount, 0)); assert.strictEqual(a.hp, a.hpMax, '웅덩이 밖은 안 데임');
+  // 구르기 무적 · 쓰러짐
+  me.invulnT = 1; evs = stepFor(st, 0.5); assert.ok(!evs.some((e) => e.type === 'burn'), '무적이면 안 데임');
+  me.hp = 50; me.invulnT = 0; evs = stepFor(st, 0.3);
+  assert.ok(me.down && evs.some((e) => e.type === 'down' && e.who === 0), '0 이면 쓰러짐'); assert.ok(!inPool(me.x, me.z), '쓰러진 몸은 둘레 밖으로(일어나자마자 또 데지 않게)');
+  stepFor(st, R.CFG.downTime + 0.2); assert.ok(!me.down && !stepFor(st, 1).some((e) => e.type === 'burn'), '일어난 뒤 안 데임');
+});
+t('봇은 웅덩이를 피해 걷고 · 서고 · 일으키러 간다: 긴 판 내내 봇은 웅덩이 위에 없고 데지 않는다 (seed 여럿)', () => {
+  for (const seed of [11, 22, 33, 44]) {
+    const st = R.create({ seed, player: Object.assign({ bot: true }, ME), party: PARTY }); R.start(st);
+    R.force(st, 'transform');
+    let inside = 0, frames = 0, burned = 0, moved = 0, last = st.players.map((p) => [p.x, p.z]);
+    while (st.phase === 'fight' && st.t < 170) {
+      R.step(st, 1 / 30);
+      burned += st.events.filter((e) => e.type === 'burn').length;
+      if (!R.lavaOn(st)) continue;
+      frames++;
+      st.players.forEach((p, i) => { if (!p.dash && !p.dodge && inPool(p.x, p.z)) inside++; moved += Math.hypot(p.x - last[i][0], p.z - last[i][1]); last[i] = [p.x, p.z]; });
+    }
+    assert.ok(frames > 30 * 20, 'seed ' + seed + ': 웅덩이 판을 20초 넘게 봄 (' + (frames / 30).toFixed(0) + '초)');
+    assert.strictEqual(inside, 0, 'seed ' + seed + ': 봇이 웅덩이 위에 ' + inside + '번');
+    assert.strictEqual(burned, 0, 'seed ' + seed + ': 봇이 데임 ' + burned + '번');
+    assert.ok(moved > 50, 'seed ' + seed + ': 봇이 멈춰 버리지 않음(걸은 거리 ' + moved.toFixed(0) + ')');
+    assert.strictEqual(st.phase, 'won', 'seed ' + seed + ': 용암 판도 이긴다');
+  }
+});
+t('봇 길찾기: 웅덩이 건너편으로 가라 하면 돌아서 간다(끝 웅덩이는 경기장 안쪽으로) · 일으키러 가는 자리도 웅덩이 밖', () => {
+  const st = fight(); calm(st); R.force(st, 'transform'); stepFor(st, R.CFG.transformTime + 0.2); assert.ok(R.lavaOn(st));
+  st.boss.x = -9; st.boss.z = -9;   // 길 밖으로
+  const p = st.players[1]; p.bot = true; p.ai.think = 999;
+  [[0, 0], [1, 1], [2, 3], [3, 0]].forEach(([ia, ib]) => {
+    const A = POOLS[ia], B = POOLS[ib];
+    // 웅덩이 A 를 사이에 두고 건너편으로: A 가운데를 지나는 줄 위 양쪽 끝
+    const dx = A.x - (ia === ib ? 0 : B.x), dz = A.z - (ia === ib ? 0 : B.z), d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, off = A.r + 2.2;
+    const from = R.outOfLava(st, A.x - ux * off, A.z - uz * off, 1), to = R.outOfLava(st, A.x + ux * off, A.z + uz * off, 1);
+    const f2 = { x: from.x, z: from.z }, t2 = { x: to.x, z: to.z };
+    if (Math.hypot(t2.x, t2.z) > R.CFG.arenaR2 - 1) { const s = (R.CFG.arenaR2 - 1.5) / Math.hypot(t2.x, t2.z); t2.x *= s; t2.z *= s; }
+    p.x = f2.x; p.z = f2.z; p.moveTo = R.outOfLava(st, t2.x, t2.z, R.CFG.lavaPad + 0.1); p.down = false;
+    let touched = false, k = 0;
+    for (; k < 30 * 8 && p.moveTo; k++) { R.step(st, 1 / 30); if (inPool(p.x, p.z)) touched = true; }
+    assert.ok(!touched, ia + '번 웅덩이를 밟음'); assert.ok(!p.moveTo, ia + '번 건너편에 닿음 (' + p.x.toFixed(1) + ', ' + p.z.toFixed(1) + ')');
+  });
+  // 용암에서 쓰러진 나를 일으키러: 봇이 웅덩이를 밟지 않고 와서 일으킨다
+  const me = st.players[0], L = POOLS[3]; st.players.forEach((q, i) => { q.bot = i > 0; q.ai.think = 0; q.down = false; });
+  me.x = L.x; me.z = L.z; me.hp = 10; me.invulnT = 0; p.x = L.x + L.r + 4; p.z = L.z;
+  let by = null, stepped = false;
+  for (let i = 0; i < 30 * 8 && by == null; i++) { R.step(st, 1 / 30); st.players.slice(1).forEach((q) => { if (!q.dash && !q.dodge && inPool(q.x, q.z)) stepped = true; }); const r = st.events.find((e) => e.type === 'revive' && e.who === 0); if (r) by = r.by; }
+  assert.ok(by != null && by > 0, '봇이 일으켜 줌'); assert.ok(!stepped, '일으키러 오며 웅덩이를 안 밟음');
 });
 
 console.log(`\n월드 보스 토벌 결과: ${pass}개 통과, ${fail}개 실패`);

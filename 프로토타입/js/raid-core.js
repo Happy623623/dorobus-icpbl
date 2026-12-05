@@ -3,11 +3,13 @@
    좌표: 바닥 x · z (아레나 가운데 0,0 · 반지름 CFG.arenaR). 각도 a 의 앞 = (sin a, cos a) — 바빌론 rotation.y 와 같다.
    DL.RaidCore = { CFG, PATTERNS, create(opts), start(st), step(st, dt), order(st, who, cmd), toBot(st, who), skip(st), result(st), runHp(members),
                    hitTest(tele, x, z, pad), inLine, inCircle, inCone, inDonut, weakPos(boss), estDps(member),
-                   quizBank(st?), quizZone(n, x, z), quizSpot(n, i, d), force(st, 'quiz' | 'transform', k) }
+                   quizBank(st?), quizZone(n, x, z), quizSpot(n, i, d), quizBotSpot(n, zone, i), force(st, 'quiz' | 'transform', k),
+                   lavaOn(st), lavaAt(x, z, pad), outOfLava(st, x, z, pad) }
                    create(opts): opts.realParty = 진짜 파티 판(문제 은행 = 처음 은행, ops.js quizBank)
    st.events 는 step 마다 새로 찬다: cast · hit · tele · slam · cancel · hurt · down · revive · dodge · stagger · recover · phase2 · enrage ·
-   pattern · minion · minionHit · minionDie · say · end · skip · quiz · quizEnd · transform · shrink
-   보스 기믹(기획/31 · 영균 12/5): 퀴즈 땅 두 번(HP 75% O · X · 변신 뒤 35% 보기 넷 — 정답 칸에 서 있어야 산다) · 2단계 변신(2.5초 · 경기장 반지름 15 → 13.5).
+   pattern · minion · minionHit · minionDie · say · end · skip · quiz · quizEnd · transform · shrink · burn(용암 웅덩이)
+   보스 기믹(기획/31 · 33 · 영균 12/5): 퀴즈 땅 두 번(HP 75% O · X · 변신 뒤 35% 보기 넷 — 정답 칸에 서 있어야 산다) · 2단계 변신(4초 · 경기장 반지름 15 → 13.5 ·
+     땅속 용암 굴로 떨어짐 · 내려앉으면 용암 웅덩이 넷 — 위에 서 있으면 데인다).
      싸울 수 있는 반지름은 st.arenaR 하나(줄면 모든 가두기 · 봇 자리 · 정령 자리가 이것을 읽는다). 문제 글은 quizBank(st)(운영자 화면 · 진짜 파티는 처음 은행) — 사건에는 번호(q)만. */
 (function () {
   'use strict';
@@ -26,9 +28,16 @@
     startAng: -3 * Math.PI / 4,  // 파티가 서는 쪽(쿼터뷰 카메라가 비스듬히 45° 에서 보면 보스가 내 바로 위에 보인다)
     // 보스 퀴즈 (기획/31 1절): 나오는 HP · 칸 수마다 시간 · 버프 · 봇 정답률. 칸은 화면 기준 — quizAng = 화면 위쪽(raid-3d 쿼터뷰 카메라가 보는 쪽)
     //   O · X = 화면 왼쪽(O) · 오른쪽(X) 반쪽, 보기 넷 = 화면 네 귀퉁이(1 2 / 3 4). 칸 가운데(글씨 · 봇이 서는 곳)까지 quizSpot
-    quizAt: [0.75, 0.35], quizTime: { 2: 8, 4: 10 }, quizAfter: 1.2, quizBuff: 10, quizBuffMul: 1.2, quizBotOk: 0.85, quizAng: Math.PI / 4, quizSpot: 7.2,
-    // 2단계 변신 (기획/31 2절): 멈춰서 2.5초 · 처음 1.5초 바깥 띠가 붉게 깜빡이고 · 반지름 15 → 13.5 로 0.4초 동안 줄며 바깥 사람을 안으로 민다(피해 없음)
-    transformTime: 2.5, shrinkWarn: 1.5, shrinkTime: 0.4, arenaR2: 13.5
+    //   시간은 짧게(영균 12/5 "퀴즈가 너무 길다", 기획/33 3절): O · X 5초 · 보기 넷 6.5초 · 터진 뒤 0.8초 쉬고 다시 싸움
+    quizAt: [0.75, 0.35], quizTime: { 2: 5, 4: 6.5 }, quizAfter: 0.8, quizBuff: 10, quizBuffMul: 1.2, quizBotOk: 0.85, quizAng: Math.PI / 4, quizSpot: 7.2,
+    // 2단계 변신 (기획/31 2절 · 기획/33 4절): 멈춰서 4초 — 처음 1.2초 바깥 띠가 붉게 깜빡이고 · 반지름 15 → 13.5 로 0.4초 동안 줄며 바깥 사람을 안으로 민다(피해 없음) ·
+    //   그 뒤 경기장째 땅속으로 떨어져 용암 굴에 내려앉는다(그림은 raid-3d transformTick)
+    transformTime: 4, shrinkWarn: 1.2, shrinkTime: 0.4, arenaR2: 13.5,
+    // 2단계 용암 웅덩이 (기획/33 4절): 내려앉은 뒤(변신 끝)부터 · 웅덩이 위에 서 있으면 lavaTick 초마다 lavaBurn × lavaTick 씩 데인다(0 이면 쓰러짐).
+    //   자리는 화면 기준(quizAng 위 f · 오른쪽 r)으로 골라 x · z 로 적었다 — 위 가운데(롤롤이 뒤 f 8) · 오른쪽 · 왼쪽 끝(r ±12.6, 용암 바다로 이어짐) · 앞(f −4.8, 파티와 롤롤이 사이).
+    //   퀴즈 칸 자리 · 바닥 글씨 · 봇 자리 · 들어오는 자리 · 롤롤이 시작 자리와 겹치지 않는다(tests/raid-core.test.js). 봇은 lavaPad 만큼 떨어져 걷고 선다
+    lavaPools: [{ x: 5.7, z: 5.7, r: 2.0 }, { x: 8.9, z: -8.9, r: 2.2 }, { x: -8.9, z: 8.9, r: 2.2 }, { x: -3.4, z: -3.4, r: 1.3 }],
+    lavaBurn: 320, lavaTick: 0.25, lavaPad: 0.6
   };
   // 롤롤이 공격 — 이름(화면에 뜨는 말) · 무게(고를 확률) · 피해
   var PATTERNS = {
@@ -122,7 +131,7 @@
       i: i, name: m.name || (me ? '나' : '친구'), color: m.color || '#ff9f43', level: Math.max(1, +m.level || 1), me: !!me, human: !me && !!m.human, bot: me ? !!m.bot : !m.human,
       x: Math.sin(a) * 9, z: Math.cos(a) * 9, face: 0, hp: hpMax, hpMax: hpMax,
       down: false, downT: 0, invulnT: 0, lock: 0, moveTo: null, dodge: null, dodgeCd: 0, dash: null, revive: null,
-      cds: cds, skills: sk, damage: 0, hits: 0, skillUse: {}, buffT: 0,   // buffT = 퀴즈 정답 버프 남은 초(피해 ×quizBuffMul)
+      cds: cds, skills: sk, damage: 0, hits: 0, skillUse: {}, buffT: 0, burnT: 0,   // buffT = 퀴즈 정답 버프 남은 초(피해 ×quizBuffMul) · burnT = 다음 용암 데임까지
       say: '', sayT: 0, sayCd: 0,
       ai: { think: st.rnd() * 0.2, slot: i * Math.PI / 2 + st.rnd() * 0.4, pref: 5 + st.rnd() * 1.6, hold: 0, flee: false, aggro: 0.3 + st.rnd() * 0.25 }
     };
@@ -161,6 +170,33 @@
     if (bots.length) fn(bots[Math.floor(st.rnd() * bots.length)]);
   }
   function inArena(st, x, z, m) { var r = st.arenaR - (m || 0.6), d = hyp(x, z); return d <= r ? { x: x, z: z } : { x: x / d * r, z: z / d * r }; }   // 지금 반지름(변신 뒤 13.5)
+
+  /* ───────── 2단계 용암 웅덩이 (기획/33 4절 · 영균 12/5 "맵 구조도 더 다르게") ─────────
+     내려앉은 뒤(2단계 · 변신 끝 · 줄어든 경기장)부터 켜진다 — 친구 화면도 같은 세 값(boss.phase · trans · arenaR)을 받으니 같은 판단.
+     웅덩이 자리는 CFG.lavaPools 고정(진짜 파티에 보낼 것 없음). 봇은 lavaPad 만큼 떨어져 걷고(botStep) · 서고(outOfLava) · 구르고 · 돌진한다(lavaLine). */
+  function lavaOn(st) { return !!st && st.boss.phase === 2 && !st.trans && st.arenaR <= CFG.arenaR2 + 1e-6 && CFG.lavaPools.length > 0; }
+  function lavaAt(x, z, pad) { for (var i = 0; i < CFG.lavaPools.length; i++) { var L = CFG.lavaPools[i]; if (hyp(x - L.x, z - L.z) < L.r + (pad || 0)) return i; } return -1; }
+  function lavaLine(ax, az, bx, bz, pad) { var d = hyp(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 0.3)); for (var k = 0; k <= n; k++) if (lavaAt(ax + (bx - ax) * k / n, az + (bz - az) * k / n, pad) >= 0) return true; return false; }
+  // 웅덩이(+pad) 안의 점 → 그 웅덩이 둘레 바깥에서 가장 가까운 자리(경기장 안 · 다른 웅덩이 밖). 끝 웅덩이(용암 바다로 이어짐)는 경기장 안쪽 옆으로
+  function outOfLava(st, x, z, pad) {
+    pad = pad || 0;
+    var i = lavaAt(x, z, pad); if (i < 0) return { x: x, z: z };
+    var L = CFG.lavaPools[i], R = L.r + pad + 0.05, rMax = (st ? st.arenaR : CFG.arenaR2) - 0.6, best = null, bd = 1e9;
+    for (var k = 0; k < 48; k++) {
+      var a = k / 48 * Math.PI * 2, px = L.x + Math.sin(a) * R, pz = L.z + Math.cos(a) * R, d = hyp(px - x, pz - z);
+      if (d < bd && hyp(px, pz) <= rMax && lavaAt(px, pz, pad) < 0) { bd = d; best = { x: px, z: pz }; }
+    }
+    return best || { x: x, z: z };
+  }
+  // 내려앉을 때(변신 끝 · 넘기기): 웅덩이 자리에 있던 사람은 피해 없이 둘레 밖으로(경기장이 줄 때 밀리는 것과 같은 꼴)
+  function landOnLava(st) { st.players.forEach(function (p) { var o = outOfLava(st, p.x, p.z, 0.3); p.x = o.x; p.z = o.z; if (p.moveTo) p.moveTo = outOfLava(st, p.moveTo.x, p.moveTo.z, CFG.lavaPad + 0.1); }); }
+  // 데임: 웅덩이 위(구르기 · 돌진 · 일어난 뒤 무적이면 안 데임)에서 lavaTick 초마다 한 번. 맞는 소리 · 흔들림이 큰 hurt 와 따로(raid-3d 가 가볍게 그린다)
+  function burn(st, p) {
+    var amt = Math.round(CFG.lavaBurn * CFG.lavaTick);
+    p.burnT = CFG.lavaTick; p.hp -= amt; p.hurtT = 0.3;
+    ev(st, 'burn', { who: p.i, amount: amt, x: p.x, z: p.z });
+    if (p.hp <= 0) knockDown(st, p);
+  }
 
   /* ───────── 내 명령 (나 · 봇 같은 길) ───────── */
   // 겨눈 자리 = 섬과 같은 식(skills.js aimAt): 사거리 안이면 커서 자리, 밖이면 사거리 끝, 발밑이면 바라보는 쪽 1칸
@@ -361,13 +397,15 @@
     p.revive = null;
     if (!m || st.t < m.at) { p.moveTo = null; return; }   // 잠깐 고민
     if (!m.said) { m.said = true; if (!p.me && !p.human) say(st, p, (Z.n === 2 ? QSAY2 : QSAY4)[m.zone], true); }
-    // 칸 안에서 사람마다 다른 자리(바닥 글씨 위를 비켜서 · 겹치지 않게): O · X = 글씨 위 · 아래, 보기 넷 = 글씨보다 바깥쪽 대각선
-    var s = Z.n === 2 ? quizSpot(2, m.zone, CFG.quizSpot - 1 + (p.i >> 1) * 1.6, (p.i % 2 ? 1 : -1) * 4) : quizSpot(4, m.zone, CFG.quizSpot + 2 + (p.i >> 1) * 0.9, ((p.i % 2) - 0.5) * 1.6);
-    var to = inArena(st, s.x, s.z, 1);
+    var s = quizBotSpot(Z.n, m.zone, p.i), to = inArena(st, s.x, s.z, 1);
+    if (lavaOn(st)) to = outOfLava(st, to.x, to.z, CFG.lavaPad + 0.1);   // 웅덩이는 칸 자리와 안 겹치게 놓았지만, 고친 표에서도 봇이 용암에 서지 않게
     p.moveTo = hyp(to.x - p.x, to.z - p.z) > 0.25 ? to : null;
   }
+  // 칸 안에서 사람마다 다른 자리(바닥 글씨 위를 비켜서 · 겹치지 않게): O · X = 글씨 위 · 아래, 보기 넷 = 글씨보다 바깥쪽 대각선
+  function quizBotSpot(n, zone, i) { return n === 2 ? quizSpot(2, zone, CFG.quizSpot - 1 + (i >> 1) * 1.6, (i % 2 ? 1 : -1) * 4) : quizSpot(4, zone, CFG.quizSpot + 2 + (i >> 1) * 0.9, ((i % 2) - 0.5) * 1.6); }
   function knockDown(st, p) {
     p.hp = 0; p.down = true; p.downT = CFG.downTime; p.moveTo = null; p.dodge = null; p.dash = null; p.revive = null;
+    if (lavaOn(st) && lavaAt(p.x, p.z, 0) >= 0) { var o = outOfLava(st, p.x, p.z, 0.3); p.x = o.x; p.z = o.z; }   // 용암에서 쓰러지면 둘레 밖으로 밀려 나온다(일어나자마자 또 데지 않게 · 친구가 일으키러 올 수 있게)
     ev(st, 'down', { who: p.i });
     if (p.me || p.human) someBot(st, function (q) { say(st, q, '내가 일으켜 줄게!'); });
   }
@@ -411,7 +449,7 @@
   function endTransform(st) {
     var b = st.boss;
     if (!st.trans.shrunk) shrinkNow(st);
-    st.trans = null; setArenaR(st, CFG.arenaR2);
+    st.trans = null; setArenaR(st, CFG.arenaR2); landOnLava(st);   // 용암 굴에 내려앉음 — 여기부터 웅덩이가 데인다
     b.act = { kind: 'idle', until: 0 }; b.idleT = 0.6; b.weak = b.dizzyT <= 0; b.summonT = 3;
     someBot(st, function (p) { say(st, p, '등에 톱니 약점!'); });
     checkHp(st);
@@ -547,6 +585,7 @@
   function safeAt(st, list, x, z, pad) {
     if (hyp(x, z) > st.arenaR - 0.9) return false;
     if (hyp(x - st.boss.x, z - st.boss.z) < CFG.bossR + 0.6) return false;
+    if (lavaOn(st) && lavaAt(x, z, CFG.lavaPad + 0.1) >= 0) return false;   // 용암 웅덩이도 위험한 자리
     for (var i = 0; i < list.length; i++) if (hitTest(list[i], x, z, list[i].shape === 'donut' ? 0.5 : pad)) return false;
     return true;
   }
@@ -571,7 +610,7 @@
       var rescuer = null, rd = 1e9;
       st.players.forEach(function (q) { if (!q.me && !q.human && !q.down) { var d = hyp(q.x - me.x, q.z - me.z); if (d < rd) { rd = d; rescuer = q; } } });
       if (rescuer === p && threats(st, p).every(function (t) { return !hitTest(t, me.x, me.z, 0.6); })) {
-        if (hyp(p.x - me.x, p.z - me.z) > 1.1) { p.moveTo = { x: me.x, z: me.z }; p.revive = null; }
+        if (hyp(p.x - me.x, p.z - me.z) > 1.1) { p.moveTo = lavaOn(st) ? outOfLava(st, me.x, me.z, CFG.lavaPad + 0.1) : { x: me.x, z: me.z }; p.revive = null; }
         else { p.moveTo = null; if (!p.revive) p.revive = { t: 0, of: me.i }; }
         return;
       }
@@ -585,7 +624,7 @@
         p.moveTo = spot; p.ai.flee = true;
         var soon = Math.min.apply(null, danger.map(function (t) { return t.t0 + t.fill - st.t; }));
         var reach = hyp(spot.x - p.x, spot.z - p.z) / CFG.botSpeed;
-        if (soon < 0.35 && reach > soon && p.dodgeCd <= 0) order(st, p, { type: 'dodge', x: spot.x, z: spot.z });
+        if (soon < 0.35 && reach > soon && p.dodgeCd <= 0 && !(lavaOn(st) && rollLava(st, p, spot))) order(st, p, { type: 'dodge', x: spot.x, z: spot.z });
         if (st.rnd() < 0.05 && (danger[0].kind === 'charge' || danger[0].kind === 'loop')) say(st, p, danger[0].kind === 'loop' ? '가운데로!' : '피해!');
       }
     } else {
@@ -595,6 +634,7 @@
       if (b.weak && p.i % 2 === 1) slot = b.face + Math.PI + (p.i === 1 ? -0.45 : 0.45);
       if (b.weak && p.me && p.bot) slot = b.face + Math.PI;
       var want = inArena(st, b.x + Math.sin(slot) * p.ai.pref, b.z + Math.cos(slot) * p.ai.pref, 1.2);
+      if (lavaOn(st)) want = outOfLava(st, want.x, want.z, CFG.lavaPad + 0.1);
       if (safeAt(st, list, want.x, want.z, 0.8) && hyp(want.x - p.x, want.z - p.z) > 0.8) p.moveTo = want;
       else if (hyp(want.x - p.x, want.z - p.z) <= 0.8) p.moveTo = null;
     }
@@ -614,6 +654,7 @@
       var S = SK.ALL[i], SKd = S.kind;
       if (!(p.skills[S.id] > 0) || p.cds[S.id] > 0 || st.rnd() > p.ai.aggro) continue;
       if (SKd === 'dash' && (dB < 3.4 || dB > 9)) continue;
+      if (SKd === 'dash' && lavaOn(st) && lavaLine(p.x, p.z, bossAim.x, bossAim.z, 0.3)) continue;   // 용암을 건너는 돌진은 안 한다(끝이 웅덩이일 수 있다)
       if (SKd !== 'dash' && dB > S.range + CFG.bossR) continue;
       if (SKd === 'tide' && b.dizzyT <= 0 && b.hp / b.hpMax > 0.97) continue;
       order(st, p, { type: 'cast', id: S.id, x: bossAim.x + spread, z: bossAim.z + spread });
@@ -628,6 +669,36 @@
     var s = Math.min(d, sp * dt);
     p.x += dx / d * s; p.z += dz / d * s; p.face = Math.atan2(dx, dz);
     return d <= sp * dt;
+  }
+  // 봇 걸음 (기획/33 4절): 가는 길이 웅덩이(+lavaPad)에 막히면 둘레를 따라 돌아간다 — 경기장 밖으로 나가는 옆은 고르지 않는다. 이미 띠 안이면 둘레 밖으로부터.
+  //   사람 걸음은 그대로(아이가 직접 피한다)
+  function botStep(st, p, tx, tz, sp, dt) {
+    if (!lavaOn(st)) return moveToward(p, tx, tz, sp, dt);
+    var dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz);
+    if (d < 0.05) return true;
+    var ux = dx / d, uz = dz / d, pad = CFG.lavaPad, steer = false;
+    for (var i = 0; i < CFG.lavaPools.length && !steer; i++) {
+      var L = CFG.lavaPools[i], R = L.r + pad, ox = p.x - L.x, oz = p.z - L.z, od = hyp(ox, oz) || 1e-6, nx = ox / od, nz = oz / od;
+      if (od < R) {   // 띠 안: 밖으로 나가는 중이면 그대로, 아니면 가장 가까운 둘레 밖으로
+        if (ux * nx + uz * nz >= 0 && od >= L.r) continue;
+        var o = outOfLava(st, p.x, p.z, pad), ex = o.x - p.x, ez = o.z - p.z, ed = hyp(ex, ez);
+        if (ed > 1e-4) { ux = ex / ed; uz = ez / ed; steer = true; }
+        continue;
+      }
+      var along = -(ox * ux + oz * uz), side = ox * uz - oz * ux;   // 웅덩이 가운데까지 앞으로 · 옆으로 떨어진 거리
+      if (along <= 0 || along > d + R || Math.abs(side) >= R) continue;   // 뒤에 있거나 · 목적지 너머거나 · 비켜 지나간다
+      var t1x = -nz, t1z = nx, dot = t1x * ux + t1z * uz;
+      if (dot < 0 || (dot === 0 && p.i % 2)) { t1x = -t1x; t1z = -t1z; }
+      if (hyp(p.x + t1x * 1.5, p.z + t1z * 1.5) > st.arenaR - 0.9) { t1x = -t1x; t1z = -t1z; }   // 끝 웅덩이: 경기장 안쪽으로 돈다
+      ux = t1x; uz = t1z; steer = true;
+    }
+    var s = steer ? sp * dt : Math.min(d, sp * dt);
+    p.x += ux * s; p.z += uz * s; p.face = Math.atan2(ux, uz);
+    return !steer && d <= sp * dt;
+  }
+  function rollLava(st, p, spot) {   // 봇 구르기가 용암을 지나거나 웅덩이에서 끝나나(구르기는 거리가 정해져 있다)
+    var a = angTo(p.x, p.z, spot.x, spot.z), to = inArena(st, p.x + Math.sin(a) * CFG.dodgeDist, p.z + Math.cos(a) * CFG.dodgeDist);
+    return lavaLine(p.x, p.z, to.x, to.z, 0.3);
   }
   function step(st, dt) {
     st.events = [];
@@ -705,12 +776,18 @@
         p.x = p.dodge.fx + (p.dodge.tx - p.dodge.fx) * e; p.z = p.dodge.fz + (p.dodge.tz - p.dodge.fz) * e;
         if (ko >= 1) p.dodge = null;
       } else if (p.moveTo && p.lock <= 0 && !p.revive) {
-        if (moveToward(p, p.moveTo.x, p.moveTo.z, p.bot && !p.me ? CFG.botSpeed : CFG.speed, dt)) p.moveTo = null;
+        if (p.bot ? botStep(st, p, p.moveTo.x, p.moveTo.z, p.me ? CFG.speed : CFG.botSpeed, dt) : moveToward(p, p.moveTo.x, p.moveTo.z, CFG.speed, dt)) p.moveTo = null;
       }
       // 보스 몸 · 아레나 밖으로 못 나감
       var dx = p.x - b.x, dz = p.z - b.z, dd = hyp(dx, dz), minD = CFG.bossR + CFG.playerR;
       if (dd < minD && !p.dash) { if (dd < 0.01) { dx = 1; dz = 0; dd = 1; } p.x = b.x + dx / dd * minD; p.z = b.z + dz / dd * minD; }
       var ia2 = inArena(st, p.x, p.z); p.x = ia2.x; p.z = ia2.z;   // 변신으로 반지름이 줄면 바깥 사람이 여기서 안으로 밀린다(피해 없음)
+      // 용암 웅덩이: 봇은 (롤롤이 몸에 밀려서라도) 웅덩이에 서 있지 않는다 · 사람은 위에 있으면 데인다
+      p.burnT = Math.max(0, (p.burnT || 0) - dt);
+      if (lavaOn(st) && !p.dash && !p.dodge && lavaAt(p.x, p.z, 0) >= 0) {
+        if (p.bot) { var lo = outOfLava(st, p.x, p.z, 0.02); p.x = lo.x; p.z = lo.z; }
+        else if (p.invulnT <= 0 && p.burnT <= 0) burn(st, p);
+      }
     });
     // 고장 정령 (퀴즈 동안은 멈춤 — 문제를 푸는 동안 물지 않게)
     if (!st.quiz) st.minions.forEach(function (m) {
@@ -745,6 +822,7 @@
       if (!st.trans || !st.trans.shrunk) { ev(st, 'transform', { dur: 0, rad: CFG.arenaR2, warn: 0 }); ev(st, 'shrink', { rad: CFG.arenaR2 }); }
       st.trans = null; setArenaR(st, CFG.arenaR2);
     }
+    landOnLava(st);
     if (!b.enraged) { b.enraged = true; ev(st, 'enrage', {}); }
     b.dizzyT = 4; b.stagger = 0; b.weak = false; b.move = null; b.act = { kind: 'dizzy', until: st.t + 4 };
     ev(st, 'stagger', { x: b.x, z: b.z });
@@ -774,7 +852,8 @@
   DL.RaidCore = {
     CFG: CFG, PATTERNS: PATTERNS, SAYS: SAYS, cdKeys: cdKeys, create: create, start: start, step: step, order: order, toBot: toBot, skip: skip, result: result, runHp: runHp, estDps: estDps,
     hitTest: hitTest, inLine: inLine, inCircle: inCircle, inCone: inCone, inDonut: inDonut, weakPos: weakPos, shapeTouches: shapeTouches, impactPoint: impactPoint,
-    quizBank: quizBank, quizZone: quizZone, quizSpot: quizSpot, force: force
+    quizBank: quizBank, quizZone: quizZone, quizSpot: quizSpot, quizBotSpot: quizBotSpot, force: force,
+    lavaOn: lavaOn, lavaAt: lavaAt, outOfLava: outOfLava
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DL.RaidCore;
 })();

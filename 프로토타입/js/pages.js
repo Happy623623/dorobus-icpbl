@@ -787,6 +787,7 @@
     (v.q || []).forEach(function (x, i) { if (!x) return; out[i] = { f: x.f, q: x.q, a: (x.a || []).slice(), c: x.c == null ? '' : x.c }; });
     return out.filter(Boolean);
   }
+  function quizSec(n) { var C = DL.RaidCore && DL.RaidCore.CFG; return C ? C.quizTime[n] : (n === 2 ? 5 : 6.5); }   // 퀴즈 시간은 토벌 규칙(raid-core CFG) 한 곳에서
   function quizRow(x, i) {
     var fields = OPS().QUIZ.fields, ox = x.a.length === 2, name = 'qc-' + i;
     return '<div class="op-q" data-qi="' + i + '">' +
@@ -808,11 +809,11 @@
     list.forEach(function (x, i) { (x.a.length === 2 ? ox : four).push(quizRow(x, i)); });
     return viewHead('보스 퀴즈', '토벌 중 롤롤이가 두 번 문제를 내요 — HP 75% 에 O · X, 2단계 변신 뒤 35% 에 보기 넷. 바닥이 칸으로 나뉘고 아이들은 정답 칸으로 걸어가야 살아요(틀린 칸은 터져 쓰러지고 5초 뒤 일어나요, 맞히면 10초 동안 공격력 ×1.2). 판마다 문제 은행에서 하나씩 골라요.') +
       form('quiz',
-        '<fieldset class="op-fs"><legend>O · X 문제 <span class="op-sub">' + ox.length + '개 · 첫 번째 퀴즈(8초)</span></legend>' + ox.join('') +
+        '<fieldset class="op-fs"><legend>O · X 문제 <span class="op-sub">' + ox.length + '개 · 첫 번째 퀴즈(' + quizSec(2) + '초)</span></legend>' + ox.join('') +
           '<button type="button" class="pg-btn is-quiet op-q__add" data-act="qadd" data-n="2">+ O · X 문제 더하기</button></fieldset>' +
-        '<fieldset class="op-fs"><legend>보기 넷 문제 <span class="op-sub">' + four.length + '개 · 두 번째 퀴즈(10초)</span></legend>' + four.join('') +
+        '<fieldset class="op-fs"><legend>보기 넷 문제 <span class="op-sub">' + four.length + '개 · 두 번째 퀴즈(' + quizSec(4) + '초)</span></legend>' + four.join('') +
           '<button type="button" class="pg-btn is-quiet op-q__add" data-act="qadd" data-n="4">+ 보기 넷 문제 더하기</button></fieldset>' +
-        '<p class="op-calc__note">문제는 ' + Qc.textMax + '자 · 보기는 ' + Qc.answerMax + '자까지(바닥에 크게 써요). 정답 칸을 꼭 골라 주세요. 쉬운 상식 한 줄 — 분야는 DIMC 넷(디지털 · AI · 메이킹 · 컴퓨팅)과 도로랜드 세계관.</p>' +
+        '<p class="op-calc__note">문제는 ' + Qc.textMax + '자 · 보기는 ' + Qc.answerMax + '자까지(바닥에 크게 써요). 정답 칸을 꼭 골라 주세요. 쉬운 상식 한 줄 — 분야는 DIMC 넷(디지털 · AI · 메이킹 · 컴퓨팅) 가운데 하나예요.</p>' +
         '<p class="op-calc__note" data-quizparty>진짜 파티 판은 처음 문제 은행으로 나와요(운영 서버에 저장하면 같이 바뀌어요).</p>',
         quizCalc(list));
   }
@@ -1094,7 +1095,7 @@
     sound('click');
     var list = quizDraft = readQuiz(), focus = -1;
     if (a === 'qdel') list.splice(+t.getAttribute('data-i'), 1);
-    else { var n = +t.getAttribute('data-n') === 4 ? 4 : 2; list.push({ f: n === 2 ? '세계관' : 'AI', q: '', a: n === 2 ? ['O', 'X'] : ['', '', '', ''], c: '' }); focus = list.length - 1; }
+    else { var n = +t.getAttribute('data-n') === 4 ? 4 : 2; list.push({ f: n === 2 ? '디지털' : 'AI', q: '', a: n === 2 ? ['O', 'X'] : ['', '', '', ''], c: '' }); focus = list.length - 1; }
     note.quiz = null;
     renderView();
     var inp = focus >= 0 ? $('[data-k="q.' + focus + '.q"]') : null;

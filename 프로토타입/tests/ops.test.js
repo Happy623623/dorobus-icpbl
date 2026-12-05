@@ -161,10 +161,12 @@ t('틀린 입력은 통째로 거절 · 아무것도 안 바뀜: 빈 문제 · 4
   assert.ok(/1번 문제/.test(r.errors.join(' ')), '몇 번 문제인지 알려 줌: ' + r.errors.join(' / '));
   assert.strictEqual(JSON.stringify(DL.data.raid.quiz), before);
 });
-t('글자 가리기: < > · 제어 문자는 빠지고 · 분야는 다섯 중 하나(아니면 세계관)', () => {
+t('글자 가리기: < > · 제어 문자는 빠지고 · 분야는 DIMC 넷 중 하나(아니면 디지털) · 세계관은 이제 없는 분야', () => {
   const list = O.quiz(); list[0] = { f: '해킹', q: '<b>굵게</b> 문제', a: ['O', 'X'], c: 0 };
   assert.ok(O.setQuiz(list).ok);
-  assert.strictEqual(DL.data.raid.quiz[0].q, 'b굵게/b 문제'); assert.strictEqual(DL.data.raid.quiz[0].f, '세계관');
+  assert.strictEqual(DL.data.raid.quiz[0].q, 'b굵게/b 문제'); assert.strictEqual(DL.data.raid.quiz[0].f, '디지털');
+  assert.deepStrictEqual(O.QUIZ.fields, ['디지털', 'AI', '메이킹', '컴퓨팅']);
+  const l2 = O.quiz(); l2[1] = Object.assign({}, l2[1], { f: '세계관' }); assert.ok(O.setQuiz(l2).ok); assert.strictEqual(DL.data.raid.quiz[1].f, '디지털');
 });
 
 console.log('\n[처음 값으로]');
@@ -176,11 +178,11 @@ t('reset() = 보스 · 보상표 · 스킬 · 안전 모두 처음 값', () => {
   assert.strictEqual(DL.data.raid.titles[0].name, '첫 토벌');
   assert.strictEqual(SK.get('dash').cd, 6); assert.strictEqual(SK.BASIC.cd, 0.42); assert.strictEqual(SK.XP_MINIGAME, 300);
   assert.strictEqual(DL.data.safety.nudgeMin, 30); assert.strictEqual(DL.data.safety.parent.reports, false);
-  assert.strictEqual(DL.data.raid.quiz[0].q, '내 비밀번호는 친한 친구에게는 알려 줘도 괜찮아요.'); assert.strictEqual(DL.data.raid.quiz.length, 17);
+  assert.strictEqual(DL.data.raid.quiz[0].q, '내 비밀번호는 친한 친구에게는 알려 줘도 괜찮아요.'); assert.strictEqual(DL.data.raid.quiz.length, 24);
 });
 t("reset('quiz') = 문제 은행만 처음으로", () => {
-  const list = O.quiz(); list.pop(); assert.ok(O.setQuiz(list).ok); assert.strictEqual(DL.data.raid.quiz.length, 16);
-  O.reset('quiz'); assert.strictEqual(DL.data.raid.quiz.length, 17);
+  const list = O.quiz(); list.pop(); assert.ok(O.setQuiz(list).ok); assert.strictEqual(DL.data.raid.quiz.length, 23);
+  O.reset('quiz'); assert.strictEqual(DL.data.raid.quiz.length, 24);
 });
 
 t('진짜 파티 판은 처음 문제 은행 — 이 브라우저에서 고친 은행은 혼자 · 봇 판에만 (Codex 12/5 P1: 번호만 오가서 파티장 · 친구 글 · 정답이 갈렸다)', () => {

@@ -25,8 +25,9 @@ export const ALL_SKILL_IDS = SKILL_IDS.concat(FAMILY_IDS.flatMap((f) => SKILL_ID
 const ORDER_TYPES = new Set(['move', 'stop', 'basic', 'cast', 'dodge']);
 // 상태 묶음에 들어올 수 있는 것 (raid-core.js 사건 · raid-net.js encode 와 같은 모양)
 // 보스 퀴즈 · 2단계 변신(기획/31): quiz · quizEnd · transform · shrink — 문제 글은 보내지 않고 번호(q)만. 친구 화면이 자기 문제 은행에서 글을 찾는다
+// 2단계 용암 웅덩이(기획/33): burn = 누가 · 얼마 · 어디서 데었나(숫자만). 웅덩이 자리는 raid-core CFG 고정이라 보내지 않는다
 const EVENT_TYPES = new Set(['go', 'cast', 'hit', 'tele', 'slam', 'cancel', 'pattern', 'hurt', 'down', 'revive', 'dodge', 'stagger', 'recover', 'phase2', 'enrage',
-  'minion', 'minionHit', 'minionDie', 'minionBite', 'say', 'skip', 'end', 'left', 'quiz', 'quizEnd', 'transform', 'shrink']);
+  'minion', 'minionHit', 'minionDie', 'minionBite', 'say', 'skip', 'end', 'left', 'quiz', 'quizEnd', 'transform', 'shrink', 'burn']);
 const WORDS = { id: new Set(['basic'].concat(ALL_SKILL_IDS)), kind: new Set(['charge', 'stomp', 'sweep', 'loop', 'summon', 'idle']), shape: new Set(['line', 'circle', 'cone', 'donut']) };
 const PHASES = new Set(['ready', 'fight', 'won', 'timeup']);
 export const SNAP_MAX = { players: 4, pLen: 22, bLen: 12, qzLen: 10, minions: 12, mLen: 6, teles: 16, events: 160, keys: 24, bytes: 12 * 1024 };
@@ -100,7 +101,7 @@ const NEED = {
   cast: ['who', 'id', 'fx', 'fz', 'tx', 'tz'], hit: ['who', 'id', 'amount', 'x', 'z'], tele: ['tele'], slam: ['tele', 'hit'], cancel: ['tele'],
   pattern: ['kind'], hurt: ['who', 'amount', 'x', 'z'], down: ['who'], revive: ['who'], dodge: ['who', 'fx', 'fz', 'tx', 'tz'],
   minion: ['m'], minionHit: ['uid', 'x', 'z', 'amount'], minionDie: ['uid', 'x', 'z'], minionBite: ['uid', 'who'], say: ['who', 's'], left: ['who'], end: ['cleared'],
-  quiz: ['q', 'n', 'dur'], quizEnd: ['q', 'c', 'good', 'bad'], transform: ['dur', 'rad'], shrink: ['rad']
+  quiz: ['q', 'n', 'dur'], quizEnd: ['q', 'c', 'good', 'bad'], transform: ['dur', 'rad'], shrink: ['rad'], burn: ['who', 'amount', 'x', 'z']
 };
 const TELE_NEED = ['id', 'shape', 'x', 'z', 't0', 'fill'], M_NEED = ['uid', 'x', 'z'];
 function cleanFields(e, table, nPeople) {
