@@ -35,7 +35,7 @@
   var DELAY_ME = 0.05;       // 나는 덜 늦게 (내 명령의 반응이 빨리 보이게)
   var PEND = 0.6;            // 보낸 스킬 · 구르기는 이 동안 파티장 답이 늦어도 쿨타임을 0 으로 되돌리지 않는다(같은 명령을 두 번 안 보내게)
   var NAMES = ['지안', '민서', '하준', '서윤', '도윤', '예린', '지호', '유나', '시우', '하린'];
-  var COSMETIC = { cast: 1, hit: 1, hurt: 1, say: 1, dodge: 1, pattern: 1, minionHit: 1, minionBite: 1 };   // 많이 밀렸을 때 건너뛰는 그림용 사건
+  var COSMETIC = { cast: 1, hit: 1, hurt: 1, say: 1, dodge: 1, pattern: 1, minionHit: 1, minionBite: 1, burn: 1 };   // 많이 밀렸을 때 건너뛰는 그림용 사건
 
   var RN = DL.RaidNet = { state: { party: null, me: null, seat: -1, online: false } };
   var subs = [];

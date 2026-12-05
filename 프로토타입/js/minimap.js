@@ -21,7 +21,7 @@
   var DL = (globalThis.DL = globalThis.DL || {});
   var COL = {
     sea: '#bfe4f7', land: '#c4ecae', landEdge: '#ffffff', path: '#fff4dc', plaza: '#ffe7c4',
-    arena: '#fff4e2', arenaEdge: '#ffb6c8', grass: '#a8e6a0',
+    arena: '#fff4e2', arenaEdge: '#ffb6c8', grass: '#a8e6a0', lavaSea: '#c2412e', basalt: '#4a3346', lava: '#ff8a3d',
     me: '#ff9f43', ally: '#5fb8f0', enemy: '#ff5f6d', boss: '#ff6f86', place: '#ffb627', portal: '#9a7bff', zone: '#8a6cc8', ride: '#38c6f4', goal: '#ffb627', open: '#4cc970',
     ink: '#4a3f5c', view: 'rgba(255,255,255,.95)'
   };
@@ -64,9 +64,11 @@
         (shape.paths || []).forEach(function (p) { if (p.length < 2) return; cx.beginPath(); poly(p, false); cx.stroke(); });
       } else if (shape && shape.circle) {
         var c = shape.circle;
-        cx.fillStyle = COL.grass; cx.fillRect(0, 0, S, S);
-        circle(c.x, c.z, c.r); cx.fillStyle = COL.arena; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = COL.arenaEdge; cx.stroke();
-        circle(c.x, c.z, c.r * 0.5); cx.lineWidth = 1; cx.strokeStyle = 'rgba(255,182,200,.45)'; cx.stroke();
+        cx.fillStyle = c.lava ? COL.lavaSea : COL.grass; cx.fillRect(0, 0, S, S);   // 2단계 용암 굴: 둘레 = 용암 바다 · 바닥 = 현무암 · 웅덩이(기획/33)
+        circle(c.x, c.z, c.r); cx.fillStyle = c.lava ? COL.basalt : COL.arena; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = c.lava ? COL.lava : COL.arenaEdge; cx.stroke();
+        info.pools = c.lava ? c.lava.length : 0; info.r = c.r;
+        if (c.lava) c.lava.forEach(function (L) { circle(L.x, L.z, L.r); cx.fillStyle = COL.lava; cx.fill(); });
+        else { circle(c.x, c.z, c.r * 0.5); cx.lineWidth = 1; cx.strokeStyle = 'rgba(255,182,200,.45)'; cx.stroke(); }
       } else { cx.fillStyle = COL.sea; cx.fillRect(0, 0, S, S); }
     }
     // 글자: 그림을 다 그린 뒤 중요한 것부터(장소 → 보스 → 구역 → 땅 이름) 놓고, 앞의 글자와 겹치면 뺀다
@@ -92,7 +94,7 @@
     function dot(m, rad, fill, ring) { cx.beginPath(); cx.arc(m.x, m.y, rad, 0, Math.PI * 2); cx.fillStyle = fill; cx.fill(); if (ring) { cx.lineWidth = ring; cx.strokeStyle = '#fff'; cx.stroke(); } }
     function draw() {
       if (!resize()) return;
-      if (!shape) { shape = o.shape ? o.shape() : null; }
+      if (!shape || shape.circle) { shape = o.shape ? o.shape() : null; }   // 섬 모양은 한 번만 · 경기장 원은 매번(변신으로 줄고 용암 굴이 된다)
       var pts = []; try { pts = (o.points && o.points()) || []; } catch (e) { pts = []; }
       var me = pts.filter(function (p) { return p.kind === 'me'; })[0];
       setFrame();
@@ -230,7 +232,7 @@
       update: function () { draw(); },
       toClient: function (x, z) { if (!S || !center) draw(); var rc = cv.getBoundingClientRect(), m = toMap(x, z); return { x: rc.left + m.x * (rc.width / S), y: rc.top + m.y * (rc.height / S) }; },
       toWorld: function (clientX, clientY) { return at({ clientX: clientX, clientY: clientY }); },
-      drawn: function () { return { me: info.me, view: info.view, points: info.points, goal: info.goal, labels: info.labels, center: center && { x: center.x, z: center.z }, span: o.span, up: up, size: S }; },   // 시험용
+      drawn: function () { return { me: info.me, view: info.view, points: info.points, goal: info.goal, labels: info.labels, center: center && { x: center.x, z: center.z }, span: o.span, up: up, size: S, pools: info.pools || 0, r: info.r }; },   // 시험용 (pools · r = 경기장 원일 때 용암 웅덩이 수 · 반지름)
       destroy: function () { alive = false; cancelAnimationFrame(raf); el.remove(); }
     };
   }

@@ -2273,7 +2273,7 @@
     if (DL.Minimap) {
       mini = DL.Minimap.mount(q('.rd-hud'), {
         title: '토벌장', span: AR * 2 + 5,
-        shape: function () { return { circle: { x: 0, z: 0, r: st.arenaR } }; },   // 2단계 변신 뒤 13.5
+        shape: function () { return { circle: { x: 0, z: 0, r: st.arenaR, lava: R.lavaOn(st) ? R.CFG.lavaPools : null } }; },   // 2단계 변신 뒤 13.5 · 용암 굴이면 웅덩이까지
         up: function () { return YAW; },
         view: function () { var v = camView(); v.quad = DL.Minimap.groundQuad(cam, 0, 40); return v; },   // 카메라 틀 = 화면 네 귀퉁이가 닿는 땅 · 왼쪽 클릭 = 카메라를 거기로(경기장 안으로 가둠)
         points: function () {

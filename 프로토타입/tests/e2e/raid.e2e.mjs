@@ -365,6 +365,8 @@ try {
   const cv = ta.v.cave;
   ok('용암 굴: 용암 바다 · 먼 바위 벽 · 기둥 · 불씨 · 용암 웅덩이가 보이고 바닥은 현무암', cv.on && cv.sea && cv.walls && cv.rocks && cv.embers && cv.pools && cv.floor, JSON.stringify(cv));
   ok('섬 풍경(나무 · 레일 · 울타리 · 관객 · 등불 · 먼 관람차 · 풀밭)은 꺼지고 경기장 밖에 남은 섬 메시 0', cv.island > 10 && cv.islandOn === 0 && !cv.grass && cv.strayN === 0, JSON.stringify(cv));
+  const mmv = await b.eval(`${G}.minimap().drawn()`);
+  ok('작은 지도도 용암 굴: 줄어든 원(13.5) · 웅덩이가 그려짐', mmv.r === 13.5 && mmv.pools === (await b.eval(`DL.RaidCore.CFG.lavaPools.length`)), JSON.stringify({ r: mmv.r, pools: mmv.pools }));
   // 웅덩이에 걸어 들어가면 데인다(내 발밑 치익 · 작은 숫자) — 규칙은 raid-core, 여기는 그림이 같이 가는지만
   const burn = await b.eval(`(function(){ var s = ${G}.state(), m = s.players[0], L = DL.RaidCore.CFG.lavaPools[0], hp = m.hp; m.x = L.x; m.z = L.z; m.moveTo = null; m.invulnT = 0; return hp; })()`);
   await b.sleep(700);
