@@ -32,7 +32,8 @@
 .rd-bbar { position: relative; height: 20px; border-radius: 10px; background: #efe5ee; overflow: hidden; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .06); }
 .rd-bbar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 10px; }
 .rd-bnext { right: 0; width: 100%; opacity: .9; }
-.rd-bghost { background: #fff; transition: width .45s cubic-bezier(.4, 0, .6, 1) .12s; }
+.rd-bghost { background: #fff; }   /* 깎인 만큼 흰 띠: 0.4초 뒤 따라 줄어드는 건 raid-3d.js 가 장면마다 맞춘다(전환 효과 없음) */
+.rd-bbar { will-change: transform; }
 .rd-bcur { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .1), inset 0 3px 0 rgba(255, 255, 255, .45); }
 .rd-bpct { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 14px/1 var(--rd-display); color: #fff; -webkit-text-stroke: 3.5px rgba(74, 63, 92, .7); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
 .rd-btotal { position: relative; height: 6px; border-radius: 3px; background: #efe5ee; margin-bottom: 9px; }
@@ -194,12 +195,24 @@
 .rd-say::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .rd-say.on { transform: translateX(-50%) scale(1); opacity: 1; }
 .rd-pop { position: absolute; left: 0; top: 0; margin: -14px 0 0 -20px; font: 22px/1 var(--rd-display); color: #fff; -webkit-text-stroke: 5px var(--rd-ink); paint-order: stroke fill; white-space: nowrap; will-change: transform, opacity; font-variant-numeric: tabular-nums; pointer-events: none; }
-.rd-pop.mine { color: #fff; }
+.rd-pop.mine { font-size: 26px; color: #fff; }
 .rd-pop.small { font-size: 16px; -webkit-text-stroke-width: 4px; }
-.rd-pop.crit { font-size: 36px; color: #ffe34d; -webkit-text-stroke: 7px #b8451e; text-shadow: 0 4px 0 rgba(184, 69, 30, .35); }
+.rd-pop.crit { font-size: 54px; margin: -24px 0 0 -34px; color: #ffe34d; -webkit-text-stroke: 9px #b8451e; text-shadow: 0 5px 0 rgba(184, 69, 30, .4); z-index: 2; }
 .rd-pop.party { font-size: 13px; color: #fff; -webkit-text-stroke: 3.5px rgba(110, 96, 140, .6); opacity: .8; }
 .rd-pop.weak { font-size: 15px; color: #ffb627; -webkit-text-stroke: 4px #fff; }
 .rd-pop.ouch { font-size: 24px; color: #ff5f6d; -webkit-text-stroke: 5px #fff; }
+
+/* ── 콤보: 오른쪽 가운데 "콤보 N" — 내가 2번 넘게 이어 맞히면 뜨고, 2초 안 맞히면 사라진다. 10 · 25 · 50 에서 한 번 통통 · 색이 짙어진다 ── */
+.rd-combo { position: absolute; right: calc(var(--rd-gap) + 20px); top: 38%; display: flex; align-items: baseline; gap: 6px; opacity: 0; transform: translateX(16px) scale(.8); transform-origin: 100% 50%; transition: opacity .18s, transform .18s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; }
+.rd-combo.on { opacity: 1; transform: none; }
+.rd-combo span { font: 20px/1 var(--rd-display); color: #fff; -webkit-text-stroke: 5px var(--rd-ink); paint-order: stroke fill; }
+.rd-combo b { display: inline-block; min-width: 1.2em; font: 46px/1 var(--rd-display); font-weight: normal; color: #fff; -webkit-text-stroke: 8px var(--rd-pink); paint-order: stroke fill; font-variant-numeric: tabular-nums; transform-origin: 50% 70%; }
+.rd-combo[data-lv="1"] b { color: #ffe9a8; -webkit-text-stroke-color: #ff8a3d; }
+.rd-combo[data-lv="2"] b { color: #ffe34d; -webkit-text-stroke-color: #e2405a; font-size: 54px; }
+.rd-combo[data-lv="3"] b { color: #fff36b; -webkit-text-stroke-color: #a64ad8; font-size: 62px; }
+.rd-combo.bump { animation: rd-combo-bump .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes rd-combo-bump { 0% { transform: scale(1); } 30% { transform: scale(1.45) rotate(-4deg); } 60% { transform: scale(.92); } 100% { transform: scale(1); } }
+.rd.ended .rd-combo, .rd.intro .rd-combo { opacity: 0; }
 
 /* ── 보스 등장 오프닝: 위아래 검은 띠 · 장면 바뀔 때 번쩍 · 이름 카드 쾅 · 건너뛰기(위 띠 오른쪽 — 아래 오른쪽은 시연 단계 막대 자리) ── */
 .rd-cine { position: absolute; inset: 0; pointer-events: none; }
@@ -303,4 +316,4 @@
   .rd-keys span { font-size: 11px; padding: 3px 7px; }
   .rd-sbox { width: 44px; height: 44px; } .rd-slot.small .rd-sbox { width: 38px; height: 38px; }
 }
-@media (prefers-reduced-motion: reduce) { .rd-phase.rage, .rd-timer.low b, .rd-me.low .rd-hpbar i, .rd-stag.full i, .rd-wbar .now { animation: none; } .rd-namecard { transition: opacity .2s; } }
+@media (prefers-reduced-motion: reduce) { .rd-phase.rage, .rd-timer.low b, .rd-me.low .rd-hpbar i, .rd-stag.full i, .rd-wbar .now, .rd-combo.bump { animation: none; } .rd-namecard { transition: opacity .2s; } }

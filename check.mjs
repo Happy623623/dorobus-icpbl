@@ -34,6 +34,7 @@ if (process.argv.includes('--e2e')) {
   steps.push(['크롬: 운영자 화면 (보스 HP · 보상 → 대시보드 · 전광판 · 결과)', 'node', [join(P, 'tests/e2e/operator.e2e.mjs')]]);
   steps.push(['크롬: 롤러코스터 레일 나르기', 'node', [join(P, 'tests/e2e/coaster.e2e.mjs')]]);
   steps.push(['크롬: 월드 보스 토벌', 'node', [join(P, 'tests/e2e/raid.e2e.mjs')]]);
+  steps.push(['크롬: 보스 타격감 (맞은 자리 별 · 조각 · 밀려남 · 콤보 · HP 흰 띠, 기획/33)', 'node', [join(P, 'tests/e2e/raid-hit.e2e.mjs')]]);
   steps.push(['크롬: 서버 + 토벌 진짜 파티 (파티장 중계 · 빈자리 봇)', 'node', [join(P, 'tests/e2e/party.e2e.mjs')]]);
   steps.push(['크롬: 앱 토벌 흐름 (시작 → 마이룸 → 섬 → 점검대 → 토벌 → 셀 · 우편함 · 랭킹)', 'node', [join(P, 'tests/e2e/app.e2e.mjs')]]);
   steps.push(['크롬: 앱 보통 모드 · 마우스 가두기 · 진짜 토벌 끝 (검수 12/5)', 'node', [join(P, 'tests/e2e/app-normal.e2e.mjs')]]);
