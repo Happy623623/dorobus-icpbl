@@ -129,6 +129,7 @@
     '  <div class="d-prompt" data-prompt hidden></div>' +
     '  <div class="d-skills" data-skills></div>' +
     '  <button type="button" class="d-month" data-month hidden>한 달 뒤 →</button>' +
+    '  <button type="button" class="mp-btn" data-mpbtn data-ui aria-label="미니게임 (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="5.5"/><path d="M8 10.5 v4 M6 12.5 h4"/><circle cx="15.5" cy="11.5" r="1.1"/><circle cx="17.5" cy="13.8" r="1.1"/></svg><span>미니게임</span><kbd>G</kbd></button>' +
     '</div>' +
     '<div class="d-ov" id="d-ov"></div>' +
     '<div class="d-goal-arrow" data-goalarrow hidden aria-hidden="true"><i></i><span data-goalarrowt></span></div>' +
@@ -157,7 +158,7 @@
       skillColor: function (id) { return id === 'basic' ? '#9fe3ff' : info(id).color; },
       loadout: function () { return M.loadout; },
       enabled: function () { return islandOn(); },
-      holdCursor: function () { return S.on && ST().screen === 'island' && !panelOpen(); },
+      holdCursor: function () { return S.on && ST().screen === 'island' && !panelOpen() && !menuOpen(); },   // 큰 지도 · 미니게임 모음(G)이 떠 있으면 마우스를 푼다(진짜 마우스로 누른다)
       canCast: function (id) { var s = M.skills[id]; return !(s && s.level > 0) ? 'locked' : cds[id] > performance.now() ? 'cd' : 'ok'; },
       onSkill: function (id) { useSkill(id); },
       onDeny: function (id, why) { sfx.nope(); flashSlot(id); if (why === 'locked') toast('「' + info(id).name + '」은 아직 잠겨 있어요 · ' + lockText(id)); },
@@ -312,7 +313,8 @@
   var S = { on: false, step: 0, pi: 0, phases: [], seq: null, coaster: null, raid: null, pend: 0, lobby: null };
   function panelOpen() { return !!(UI() && UI().panelOpen && UI().panelOpen()); }
   function onIsland() { return ST().screen === 'island'; }
-  function islandOn() { return S.on && onIsland() && !ov.children.length && hud.hidden === false && !panelOpen() && !(DL.BigMap && DL.BigMap.isOpen()); }   // 큰 지도(M)가 떠 있으면 섬 단축키(K · E …)도 쉰다
+  function islandOn() { return S.on && onIsland() && !ov.children.length && hud.hidden === false && !panelOpen() && !menuOpen(); }   // 큰 지도(M) · 미니게임 모음(G)이 떠 있으면 섬 단축키(K · E …)도 쉰다
+  function menuOpen() { return !!((DL.BigMap && DL.BigMap.isOpen()) || (DL.MinigamePortal && DL.MinigamePortal.isOpen())); }
   // 롤러코스터 과제를 하나라도 깼나(물 스킬은 처음부터 열려 있으니 '깼나'는 과제 표 raidTasks 한 곳에서 본다)
   function coasterDone() { return SK.coasterTasks.some(function (t) { return !!M.tasks[t.id]; }); }
   function islandStep() { return coasterDone() ? 4 : 2; }
@@ -388,6 +390,7 @@
     confetti.stop();
     if (DL.SkillBook) DL.SkillBook.close();   // 장면이 바뀌면 스킬북은 닫는다
     if (DL.BigMap) DL.BigMap.close();   // 큰 지도(M)도 — 남으면 그림 · 매 프레임이 돌고, 섬에 돌아와도 '열림'이라 E · K · 스킬이 막혔다(Codex 12/5)
+    if (DL.MinigamePortal) DL.MinigamePortal.close();   // 미니게임 모음(G)도 같은 까닭으로
     hint('');
   }
   function ensure(n) {
@@ -1118,6 +1121,24 @@
     up: function () { var c = islandCam(); return c && c.alpha != null ? Math.atan2(-Math.cos(c.alpha), -Math.sin(c.alpha)) : 0; },
     onWalk: function (x, z) { if (!islandOn()) return; sfx.unlock(); if (hub.controls) hub.controls.clear(); hub.walkTo(x, z); }
   });
+  // 미니게임 모음(G · 작은 지도 옆 단추, minigame-portal.js · 기획/33 2절): 큰 지도와 같은 때만 열린다. 바로 가기 = 그 기구 앞으로 옮겨 그 기구의 E 와 같은 길(interact)
+  // 기구 계열 → 섬 핫스폿 id: 롤러코스터 = 점검대 · 산성비 = 광장 오락기 · 나머지 = 그 기구 점검대(RIDES)
+  var PORTAL_AT = { coaster: 'coaster', rain: 'arcade' };
+  Object.keys(RIDES).forEach(function (h) { PORTAL_AT[RIDES[h]] = h; });
+  function portalGo(famId) {
+    var id = PORTAL_AT[famId]; if (!id || !islandOn() || !hub.ready()) return false;
+    var Pl = hub.places, p = id === 'coaster' ? Pl.coaster : id === 'arcade' ? Pl.arcade : Pl.rides && Pl.rides[famId];
+    sfx.unlock(); if (hub.controls) hub.controls.clear();
+    if (p) hub.teleport(p.x + 1.2, p.z - 1.6);   // 성장 연출(growCinematic)이 세우는 자리와 같다
+    return interact(id);
+  }
+  if (DL.MinigamePortal) DL.MinigamePortal.bind({
+    enabled: function () { return islandOn() && !!hub && hub.ready(); },
+    skills: function () { return M.skills; },
+    go: portalGo,
+    onOpen: function (on) { if (on) { if (DL.SkillBook) DL.SkillBook.close(); if (hub && hub.controls) hub.controls.clear(); } $('[data-mpbtn]', root).classList.toggle('on', on); }
+  });
+  $('[data-mpbtn]', root).addEventListener('click', function () { if (DL.MinigamePortal) DL.MinigamePortal.toggle(); });
   // 지도 글자는 회사 섬 지도의 이름만 쓴다: 자료/도로랜드-섬-지도-2026-10-19.md — 롤러코스터 · 나무 터널(32행) · 관리동 · 정비동(63행) · 하모니아 · 관람차 · 회전목마 · 사파리.
   // 전광판 · 점검대 · 보스 포털 · 마이룸 포털은 섬의 진짜 핫스폿 자리(island-raid.js places).
   // 땅 이름은 줄인다(영균 12/6 "uiux 가 구린 듯"): 큰 기구 넷만 · 광장 둘레(점검대 · 전광판과 겹치는 곳)는 지도가 알아서 뺀다
@@ -1211,7 +1232,7 @@
     enter: enter, leave: leave, reset: reset, month: month,
     active: function () { return S.on; },
     ready: function () { return S.on && !!S.ready; },   // 섬 층까지 다 준비됨(섬 조작이 마우스를 받아 쥘 수 있음)
-    blocksKeys: function () { return S.on && (ov.children.length > 0 || !!S.raid); },
+    blocksKeys: function () { return S.on && (ov.children.length > 0 || !!S.raid || menuOpen()); },   // 큰 지도 · 미니게임 모음이 떠 있는 동안도(I · T · V 가 그 밑에 패널을 열지 않게)
     ranking: ranking, myRank: myRank, boardData: boardData, openBoard: openBoard, titleProgress: titleProgress, tierOf: tierOfRank,
     step: function () { return S.step; }
   };
