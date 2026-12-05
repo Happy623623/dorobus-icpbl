@@ -670,31 +670,48 @@
     p.x += dx / d * s; p.z += dz / d * s; p.face = Math.atan2(dx, dz);
     return d <= sp * dt;
   }
-  // 봇 걸음 (기획/33 4절): 가는 길이 웅덩이(+lavaPad)에 막히면 둘레를 따라 돌아간다 — 경기장 밖으로 나가는 옆은 고르지 않는다. 이미 띠 안이면 둘레 밖으로부터.
-  //   사람 걸음은 그대로(아이가 직접 피한다)
+  // 봇 걸음 (기획/33 4절 · Codex 12/5 G6): 지금 자리 → 목적지 줄이 웅덩이(+lavaPad)를 정말 지날 때만 그 웅덩이를 돈다(멀리 · 줄 옆 웅덩이는 무시 — 전엔 멀리 있는 것까지 옆으로 돌다 못 닿았다).
+  //   돌 때: 둘레(+RING) 접점으로 곧장 → 둘레를 따라 → 목적지가 트이면 곧장. 도는 쪽은 처음 정할 때 경기장 안에서 짧은 쪽, 같은 웅덩이 · 같은 목적지면 끝까지 그대로(p.ai.detour — 뒤집지 않는다).
+  //   이미 띠 안이면 둘레 밖으로부터. 사람 걸음은 그대로(아이가 직접 피한다)
+  var RING = 0.3;
+  function segNear(L, ax, az, bx, bz) { var dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, k = l2 ? clamp(((L.x - ax) * dx + (L.z - az) * dz) / l2, 0, 1) : 0; return hyp(ax + dx * k - L.x, az + dz * k - L.z); }   // 선분에서 웅덩이 가운데까지 가장 가까운 거리
+  function detourSide(st, L, R2, p, tx, tz) {   // +1 = 각이 느는 쪽. 둘레를 도는 길이 경기장 밖으로 나가는 쪽은 안 고른다(끝 웅덩이 = 안쪽으로)
+    var od = hyp(p.x - L.x, p.z - L.z), gd = hyp(tx - L.x, tz - L.z), ap = Math.atan2(p.x - L.x, p.z - L.z), ag = Math.atan2(tx - L.x, tz - L.z);
+    var bp = od > R2 ? Math.acos(R2 / od) : 0, bg = gd > R2 ? Math.acos(R2 / gd) : 0, best = 1, bc = 1e9, TAU = Math.PI * 2;
+    [1, -1].forEach(function (s) {
+      var a0 = ap + s * bp, arc = ((s * (ag - s * bg - a0)) % TAU + TAU) % TAU, out = 0;
+      for (var k = 0; k <= 16; k++) { var a = a0 + s * arc * k / 16; out = Math.max(out, hyp(L.x + Math.sin(a) * R2, L.z + Math.cos(a) * R2) - (st.arenaR - 0.3)); }
+      var c = arc * R2 + (out > 0 ? 1000 + out : 0);
+      if (c < bc) { bc = c; best = s; }
+    });
+    return best;
+  }
   function botStep(st, p, tx, tz, sp, dt) {
-    if (!lavaOn(st)) return moveToward(p, tx, tz, sp, dt);
-    var dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz);
+    if (!lavaOn(st)) { p.ai.detour = null; return moveToward(p, tx, tz, sp, dt); }
+    var dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz), pad = CFG.lavaPad, P = CFG.lavaPools, s = sp * dt, i, L, R, od, wx, wz;
     if (d < 0.05) return true;
-    var ux = dx / d, uz = dz / d, pad = CFG.lavaPad, steer = false;
-    for (var i = 0; i < CFG.lavaPools.length && !steer; i++) {
-      var L = CFG.lavaPools[i], R = L.r + pad, ox = p.x - L.x, oz = p.z - L.z, od = hyp(ox, oz) || 1e-6, nx = ox / od, nz = oz / od;
-      if (od < R) {   // 띠 안: 밖으로 나가는 중이면 그대로, 아니면 가장 가까운 둘레 밖으로
-        if (ux * nx + uz * nz >= 0 && od >= L.r) continue;
-        var o = outOfLava(st, p.x, p.z, pad), ex = o.x - p.x, ez = o.z - p.z, ed = hyp(ex, ez);
-        if (ed > 1e-4) { ux = ex / ed; uz = ez / ed; steer = true; }
-        continue;
-      }
-      var along = -(ox * ux + oz * uz), side = ox * uz - oz * ux;   // 웅덩이 가운데까지 앞으로 · 옆으로 떨어진 거리
-      if (along <= 0 || along > d + R || Math.abs(side) >= R) continue;   // 뒤에 있거나 · 목적지 너머거나 · 비켜 지나간다
-      var t1x = -nz, t1z = nx, dot = t1x * ux + t1z * uz;
-      if (dot < 0 || (dot === 0 && p.i % 2)) { t1x = -t1x; t1z = -t1z; }
-      if (hyp(p.x + t1x * 1.5, p.z + t1z * 1.5) > st.arenaR - 0.9) { t1x = -t1x; t1z = -t1z; }   // 끝 웅덩이: 경기장 안쪽으로 돈다
-      ux = t1x; uz = t1z; steer = true;
+    var ux = dx / d, uz = dz / d;
+    function go(x, z) { var ex = x - p.x, ez = z - p.z, ed = hyp(ex, ez) || 1e-6; p.x += ex / ed * s; p.z += ez / ed * s; p.face = Math.atan2(ex, ez); return false; }
+    for (i = 0; i < P.length; i++) {   // 띠 안: 밖으로 나가는 중이거나 · 목적지가 같은 띠 안이고 곧장 가도 용암을 안 밟으면 그대로, 아니면 가장 가까운 둘레 밖으로
+      L = P[i]; R = L.r + pad; od = hyp(p.x - L.x, p.z - L.z) || 1e-6;
+      if (od >= R) continue;
+      if ((ux * (p.x - L.x) + uz * (p.z - L.z)) / od >= 0 && od >= L.r) continue;
+      if (hyp(tx - L.x, tz - L.z) < R && segNear(L, p.x, p.z, tx, tz) > L.r + 0.1) continue;
+      var o = outOfLava(st, p.x, p.z, pad); if (hyp(o.x - p.x, o.z - p.z) > 1e-4) { s = Math.min(s, hyp(o.x - p.x, o.z - p.z)); return go(o.x, o.z); }
     }
-    var s = steer ? sp * dt : Math.min(d, sp * dt);
-    p.x += ux * s; p.z += uz * s; p.face = Math.atan2(ux, uz);
-    return !steer && d <= sp * dt;
+    var bi = -1, ba = 1e9;   // 줄을 정말 막는 웅덩이 중 가장 앞의 것(목적지가 띠 안이면 용암만 안 밟으면 된다)
+    for (i = 0; i < P.length; i++) {
+      L = P[i]; R = L.r + pad;
+      if (segNear(L, p.x, p.z, tx, tz) >= (hyp(tx - L.x, tz - L.z) < R ? L.r + 0.1 : R)) continue;
+      var al = (L.x - p.x) * ux + (L.z - p.z) * uz; if (al < ba) { ba = al; bi = i; }
+    }
+    if (bi < 0) { var k = Math.min(d, s); p.x += ux * k; p.z += uz * k; p.face = Math.atan2(ux, uz); return d <= s; }
+    L = P[bi]; var R2 = L.r + pad + RING, D = p.ai.detour;
+    if (!D || D.i !== bi || hyp(D.gx - tx, D.gz - tz) > 1.5) D = p.ai.detour = { i: bi, s: detourSide(st, L, R2, p, tx, tz), gx: tx, gz: tz };
+    od = hyp(p.x - L.x, p.z - L.z); var a = Math.atan2(p.x - L.x, p.z - L.z);
+    a += od > R2 + 0.02 ? D.s * Math.acos(R2 / od) : D.s * s / R2;   // 멀면 둘레 접점으로 곧장 · 둘레 위면 둘레를 따라 한 걸음
+    wx = L.x + Math.sin(a) * R2; wz = L.z + Math.cos(a) * R2;
+    return go(wx, wz);
   }
   function rollLava(st, p, spot) {   // 봇 구르기가 용암을 지나거나 웅덩이에서 끝나나(구르기는 거리가 정해져 있다)
     var a = angTo(p.x, p.z, spot.x, spot.z), to = inArena(st, p.x + Math.sin(a) * CFG.dodgeDist, p.z + Math.cos(a) * CFG.dodgeDist);
@@ -818,8 +835,10 @@
     }
     cancelTeles(st); st.hits = [];
     if (b.phase === 1) { b.phase = 2; ev(st, 'phase2', {}); }
-    if (st.arenaR > CFG.arenaR2 || st.trans) {   // 변신 모습 · 줄어든 경기장으로 바로
-      if (!st.trans || !st.trans.shrunk) { ev(st, 'transform', { dur: 0, rad: CFG.arenaR2, warn: 0 }); ev(st, 'shrink', { rad: CFG.arenaR2 }); }
+    if (st.arenaR > CFG.arenaR2 || st.trans) {   // 변신 모습 · 줄어든 경기장 · 용암 굴로 바로
+      // 바로 내려앉음은 언제나 보낸다(규칙이 여기서 용암을 켜니 그림도 같이 굴로 — 이미 준 뒤 넘기면 빠져 안 보이는 용암에 데던 것, Codex 12/5 G6) · 줄이기는 아직 안 했을 때만(두 번 떼지 않게)
+      ev(st, 'transform', { dur: 0, rad: CFG.arenaR2, warn: 0 });
+      if (!st.trans || !st.trans.shrunk) ev(st, 'shrink', { rad: CFG.arenaR2 });
       st.trans = null; setArenaR(st, CFG.arenaR2);
     }
     landOnLava(st);

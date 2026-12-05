@@ -1293,6 +1293,7 @@
     function paletteK(k) { bossMats.forEach(function (bm) { if (!bm.d0) return; C3.LerpToRef(bm.d0, bm.d1, k, bm.m.diffuseColor); C3.LerpToRef(bm.e0, bm.e1, k, bm.base); }); }
     function transformOpen(e) {
       var old = transFx; if (old && old.band) { old.band.dispose(); old.bandLine.dispose(); old.band = null; }   // 변신 도중 넘기기: 깜빡이던 띠를 치운다
+      if (old && !old.done) { old.cracks.mesh.dispose(); old.glow.mesh.dispose(); }   // · 퍼지던 금도(새 금과 두 겹으로 남지 않게, Codex 12/5 G6)
       var X = transFx = { t: 0, dur: e.dur || 0, warn: e.warn || 0, rad: e.rad, done: false, roared: false, rattleT: 0, sunk: false, landed: false, floor: old && old.floor };
       var bx = boss.x, bz = boss.z;
       var lines = crackLines(bx, bz, 9, e.rad + 0.6, null);
@@ -1306,14 +1307,17 @@
         big(esc(world.bossName) + '가 변신한다!', 1500, 'mad');
         later(function () { tip('바깥 띠가 무너져요! 안쪽으로!'); }, 250);
         sfx.boss('mad'); sfx.roar(); addShake(0.5);
-      } else {   // 넘기기 · 늦게 들어옴: 2단계 모습 · 용암 굴로 바로
-        swapPalette(); paletteK(1); bossN.scaling.setAll(1.16); cars.forEach(function (c) { c.n.scaling.setAll(1.1); });
-        X.cracks.set(1); X.glow.set(1); X.sunk = X.landed = true; caveLand(true); X.done = true;
-      }
+      } else transformSnap(X);   // 넘기기 · 늦게 들어옴: 2단계 모습 · 용암 굴로 바로
+    }
+    function transformSnap(X) {   // 떨어지기를 건너뛰고 바로 굴에 내려앉은 모습
+      if (X.band) { X.band.dispose(); X.bandLine.dispose(); X.band = null; }
+      swapPalette(); paletteK(1); bossN.scaling.setAll(1.16); cars.forEach(function (c) { c.n.scaling.setAll(1.1); });
+      X.cracks.set(1); X.glow.set(1); X.sunk = X.landed = true; caveLand(true); X.done = true;
     }
     function transformTick(dt) {
       caveTick(dt);
       var X = transFx; if (!X || X.done) return;
+      if (!X.landed && R.lavaOn(st)) { transformSnap(X); return; }   // 규칙은 이미 굴(용암이 데는 중)인데 그림이 아직 떨어지는 중이면 바로 내려앉힌다 — 안 보이는 용암에 데지 않게(Codex 12/5 G6)
       X.t += dt; var k = X.dur > 0 ? Math.min(1, X.t / X.dur) : 1;
       var ks = SINK.at, kl = SINK.land, u = clamp((k - ks) / (kl - ks), 0, 1);
       // 빛: 포효 · 금 동안 반쯤 어두워지고(경고) → 떨어지는 동안 용암 굴 빛으로

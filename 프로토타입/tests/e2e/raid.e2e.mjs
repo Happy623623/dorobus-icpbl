@@ -429,7 +429,14 @@ try {
     oldInfo.push(await b.eval(`({ before: window.__oldTimers, after: window.__old.timers(), scene: window.__oldScene.isDisposed === true, engine: window.__oldEngine.isDisposed === true || window.__oldEngine._isDisposed === true, canvas: !window.__oldCanvas.isConnected, same: window.__old === ${G}.inner() })`));
     await b.waitFor(`${G}.state().phase === 'fight'`, 6000, 100);
     if (i === 0) ok('다시 도전 = 오프닝 없이 바로 싸움', !(await b.eval(`${G}.inIntro()`)));
-    await b.sleep(300);
+    if (i === 1) {   // Codex 12/5 G6: 경기장이 준 뒤(1.2초~ · 내려앉기 전) 변신 도중 넘기면 — 규칙이 용암을 켜는 그 순간 그림도 용암 굴(안 보이는 용암에 데지 않게)
+      await b.eval(`${G}.force('transform')`);
+      await b.waitFor(`(function(){ var s = ${G}.state(); return !!s.trans && s.trans.shrunk && s.t - s.trans.t0 > 1.33; })()`, 5000, 20);
+      const sk = await b.eval(`(function(){ var s = ${G}.state(), before = ${G}.quizView().cave.on; ${G}.skip(); return { before: before, lava: DL.RaidCore.lavaOn(s), cave: ${G}.quizView().cave.on }; })()`);
+      await b.sleep(150);
+      const sk2 = await b.eval(`(function(){ var c = ${G}.quizView().cave; return { on: c.on, islandOn: c.islandOn, sea: c.sea, crack: ${G}.scene().meshes.filter(function (m) { return m.name === 'crack' && !m.isDisposed(); }).length }; })()`);
+      ok('변신 도중(경기장이 준 뒤) 넘기기 = 그 자리에서 용암 굴 · 섬 풍경 꺼짐 · 금 메시 두 겹 아님 (규칙 용암과 그림이 같은 때, Codex 12/5 G6)', !sk.before && sk.lava && sk.cave && sk2.on && sk2.islandOn === 0 && sk2.sea && sk2.crack === 2, JSON.stringify({ sk, sk2 }));
+    } else await b.sleep(300);
     await b.eval(`${G}.skip(); true`);
     await b.waitFor('!!document.querySelector("[data-again]")', 8000, 100);
   }

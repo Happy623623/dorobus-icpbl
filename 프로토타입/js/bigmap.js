@@ -15,7 +15,7 @@
     me: '#ff9f43', zone: '#8a6cc8', boss: '#ff8fa3', arcade: '#6f8fce', portal: '#5fb8f0', place: '#ffb627', open: '#4cc970', ally: '#5fb8f0' };
   // 장소 그림 색(카드 kind) — 회사 지도 장소 종류
   var KIND = { ride: '#ff8fa3', landmark: '#ffb627', nature: '#5fbf7f', show: '#b48cff', service: '#5fb8f0', food: '#ff9f43', shop: '#ff9f43', stay: '#c9a77a' };
-  var src = null, root = null, cv = null, cx = null, raf = 0, info = null, S = 0, dpr = 1;
+  var src = null, root = null, cv = null, cx = null, raf = 0, info = null, S = 0, dpr = 1, lastFocus = null;
   var W = 0, H = 0, k = 1, cxw = 0, czw = 0, up = 0, f = { x: 0, z: 1 }, r = { x: 1, z: 0 };
 
   function isOpen() { return !!root; }
@@ -158,7 +158,8 @@
   function open() {
     if (root || !src) return false;
     root = document.createElement('div');
-    root.className = 'bm'; root.setAttribute('data-ui', ''); root.setAttribute('data-bigmap', '');
+    lastFocus = document.activeElement;
+    root.className = 'bm'; root.setAttribute('data-ui', ''); root.setAttribute('data-bigmap', ''); root.tabIndex = -1;
     root.innerHTML = '<div class="bm-box"><canvas class="bm-cv" aria-label="도로랜드 섬 큰 지도"></canvas><span class="bm-t">도로랜드</span>' +
       '<button type="button" class="bm-x" data-bmclose aria-label="지도 닫기">×<kbd>M</kbd></button></div>';
     document.body.appendChild(root);
@@ -170,21 +171,27 @@
       var rc = cv.getBoundingClientRect(), w = toWorld(e.clientX - rc.left, e.clientY - rc.top); close(); src.onWalk(w.x, w.z);
     });
     raf = requestAnimationFrame(loop);
+    try { root.focus({ preventScroll: true }); } catch (e) { /* */ }   // 포커스를 지도 안으로(Space · Enter 가 닫기 단추를 누르지 않게 판 자체에)
     if (src.onOpen) src.onOpen(true);
     return true;
   }
   function close() {
     if (!root) return false;
     cancelAnimationFrame(raf); root.remove(); root = null; cv = cx = null;
+    if (lastFocus && lastFocus.focus && document.contains(lastFocus)) try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* */ }
+    lastFocus = null;
     if (src && src.onOpen) src.onOpen(false);
     return true;
   }
   function toggle() { return isOpen() ? (close(), false) : (src && src.enabled && !src.enabled() ? false : open()); }
 
+  // 열린 동안 Esc · Tab 은 글 칸(채팅)보다 먼저: Esc 는 어디에 있든 닫고, Tab 은 지도 안에서만 돈다(미니게임 모음과 같은 규칙, Codex 12/5 G6). M 은 글 칸이면 글자로
   window.addEventListener('keydown', function (e) {
     if (!src || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (root && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); return; }
+    if (root && DL.util.trapTab(root, e)) { e.stopImmediatePropagation(); return; }
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (root && (e.code === 'Escape' || e.code === 'KeyM')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); return; }
+    if (root && e.code === 'KeyM') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); return; }
     if (e.code === 'KeyM' && !e.repeat && (!src.enabled || src.enabled())) { e.preventDefault(); e.stopImmediatePropagation(); open(); }
   }, true);
 

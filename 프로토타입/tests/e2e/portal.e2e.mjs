@@ -19,6 +19,7 @@ const b = await launch({});
 const shot = async (name) => { if (SHOTS) await b.shot(join(SHOTS, 'portal-' + name + '.png')); };
 const KEYS = { KeyG: [71, 'g'], KeyQ: [81, 'q'], KeyE: [69, 'e'], KeyI: [73, 'i'], KeyM: [77, 'm'], Escape: [27, 'Escape'] };
 const tap = async (code) => { const [vk, key] = KEYS[code]; await b.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk }); await b.sleep(40); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk }); await b.sleep(150); };
+const tab = async (shift) => { const m = shift ? 8 : 0; await b.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', code: 'Tab', key: 'Tab', windowsVirtualKeyCode: 9, modifiers: m }); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Tab', key: 'Tab', windowsVirtualKeyCode: 9, modifiers: m }); await b.sleep(40); };
 const mouse = (type, x, y, button = 'none') => b.send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
 const click = async (p) => { await mouse('mouseMoved', p.x, p.y); await mouse('mousePressed', p.x, p.y, 'left'); await b.sleep(50); await mouse('mouseReleased', p.x, p.y, 'left'); };
 const center = (sel) => b.eval(`(function(){ var e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; var r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, top: r.top, bottom: r.bottom }; })()`);
@@ -76,6 +77,22 @@ try {
   ok('작은 지도 옆 단추 = 열림', await isOpen());
   await clickSel('[data-mgportal] [data-mpclose]');
   ok('× = 닫힘', !(await isOpen()));
+  // Codex 12/5 G6: 열린 판 밖(뒤 메뉴 · 채팅)으로 Tab 이 새지 않고 · 채팅 칸에 있어도 Esc 로 닫힌다 — 큰 지도(M)도 같은 규칙
+  const CHAT = '.chat-in input';
+  for (const [name, key, sel, openQ] of [['미니게임 모음', 'KeyG', '[data-mgportal]', 'DL.MinigamePortal.isOpen()'], ['큰 지도', 'KeyM', '[data-bigmap]', 'DL.BigMap.isOpen()']]) {
+    await tap(key);
+    const inside = [];
+    for (let i = 0; i < 18; i++) { await tab(i >= 9); inside.push(await b.eval(`!!document.activeElement && !!document.activeElement.closest(${JSON.stringify(sel)})`)); }   // 단추 수(모음 7)보다 많이 — 앞 · 뒤 끝을 넘겨 본다
+    ok(name + ': 열린 동안 Tab 아홉 번 · Shift+Tab 아홉 번 = 포커스가 판 안에만', inside.every(Boolean) && await b.eval(openQ), inside.map(Number).join(''));
+    await b.eval(`document.querySelector(${JSON.stringify(CHAT)}).focus(); true`);
+    await tab();
+    ok(name + ': 채팅 칸에서 Tab = 판 안으로 돌아옴', await b.eval(`!!document.activeElement.closest(${JSON.stringify(sel)})`));
+    await b.eval(`document.querySelector(${JSON.stringify(CHAT)}).focus(); true`);
+    const inChat = await b.eval(`document.activeElement === document.querySelector(${JSON.stringify(CHAT)})`);
+    await tap('Escape');
+    ok(name + ': 채팅 칸에 포커스가 있어도 Esc = 닫힘', inChat && !(await b.eval(openQ)), JSON.stringify({ inChat }));
+    await b.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur(); true');
+  }
   await tap('KeyM');
   ok('큰 지도가 떠 있으면 G 는 안 먹는다', await b.eval('DL.BigMap.isOpen()') && (await tap('KeyG'), !(await isOpen())));
   await tap('KeyI');

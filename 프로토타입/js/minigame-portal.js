@@ -98,10 +98,13 @@
   function toggle() { return isOpen() ? (close(), false) : open(); }
 
   // G = 열기 · 닫기, Esc = 닫기. 열린 동안 이 두 키는 섬 조작 · 다른 판으로 새지 않는다(나머지 섬 단축키는 쓰는 쪽이 isOpen 을 보고 쉰다)
+  //   열린 동안 Esc · Tab 은 글 칸(채팅)보다 먼저 본다 — Esc 는 어디에 있든 닫고, Tab 은 판 안에서만 돈다(뒤 메뉴 · 채팅으로 새지 않게, Codex 12/5 G6). G 는 글 칸이면 글자로
   window.addEventListener('keydown', function (e) {
     if (!src || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (root && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); return; }
+    if (root && DL.util.trapTab(root, e)) { e.stopImmediatePropagation(); return; }
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (root && (e.code === 'Escape' || e.code === 'KeyG')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); return; }
+    if (root && e.code === 'KeyG') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); return; }
     if (e.code === 'KeyG' && !e.repeat && can()) { e.preventDefault(); e.stopImmediatePropagation(); open(); }
   }, true);
 

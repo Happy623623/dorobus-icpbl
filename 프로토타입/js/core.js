@@ -169,7 +169,17 @@
     $$: function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); },
     fmt: function (n) { return Number(n || 0).toLocaleString('ko-KR'); },
     pick: function (arr) { return arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : undefined; },
-    uid: function () { uidN += 1; return 'dl' + uidN.toString(36) + Math.random().toString(36).slice(2, 6); }
+    uid: function () { uidN += 1; return 'dl' + uidN.toString(36) + Math.random().toString(36).slice(2, 6); },
+    // 열린 판(미니게임 모음 · 큰 지도) 안에서만 Tab 이 돈다: 판 밖(뒤 메뉴 · 채팅)에 있으면 판의 처음으로, 끝에서 넘기면 처음으로(Shift 는 거꾸로). Tab 이 아니면 false (Codex 12/5 G6)
+    trapTab: function (root, e) {
+      if (!root || e.key !== 'Tab') return false;
+      e.preventDefault();
+      var f = Array.prototype.filter.call(root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'), function (n) { return !n.disabled && n.offsetParent !== null; });
+      if (!f.length) { try { root.focus({ preventScroll: true }); } catch (x) { /* */ } return true; }
+      var i = f.indexOf(document.activeElement), k = i < 0 ? (e.shiftKey ? f.length - 1 : 0) : (i + (e.shiftKey ? f.length - 1 : 1)) % f.length;
+      try { f[k].focus({ preventScroll: true }); } catch (x) { /* */ }
+      return true;
+    }
   };
 
   /* ───────────────────────── 소리 (WebAudio, 첫 클릭 뒤에만) ───────────────────────── */

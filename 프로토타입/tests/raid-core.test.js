@@ -539,6 +539,21 @@ t('넘기기 · 시간 끝: 퀴즈 중이어도 판정 없이 지우고 · 변�
   assert.strictEqual(s2.phase, 'timeup'); assert.ok(s2.events.some((e) => e.type === 'quizEnd' && e.skip)); assert.strictEqual(s2.quiz, null);
 });
 
+// Codex 12/5 G6 (2): 경기장이 이미 준 뒤(1.2초~) 변신 도중 넘기면 '바로 내려앉음' 사건이 빠져, 규칙은 용암을 켰는데 그림은 4초 떨어지기를 이어 갔다(안 보이는 용암에 데임)
+t('넘기기 (Codex 12/5 G6): 변신 어느 때에 넘겨도 바로 내려앉음(transform dur 0) 사건이 한 번 · 줄이기(shrink)는 판 전체에 한 번 · 사건 뒤 용암이 켜짐', () => {
+  [['1단계', -1], ['변신 0.5초(줄기 전)', 0.5], ['변신 1.33초(준 뒤)', 1.33], ['변신 3.9초', 3.9]].forEach(([name, at]) => {
+    const st = fight(); calm(st); const all = [];
+    if (at >= 0) { R.force(st, 'transform'); all.push(...stepFor(st, at)); assert.ok(st.trans, name + ': 변신 중'); }
+    assert.ok(R.skip(st)); all.push(...st.events);
+    const land = st.events.filter((e) => e.type === 'transform' && e.dur === 0);
+    assert.strictEqual(land.length, 1, name + ': 바로 내려앉음 사건 ' + land.length + '개');
+    assert.strictEqual(all.filter((e) => e.type === 'shrink').length, 1, name + ': 줄이기 사건은 한 번만');
+    assert.ok(!st.trans && R.lavaOn(st), name + ': 넘긴 뒤 용암 켜짐(그림도 굴에 내려앉음)');
+    assert.ok(st.events.indexOf(land[0]) < st.events.findIndex((e) => e.type === 'skip'), name + ': 내려앉음이 skip 보다 먼저');
+  });
+  const st = fight(); calm(st); R.force(st, 'transform'); stepFor(st, R.CFG.transformTime + 0.2); assert.ok(R.lavaOn(st));   // 이미 내려앉은 뒤: 또 내려앉지 않는다
+  R.skip(st); assert.ok(!st.events.some((e) => e.type === 'transform' || e.type === 'shrink'), '이미 굴이면 변신 사건 없음');
+});
 t('시험 · 발표 도구 force: 다음 걸음에 퀴즈 k · 변신 (싸우는 중에만)', () => {
   const st = fight(); st.boss.idleT = 999;
   assert.strictEqual(R.force({ phase: 'ready' }, 'quiz', 0), false); assert.strictEqual(R.force(st, 'nope'), false);
@@ -683,6 +698,70 @@ t('봇 길찾기: 웅덩이 건너편으로 가라 하면 돌아서 간다(끝 �
   let by = null, stepped = false;
   for (let i = 0; i < 30 * 8 && by == null; i++) { R.step(st, 1 / 30); st.players.slice(1).forEach((q) => { if (!q.dash && !q.dodge && inPool(q.x, q.z)) stepped = true; }); const r = st.events.find((e) => e.type === 'revive' && e.who === 0); if (r) by = r.by; }
   assert.ok(by != null && by > 0, '봇이 일으켜 줌'); assert.ok(!stepped, '일으키러 오며 웅덩이를 안 밟음');
+});
+// Codex 12/5 G6 (1): 봇이 멀리 있는 웅덩이까지 옆으로 돌고 · 경기장 끝에서 도는 쪽을 뒤집어 목적지에 못 가던 것
+const lavaFight = (seed) => { const st = R.create({ seed, player: ME, party: PARTY }); R.start(st); R.force(st, 'transform'); stepFor(st, R.CFG.transformTime + 0.2); assert.ok(R.lavaOn(st)); return st; };
+const poolGap = (x, z) => Math.min(...POOLS.map((L) => Math.hypot(x - L.x, z - L.z) - L.r));   // 웅덩이 가장자리까지(음수 = 웅덩이 안)
+t('봇 길찾기 (Codex 12/5 G6): seed 1 · 2단계 · 봇 1 을 (3.1, −11.6)에 두고 보기 넷 퀴즈 — 정답 칸(−9.2, 0.8)에 닿아 산다 · 웅덩이를 안 밟는다', () => {
+  const st = lavaFight(1), p = st.players[1]; p.x = 3.1058; p.z = -11.5911;
+  R.force(st, 'quiz', 1); R.step(st, 1 / 30);
+  const Z = st.quiz, plan = Z.bots[1]; assert.ok(Z && Z.n === 4 && plan.right && plan.zone === Z.c, '봇 1 이 정답 칸을 고른 판');
+  let gap = 1e9, end = null;
+  while (!end && st.t < Z.until + 1) { R.step(st, 1 / 30); gap = Math.min(gap, poolGap(p.x, p.z)); end = st.events.find((e) => e.type === 'quizEnd'); }
+  assert.ok(end && end.good.includes(1), '봇 1 이 정답 칸에서 끝남 (' + p.x.toFixed(1) + ', ' + p.z.toFixed(1) + ' = 칸 ' + R.quizZone(4, p.x, p.z) + ')');
+  assert.ok(!p.down, '봇 1 이 안 쓰러짐'); assert.ok(gap >= 0.3, '웅덩이 가장자리에 ' + gap.toFixed(2) + '까지 다가감');
+});
+t('봇 길찾기 (Codex 12/5 G6): 2단계 경기장 곳곳 → 퀴즈 칸 자리(O · X · 보기 넷) · 아무 자리 — 제때 닿고 · 웅덩이에 안 들어가고 · 도는 쪽을 뒤집지 않는다', () => {
+  const st = lavaFight(3); calm(st); st.boss.dizzyT = 1e9;   // 롤롤이는 가운데 가만히(걸어와 몸으로 길을 막지 않게 — 걸음만 본다)
+  const p = st.players[1]; p.bot = true; p.ai.think = 1e9;   // 생각은 멈추고(목적지를 이 시험이 준다) 걸음(botStep)만 본다
+  const starts = [], goals = [];
+  for (let x = -12; x <= 12; x += 2) for (let z = -12; z <= 12; z += 2) if (Math.hypot(x, z) <= R.CFG.arenaR2 - 1.2 && Math.hypot(x, z) > R.CFG.bossR + 1.2 && poolGap(x, z) > R.CFG.lavaPad + 0.3) starts.push({ x, z });
+  [2, 4].forEach((n) => { for (let zn = 0; zn < n; zn++) for (let i = 0; i < 4; i++) goals.push(R.quizBotSpot(n, zn, i)); });
+  const rnd = (() => { let a = 12345; return () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }; })();   // 정해진 난수(판마다 같다)
+  for (let k = 0; k < 24; k++) { const a = rnd() * Math.PI * 2, r = 3.5 + rnd() * 9; goals.push({ x: Math.sin(a) * r, z: Math.cos(a) * r }); }
+  const sp = R.CFG.botSpeed, pad = R.CFG.lavaPad + 0.1;
+  let runs = 0; const bad = [];
+  starts.forEach((s0) => goals.forEach((g0) => {
+    const gd = Math.hypot(g0.x, g0.z), gm = R.CFG.arenaR2 - 1.2, gk = gd > gm ? gm / gd : 1, g = R.outOfLava(st, g0.x * gk, g0.z * gk, pad);   // 봇 목적지는 늘 경기장 안 · 웅덩이 밖(botThink 와 같은 꼴)
+    if (Math.hypot(g.x - s0.x, g.z - s0.z) < 1 || Math.hypot(g.x, g.z) < R.CFG.bossR + 1.2) return;
+    p.x = s0.x; p.z = s0.z; p.moveTo = { x: g.x, z: g.z }; p.ai.detour = null; p.down = false; p.hp = p.hpMax; st.boss.x = 0; st.boss.z = 0; st.t = 20;   // 판 시계는 매번 처음처럼(길 수천 개 — 3분 끝에 안 걸리게)
+    const straight = Math.hypot(g.x - s0.x, g.z - s0.z), sx = g.x - s0.x, sz = g.z - s0.z, sk = Math.max(0, Math.min(1, -(s0.x * sx + s0.z * sz) / (straight * straight)));
+    const viaBoss = Math.hypot(s0.x + sx * sk, s0.z + sz * sk) < R.CFG.bossR + R.CFG.playerR + 0.3;   // 롤롤이 몸을 지나는 줄은 몸에 밀려 미끄러지는 만큼 더(웅덩이와 상관없음)
+    const limit = (straight * 1.25 + 4) / sp + (viaBoss ? 2 : 0);   // 웅덩이 하나 돌아가는 길(반 바퀴 ≈ 둘레 지름 × 1.6)까지
+    let n = 0, gap = 1e9, flips = 0, last = null;
+    for (; n < 30 * 12 && p.moveTo; n++) {
+      R.step(st, 1 / 30); gap = Math.min(gap, poolGap(p.x, p.z));
+      const D = p.ai.detour; if (D && last && D.i === last.i && D.s !== last.s) flips++; last = D ? { i: D.i, s: D.s } : last;   // 같은 웅덩이 · 같은 목적지인데 도는 쪽이 바뀜
+    }
+    runs++;
+    if (p.moveTo || n / 30 > limit || gap < 0.3 || p.hp < p.hpMax || flips) bad.push((flips ? '뒤집음 ' + flips + ' ' : '') +'(' + s0.x + ',' + s0.z + ')→(' + g.x.toFixed(1) + ',' + g.z.toFixed(1) + ') ' + (p.moveTo ? '못 닿음' : (n / 30).toFixed(1) + '초/' + limit.toFixed(1)) + ' 가장자리 ' + gap.toFixed(2));
+  }));
+  assert.ok(runs > 1500, '길 ' + runs + '개');
+  assert.strictEqual(bad.length, 0, bad.length + '/' + runs + '개 실패: ' + bad.slice(0, 5).join(' · '));
+});
+t('봇 길찾기 (Codex 12/5 G6): 진짜 퀴즈 판(O · X · 보기 넷 · seed 여럿 · 봇 자리 곳곳) — 갈 시간이 있었던 봇은 모두 고른 칸에서 끝나고 웅덩이를 안 밟는다', () => {
+  let checked = 0; const bad = [];
+  for (const seed of [1, 2, 5, 8, 13]) for (const k of [0, 1]) for (let rot = 0; rot < 8; rot++) {
+    const st = lavaFight(seed); st.players.forEach((q) => { q.bot = q.i > 0; q.down = false; q.hp = q.hpMax; q.moveTo = null; });
+    st.players.forEach((q, i) => { if (!i) return; const a = rot * Math.PI / 4 + i * 2.1, r = 6 + ((rot + i) % 3) * 2.5; const o = R.outOfLava(st, Math.sin(a) * r, Math.cos(a) * r, R.CFG.lavaPad + 0.3); q.x = o.x; q.z = o.z; });
+    st.players[0].x = 0; st.players[0].z = -4;
+    if (k) st.quizDone[0] = true;
+    R.force(st, 'quiz', k); R.step(st, 1 / 30);
+    const Z = st.quiz; if (!Z) { bad.push('seed ' + seed + ' 퀴즈가 안 열림'); continue; }
+    const from = st.players.map((q) => ({ x: q.x, z: q.z })), gap = st.players.map(() => 1e9);
+    let end = null;
+    while (!end && st.t < Z.until + 1) { R.step(st, 1 / 30); st.players.forEach((q, i) => { if (q.bot && !q.dash && !q.dodge) gap[i] = Math.min(gap[i], poolGap(q.x, q.z)); }); end = st.events.find((e) => e.type === 'quizEnd'); }
+    st.players.forEach((q, i) => {
+      if (!q.bot) return;
+      const m = Z.bots[i], s = R.quizBotSpot(Z.n, m.zone, i), need = (m.at - Z.t0) + (Math.hypot(s.x - from[i].x, s.z - from[i].z) * 1.25 + 4) / R.CFG.botSpeed;
+      if (gap[i] < 0.3) bad.push('seed ' + seed + ' 봇 ' + i + ' 웅덩이 가장자리 ' + gap[i].toFixed(2));
+      if (need > Z.dur - 0.2) return;   // 처음부터 시간이 모자란 자리(웅덩이가 없어도 못 가는 곳)는 빼고
+      checked++;
+      if (R.quizZone(Z.n, q.x, q.z) !== m.zone) bad.push('seed ' + seed + ' 퀴즈 ' + Z.n + ' 봇 ' + i + ' (' + from[i].x.toFixed(1) + ',' + from[i].z.toFixed(1) + ')→칸 ' + m.zone + ' 인데 칸 ' + R.quizZone(Z.n, q.x, q.z) + ' (' + q.x.toFixed(1) + ',' + q.z.toFixed(1) + ')');
+    });
+  }
+  assert.ok(checked > 120, '본 봇 ' + checked);
+  assert.strictEqual(bad.length, 0, bad.length + '개: ' + bad.slice(0, 5).join(' · '));
 });
 
 console.log(`\n월드 보스 토벌 결과: ${pass}개 통과, ${fail}개 실패`);
