@@ -102,7 +102,13 @@
       whoosh: safe(function () { if (S('whoosh')) { S('splash', { vol: 0.3, rate: 1.25 }); return; } noise(0.22, 600, 0.16, 0, 'bandpass', 3000); }),
       swirl: safe(function () { if (S('swirl')) return; for (var i = 0; i < 5; i++) tone(300 + i * 80, 0.12, 'sine', 0.05, i * 0.09, 600 + i * 90); noise(0.6, 900, 0.1, 0, 'bandpass', 2400); }),
       whomp: safe(function () { if (S('splashBig')) { S('thud', { rate: 0.8 }); return; } tone(140, 0.7, 'sine', 0.6, 0, 32); noise(0.9, 1200, 0.45, 0.02, 'lowpass', 200); tone(70, 0.5, 'triangle', 0.35, 0.05, 30); [523, 659, 784, 1046].forEach(function (f, i) { marimba(f, 0.07, 0.15 + i * 0.05); }); }),
-      hit: safe(function (crit, mine) { if (S(crit ? 'crit' : 'hit', { vol: mine ? 1 : 0.4, pan: mine ? 0 : (Math.random() - 0.5) * 0.6 })) return; var p = mine ? 1 : 0.4; tone(200, 0.07, 'square', 0.06 * p, 0, 90); noise(0.06, crit ? 3400 : 1800, (crit ? 0.3 : 0.18) * p); tone(70, 0.09, 'sine', 0.35 * p, 0, 40); if (crit) tone(1320, 0.08, 'triangle', 0.08 * p, 0.01, 1760); }),
+      // 맞는 소리: 높낮이를 조금씩 바꾸고(같은 소리 반복이 덜 들리게) 콤보가 쌓일수록 살짝 높아진다(ck 0~1) · 내 치명타는 금속 '챙'을 한 겹 더
+      hit: safe(function (crit, mine, ck) {
+        var r = (crit ? 0.9 : 0.94) + Math.random() * 0.14 + (ck || 0) * 0.16, p = mine ? 1 : 0.4;
+        if (S(crit ? 'crit' : 'hit', { vol: mine ? 1 : 0.4, pan: mine ? 0 : (Math.random() - 0.5) * 0.6, rate: r })) { if (crit && mine && !S('clang', { rate: 1.55 + Math.random() * 0.25, vol: 0.3 })) { tone(1870 * r, 0.22, 'triangle', 0.07, 0.005, 1790 * r); tone(2950 * r, 0.16, 'sine', 0.045, 0.005); } return; }
+        tone(200 * r, 0.07, 'square', 0.06 * p, 0, 90 * r); noise(0.06, (crit ? 3400 : 1800) * r, (crit ? 0.3 : 0.18) * p); tone(70 * r, 0.09, 'sine', 0.35 * p, 0, 40);
+        if (crit) { tone(1320 * r, 0.08, 'triangle', 0.08 * p, 0.01, 1760 * r); if (mine) { tone(1870 * r, 0.22, 'triangle', 0.07, 0.005, 1790 * r); tone(2950 * r, 0.16, 'sine', 0.045, 0.005); tone(4130 * r, 0.1, 'sine', 0.025, 0.005); } }   // 금속 '챙' = 어긋난 높은 음 몇 개
+      }),
       warn: safe(function () { if (S('warn')) return; tone(660, 0.06, 'triangle', 0.06); tone(880, 0.06, 'triangle', 0.05, 0.08); }),
       slam: safe(function () { if (S('slam')) return; tone(90, 0.3, 'sine', 0.55, 0, 35); noise(0.3, 900, 0.35, 0, 'lowpass', 150); }),
       hurt: safe(function () { if (S('thud', { rate: 1.25 })) return; tone(520, 0.16, 'triangle', 0.16, 0, 260); noise(0.08, 1800, 0.15); }),
@@ -219,6 +225,7 @@
         '<b class="rd-qtext" data-qtext></b><div class="rd-qans" data-qans></div><div class="rd-qhint" data-qhint></div>' +
         '<div class="rd-qbar"><span class="rd-qtrack"><i data-qbar></i></span><b data-qsec></b></div></div>' +
       '<div class="rd-callout" data-callout></div><div class="rd-big" data-big></div><div class="rd-tip rd-panel" data-tip></div>' +
+      '<div class="rd-combo" data-combo aria-hidden="true"><span>콤보</span><b data-combon>0</b></div>' +
       '<div class="rd-hurt" data-hurt></div><div class="rd-down rd-panel" data-down hidden></div>' +
       '<div class="rd-cine" data-cine aria-hidden="true"><i class="rd-lb t"></i><i class="rd-lb b"></i><div class="rd-flash" data-flash></div>' +
         '<div class="rd-namecard" data-namecard><small>12월 월드 보스</small><b>' + esc(world.bossName) + '</b><span>정비동에서 폭주한 코스터 차량</span></div>' +
@@ -1203,9 +1210,9 @@
       if (qk > 0.001) { var qck = Math.min(1, dt * 3) * qk; camT.x += (Math.sin(YAW) * 0.4 - camT.x) * qck; camT.z += (Math.cos(YAW) * 0.4 - camT.z) * qck; }
       dist += ((zoomTo || DIST + (free || onMe ? 0 : framing.zoom + clamp(sep - 9, 0, 8) * 0.35) * (1 - qk) + qk * 9 - kickCam * 1.2) - dist) * Math.min(1, dt * 2.5);
       var hd = dist * Math.cos(PITCH), h = dist * Math.sin(PITCH);
-      var sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
-      cam.position.set(camT.x - Math.sin(YAW) * hd + sx, h + sy, camT.z - Math.cos(YAW) * hd - sx);
-      cam.setTarget(new V3(camT.x + sx * 0.3, 0.8, camT.z - sx * 0.3));
+      var sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake, px = HK ? HK.push.x : 0, pz = HK ? HK.push.z : 0;   // px · pz = 맞힐 때 롤롤이 쪽으로 살짝 밀림
+      cam.position.set(camT.x - Math.sin(YAW) * hd + sx + px, h + sy, camT.z - Math.cos(YAW) * hd - sx + pz);
+      cam.setTarget(new V3(camT.x + sx * 0.3 + px, 0.8, camT.z - sx * 0.3 + pz));
     }
     // 화면 맞추기: 나와 보스(머리 끝)가 위 HUD · 아래 스킬 칸 사이 띠 안에 들어오게 — 화면 위치를 보고 조금씩 옮기고 물러난다
     var framing = { off: 0, zoom: 0 };
@@ -1309,6 +1316,125 @@
     function press(code) { return ctl.press(code); }   // 시험 · 발표 도구용: 키를 누른 것과 같다(겨누기가 열린다)
     q('[data-skip]').onclick = function () { doSkip(); };
 
+    /* ───────── 때린 손맛(기획/33 1절, 영균 12/5 "타격감이 더"): 맞은 자리 별 터짐 · 튀는 조각 · 롤롤이 밀려남 · 콤보 · 카메라 살짝 밀림 ─────────
+       미리 만든 메시를 켜고 끄기만 한다(풀). 맞을 때 장면 공용 설정(이미지 처리 · 모든 재질)은 건드리지 않는다 — 12/5 18fps 사건.
+       밀려남은 그림만(bossN 자리에 더하는 값) — 규칙 좌표(boss.x · z)는 그대로. */
+    var HK = (function () {
+      function rays(name, n) {   // 뾰족한 빛살 별(길고 짧은 살이 번갈아) — 카메라를 보는 판
+        var m = new B.Mesh(name, scene), pos = [0, 0, 0], idx = [], nrm = [0, 0, -1];
+        for (var i = 0; i < n * 2; i++) { var a = i * Math.PI / n, r = i % 2 ? 0.13 : i % 4 ? 0.34 : 0.5; pos.push(Math.cos(a) * r, Math.sin(a) * r, 0); nrm.push(0, 0, -1); }
+        for (var j = 0; j < n * 2; j++) idx.push(0, 1 + j, 1 + (j + 1) % (n * 2));
+        var vd = new B.VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = nrm; vd.applyToMesh(m); m.isPickable = false; return m;
+      }
+      var mW = mat('#ffe14d', 0, 1, 'flat'), mG = mat('#ffa22e', 0, 1, 'flat'), mP = mat('#ffc7d6', 0, 1, 'flat'), mC = mat('#ffffff', 0, 1, 'flat');   // 빛살: 보통 노랑 · 치명타 주황 금 · 친구 분홍(맞으면 몸이 하얗게 번쩍여서 흰 별은 묻힌다) · 가운데는 흰 별
+      var bursts = [];
+      for (var i = 0; i < 10; i++) {
+        var n = new B.TransformNode('hkb' + i, scene); n.billboardMode = B.TransformNode.BILLBOARDMODE_ALL;
+        var r = rays('hkr' + i, 8); r.parent = n; r.material = mW;
+        var c = starMesh('hkc' + i, 0.3); c.parent = n; c.material = mC; c.position.z = -0.02;
+        n.setEnabled(false); bursts.push({ n: n, r: r, c: c, t: 0, life: 0.2, size: 1, on: false, spin: 0 });
+      }
+      // 튀는 조각: thin instance 하나(그리기 한 번) — 롤롤이 껍데기 · 테두리 · 바퀴 색 조각
+      var CAP = 90, chip = MB.CreateBox('hkchip', { size: 1 }, scene), chM = new B.StandardMaterial('hkchipM', scene);
+      chM.diffuseColor = new C3(1, 1, 1); chM.emissiveColor = new C3(0.42, 0.42, 0.42); chM.specularColor = new C3(0, 0, 0); chip.material = chM; chip.isPickable = false; chip.alwaysSelectAsActiveMesh = true;
+      var cm = new Float32Array(CAP * 16), cc = new Float32Array(CAP * 4), P = new Float32Array(CAP * 3), Vv = new Float32Array(CAP * 3), life = new Float32Array(CAP), max = new Float32Array(CAP), size = new Float32Array(CAP), rot = new Float32Array(CAP * 2), cn = 0;
+      chip.thinInstanceSetBuffer('matrix', cm, 16, false); chip.thinInstanceSetBuffer('color', cc, 4, false); chip.thinInstanceCount = 0; chip.isVisible = false;
+      var tq = new B.Quaternion(), tsc = new V3(1, 1, 1), tpos = new V3(), tm = new B.Matrix();
+      function addChip(x, y, z, vx, vy, vz, s, hex) {
+        if (cn >= CAP) return; var i = cn++, q3 = C3.FromHexString(hex);
+        P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; Vv[i * 3] = vx; Vv[i * 3 + 1] = vy; Vv[i * 3 + 2] = vz;
+        life[i] = max[i] = 0.55 + Math.random() * 0.4; size[i] = s; rot[i * 2] = Math.random() * 6; rot[i * 2 + 1] = 8 + Math.random() * 10;
+        cc[i * 4] = q3.r; cc[i * 4 + 1] = q3.g; cc[i * 4 + 2] = q3.b; cc[i * 4 + 3] = 1;
+      }
+      function killChip(i) {
+        var j = --cn; if (i === j) return;
+        for (var a = 0; a < 3; a++) { P[i * 3 + a] = P[j * 3 + a]; Vv[i * 3 + a] = Vv[j * 3 + a]; }
+        for (var b2 = 0; b2 < 4; b2++) cc[i * 4 + b2] = cc[j * 4 + b2];
+        life[i] = life[j]; max[i] = max[j]; size[i] = size[j]; rot[i * 2] = rot[j * 2]; rot[i * 2 + 1] = rot[j * 2 + 1];
+      }
+      var kb = { x: 0, z: 0 }, push = { x: 0, z: 0 }, bar = 0;
+      var cb = { n: 0, t: 0, kick: 0, el: q('[data-combo]'), num: q('[data-combon]'), shown: false, lv: '0' };
+      var stat = { bursts: 0, chipsMade: 0, maxKb: 0 };
+      function burst(x, y, z, sz, m, life0) {
+        var u = null; for (var i = 0; i < bursts.length; i++) if (!bursts[i].on) { u = bursts[i]; break; }
+        if (!u) { if (m === mP) return null; u = bursts.reduce(function (a, b) { return b.t / b.life > a.t / a.life ? b : a; }); }   // 다 쓰는 중이면 내 것은 제일 오래된 것을 빌린다(친구 것은 건너뜀)
+        u.on = true; u.t = 0; u.life = life0; u.size = sz; u.spin = (Math.random() - 0.5) * 6; u.r.material = m; u.r.rotation.z = Math.random() * Math.PI;
+        u.n.position.set(x, y, z); u.n.scaling.setAll(0.01); u.n.setEnabled(true); return u;
+      }
+      return {
+        kb: kb, stat: stat, combo: cb,
+        hit: function (ev, p, mine, sz) {
+          var dx = boss.x - p.x, dz = boss.z - p.z, L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;   // 때린 사람 → 롤롤이 = 밀리는 쪽
+          // 밀려남: 큰 스킬 · 치명타일수록 크게, 친구 것은 조금 — 바로 밀렸다가(멈칫 동안 그대로) 스르르 돌아온다
+          var amp = (0.12 + sz * 0.62) * (ev.crit ? 1.6 : 1) * (mine ? 1 : 0.3);
+          kb.x = kb.x * 0.45 + dx * amp; kb.z = kb.z * 0.45 + dz * amp; var kl = Math.hypot(kb.x, kb.z); if (kl > 1) { kb.x /= kl; kb.z /= kl; kl = 1; } stat.maxKb = Math.max(stat.maxKb, kl);
+          // 맞은 자리 별: 몸에 묻히지 않게 카메라 쪽으로 조금 당긴다
+          var cx = cam.position.x - ev.x, cy = cam.position.y - 1.7, cz = cam.position.z - ev.z, cl = Math.hypot(cx, cy, cz) || 1, y = 0.6 + Math.random() * 0.7;   // 카메라 쪽으로 당기면 높아진다 — 숫자(1.9~2.8)보다 아래에 보이게
+          var hx = ev.x + cx / cl * 1.1, hy = y + cy / cl * 1.1, hz = ev.z + cz / cl * 1.1;
+          if (mine) {
+            if (burst(hx, hy, hz, (2.2 + sz * 2.2) * (ev.crit ? 1.5 : 1), ev.crit ? mG : mW, ev.crit ? 0.3 : 0.2)) stat.bursts++;
+            // 조각: 때린 쪽 반대로 부채꼴로 튄다
+            var n = 4 + Math.round(sz * 8) + (ev.crit ? 5 : 0), cols = [boss.phase === 2 ? PAL.boss2 : PAL.boss, PAL.bossTrim, '#ffffff', PAL.wheel, ev.crit ? PAL.spark : PAL.blush];
+            for (var i = 0; i < n; i++) { var sp = 3.2 + Math.random() * 3.8 + sz * 3, side = (Math.random() - 0.5) * 2.8; addChip(ev.x, y, ev.z, dx * sp - dz * side, 2.2 + Math.random() * 3.6, dz * sp + dx * side, 0.09 + Math.random() * 0.11 + sz * 0.06, cols[i % cols.length]); }
+            stat.chipsMade += n;
+            // 카메라가 롤롤이 쪽으로 살짝 밀린다
+            var pk = 0.18 + sz * 0.4 + (ev.crit ? 0.18 : 0); push.x = Math.max(-0.8, Math.min(0.8, push.x * 0.5 + dx * pk)); push.z = Math.max(-0.8, Math.min(0.8, push.z * 0.5 + dz * pk));
+            // 콤보: 2초 안에 또 맞히면 이어진다 · 10 · 25 · 50 에서 한 번 통통
+            cb.n++; cb.t = 0; cb.kick = 1; cb.num.textContent = String(cb.n);
+            var lv = cb.n >= 50 ? '3' : cb.n >= 25 ? '2' : cb.n >= 10 ? '1' : '0'; if (lv !== cb.lv) { cb.lv = lv; cb.el.dataset.lv = lv; }
+            if (cb.n >= 2 && !cb.shown) { cb.shown = true; cb.el.classList.add('on'); }
+            if (cb.n === 10 || cb.n === 25 || cb.n === 50) { cb.el.classList.remove('bump'); void cb.el.offsetWidth; cb.el.classList.add('bump'); sfx.blip(cb.n === 50 ? 6 : cb.n === 25 ? 5 : 4); }
+            bar = Math.max(bar, 0.55 + sz * 0.6 + (ev.crit ? 0.4 : 0));
+          } else {
+            if (Math.random() < 0.35 && burst(hx, hy, hz, 0.9, mP, 0.16)) stat.bursts++;
+            bar = Math.max(bar, 0.25);
+          }
+        },
+        comboK: function () { return Math.min(1, cb.n / 40); },
+        bar: function (dt) { bar = Math.max(0, bar - dt * 4); return bar; },
+        push: push,
+        tick: function (adt, dt) {
+          // 밀려남 · 카메라 밀림이 돌아온다(멈칫 동안은 그대로)
+          var kd = Math.pow(0.0015, adt), pd = Math.pow(0.002, adt); kb.x *= kd; kb.z *= kd; push.x *= pd; push.z *= pd;
+          for (var i = 0; i < bursts.length; i++) {
+            var u = bursts[i]; if (!u.on) continue;
+            u.t += adt; var k = u.t / u.life;
+            if (k >= 1) { u.on = false; u.n.setEnabled(false); continue; }
+            var s = u.size * (k < 0.22 ? ease(k / 0.22) * 1.25 : 1.25 - (k - 0.22) / 0.78 * 0.45);   // 확 터졌다 줄어듦
+            u.n.scaling.setAll(Math.max(0.01, s)); u.r.rotation.z += u.spin * adt; u.c.scaling.setAll(k < 0.3 ? 1.3 : Math.max(0.05, 1.3 - (k - 0.3) * 2.4));
+            var vis = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55; u.r.visibility = vis; u.c.visibility = vis;
+          }
+          if (cn || chip.isVisible) {
+            for (var c = 0; c < cn; c++) {
+              life[c] -= adt; if (life[c] <= 0) { killChip(c); c--; continue; }
+              var o = c * 3; Vv[o + 1] -= 16 * adt;
+              P[o] += Vv[o] * adt; P[o + 1] += Vv[o + 1] * adt; P[o + 2] += Vv[o + 2] * adt;
+              if (P[o + 1] < 0.06) { P[o + 1] = 0.06; Vv[o + 1] = Math.abs(Vv[o + 1]) * 0.3; Vv[o] *= 0.5; Vv[o + 2] *= 0.5; rot[c * 2 + 1] *= 0.6; }
+              rot[c * 2] += rot[c * 2 + 1] * adt; var a = rot[c * 2], sk = size[c] * Math.min(1, life[c] / max[c] * 3);
+              B.Quaternion.RotationYawPitchRollToRef(a * 1.3, a, a * 0.7, tq); tsc.set(sk, sk * 0.7, sk); tpos.set(P[o], P[o + 1], P[o + 2]);
+              B.Matrix.ComposeToRef(tsc, tq, tpos, tm); tm.copyToArray(cm, c * 16);
+            }
+            chip.thinInstanceCount = cn; chip.isVisible = cn > 0;
+            if (cn) { chip.thinInstanceBufferUpdated('matrix'); chip.thinInstanceBufferUpdated('color'); }
+          }
+          // 콤보: 2초 안 맞히면 사라짐 · 맞힐 때마다 숫자가 톡
+          if (cb.n) { cb.t += dt; if (cb.t > 2) { cb.n = 0; cb.lv = '0'; cb.el.dataset.lv = '0'; if (cb.shown) { cb.shown = false; cb.el.classList.remove('on', 'bump'); } } }
+          if (cb.kick > 0) { cb.kick = Math.max(0, cb.kick - dt * 7); cb.num.style.transform = cb.kick ? 'scale(' + (1 + cb.kick * 0.4).toFixed(3) + ')' : ''; }
+        },
+        live: function () { return { bursts: bursts.filter(function (u) { return u.on; }).length, chips: cn }; },
+        warm: function () {   // 처음 맞힐 때 멈칫하지 않게: 바닥 밑에서 거의 안 보이게 한 번 그려 재질을 미리 준비
+          [mW, mG, mP].forEach(function (m) { burst(camT.x, -3, camT.z, 0.01, m, 0.05); });
+          addChip(camT.x, -3, camT.z, 0, 0, 0, 0.01, '#ffffff'); if (cn) life[cn - 1] = max[cn - 1] = 0.05;
+        }
+      };
+    })();
+    HK.warm();
+    function hitStats() {   // 시험용: 때린 손맛이 실제로 났나(맞은 자리 별 · 조각 · 콤보 · 밀려남 · HP 흰 띠 %) — 화면 배치를 다시 재지 않는 값만(stats 를 자주 불러도 가볍게)
+      var lv = HK.live();
+      return { bursts: HK.stat.bursts, chipsMade: HK.stat.chipsMade, liveBursts: lv.bursts, liveChips: lv.chips, maxKb: +HK.stat.maxKb.toFixed(3), kb: +Math.hypot(HK.kb.x, HK.kb.z).toFixed(3),
+        combo: HK.combo.n, comboOn: HK.combo.shown, ghost: parseFloat(q('[data-bghost]').style.width) || 0, cur: parseFloat(q('[data-bcur]').style.width) || 0 };
+    }
+
     /* ───────── 맞힘 · 범위 · 쓰러짐 … 하나하나에 반응 ───────── */
     var stopT = 0, bossFlash = 0, bossSquash = 0, bossHurtVoice = 0, steamT = 0, flinch = 0;
     function addShake(k) { shake = Math.max(shake, k); }
@@ -1336,13 +1462,14 @@
           else popMine(ev.x, y, ev.z, ev.amount);
           if (ev.weak && mine && (!popMine.weakT || performance.now() - popMine.weakT > 500)) { popMine.weakT = performance.now(); pop(ev.x, y + 0.7, ev.z, '약점!', 'weak', 0.7); }
           bossFlash = Math.max(bossFlash, mine ? 1 : 0.55); bossSquash = Math.max(bossSquash, clamp(sz * (ev.crit ? 1.5 : 1) + 0.15, 0.2, 1)); flinch = 1;
+          HK.hit(ev, p, mine, sz);   // 밀려남 · 맞은 자리 별 · 조각 · 콤보 · 카메라 밀림 · HP 띠 흔들림
           if (mine) {
             FX.splash(scene, new V3(ev.x, 1.4, ev.z), { size: 0.6 + sz, color: hk === ev.id || hk === 'basic' ? '#9fe3ff' : (SK.get(ev.id) || {}).color || '#9fe3ff' });
             if (ev.crit || sz >= 0.45) FX.ring(scene, new V3(ev.x, 0.6, ev.z), { size: 2 + sz * 4, color: ev.crit ? '#ffe066' : '#ffffff', dur: 0.3 });
             if (ev.crit) FX.sparkle(scene, new V3(ev.x, 2, ev.z), { n: 6, speed: 3, up: 3 });
             addShake(0.12 + sz * (ev.crit ? 0.55 : 0.35));
-            if (hk === 'tide') hitstop(90); else if (ev.crit && sz >= 0.45) hitstop(70); else if (hk === 'dash' || (ev.crit && hk === 'basic')) hitstop(45);
-            sfx.hit(ev.crit, true);
+            if (hk === 'tide') hitstop(90); else if (ev.crit && sz >= 0.45) hitstop(70); else if (hk === 'dash' || (ev.crit && hk === 'basic')) hitstop(45); else if (hk === 'basic') hitstop(25);   // 물총 한 발에도 아주 짧게 멈칫
+            sfx.hit(ev.crit, true, HK.comboK());
             if (ev.id !== 'basic') sfx.splash(sz);
           } else if (Math.random() < 0.35) sfx.hit(false, false);
           if (ev.weak && BP.gear.isEnabled()) { FX.sparkle(scene, BP.gear.getAbsolutePosition(), { n: 4, speed: 2, color: PAL.gear }); }
@@ -1404,7 +1531,7 @@
     }
 
     /* ───────── HUD ───────── */
-    var hudCache = {}, meterT = 0;
+    var hudCache = {}, meterT = 0, chip = { clock: 0, hist: [[0, 1]], w: 1 }, bbarEl = q('.rd-bbar');
     function setText(sel, v) { if (hudCache[sel] === v) return; hudCache[sel] = v; q(sel).textContent = v; }
     function setStyle(el, k, v) { var key = k + (el.dataset.k || (el.dataset.k = String(Math.random()))); if (hudCache[key] === v) return; hudCache[key] = v; if (k.charAt(0) === '-') el.style.setProperty(k, v); else el.style[k] = v; }
     var partyEl = q('[data-party]');
@@ -1421,8 +1548,15 @@
       var curC = PAL.layers[idx % PAL.layers.length], nextC = idx > 1 ? PAL.layers[(idx - 1) % PAL.layers.length] : 'transparent';
       var cur = q('[data-bcur]'), ghost = q('[data-bghost]'), next = q('[data-bnext]');
       setStyle(cur, 'width', (frac * 100).toFixed(2) + '%'); setStyle(cur, 'background', curC); setStyle(next, 'background', nextC);
-      if (hudCache.layerIdx !== idx) { hudCache.layerIdx = idx; ghost.style.transition = 'none'; ghost.style.width = '100%'; void ghost.offsetWidth; ghost.style.transition = ''; }
-      setStyle(ghost, 'width', (frac * 100).toFixed(2) + '%');
+      // 흰 띠(깎인 만큼): 0.4초 전 HP 를 따라간다 — 맞으면 깎인 만큼 남았다가 0.4초 뒤 따라 줄어든다(연타 중에도 늘 0.4초 뒤)
+      chip.clock += dt;
+      if (hudCache.layerIdx !== idx) { hudCache.layerIdx = idx; chip.hist.length = 0; chip.hist.push([chip.clock, 1]); chip.w = 1; }   // 새 줄 = 꽉 찬 흰 띠에서 시작
+      if (frac !== chip.hist[chip.hist.length - 1][1]) chip.hist.push([chip.clock, frac]);
+      while (chip.hist.length > 1 && chip.hist[1][0] <= chip.clock - 0.4) chip.hist.shift();
+      var chipTo = chip.hist[0][1]; chip.w = chipTo > chip.w ? chipTo : chip.w + (chipTo - chip.w) * Math.min(1, dt * 14); if (chip.w < frac) chip.w = frac;
+      setStyle(ghost, 'width', (chip.w * 100).toFixed(2) + '%');
+      var bsh = HK.bar(dt);   // 맞으면 HP 띠가 살짝 흔들린다
+      setStyle(bbarEl, 'transform', bsh > 0.02 ? 'translate(' + ((Math.random() - 0.5) * bsh * 8).toFixed(1) + 'px,' + ((Math.random() - 0.5) * bsh * 4).toFixed(1) + 'px)' : 'none');
       setStyle(q('[data-btotal]'), 'width', (b.hp / b.hpMax * 100).toFixed(2) + '%');
       var hk = b.hp / b.hpMax, ph = b.dizzyT > 0 ? 'stag' : b.enraged ? 'rage' : b.phase === 2 ? 'mad' : 'p1';
       setText('[data-bpct]', (hk * 100).toFixed(hk < 0.1 && hk > 0 ? 1 : 0) + '%');
@@ -1529,7 +1663,8 @@
         runAway.t += dt; var rk = Math.min(1, runAway.t / 2.2);
         boss.x = runAway.x + Math.sin(runAway.a) * rk * rk * 30; boss.z = runAway.z + Math.cos(runAway.a) * rk * rk * 30; boss.face = runAway.a;
       }
-      bossN.position.x = boss.x; bossN.position.z = boss.z;
+      HK.tick(adt, paused ? 0 : dt);
+      bossN.position.x = boss.x + HK.kb.x; bossN.position.z = boss.z + HK.kb.z;   // 밀려남은 그림만(규칙 좌표는 그대로)
       var face = boss.face + (runAway ? Math.sin(T * 20) * 0.2 : 0), turn = Math.atan2(Math.sin(face - bossN.rotation.y), Math.cos(face - bossN.rotation.y));
       bossN.rotation.y += turn * Math.min(1, dt * 14);
       var moved = Math.hypot(boss.x - lastBossX, boss.z - lastBossZ); lastBossX = boss.x; lastBossZ = boss.z;
@@ -1673,7 +1808,7 @@
       // 튀는 숫자
       pops = pops.filter(function (pp) {
         pp.t += dt; var k = pp.t / pp.life, s = project(pp.p.add(new V3(0, pp.t * 1.2, 0)));
-        var sc3 = pp.t < 0.1 ? 1.7 - pp.t * 7 : 1;
+        var cr = pp.cls === 'crit', pk = Math.min(1, pp.t / (cr ? 0.24 : 0.16)), c1 = cr ? 6 : pp.cls === 'party' ? 1.7 : 4, u = pk - 1, sc3 = pk < 1 ? Math.max(0.2, 1 + (c1 + 1) * u * u * u + c1 * u * u) : 1;   // 튀어나올 때 넘쳤다가(치명타는 훨씬 크게) 제자리
         pp.el.style.transform = 'translate(' + (s.x + pp.ox + pp.vx * pp.t).toFixed(1) + 'px,' + (s.y + pp.oy).toFixed(1) + 'px) scale(' + sc3.toFixed(2) + ')';
         pp.el.style.opacity = String(k > 0.7 ? Math.max(0, (1 - k) / 0.3) : 1);
         if (k >= 1) { pp.el.style.opacity = '0'; popPool.push(pp.el); return false; }
@@ -2103,7 +2238,7 @@
       view: camView, look: camLook,          // 카메라 · 미니맵: 지금 보는 땅 { x, z, mode } · 그 자리로 옮기기
       result: function () { return R.result(st); },
       ground: function (x, z) { var s = project(new V3(x, 0, z)), r = canvas.getBoundingClientRect(); return { x: r.left + s.x, y: r.top + s.y }; },
-      stats: function () { return { models: modelState, anim: chars.map(function (c) { return c.anim || ''; }), fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused, quality: aq ? aq.stats() : null }; },
+      stats: function () { return { hit: hitStats(), models: modelState, anim: chars.map(function (c) { return c.anim || ''; }), fps: Math.round(fpsAvg), meshes: scene.meshes.length, active: scene.getActiveMeshes().length, effects: FX.active(scene), particles: FX.particles(scene), pops: pops.length, teles: Object.keys(teles).length, intro: intro ? +intro.t.toFixed(2) : null, paused: paused, quality: aq ? aq.stats() : null }; },
       fx: function (id, tier) {   // 시험 · 사진용: 규칙 없이 그림만 (물살 돌진은 게임처럼 보스 몸 앞에서 멈춤)
         var b = new V3(boss.x, 0, boss.z), m = new V3(me.x, 0, me.z), d = b.subtract(m); d.y = 0; var L = d.length();
         var to = KD(id) === 'dash' ? m.add(d.scale(Math.max(0, L - R.CFG.bossR - 0.7) / (L || 1))) : b;
