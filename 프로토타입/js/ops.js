@@ -183,7 +183,7 @@
   /* ───────── 보스 퀴즈 문제 은행 (기획/31 1절) ─────────
      문제 하나 = { f: 분야, q: 문제 글, a: 보기(O · X 둘 또는 넷), c: 정답 칸 번호(0부터) }. 토벌(raid-core)이 판마다 seed 로 O · X 하나 · 보기 넷 하나를 고른다.
      통째로 바꾼다(더하기 · 고치기 · 지우기 = 고친 목록을 저장) — 하나라도 틀리면 아무것도 안 바뀐다. 진짜 파티 판은 처음 은행으로 나온다(quizBank). */
-  var QUIZ = { textMax: 40, answerMax: 10, max: 60, fields: ['디지털', 'AI', '메이킹', '컴퓨팅', '세계관'] };
+  var QUIZ = { textMax: 40, answerMax: 10, max: 60, fields: ['디지털', 'AI', '메이킹', '컴퓨팅'] };   // 학습 문제만 — DIMC 넷(영균 12/5 세계관 문제 뺌, 기획/33 3절)
   function quiz() { return copy(R().quiz || []); }
   // 토벌이 읽는 문제 은행은 여기 하나(raid-core quizBank → raid-3d 문제 카드). 진짜 파티(o.party)는 번호만 오가므로
   // 파티장 · 친구 모두 처음 은행(BASE, data.js 그대로)을 쓴다 — 이 브라우저에서만 고친 글 · 정답이 친구 화면과 갈리지 않게(Codex 12/5).
@@ -195,7 +195,7 @@
     var out = list.map(function (x, i) {
       x = x || {};
       var no = (i + 1) + '번 문제', a = Array.isArray(x.a) ? x.a.map(function (y) { return text(y, 40); }) : [];
-      var o = { f: QUIZ.fields.indexOf(x.f) >= 0 ? x.f : '세계관', q: text(x.q, 200), a: a, c: x.c == null || x.c === '' ? NaN : int(x.c) };
+      var o = { f: QUIZ.fields.indexOf(x.f) >= 0 ? x.f : '디지털', q: text(x.q, 200), a: a, c: x.c == null || x.c === '' ? NaN : int(x.c) };
       if (!o.q) e.push(no + ': 문제 글을 적어 주세요');
       else if (o.q.length > QUIZ.textMax) e.push(no + ': 문제는 ' + QUIZ.textMax + '자까지예요(지금 ' + o.q.length + '자) — 5초 안에 읽히게');
       if (a.length !== 2 && a.length !== 4) e.push(no + ': 보기는 O · X 둘이나 넷이에요');

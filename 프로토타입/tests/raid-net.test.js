@@ -166,13 +166,17 @@ t('보스 퀴즈 · 변신(기획/31): 파티장 상태 묶음이 서버 검사�
     // 민서(자리 1, 사람 — 명령이 없으니 제자리)를 정답 칸에 세워 둔다 → 판정 '맞힘'
     const Z = st.quiz, good = R.quizSpot(2, Z.c, 6); st.players[1].x = good.x; st.players[1].z = good.z;
     run(Z.dur + 0.3);
-    assert.ok(W.force(st, 'transform')); run(3);
+    assert.ok(W.force(st, 'transform')); run(R.CFG.transformTime + 0.5);
+    // 용암 굴에 내려앉은 뒤(기획/33): 민서(사람)를 웅덩이에 세우면 데임 사건이 숫자로만 간다
+    assert.ok(R.lavaOn(st)); const L = R.CFG.lavaPools[0]; st.players[1].x = L.x; st.players[1].z = L.z; st.players[1].invulnT = 0;
+    run(0.6);
     RN._clock = null;
     const snaps = s.sent.filter((x) => x.ev === 'raid:snap').map((x) => x.p);
     const bad = snaps.filter((x) => !cleanSnap(x, 7));
     assert.strictEqual(bad.length, 0, '서버가 버린 묶음: ' + JSON.stringify(bad[0] || {}).slice(0, 240));
     const evs = snaps.flatMap((x) => x.e), types = evs.map((e) => e.type);
-    ['quiz', 'quizEnd', 'phase2', 'transform', 'shrink'].forEach((k) => assert.ok(types.indexOf(k) >= 0, k));
+    ['quiz', 'quizEnd', 'phase2', 'transform', 'shrink', 'burn'].forEach((k) => assert.ok(types.indexOf(k) >= 0, k));
+    assert.ok(evs.filter((e) => e.type === 'burn').every((e) => e.who === 1 && e.amount > 0), '데임 = 민서 자리');
     const qe = evs.find((e) => e.type === 'quiz'), qend = evs.find((e) => e.type === 'quizEnd');
     assert.strictEqual(qe.q, Z.q); assert.ok(JSON.stringify(evs.filter((e) => /quiz/.test(e.type))).match(/[가-힣]/) === null, '퀴즈 사건에 글 없음');
     assert.ok(qend.good.indexOf(1) >= 0, '민서 맞힘');
@@ -197,6 +201,7 @@ t('보스 퀴즈 · 변신(기획/31): 파티장 상태 묶음이 서버 검사�
     assert.ok(sawQuiz && sawQuiz.q === Z.q && sawQuiz.n === 2 && sawQuiz.until > st2.t - 99, JSON.stringify(sawQuiz));
     assert.ok(mend.good.indexOf(0) >= 0, '민서 화면에선 나(0번)가 맞힘: ' + JSON.stringify(mend));
     assert.ok(got.some((e) => e.type === 'transform') && got.some((e) => e.type === 'shrink'));
+    assert.ok(got.some((e) => e.type === 'burn' && e.who === 0), '민서 화면: 내(0번)가 데임');
     assert.strictEqual(st2.arenaR, 13.5);
   } finally { RN._clock = null; if (!hadData) delete globalThis.DL.data; }
 });
