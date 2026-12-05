@@ -17,7 +17,7 @@ const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log((co
 
 const b = await launch({});
 const shot = async (name) => { if (SHOTS) await b.shot(join(SHOTS, 'portal-' + name + '.png')); };
-const KEYS = { KeyG: [71, 'g'], KeyQ: [81, 'q'], KeyE: [69, 'e'], KeyI: [73, 'i'], KeyM: [77, 'm'], Escape: [27, 'Escape'] };
+const KEYS = { KeyG: [71, 'g'], KeyQ: [81, 'q'], KeyE: [69, 'e'], KeyI: [73, 'i'], KeyM: [77, 'm'], KeyK: [75, 'k'], Escape: [27, 'Escape'] };
 const tap = async (code) => { const [vk, key] = KEYS[code]; await b.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk }); await b.sleep(40); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk }); await b.sleep(150); };
 const tab = async (shift) => { const m = shift ? 8 : 0; await b.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', code: 'Tab', key: 'Tab', windowsVirtualKeyCode: 9, modifiers: m }); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Tab', key: 'Tab', windowsVirtualKeyCode: 9, modifiers: m }); await b.sleep(40); };
 const mouse = (type, x, y, button = 'none') => b.send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
@@ -79,7 +79,7 @@ try {
   ok('× = 닫힘', !(await isOpen()));
   // Codex 12/5 G6: 열린 판 밖(뒤 메뉴 · 채팅)으로 Tab 이 새지 않고 · 채팅 칸에 있어도 Esc 로 닫힌다 — 큰 지도(M)도 같은 규칙
   const CHAT = '.chat-in input';
-  for (const [name, key, sel, openQ] of [['미니게임 모음', 'KeyG', '[data-mgportal]', 'DL.MinigamePortal.isOpen()'], ['큰 지도', 'KeyM', '[data-bigmap]', 'DL.BigMap.isOpen()']]) {
+  for (const [name, key, sel, openQ] of [['미니게임 모음', 'KeyG', '[data-mgportal]', 'DL.MinigamePortal.isOpen()'], ['큰 지도', 'KeyM', '[data-bigmap]', 'DL.BigMap.isOpen()'], ['스킬 도감', 'KeyK', '[data-skillbook]', 'DL.SkillBook.isOpen()']]) {   // 도감(K)도 같은 원인
     await tap(key);
     const inside = [];
     for (let i = 0; i < 18; i++) { await tab(i >= 9); inside.push(await b.eval(`!!document.activeElement && !!document.activeElement.closest(${JSON.stringify(sel)})`)); }   // 단추 수(모음 7)보다 많이 — 앞 · 뒤 끝을 넘겨 본다

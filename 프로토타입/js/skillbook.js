@@ -285,7 +285,9 @@
   function show(id) { if (!isOpen() && !open()) return false; sel = id; view = 'detail'; armed = null; msg = null; render(); return true; }
   window.addEventListener('keydown', function (e) {
     var s = top(); if (!s || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    // 열린 동안 Tab 은 도감 안에서만 돌고, Esc 는 글 칸(채팅)에 있어도 도감부터 닫는다 — 미니게임 모음 · 큰 지도와 같은 규칙(Codex 12/5 G6 같은 원인)
+    if (isOpen() && DL.util && DL.util.trapTab(root, e)) { e.stopImmediatePropagation(); return; }
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !(isOpen() && e.code === 'Escape')) return;
     if (e.code === 'KeyK') { if (e.repeat) return; if (!isOpen() && s.enabled && !s.enabled()) return; e.preventDefault(); toggle(s); return; }
     if (!isOpen()) return;
     if (e.code === 'Escape') {   // Esc 는 먼저 도감 일만(끌기 취소 → 고른 카드 풀기 → 닫기). 겨누기 취소 · 오프닝 넘기기로 새지 않게
