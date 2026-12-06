@@ -1,180 +1,194 @@
-# 도로랜드 가상의 섬 — ER 다이어그램 (DB 수업 중간발표용 개념 설계)
+# 도로랜드 가상의 섬 — ER 다이어그램 (DB 수업 최종 발표용)
 
-> 근거: 기획/17 10절(처음 초안) + 기획/20 5절(회사 2차 답 반영: 짝 찾기 · 이어 하기 · 안전) + 기획/24(능력치 · 등급 S·A·B · 전구 빛 — 게임은 바깥 학습 정보를 읽지 않는다).
-> 그림은 `db/schema.sql`(실제 PostgreSQL 표)에서 `node db/er.mjs` 가 만든다 — 발표 그림 = 서버가 실제로 쓰는 표. 손으로 고치지 않는다.
-> 서버(`server/store.mjs`)가 이 표에 쓰고, 시험(`server/test/`)이 실제로 넣고 읽어 확인한다.
+> 지금 게임(미니게임 → 스킬 → QWER → 월드 보스 → 보상) 기준으로 다시 짰다. 중간발표 때의 '고치기' 표 24개는 지웠다(git 기록에 남아 있다).
+> 그림은 `db/schema.sql`(실제 PostgreSQL 표)에서 `node db/er.mjs` 가 만든다. 손으로 고치지 않는다. `check.mjs` 의 'ER 그림 = schema.sql' 검사가 지킨다.
+> 서버(`server/store.mjs`)는 지금 바탕 표 5개(student · channel · chat_message · report · visit)에 쓴다. 나머지 표는 게임 상태를 서버로 옮길 때 쓸 자리다.
+> 숫자 범위는 게임 코드와 같다: `프로토타입/js/skills.js` · `raid-core.js` · `ops.js`(운영자 화면 검사) · `server/party.mjs`.
 
-## 한 장으로 — 무엇을 담나
+## 고리 칸 → 표 (기획/34 'DB 장')
 
-| 묶음 | 표 | 한 줄 |
+발표 5장의 고리 그림 위에 칸마다 이 표 이름을 얹는다. 아래 ER 그림도 같은 묶음으로 나눠 그린다.
+
+| 고리 칸 | 표 | 한 줄 |
 |---|---|---|
-| ① 개념 | concept | 개념을 분야 4칸(M 메이킹 · C 컴퓨팅 · I AI · D 디지털)으로 묶음 |
-| ② 사람 · 능력치 | student · player_stat · channel | 아이(빛 조각), 분야별 경험치, 채널(정원 30) |
-| ③ 섬 | place · machine · season · stage | 회사 섬 지도의 장소, 기계, 시즌별 3단계 |
-| ④ 고장 | fault_template | 고장 정의(JSON) · 생성형 AI 초안 · 승인 |
-| ⑤ 함께 고치기 | repair_session · session_seat · attempt · repair_record · light_point | 판, 손 둘(힌트 수 · 등급), 시험, 통과 기록, 전구(빛 등급) |
-| ⑥ 보상 | contribution · title · student_title · cell_ledger | 기여도, 칭호, 셀 장부 |
-| ⑦ 짝 찾기 · 안전 | match_ticket · handoff · chat_message · report · visit | 30초 짝 찾기, 이어 하기, 가린 채팅, 신고, 접속 |
+| ① 미니게임 | `minigame` · `minigame_run` | 기구마다 미니게임 하나(롤러코스터 · 관람차 … · 산성비 오락기), 한 판 기록 |
+| ② 스킬 열림 · 레벨 | `skill` · `student_skill` | 스킬 도감(계열 = 여는 미니게임), 아이가 연 스킬의 레벨(1~10) · 경험치 |
+| ③ QWER 장착 | `loadout` | 칸 넷(Q · W · E · R)에 연 스킬만 하나씩 |
+| ④ 월드 보스 | `boss_month` · `raid` · `raid_member` | 한 달 한 마리 · 섬 전체 HP, 파티 한 판, 판의 자리 넷(아이 또는 봇) · 딜 |
+| ⑤ 퀴즈 땅 | `quiz_question` · `quiz_answer` | 문제 은행(DIMC 4분야 · O · X / 보기 넷), 자리마다 선 칸 |
+| ⑥ 보상 | `reward_rule` · `cell_ledger` · `mailbox` · `cosmetic` · `student_cosmetic` | 이달 보상표, 셀 장부, 우편함 편지, 치장(처음 토벌 성공 헬멧) |
+| ⑦ 다음 달 | `boss_month` 에 새 줄 | 표 모양은 그대로. 보상표도 새 달 줄로 복사해 고친다 |
+| 다시 왔나 | `visit` | 하루 접속 · 체류 시간 (지표: 주 2일 이상 접속) |
+| 이어서 쓰는 것 | `student` · `channel` · `chat_message` · `report` · `title` · `student_title` | 아이 · 채널 · 가린 채팅 · 신고 · 칭호 |
 
-## 설계에서 내린 판단 (발표 때 설명할 것)
+뷰 4개: `cell_balance`(셀 잔액) · `month_ranking`(이달 딜 순위) · `skill_card`(계열 스킬 숫자) · `quiz_stat`(문제별 정답률).
 
-1. **판(repair_session)과 자리(session_seat)를 나눴다.** 판 하나에 손이 둘(회로 · 코드)이지만, '이어 하기'면 앞사람이 같은 손으로 남는다. 자리를 따로 두면 사람 수가 바뀌어도 판 표가 그대로다 (M:N 을 연결 표로).
-2. **개념 도감 · 셀 잔액 · 고장별 최고 등급은 저장하지 않는다 — 뷰로 계산한다.** 도감 = 통과 기록 → 판 → 고장 → 개념 조인(`concept_book`), 잔액 = 셀 장부의 합(`cell_balance`), 최고 등급 = 자리 등급 중 가장 높은 것(`player_best`). 같은 사실을 두 곳에 두면 어긋난다 (정규화).
-3. **셀은 장부(cell_ledger)로만 움직인다.** 잔액 칸을 고치지 않고 +30 · −50 같은 줄을 쌓는다 — 언제 어디서 얻고 썼는지가 남고(재화 흐름 발표 항목), 셀로 진행을 사는 길이 표에 없다.
-4. **전구(light_point)는 통과 기록 하나에 하나(UNIQUE).** 12줄 × 10 자리가 기본키라 같은 전구를 두 번 켤 수 없다 — 14쌍 동시 시험에서 겹침 0.
-5. **고장 정의는 JSON 한 칸(definition jsonb).** 판의 처음 값 · 고를 수 있는 값 · 정답은 키트마다 모양이 달라 표로 쪼개면 키트가 늘 때마다 표가 는다. 검색에 쓰는 칸(키트 · 기계 · 개념 · 별)만 밖으로 꺼냈다.
-6. **섬 상태 캐시(island_snapshot)는 일부러 반정규화.** 서버를 다시 켤 때 빨리 되살리려고 둔다. 언제든 기록 표에서 다시 계산할 수 있다.
-7. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(text_masked)만 남기고, 신고는 메시지를 가리킨다. 음성 표는 없다(처음 만난 아이끼리 음성 없음).
-8. **지표 5개를 표로 잴 수 있게.** 짝 만남(match_ticket) · 한 판 완료율(repair_session.outcome) · 셀 순환(cell_ledger) · 체류(visit) · 주 2일 이상 접속(visit). 계산은 `GET /api/metrics`.
-9. **능력치는 분야마다 한 줄(player_stat).** 아이 × 분야(M·C·I·D)가 기본키라 분야가 늘어도 표 모양이 그대로다. 등급은 판의 자리(session_seat.grade)에, 전구 빛은 전구(light_point.grade)에 둔다 — 다시 고쳐 올릴 수만 있고 내려가지 않는다.
+운영자 화면이 고치는 곳: 보스 → `boss_month` · 보상표 → `reward_rule` · `title` · 스킬 숫자 → `skill` · 보스 퀴즈 → `quiz_question`.
+
+## 설계에서 내린 판단 (발표 11장)
+
+1. **아이 × 판은 연결 표로 (M:N).** 아이 하나는 한 달에 여러 판을 하고, 한 판에는 자리가 넷이다. 그래서 `raid_member`(판, 자리)를 따로 둔다. 빈자리는 봇이라 아이 id 가 비어 있다. 아이가 나가면 그 자리를 봇이 이어 받는다(`is_bot`). 퀴즈 답도 이 자리를 가리킨다.
+2. **셀은 장부로만 움직인다.** 잔액 칸을 고치지 않고 +60 · −50 같은 줄을 쌓는다(`cell_ledger`). 잔액은 장부의 합(뷰 `cell_balance`)이다. 언제 어디서 얻고 썼는지가 남아 재화 흐름을 그대로 보여 줄 수 있다. 늘어나는 곳은 처음 · 판 보상 · 편지뿐이고, 줄어드는 곳은 상점뿐이다(CHECK). 셀로 진행을 사는 길이 표에 없다.
+3. **보스 HP 는 일부러 한 칸에 둔다 (반정규화).** 섬 전체 HP 는 원래 '최대 HP − 이달 모든 판의 딜 합'으로 셀 수 있다. 하지만 전광판 · 대시보드가 볼 때마다 이달 `raid_member` 를 전부 더하면, 판이 쌓일수록 그 계산이 길어진다. 그래서 `boss_month.hp_left` 칸을 두고, 판이 끝날 때 **한 번만** 한 트랜잭션 안에서 뺀다(아래 SQL). 빼기를 한 문장(`hp_left = hp_left − 딜`)으로 하므로, 여러 파티가 같은 줄을 동시에 고쳐도 앞 값을 덮어쓰지 않는다. 같은 판을 두 번 끝내면 ①에서 0줄이 바뀌어 멈춘다. 셀 잔액은 아이마다 줄이 적고 그 아이만 쓰므로 반정규화하지 않았다.
+4. **두 번 받기는 UNIQUE 가 막는다.** 같은 판 셀 = 장부 `(아이, 까닭, 판 id)` 하나 · 같은 판 편지 = 우편함 `(아이, 판)` 하나 · 이달 순위 편지 = `(아이, 달, 종류)` 하나 · 처음 토벌 성공 치장 = `(아이, 달)` 하나, 같은 치장은 `(아이, 치장)` 하나. 앱이 실수로 두 번 불러도 DB 가 두 번째 줄을 거절한다.
+5. **묶음 키로 규칙을 표에 새긴다.** `student_skill` 의 키는 (아이, 스킬)이다. 줄이 있으면 열린 스킬이다. `loadout` 의 키는 (아이, 칸)이고, (아이, 스킬)은 UNIQUE 이며, (아이, 스킬)이 `student_skill` 을 가리킨다(묶음 외래 키). 그래서 칸 하나에 스킬 하나, 같은 스킬 두 칸 금지, **잠긴 스킬은 끼울 수 없음**이 앱 코드가 아니라 표에서 지켜진다.
+6. **인덱스는 자주 도는 읽기마다 하나.** 이달 순위 → `raid(boss_month_id)` · 내 토벌 기록 → `raid_member(student_id)` · 최근 우편함 → `mailbox(student_id, sent_at DESC)` · 날짜별 접속 지표 → `visit(day)` · 채널 최근 채팅 · 오늘 한 미니게임. 내 스킬 도감은 `student_skill` 기본 키의 앞 칸이 아이라 따로 만들지 않았다. 문제 은행은 60개까지라 인덱스를 두지 않았다. 속도는 재지 않았다 — 고른 까닭만 적는다.
+7. **한 달 = 한 줄 = 시즌.** 새 달이 오면 `boss_month` 에 줄을 하나 더하고, 보상표(`reward_rule`)를 그 달 줄로 복사해 고친다. 표를 새로 만들거나 칸을 바꾸지 않는다. 지난달 기록(판 · 순위 · 보상)은 그대로 남아 달끼리 견줄 수 있다.
+8. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(`text_masked`)만 남긴다. 원래 글은 저장하지 않는다. 신고는 그 글을 가리킨다. 파티 말은 정해진 말 번호만 오가서 글 표가 없다. 계정을 지우면 판 기록의 아이 id 만 비고(`ON DELETE SET NULL`) 딜은 남아, 섬 HP 와 어긋나지 않는다.
+
+### 판이 끝날 때 — 한 트랜잭션 (판단 3 · 4)
+
+```sql
+BEGIN;
+-- ① 판을 '끝남'으로. 이미 끝난 판이면 0줄 → 앱이 ROLLBACK (두 번 빼지 않는다)
+UPDATE raid SET ended_at = now(), outcome = 'won', seconds = 124
+ WHERE id = $1 AND ended_at IS NULL
+ RETURNING boss_month_id;
+-- ② 섬 전체 HP 를 한 문장으로 뺀다 (같은 줄을 고치는 다른 파티는 잠깐 줄을 선다)
+UPDATE boss_month
+   SET hp_left = greatest(0, hp_left - (SELECT coalesce(sum(damage), 0) FROM raid_member WHERE raid_id = $1))
+ WHERE id = $2;
+-- ③ 판 보상: 아이 자리마다 셀 장부 한 줄 + 우편함 편지 하나 (UNIQUE 가 두 번째를 막는다)
+INSERT INTO cell_ledger (student_id, delta, reason, ref) SELECT student_id, 60, 'raid', $1::text FROM raid_member WHERE raid_id = $1 AND student_id IS NOT NULL AND NOT is_bot;
+INSERT INTO mailbox (student_id, kind, raid_id, title) SELECT student_id, 'raid', $1, '토벌 보상 상자' FROM raid_member WHERE raid_id = $1 AND student_id IS NOT NULL AND NOT is_bot;
+COMMIT;
+```
 
 <!-- ER:START (db/er.mjs 가 만든다. 손으로 고치지 않는다) -->
 
 ## 발표용 나눠 보기
 
-### ① 개념 · ② 사람 · 능력치 · ③ 섬 · ④ 고장
+### ① 미니게임 → ② 스킬 → ③ QWER 장착
 
 ```mermaid
 erDiagram
-  concept {
+  minigame {
     text id PK
-    char field
+    text ride
+    text skill_line
+    text opens_at
+    boolean is_base
+  }
+  minigame_run {
+    bigserial id PK
+    text student_id FK
+    text minigame_id FK
+    timestamptz played_at
+    smallint seconds
+    int score
+    jsonb result
+    int xp_given
+    boolean skipped
+  }
+  skill {
+    text id PK
+    text minigame_id FK
+    text base_skill_id FK
     text name
+    int damage_lv1
+    numeric cooldown_s
+    numeric range_m
   }
-  student {
-    text id PK
-    text display_name
-    int shards
-    timestamptz created_at
-    timestamptz last_seen_at
-  }
-  player_stat {
-    text player_id PK, FK
-    char field PK
+  student_skill {
+    text student_id PK, FK
+    text skill_id PK, FK
+    smallint level
     int xp
+    timestamptz opened_at
   }
-  channel {
-    text name PK
-    smallint capacity
+  loadout {
+    text student_id PK, FK
+    char slot PK
+    text skill_id FK
   }
-  place {
-    text id PK
-    text name
-    text area
-  }
-  machine {
-    text id PK
-    text name
-    text place_id FK
-    text next_machine_id FK
-  }
-  season {
-    serial id PK
-    text name
-    date starts_on
-    date ends_on
-  }
-  stage {
-    text machine_id PK, FK
-    int season_id PK, FK
-    smallint stage_no PK
-    smallint goal
-    timestamptz completed_at
-  }
-  fault_template {
-    text id PK
-    text kit
-    text machine_id FK
-    text concept_id FK
-    smallint star
-    text title
-    jsonb definition
-    text source
-    boolean approved
-  }
-  student ||--o{ player_stat : "player_id"
-  place |o--o{ machine : "place_id"
-  machine |o--o| machine : "next_machine_id"
-  machine ||--o{ stage : "machine_id"
-  season ||--o{ stage : "season_id"
-  machine ||--o{ fault_template : "machine_id"
-  concept |o--o{ fault_template : "concept_id"
-  fault_template ||--o{ repair_session : "template_id"
-  channel |o--o{ repair_session : "channel_name"
-  student ||--o{ session_seat : "student_id"
-  stage ||--o{ light_point : "machine_id, season_id, stage_no"
-  student ||--o{ contribution : "student_id"
-  season ||--o{ contribution : "season_id"
-  student ||--o{ student_title : "student_id"
-  student ||--o{ cell_ledger : "student_id"
-  student ||--o{ match_ticket : "student_id"
-  fault_template ||--o{ match_ticket : "template_id"
-  student ||--o{ visit : "student_id"
-  fault_template ||--o{ handoff : "template_id"
-  student ||--o{ handoff : "left_by"
-  channel ||--o{ chat_message : "channel_name"
-  student ||--o{ chat_message : "student_id"
-  student ||--o{ report : "reporter_id"
+  student ||--o{ minigame_run : "student_id"
+  minigame ||--o{ minigame_run : "minigame_id"
+  minigame |o--o{ skill : "minigame_id"
+  skill |o--o| skill : "base_skill_id"
+  student ||--o{ student_skill : "student_id"
+  skill ||--o{ student_skill : "skill_id"
+  student_skill ||--o| loadout : "student_id, skill_id"
 ```
 
-### ⑤ 함께 고치기 · ⑥ 보상
+### ④ 월드 보스 · ⑤ 퀴즈 땅
 
 ```mermaid
 erDiagram
-  repair_session {
-    text id PK
-    text template_id FK
-    text channel_name FK
-    timestamptz opened_at
-    timestamptz closed_at
+  boss_month {
+    serial id PK
+    date month
+    text boss_name
+    bigint max_hp
+    bigint hp_left
+    date starts_on
+    date ends_on
+    timestamptz cleared_at
+  }
+  raid {
+    bigserial id PK
+    int boss_month_id FK
+    bigint seed
+    timestamptz started_at
+    timestamptz ended_at
     text outcome
+    smallint seconds
   }
-  session_seat {
-    text session_id PK, FK
-    text student_id PK, FK
-    text role
-    timestamptz joined_at
-    smallint hints
-    char grade
+  raid_member {
+    bigint raid_id PK, FK
+    smallint seat PK
+    text student_id FK
+    boolean is_bot
+    smallint level
+    bigint damage
   }
-  attempt {
-    text session_id PK, FK
-    smallint round PK
-    boolean pass
-    text stop_cell
-    text why
-    text log_line
+  quiz_question {
+    serial id PK
+    text field
+    text kind
+    text body
+    text choices
+    smallint correct
+    boolean active
   }
-  repair_record {
-    text id PK
-    text session_id FK
-    timestamptz solved_at
-    int seconds
-    smallint attempts
+  quiz_answer {
+    bigint raid_id PK, FK
+    smallint seat PK, FK
+    int question_id PK, FK
+    smallint chosen
+    boolean is_correct
   }
-  light_point {
-    text machine_id PK, FK
-    int season_id PK, FK
-    smallint stage_no PK, FK
-    smallint line PK
-    smallint bulb PK
-    text record_id FK
-    char grade
-  }
-  contribution {
-    text student_id PK, FK
-    int season_id PK, FK
-    int points
-  }
-  title {
+  boss_month ||--o{ raid : "boss_month_id"
+  raid ||--o{ raid_member : "raid_id"
+  student |o--o{ raid_member : "student_id"
+  quiz_question ||--o{ quiz_answer : "question_id"
+  raid_member ||--o{ quiz_answer : "raid_id, seat"
+  boss_month ||--o{ reward_rule : "boss_month_id"
+  raid |o--o{ mailbox : "raid_id"
+  boss_month |o--o{ mailbox : "boss_month_id"
+  boss_month |o--o{ student_cosmetic : "boss_month_id"
+```
+
+### ⑥ 보상
+
+```mermaid
+erDiagram
+  cosmetic {
     text id PK
     text name
-    text rule
+    text slot
+    text description
+    boolean buyable
   }
-  student_title {
-    text student_id PK, FK
-    text title_id PK, FK
-    timestamptz earned_at
+  reward_rule {
+    serial id PK
+    int boss_month_id FK
+    text kind
+    smallint rank_max
+    int cells
+    text item_name
+    smallint item_count
+    text title_id FK
+    text cosmetic_id FK
   }
   cell_ledger {
     bigserial id PK
@@ -184,53 +198,56 @@ erDiagram
     text ref
     timestamptz at
   }
-  fault_template ||--o{ repair_session : "template_id"
-  channel |o--o{ repair_session : "channel_name"
-  repair_session ||--o{ session_seat : "session_id"
-  student ||--o{ session_seat : "student_id"
-  repair_session ||--o{ attempt : "session_id"
-  repair_session ||--o| repair_record : "session_id"
-  repair_record ||--o| light_point : "record_id"
-  stage ||--o{ light_point : "machine_id, season_id, stage_no"
-  student ||--o{ contribution : "student_id"
-  season ||--o{ contribution : "season_id"
-  student ||--o{ student_title : "student_id"
-  title ||--o{ student_title : "title_id"
+  mailbox {
+    bigserial id PK
+    text student_id FK
+    text kind
+    bigint raid_id FK
+    int boss_month_id FK
+    text sender
+    text title
+    text body
+    int cells
+    jsonb items
+    text cosmetic_id FK
+    timestamptz sent_at
+    timestamptz read_at
+    timestamptz claimed_at
+  }
+  student_cosmetic {
+    text student_id PK, FK
+    text cosmetic_id PK, FK
+    int boss_month_id FK
+    timestamptz got_at
+  }
+  boss_month ||--o{ reward_rule : "boss_month_id"
+  title |o--o{ reward_rule : "title_id"
+  cosmetic |o--o{ reward_rule : "cosmetic_id"
   student ||--o{ cell_ledger : "student_id"
-  repair_session |o--o{ match_ticket : "session_id"
-  repair_session |o--o{ handoff : "taken_session_id"
+  student ||--o{ mailbox : "student_id"
+  raid |o--o{ mailbox : "raid_id"
+  boss_month |o--o{ mailbox : "boss_month_id"
+  cosmetic |o--o{ mailbox : "cosmetic_id"
+  student ||--o{ student_cosmetic : "student_id"
+  cosmetic ||--o{ student_cosmetic : "cosmetic_id"
+  boss_month |o--o{ student_cosmetic : "boss_month_id"
 ```
 
-### ⑦ 짝 찾기 · 이어 하기 · 안전 · 접속
+### 바탕 · 다시 왔나 · 안전 · 칭호 (이어서 쓰는 표)
 
 ```mermaid
 erDiagram
-  match_ticket {
+  student {
     text id PK
-    text student_id FK
-    text template_id FK
-    text role_wanted
+    text display_name
+    smallint level
+    real exp
     timestamptz created_at
-    text session_id FK
-    int waited_ms
-    timestamptz expired_at
-    boolean cancelled
+    timestamptz last_seen_at
   }
-  visit {
-    text student_id PK, FK
-    date day PK
-    timestamptz first_at
-    timestamptz last_at
-    int seconds
-  }
-  handoff {
-    text id PK
-    text template_id FK
-    text filled_role
-    text left_by FK
-    jsonb board
-    timestamptz left_at
-    text taken_session_id FK
+  channel {
+    text name PK
+    smallint capacity
   }
   chat_message {
     text id PK
@@ -249,176 +266,55 @@ erDiagram
     timestamptz at
     timestamptz handled_at
   }
-  island_snapshot {
-    smallint id PK
-    jsonb machines
-    jsonb bulb_names
-    jsonb bulb_grades
-    jsonb handoffs
-    timestamptz saved_at
+  visit {
+    text student_id PK, FK
+    date day PK
+    timestamptz first_at
+    timestamptz last_at
+    int seconds
   }
-  student ||--o{ match_ticket : "student_id"
-  fault_template ||--o{ match_ticket : "template_id"
-  repair_session |o--o{ match_ticket : "session_id"
-  student ||--o{ visit : "student_id"
-  fault_template ||--o{ handoff : "template_id"
-  student ||--o{ handoff : "left_by"
-  repair_session |o--o{ handoff : "taken_session_id"
+  title {
+    text id PK
+    text name
+    text how
+    smallint goal
+  }
+  student_title {
+    text student_id PK, FK
+    text title_id PK, FK
+    timestamptz earned_at
+  }
   channel ||--o{ chat_message : "channel_name"
   student ||--o{ chat_message : "student_id"
   student ||--o{ report : "reporter_id"
   chat_message |o--o{ report : "message_id"
+  student ||--o{ visit : "student_id"
+  student ||--o{ student_title : "student_id"
+  title ||--o{ student_title : "title_id"
+  student ||--o{ minigame_run : "student_id"
+  student ||--o{ student_skill : "student_id"
+  student |o--o{ raid_member : "student_id"
+  title |o--o{ reward_rule : "title_id"
+  student ||--o{ cell_ledger : "student_id"
+  student ||--o{ mailbox : "student_id"
+  student ||--o{ student_cosmetic : "student_id"
 ```
 
 ## 전체
 
 ```mermaid
 erDiagram
-  concept {
-    text id PK
-    char field
-    text name
-  }
   student {
     text id PK
     text display_name
-    int shards
+    smallint level
+    real exp
     timestamptz created_at
     timestamptz last_seen_at
-  }
-  player_stat {
-    text player_id PK, FK
-    char field PK
-    int xp
   }
   channel {
     text name PK
     smallint capacity
-  }
-  place {
-    text id PK
-    text name
-    text area
-  }
-  machine {
-    text id PK
-    text name
-    text place_id FK
-    text next_machine_id FK
-  }
-  season {
-    serial id PK
-    text name
-    date starts_on
-    date ends_on
-  }
-  stage {
-    text machine_id PK, FK
-    int season_id PK, FK
-    smallint stage_no PK
-    smallint goal
-    timestamptz completed_at
-  }
-  fault_template {
-    text id PK
-    text kit
-    text machine_id FK
-    text concept_id FK
-    smallint star
-    text title
-    jsonb definition
-    text source
-    boolean approved
-  }
-  repair_session {
-    text id PK
-    text template_id FK
-    text channel_name FK
-    timestamptz opened_at
-    timestamptz closed_at
-    text outcome
-  }
-  session_seat {
-    text session_id PK, FK
-    text student_id PK, FK
-    text role
-    timestamptz joined_at
-    smallint hints
-    char grade
-  }
-  attempt {
-    text session_id PK, FK
-    smallint round PK
-    boolean pass
-    text stop_cell
-    text why
-    text log_line
-  }
-  repair_record {
-    text id PK
-    text session_id FK
-    timestamptz solved_at
-    int seconds
-    smallint attempts
-  }
-  light_point {
-    text machine_id PK, FK
-    int season_id PK, FK
-    smallint stage_no PK, FK
-    smallint line PK
-    smallint bulb PK
-    text record_id FK
-    char grade
-  }
-  contribution {
-    text student_id PK, FK
-    int season_id PK, FK
-    int points
-  }
-  title {
-    text id PK
-    text name
-    text rule
-  }
-  student_title {
-    text student_id PK, FK
-    text title_id PK, FK
-    timestamptz earned_at
-  }
-  cell_ledger {
-    bigserial id PK
-    text student_id FK
-    int delta
-    text reason
-    text ref
-    timestamptz at
-  }
-  match_ticket {
-    text id PK
-    text student_id FK
-    text template_id FK
-    text role_wanted
-    timestamptz created_at
-    text session_id FK
-    int waited_ms
-    timestamptz expired_at
-    boolean cancelled
-  }
-  visit {
-    text student_id PK, FK
-    date day PK
-    timestamptz first_at
-    timestamptz last_at
-    int seconds
-  }
-  handoff {
-    text id PK
-    text template_id FK
-    text filled_role
-    text left_by FK
-    jsonb board
-    timestamptz left_at
-    text taken_session_id FK
   }
   chat_message {
     text id PK
@@ -437,48 +333,187 @@ erDiagram
     timestamptz at
     timestamptz handled_at
   }
-  island_snapshot {
-    smallint id PK
-    jsonb machines
-    jsonb bulb_names
-    jsonb bulb_grades
-    jsonb handoffs
-    timestamptz saved_at
+  visit {
+    text student_id PK, FK
+    date day PK
+    timestamptz first_at
+    timestamptz last_at
+    int seconds
   }
-  student ||--o{ player_stat : "player_id"
-  place |o--o{ machine : "place_id"
-  machine |o--o| machine : "next_machine_id"
-  machine ||--o{ stage : "machine_id"
-  season ||--o{ stage : "season_id"
-  machine ||--o{ fault_template : "machine_id"
-  concept |o--o{ fault_template : "concept_id"
-  fault_template ||--o{ repair_session : "template_id"
-  channel |o--o{ repair_session : "channel_name"
-  repair_session ||--o{ session_seat : "session_id"
-  student ||--o{ session_seat : "student_id"
-  repair_session ||--o{ attempt : "session_id"
-  repair_session ||--o| repair_record : "session_id"
-  repair_record ||--o| light_point : "record_id"
-  stage ||--o{ light_point : "machine_id, season_id, stage_no"
-  student ||--o{ contribution : "student_id"
-  season ||--o{ contribution : "season_id"
-  student ||--o{ student_title : "student_id"
-  title ||--o{ student_title : "title_id"
-  student ||--o{ cell_ledger : "student_id"
-  student ||--o{ match_ticket : "student_id"
-  fault_template ||--o{ match_ticket : "template_id"
-  repair_session |o--o{ match_ticket : "session_id"
-  student ||--o{ visit : "student_id"
-  fault_template ||--o{ handoff : "template_id"
-  student ||--o{ handoff : "left_by"
-  repair_session |o--o{ handoff : "taken_session_id"
+  title {
+    text id PK
+    text name
+    text how
+    smallint goal
+  }
+  student_title {
+    text student_id PK, FK
+    text title_id PK, FK
+    timestamptz earned_at
+  }
+  minigame {
+    text id PK
+    text ride
+    text skill_line
+    text opens_at
+    boolean is_base
+  }
+  minigame_run {
+    bigserial id PK
+    text student_id FK
+    text minigame_id FK
+    timestamptz played_at
+    smallint seconds
+    int score
+    jsonb result
+    int xp_given
+    boolean skipped
+  }
+  skill {
+    text id PK
+    text minigame_id FK
+    text base_skill_id FK
+    text name
+    int damage_lv1
+    numeric cooldown_s
+    numeric range_m
+  }
+  student_skill {
+    text student_id PK, FK
+    text skill_id PK, FK
+    smallint level
+    int xp
+    timestamptz opened_at
+  }
+  loadout {
+    text student_id PK, FK
+    char slot PK
+    text skill_id FK
+  }
+  boss_month {
+    serial id PK
+    date month
+    text boss_name
+    bigint max_hp
+    bigint hp_left
+    date starts_on
+    date ends_on
+    timestamptz cleared_at
+  }
+  raid {
+    bigserial id PK
+    int boss_month_id FK
+    bigint seed
+    timestamptz started_at
+    timestamptz ended_at
+    text outcome
+    smallint seconds
+  }
+  raid_member {
+    bigint raid_id PK, FK
+    smallint seat PK
+    text student_id FK
+    boolean is_bot
+    smallint level
+    bigint damage
+  }
+  quiz_question {
+    serial id PK
+    text field
+    text kind
+    text body
+    text choices
+    smallint correct
+    boolean active
+  }
+  quiz_answer {
+    bigint raid_id PK, FK
+    smallint seat PK, FK
+    int question_id PK, FK
+    smallint chosen
+    boolean is_correct
+  }
+  cosmetic {
+    text id PK
+    text name
+    text slot
+    text description
+    boolean buyable
+  }
+  reward_rule {
+    serial id PK
+    int boss_month_id FK
+    text kind
+    smallint rank_max
+    int cells
+    text item_name
+    smallint item_count
+    text title_id FK
+    text cosmetic_id FK
+  }
+  cell_ledger {
+    bigserial id PK
+    text student_id FK
+    int delta
+    text reason
+    text ref
+    timestamptz at
+  }
+  mailbox {
+    bigserial id PK
+    text student_id FK
+    text kind
+    bigint raid_id FK
+    int boss_month_id FK
+    text sender
+    text title
+    text body
+    int cells
+    jsonb items
+    text cosmetic_id FK
+    timestamptz sent_at
+    timestamptz read_at
+    timestamptz claimed_at
+  }
+  student_cosmetic {
+    text student_id PK, FK
+    text cosmetic_id PK, FK
+    int boss_month_id FK
+    timestamptz got_at
+  }
   channel ||--o{ chat_message : "channel_name"
   student ||--o{ chat_message : "student_id"
   student ||--o{ report : "reporter_id"
   chat_message |o--o{ report : "message_id"
+  student ||--o{ visit : "student_id"
+  student ||--o{ student_title : "student_id"
+  title ||--o{ student_title : "title_id"
+  student ||--o{ minigame_run : "student_id"
+  minigame ||--o{ minigame_run : "minigame_id"
+  minigame |o--o{ skill : "minigame_id"
+  skill |o--o| skill : "base_skill_id"
+  student ||--o{ student_skill : "student_id"
+  skill ||--o{ student_skill : "skill_id"
+  student_skill ||--o| loadout : "student_id, skill_id"
+  boss_month ||--o{ raid : "boss_month_id"
+  raid ||--o{ raid_member : "raid_id"
+  student |o--o{ raid_member : "student_id"
+  quiz_question ||--o{ quiz_answer : "question_id"
+  raid_member ||--o{ quiz_answer : "raid_id, seat"
+  boss_month ||--o{ reward_rule : "boss_month_id"
+  title |o--o{ reward_rule : "title_id"
+  cosmetic |o--o{ reward_rule : "cosmetic_id"
+  student ||--o{ cell_ledger : "student_id"
+  student ||--o{ mailbox : "student_id"
+  raid |o--o{ mailbox : "raid_id"
+  boss_month |o--o{ mailbox : "boss_month_id"
+  cosmetic |o--o{ mailbox : "cosmetic_id"
+  student ||--o{ student_cosmetic : "student_id"
+  cosmetic ||--o{ student_cosmetic : "cosmetic_id"
+  boss_month |o--o{ student_cosmetic : "boss_month_id"
 ```
 
-표 24개 · 뷰 3개(concept_book, player_best, cell_balance) · 관계 31개
+표 22개 · 뷰 4개(cell_balance, month_ranking, skill_card, quiz_stat) · 관계 30개
 
 <!-- ER:END -->
 
