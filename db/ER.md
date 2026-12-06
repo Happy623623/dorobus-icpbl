@@ -15,7 +15,7 @@
 | ② 스킬 열림 · 레벨 | `skill` · `student_skill` | 스킬 도감(계열 = 여는 미니게임), 아이가 연 스킬의 레벨(1~10) · 경험치 |
 | ③ QWER 장착 | `loadout` | 칸 넷(Q · W · E · R)에 연 스킬만 하나씩 |
 | ④ 월드 보스 | `boss_month` · `raid` · `raid_member` | 한 달 한 마리 · 섬 전체 HP, 파티 한 판, 판의 자리 넷(아이 또는 봇) · 딜 |
-| ⑤ 퀴즈 땅 | `quiz_question` · `quiz_answer` | 문제 은행(DIMC 4분야 · O · X / 보기 넷), 자리마다 선 칸 |
+| ⑤ 퀴즈 땅 | `quiz_question` · `quiz_choice` · `quiz_answer` | 문제 은행(DIMC 4분야 · O · X / 보기 넷), 보기 한 줄씩, 자리마다 선 칸 |
 | ⑥ 보상 | `reward_rule` · `cell_ledger` · `mailbox` · `cosmetic` · `student_cosmetic` | 이달 보상표, 셀 장부, 우편함 편지, 치장(처음 토벌 성공 헬멧) |
 | ⑦ 다음 달 | `boss_month` 에 새 줄 | 표 모양은 그대로. 보상표도 새 달 줄로 복사해 고친다 |
 | 다시 왔나 | `visit` | 하루 접속 · 체류 시간 (지표: 주 2일 이상 접속) |
@@ -30,11 +30,12 @@
 1. **아이 × 판은 연결 표로 (M:N).** 아이 하나는 한 달에 여러 판을 하고, 한 판에는 자리가 넷이다. 그래서 `raid_member`(판, 자리)를 따로 둔다. 빈자리는 봇이라 아이 id 가 비어 있다. 아이가 나가면 그 자리를 봇이 이어 받는다(`is_bot`). 퀴즈 답도 이 자리를 가리킨다.
 2. **셀은 장부로만 움직인다.** 잔액 칸을 고치지 않고 +60 · −50 같은 줄을 쌓는다(`cell_ledger`). 잔액은 장부의 합(뷰 `cell_balance`)이다. 언제 어디서 얻고 썼는지가 남아 재화 흐름을 그대로 보여 줄 수 있다. 늘어나는 곳은 처음 · 판 보상 · 편지뿐이고, 줄어드는 곳은 상점뿐이다(CHECK). 셀로 진행을 사는 길이 표에 없다.
 3. **보스 HP 는 일부러 한 칸에 둔다 (반정규화).** 섬 전체 HP 는 원래 '최대 HP − 이달 모든 판의 딜 합'으로 셀 수 있다. 하지만 전광판 · 대시보드가 볼 때마다 이달 `raid_member` 를 전부 더하면, 판이 쌓일수록 그 계산이 길어진다. 그래서 `boss_month.hp_left` 칸을 두고, 판이 끝날 때 **한 번만** 한 트랜잭션 안에서 뺀다(아래 SQL). 빼기를 한 문장(`hp_left = hp_left − 딜`)으로 하므로, 여러 파티가 같은 줄을 동시에 고쳐도 앞 값을 덮어쓰지 않는다. 같은 판을 두 번 끝내면 ①에서 0줄이 바뀌어 멈춘다. 셀 잔액은 아이마다 줄이 적고 그 아이만 쓰므로 반정규화하지 않았다.
-4. **두 번 받기는 UNIQUE 가 막는다.** 같은 판 셀 = 장부 `(아이, 까닭, 판 id)` 하나 · 같은 판 편지 = 우편함 `(아이, 판)` 하나 · 이달 순위 편지 = `(아이, 달, 종류)` 하나 · 처음 토벌 성공 치장 = `(아이, 달)` 하나, 같은 치장은 `(아이, 치장)` 하나. 앱이 실수로 두 번 불러도 DB 가 두 번째 줄을 거절한다.
+4. **두 번 받기는 UNIQUE 가 막는다.** 같은 판 셀 = 장부 `(아이, 까닭, 판 id)` 하나 · 같은 판 편지 = 우편함 `(아이, 판)` 하나 · 이달 순위 편지 = `(아이, 달, 종류)` 하나 · 처음 토벌 성공 치장과 그 편지 = 아이마다 평생 하나(부분 UNIQUE 인덱스, 앱과 같음) · 같은 치장은 `(아이, 치장)` 하나. 앱이 실수로 두 번 불러도 DB 가 두 번째 줄을 거절한다.
 5. **묶음 키로 규칙을 표에 새긴다.** `student_skill` 의 키는 (아이, 스킬)이다. 줄이 있으면 열린 스킬이다. `loadout` 의 키는 (아이, 칸)이고, (아이, 스킬)은 UNIQUE 이며, (아이, 스킬)이 `student_skill` 을 가리킨다(묶음 외래 키). 그래서 칸 하나에 스킬 하나, 같은 스킬 두 칸 금지, **잠긴 스킬은 끼울 수 없음**이 앱 코드가 아니라 표에서 지켜진다.
 6. **인덱스는 자주 도는 읽기마다 하나.** 이달 순위 → `raid(boss_month_id)` · 내 토벌 기록 → `raid_member(student_id)` · 최근 우편함 → `mailbox(student_id, sent_at DESC)` · 날짜별 접속 지표 → `visit(day)` · 채널 최근 채팅 · 오늘 한 미니게임. 내 스킬 도감은 `student_skill` 기본 키의 앞 칸이 아이라 따로 만들지 않았다. 문제 은행은 60개까지라 인덱스를 두지 않았다. 속도는 재지 않았다 — 고른 까닭만 적는다.
 7. **한 달 = 한 줄 = 시즌.** 새 달이 오면 `boss_month` 에 줄을 하나 더하고, 보상표(`reward_rule`)를 그 달 줄로 복사해 고친다. 표를 새로 만들거나 칸을 바꾸지 않는다. 지난달 기록(판 · 순위 · 보상)은 그대로 남아 달끼리 견줄 수 있다.
-8. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(`text_masked`)만 남긴다. 원래 글은 저장하지 않는다. 신고는 그 글을 가리킨다. 파티 말은 정해진 말 번호만 오가서 글 표가 없다. 계정을 지우면 판 기록의 아이 id 만 비고(`ON DELETE SET NULL`) 딜은 남아, 섬 HP 와 어긋나지 않는다.
+8. **보기는 한 줄씩 (제1정규형).** 퀴즈 보기를 배열 한 칸에 몰지 않고 `quiz_choice`(문제, 칸 번호)로 한 줄씩 둔다. 그래서 아이가 선 칸(`quiz_answer`)이 **있는 보기**를 외래 키로 가리키고, '정답은 문제마다 하나'를 부분 UNIQUE 인덱스로 지킨다. 반대로 미니게임 결과(`minigame_run.result`) · 편지 꾸러미(`mailbox.items`)는 `jsonb` 한 칸에 둔다 — 게임마다 모양이 다르고, 그 안을 골라 찾지 않으며(찾는 칸은 밖으로 꺼냄), 통째로 읽고 쓴다.
+9. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(`text_masked`)만 남긴다. 원래 글은 저장하지 않는다. 신고는 그 글을 가리킨다. 파티 말은 정해진 말 번호만 오가서 글 표가 없다. 계정을 지우면 판 기록의 아이 id 만 비고(`ON DELETE SET NULL`) 딜은 남아, 섬 HP 와 어긋나지 않는다.
 
 ### 판이 끝날 때 — 한 트랜잭션 (판단 3 · 4)
 
@@ -146,22 +147,28 @@ erDiagram
     text field
     text kind
     text body
-    text choices
-    smallint correct
     boolean active
+  }
+  quiz_choice {
+    int question_id PK, FK
+    smallint no PK
+    text body
+    boolean is_correct
   }
   quiz_answer {
     bigint raid_id PK, FK
     smallint seat PK, FK
     int question_id PK, FK
-    smallint chosen
+    smallint chosen FK
     boolean is_correct
   }
   boss_month ||--o{ raid : "boss_month_id"
   raid ||--o{ raid_member : "raid_id"
   student |o--o{ raid_member : "student_id"
+  quiz_question ||--o{ quiz_choice : "question_id"
   quiz_question ||--o{ quiz_answer : "question_id"
   raid_member ||--o{ quiz_answer : "raid_id, seat"
+  quiz_choice |o--o{ quiz_answer : "question_id, chosen"
   boss_month ||--o{ reward_rule : "boss_month_id"
   raid |o--o{ mailbox : "raid_id"
   boss_month |o--o{ mailbox : "boss_month_id"
@@ -422,15 +429,19 @@ erDiagram
     text field
     text kind
     text body
-    text choices
-    smallint correct
     boolean active
+  }
+  quiz_choice {
+    int question_id PK, FK
+    smallint no PK
+    text body
+    boolean is_correct
   }
   quiz_answer {
     bigint raid_id PK, FK
     smallint seat PK, FK
     int question_id PK, FK
-    smallint chosen
+    smallint chosen FK
     boolean is_correct
   }
   cosmetic {
@@ -498,8 +509,10 @@ erDiagram
   boss_month ||--o{ raid : "boss_month_id"
   raid ||--o{ raid_member : "raid_id"
   student |o--o{ raid_member : "student_id"
+  quiz_question ||--o{ quiz_choice : "question_id"
   quiz_question ||--o{ quiz_answer : "question_id"
   raid_member ||--o{ quiz_answer : "raid_id, seat"
+  quiz_choice |o--o{ quiz_answer : "question_id, chosen"
   boss_month ||--o{ reward_rule : "boss_month_id"
   title |o--o{ reward_rule : "title_id"
   cosmetic |o--o{ reward_rule : "cosmetic_id"
@@ -513,7 +526,7 @@ erDiagram
   boss_month |o--o{ student_cosmetic : "boss_month_id"
 ```
 
-표 22개 · 뷰 4개(cell_balance, month_ranking, skill_card, quiz_stat) · 관계 30개
+표 23개 · 뷰 4개(cell_balance, month_ranking, skill_card, quiz_stat) · 관계 32개
 
 <!-- ER:END -->
 

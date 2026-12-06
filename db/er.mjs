@@ -53,7 +53,7 @@ export function parse(sql) {
 // 발표용 나눠 보기 — 게임 고리 칸마다 한 장 (기획/34 'DB 장': 고리 한 칸 = 표 묶음 하나). 묶음마다 그 표(칸까지) + 이웃 표(이름만)
 export const GROUPS = [
   { title: '① 미니게임 → ② 스킬 → ③ QWER 장착', tables: ['minigame', 'minigame_run', 'skill', 'student_skill', 'loadout'] },
-  { title: '④ 월드 보스 · ⑤ 퀴즈 땅', tables: ['boss_month', 'raid', 'raid_member', 'quiz_question', 'quiz_answer'] },
+  { title: '④ 월드 보스 · ⑤ 퀴즈 땅', tables: ['boss_month', 'raid', 'raid_member', 'quiz_question', 'quiz_choice', 'quiz_answer'] },
   { title: '⑥ 보상', tables: ['reward_rule', 'cell_ledger', 'mailbox', 'cosmetic', 'student_cosmetic'] },
   { title: '바탕 · 다시 왔나 · 안전 · 칭호 (이어서 쓰는 표)', tables: ['student', 'channel', 'chat_message', 'report', 'visit', 'title', 'student_title'] }
 ];

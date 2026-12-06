@@ -150,22 +150,26 @@ CREATE TABLE IF NOT EXISTS raid_member (                  -- 판의 자리 넷 (
 CREATE TABLE IF NOT EXISTS quiz_question (                -- 문제 은행 (운영자 화면 '보스 퀴즈', 60개까지)
   id       serial PRIMARY KEY,
   field    text NOT NULL CHECK (field IN ('디지털', 'AI', '메이킹', '컴퓨팅')),   -- DIMC 4역량
-  kind     text NOT NULL CHECK (kind IN ('ox', 'choice4')),
+  kind     text NOT NULL CHECK (kind IN ('ox', 'choice4')),                     -- O · X 는 보기 둘, 보기 넷은 넷 (운영자 화면이 넣을 때 확인)
   body     text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 40),           -- 5초 안에 읽히게
-  choices  text[] NOT NULL,                               -- 보기 (O · X 둘 또는 넷, 차례가 곧 칸 번호)
-  correct  smallint NOT NULL,                             -- 정답 칸 번호 (0부터)
-  active   boolean NOT NULL DEFAULT true,                 -- 지우지 않고 내린다 (지난 판 답이 이 문제를 가리킨다)
-  CHECK ((kind = 'ox' AND cardinality(choices) = 2) OR (kind = 'choice4' AND cardinality(choices) = 4)),
-  CHECK (correct >= 0 AND correct < cardinality(choices))
+  active   boolean NOT NULL DEFAULT true                  -- 지우지 않고 내린다 (지난 판 답이 이 문제를 가리킨다)
+);
+CREATE TABLE IF NOT EXISTS quiz_choice (                  -- 보기 하나 = 한 줄 (한 칸에 보기 여럿을 몰지 않는다 = 제1정규형)
+  question_id int REFERENCES quiz_question(id) ON DELETE CASCADE,
+  no          smallint CHECK (no BETWEEN 0 AND 3),        -- 칸 번호 (O · X 는 0 · 1)
+  body        text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 10),
+  is_correct  boolean NOT NULL DEFAULT false,             -- 정답은 문제마다 하나 (아래 quiz_choice_one_correct)
+  PRIMARY KEY (question_id, no)
 );
 CREATE TABLE IF NOT EXISTS quiz_answer (                  -- 자리 하나가 문제 하나에 선 칸
   raid_id     bigint NOT NULL,
   seat        smallint NOT NULL,
   question_id int NOT NULL REFERENCES quiz_question(id),
-  chosen      smallint CHECK (chosen BETWEEN 0 AND 3),    -- 서 있던 칸 (NULL = 어느 칸에도 없었음)
+  chosen      smallint,                                   -- 서 있던 칸 (NULL = 어느 칸에도 없었음)
   is_correct  boolean NOT NULL,                           -- 그때의 정답으로 매긴 결과 (나중에 문제를 고쳐도 그대로)
   PRIMARY KEY (raid_id, seat, question_id),
-  FOREIGN KEY (raid_id, seat) REFERENCES raid_member(raid_id, seat) ON DELETE CASCADE
+  FOREIGN KEY (raid_id, seat) REFERENCES raid_member(raid_id, seat) ON DELETE CASCADE,
+  FOREIGN KEY (question_id, chosen) REFERENCES quiz_choice(question_id, no)   -- 있는 보기에만 설 수 있다
 );
 
 -- ═══════════ ⑥ 보상 — 셀은 조금, 나머지는 스킬 성장 · 치장 · 순위 (셀로 진행을 살 수 없다) ═══════════
@@ -219,15 +223,14 @@ CREATE TABLE IF NOT EXISTS mailbox (                      -- 우편함 (도로�
   CHECK ((kind = 'raid') = (raid_id IS NOT NULL)),
   CHECK ((kind IN ('rank', 'first_clear')) = (boss_month_id IS NOT NULL)),
   UNIQUE (student_id, raid_id),                           -- 판 보상 편지는 판마다 하나
-  UNIQUE (student_id, boss_month_id, kind)                -- 순위 · 처음 토벌 편지는 달마다 하나 (NULL 끼리는 겹쳐도 막지 않는다)
+  UNIQUE (student_id, boss_month_id, kind)                -- 순위 편지는 달마다 하나 (NULL 끼리는 겹쳐도 막지 않는다) · 처음 토벌 편지는 아래 인덱스가 평생 하나로
 );
 CREATE TABLE IF NOT EXISTS student_cosmetic (             -- 아이가 가진 치장
   student_id    text REFERENCES student(id) ON DELETE CASCADE,
   cosmetic_id   text REFERENCES cosmetic(id),
   boss_month_id int REFERENCES boss_month(id),            -- 처음 토벌 성공으로 받았으면 그 달
   got_at        timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (student_id, cosmetic_id),                  -- 같은 치장은 한 번만
-  UNIQUE (student_id, boss_month_id)                      -- 처음 토벌 성공 치장은 아이마다 달마다 하나
+  PRIMARY KEY (student_id, cosmetic_id)                   -- 같은 치장은 한 번만 (처음 토벌 성공 치장은 아래 인덱스가 아이마다 평생 하나로)
 );
 
 -- ═══════════ 뷰 — 저장하지 않고 원본 표에서 계산한다 ═══════════
@@ -276,3 +279,10 @@ CREATE INDEX IF NOT EXISTS chat_message_channel_at_idx ON chat_message (channel_
 -- 오늘 한 미니게임 · 내 최고 기록: 한 아이의 판을 새것부터
 CREATE INDEX IF NOT EXISTS minigame_run_student_idx ON minigame_run (student_id, played_at DESC);
 -- 문제 은행은 60개까지라 인덱스를 두지 않는다 (통째로 읽는다)
+
+-- ═══════════ 부분 UNIQUE — 조건이 맞는 줄끼리만 겹침을 막는다 ═══════════
+-- 정답 보기는 문제마다 하나
+CREATE UNIQUE INDEX IF NOT EXISTS quiz_choice_one_correct ON quiz_choice (question_id) WHERE is_correct;
+-- 처음 토벌 성공 치장 · 그 편지는 아이마다 평생 한 번 (앱 cosmetics.js firstClear 와 같음)
+CREATE UNIQUE INDEX IF NOT EXISTS student_cosmetic_first_clear_once ON student_cosmetic (student_id) WHERE boss_month_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS mailbox_first_clear_once ON mailbox (student_id) WHERE kind = 'first_clear';
