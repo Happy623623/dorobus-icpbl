@@ -26,6 +26,20 @@ section {
 .fixhead { display: flex; flex-direction: row; gap: 20px; }
 .fixhead p { font-size: 24px; color: #5E587A; font-weight: 700; margin: 0; }
 
+/* 문제 → 연구 → 원칙 → 구조 표 */
+.ptab { display: flex; flex-direction: column; gap: 14px; }
+.prow { display: flex; flex-direction: row; gap: 16px; align-items: stretch; }
+.prow .c { border-radius: 18px; padding: 18px 22px; font-size: 26px; line-height: 1.4; color: #26223A; margin: 0; box-sizing: border-box; }
+.prow .c1 { width: 300px; background: #E1DDEA; }
+.prow .c2 { width: 300px; background: #ECE9F4; }
+.prow .c3 { width: 404px; background: #FFE6DD; font-weight: 700; }
+.prow .c4 { width: 296px; background: #D9532F; color: #FBFAFD; }
+.prow.h .c { background: #F7F5FB; padding: 0 22px; font-size: 24px; color: #5E587A; font-weight: 700; }
+.tags { display: flex; flex-direction: column; gap: 14px; }
+.tag { display: flex; flex-direction: row; gap: 20px; align-items: center; }
+.tag .no { width: 150px; flex-shrink: 0; background: #D9532F; color: #FBFAFD; border-radius: 30px; padding: 8px 0; text-align: center; font-size: 26px; font-weight: 700; margin: 0; }
+.tag .tx { font-size: 30px; color: #26223A; margin: 0; }
+
 /* 관계 그림 */
 .er { position: relative; width: 1364px; height: 610px; }
 .ebox { position: absolute; width: 300px; height: 140px; border-radius: 20px; background: #FBFAFD; border: 3px solid #9A95B0; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
