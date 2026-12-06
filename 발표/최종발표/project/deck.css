@@ -40,6 +40,35 @@ section {
 .tag .no { width: 150px; flex-shrink: 0; background: #D9532F; color: #FBFAFD; border-radius: 30px; padding: 8px 0; text-align: center; font-size: 26px; font-weight: 700; margin: 0; }
 .tag .tx { font-size: 30px; color: #26223A; margin: 0; }
 
+/* 원칙 장 아래: 구조의 어디인가 */
+.where-in { display: flex; flex-direction: row; align-items: center; gap: 14px; }
+.where-in .wl { font-size: 26px; color: #5E587A; font-weight: 700; margin: 0 8px 0 0; }
+.where-in .pill { border-radius: 28px; padding: 10px 26px; font-size: 26px; margin: 0; background: #ECE9F4; color: #7A7493; border: 3px solid #ECE9F4; }
+.where-in .pill.on { background: #D9532F; color: #FBFAFD; border-color: #D9532F; font-weight: 700; }
+.where-in .ar { font-size: 26px; color: #9A95B0; margin: 0; }
+.paper-cols .list { font-size: 29px; gap: 12px; }
+.paper-cols .col { padding: 34px 40px; gap: 16px; }
+
+/* 문제 장 큰 카드 */
+.probs { display: flex; flex-direction: row; gap: 32px; flex: 1; }
+.prob { flex: 1; background: #ECE9F4; border-radius: 28px; padding: 48px 44px; display: flex; flex-direction: column; gap: 22px; box-sizing: border-box; }
+.prob .k2 { font-family: 'Jua', 'IBM Plex Sans KR', Arial, sans-serif; font-weight: 400; font-size: 64px; color: #D9532F; margin: 0; }
+.prob .d2 { font-size: 34px; line-height: 1.45; color: #26223A; margin: 0; }
+
+/* 해결 장: 그림 위 제목 */
+section.hero { background: #26223A; }
+.hero-img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+.hero-shade { position: absolute; left: 0; top: 0; width: 1300px; height: 1080px; background: linear-gradient(90deg, rgba(247,245,251,0.97) 0%, rgba(247,245,251,0.93) 62%, rgba(247,245,251,0) 100%); }
+.hero-logo { position: absolute; left: 70px; top: 90px; width: 980px; height: 392px; object-fit: contain; }
+.hero-text { position: absolute; left: 128px; top: 560px; width: 820px; display: flex; flex-direction: column; gap: 22px; }
+.hero-text .hl { font-size: 36px; line-height: 1.4; color: #26223A; margin: 0; }
+.hero-text .hl b { color: #D9532F; }
+
+/* 장면 그림 */
+.shot { border-radius: 22px; object-fit: cover; }
+.node .thumb { width: 100%; height: 170px; border-radius: 16px; object-fit: cover; }
+.node.pic { padding: 16px 16px 24px 16px; }
+
 /* 관계 그림 */
 .er { position: relative; width: 1364px; height: 610px; }
 .ebox { position: absolute; width: 300px; height: 140px; border-radius: 20px; background: #FBFAFD; border: 3px solid #9A95B0; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
