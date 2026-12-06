@@ -1,0 +1,37 @@
+<section id="db-er">
+<div class="frame">
+<div class="rail">
+<p class="r">1 왜</p><p class="r2">문제와 해결</p><p class="r2">중간 뒤 바뀐 것</p>
+<p class="r">2 근거 연구</p><p class="r2">게임은 고리다</p><p class="r2">계속하게 하는 힘</p><p class="r2">혼자지만 함께</p>
+<p class="r">3 구조</p><p class="r2">한 바퀴</p><p class="r2">도로버스 연결</p>
+<p class="r">4 시연</p>
+<p class="r">5 운영 · 안전</p><p class="r2">셀 흐름 · 운영자</p><p class="r2">안전 · 품질</p>
+<p class="r on">6 DB 설계</p><p class="r2">고리 = 표</p><p class="r2 on">표의 관계</p><p class="r2">표가 막는 문제</p>
+<p class="r">7 앞으로</p>
+</div>
+<div class="main">
+<h2 class="title">핵심 표 9개는 '아이'로 이어진다</h2>
+<div class="er">
+<div class="ebox" style="left:0px; top:0px"><p class="en">skill</p><p class="ko">스킬 목록</p></div>
+<div class="ebox" style="left:0px; top:235px"><p class="en">student_skill</p><p class="ko">아이가 연 스킬 · 레벨</p></div>
+<div class="ebox" style="left:0px; top:470px"><p class="en">loadout</p><p class="ko">QWER 장착</p></div>
+<div class="ebox" style="left:532px; top:0px"><p class="en">cell_ledger</p><p class="ko">셀 장부 (+60, −50 …)</p></div>
+<div class="ebox key" style="left:532px; top:235px"><p class="en">student</p><p class="ko">아이</p></div>
+<div class="ebox" style="left:532px; top:470px"><p class="en">mailbox</p><p class="ko">우편함 편지</p></div>
+<div class="ebox" style="left:1064px; top:0px"><p class="en">boss_month</p><p class="ko">이달 보스 · 섬 전체 HP</p></div>
+<div class="ebox" style="left:1064px; top:235px"><p class="en">raid</p><p class="ko">토벌 한 판</p></div>
+<div class="ebox" style="left:1064px; top:470px"><p class="en">raid_member</p><p class="ko">판의 자리 · 딜 (연결 표)</p></div>
+<x-connector x1="150" y1="235" x2="150" y2="140" head="end"></x-connector>
+<x-connector x1="150" y1="470" x2="150" y2="375" head="end"></x-connector>
+<x-connector x1="300" y1="305" x2="532" y2="305" head="end"></x-connector>
+<x-connector x1="682" y1="140" x2="682" y2="235" head="end"></x-connector>
+<x-connector x1="682" y1="470" x2="682" y2="375" head="end"></x-connector>
+<x-connector x1="1064" y1="520" x2="832" y2="345" head="end"></x-connector>
+<x-connector x1="1214" y1="470" x2="1214" y2="375" head="end"></x-connector>
+<x-connector x1="1214" y1="235" x2="1214" y2="140" head="end"></x-connector>
+</div>
+<p class="muted">화살표는 '여러 줄 → 한 줄'(N : 1)을 가리킨다. 판의 자리(raid_member)가 아이와 판을 잇는 연결 표다 (한 아이 여러 판 · 한 판 네 자리)</p>
+</div>
+</div>
+<aside>7:50–8:20. ER 다이어그램을 핵심 9개로 줄인 그림. 가운데 '아이'에 스킬 · 셀 · 우편함 · 토벌 기록이 모두 매달린다. 오른쪽 줄: 이달 보스 하나에 판이 여러 개, 판 하나에 자리가 넷. 왼쪽 줄: 아이가 연 스킬만 QWER에 끼울 수 있다(장착이 '아이가 연 스킬'을 가리킨다). 전체 23개 그림은 db/ER.md.</aside>
+</section>

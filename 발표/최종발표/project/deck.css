@@ -6,10 +6,35 @@ section {
   padding: 0;
 }
 .frame { display: flex; flex-direction: row; width: 1920px; height: 1080px; }
-.rail { width: 300px; background: #ECE9F4; padding: 128px 0 0 64px; display: flex; flex-direction: column; gap: 26px; box-sizing: border-box; }
-.rail .r { font-size: 28px; color: #7A7493; margin: 0; }
-.rail .r.on { color: #D9532F; font-weight: 700; }
-.main { flex: 1; padding: 112px 128px 96px 104px; display: flex; flex-direction: column; gap: 44px; box-sizing: border-box; min-width: 0; }
+.rail { width: 340px; flex-shrink: 0; background: #ECE9F4; padding: 88px 24px 0 52px; display: flex; flex-direction: column; gap: 5px; box-sizing: border-box; }
+.rail .r { font-size: 26px; color: #6A6484; font-weight: 700; margin: 12px 0 0 0; }
+.rail .r2 { font-size: 24px; color: #7A7493; margin: 0; padding-left: 26px; }
+.rail .r.on { color: #D9532F; }
+.rail .r2.on { color: #26223A; font-weight: 700; }
+.main { flex: 1; padding: 104px 120px 88px 96px; display: flex; flex-direction: column; gap: 40px; box-sizing: border-box; min-width: 0; }
+.cite { font-size: 24px; color: #5E587A; margin: 0; }
+
+/* 상황 → 표로 막은 법 */
+.fixes { display: flex; flex-direction: column; gap: 16px; }
+.fix { display: flex; flex-direction: row; align-items: center; gap: 20px; }
+.fix .q { width: 560px; flex-shrink: 0; background: #E1DDEA; border-radius: 18px; padding: 14px 24px; font-size: 26px; color: #26223A; margin: 0; box-sizing: border-box; }
+.fix .a { flex: 1; background: #FFE6DD; border-radius: 18px; padding: 14px 24px; font-size: 26px; color: #26223A; margin: 0; box-sizing: border-box; }
+.fix .a b { color: #B23F1F; }
+.fixhead .h1 { width: 560px; }
+.fix .term { width: 230px; flex-shrink: 0; font-size: 24px; color: #D9532F; font-weight: 700; margin: 0; }
+.fix x-shape { width: 44px; height: 24px; background: #D9532F; }
+.fixhead { display: flex; flex-direction: row; gap: 20px; }
+.fixhead p { font-size: 24px; color: #5E587A; font-weight: 700; margin: 0; }
+
+/* 관계 그림 */
+.er { position: relative; width: 1364px; height: 610px; }
+.ebox { position: absolute; width: 300px; height: 140px; border-radius: 20px; background: #FBFAFD; border: 3px solid #9A95B0; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
+.ebox.key { background: #D9532F; border-color: #D9532F; }
+.ebox .en { font-size: 28px; font-weight: 700; color: #26223A; margin: 0; }
+.ebox .ko { font-size: 24px; color: #5E587A; margin: 0; }
+.ebox.key .en { color: #FBFAFD; }
+.ebox.key .ko { color: #FFE6DD; }
+.er x-connector { color: #6A6484; border-width: 4px; }
 .eyebrow { font-size: 28px; color: #D9532F; font-weight: 700; margin: 0; }
 .title { font-family: 'Jua', 'IBM Plex Sans KR', Arial, sans-serif; font-weight: 400; font-size: 68px; line-height: 1.2; color: #26223A; margin: 0; }
 .body { font-size: 34px; line-height: 1.5; color: #26223A; margin: 0; }
