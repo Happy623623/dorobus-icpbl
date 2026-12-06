@@ -28,13 +28,14 @@ export function parse(sql) {
       if (ch === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; } else cur += ch;
     }
     if (cur.trim()) parts.push(cur.trim());
-    const cols = [], fks = [];
+    const cols = [], fks = [], uniques = [];
     let pk = [];
     for (const p of parts) {
       let mm;
       if ((mm = p.match(/^PRIMARY KEY \(([^)]+)\)/))) { pk = mm[1].split(',').map((s) => s.trim()); continue; }
       if ((mm = p.match(/^FOREIGN KEY \(([^)]+)\) REFERENCES (\w+)/))) { fks.push({ cols: mm[1].split(',').map((s) => s.trim()), ref: mm[2] }); continue; }
-      if (/^(CHECK|UNIQUE)\b/.test(p)) continue;
+      if ((mm = p.match(/^UNIQUE \(([^)]+)\)/))) { uniques.push(mm[1].split(',').map((s) => s.trim())); continue; }   // 표 단위 UNIQUE — 관계가 1:1 인지 볼 때 쓴다
+      if (/^CHECK\b/.test(p)) continue;
       const c = p.match(/^(\w+)\s+(\w+)/);
       if (!c) continue;
       const col = { name: c[1], type: c[2], pk: /PRIMARY KEY/.test(p), notNull: /NOT NULL|PRIMARY KEY/.test(p), unique: /\bUNIQUE\b/.test(p) };
@@ -43,17 +44,18 @@ export function parse(sql) {
       cols.push(col);
     }
     pk.forEach((k) => { const c = cols.find((x) => x.name === k); if (c) { c.pk = true; c.notNull = true; } });
-    tables.push({ name, cols, fks });
+    tables.push({ name, cols, fks, uniques });
   }
   const views = [...sql.matchAll(/CREATE OR REPLACE VIEW (\w+)/g)].map((v) => v[1]);
   return { tables, views };
 }
 
-// 발표용 나눠 보기 — 한 장에 표 25개는 읽을 수 없다. 묶음마다 그 표(칸까지) + 이웃 표(이름만)
+// 발표용 나눠 보기 — 게임 고리 칸마다 한 장 (기획/34 'DB 장': 고리 한 칸 = 표 묶음 하나). 묶음마다 그 표(칸까지) + 이웃 표(이름만)
 export const GROUPS = [
-  { title: '① 개념 · ② 사람 · 능력치 · ③ 섬 · ④ 고장', tables: ['concept', 'student', 'player_stat', 'channel', 'place', 'machine', 'season', 'stage', 'fault_template'] },
-  { title: '⑤ 함께 고치기 · ⑥ 보상', tables: ['repair_session', 'session_seat', 'attempt', 'repair_record', 'light_point', 'contribution', 'title', 'student_title', 'cell_ledger'] },
-  { title: '⑦ 짝 찾기 · 이어 하기 · 안전 · 접속', tables: ['match_ticket', 'handoff', 'chat_message', 'report', 'visit', 'island_snapshot'] }
+  { title: '① 미니게임 → ② 스킬 → ③ QWER 장착', tables: ['minigame', 'minigame_run', 'skill', 'student_skill', 'loadout'] },
+  { title: '④ 월드 보스 · ⑤ 퀴즈 땅', tables: ['boss_month', 'raid', 'raid_member', 'quiz_question', 'quiz_choice', 'quiz_answer'] },
+  { title: '⑥ 보상', tables: ['reward_rule', 'cell_ledger', 'mailbox', 'cosmetic', 'student_cosmetic'] },
+  { title: '바탕 · 다시 왔나 · 안전 · 칭호 (이어서 쓰는 표)', tables: ['student', 'channel', 'chat_message', 'report', 'visit', 'title', 'student_title'] }
 ];
 
 export function mermaid({ tables }, only = null) {
@@ -86,7 +88,8 @@ export function mermaid({ tables }, only = null) {
       if (f.ref === t.name && f.cols.length === 1) { L.push('  ' + t.name + ' |o--o| ' + t.name + ' : "' + f.cols[0] + '"'); continue; }
       const cols = f.cols.map((n) => t.cols.find((c) => c.name === n)).filter(Boolean);
       const required = cols.every((c) => c.notNull);
-      const one = cols.length === 1 && cols[0].unique;
+      const same = (u) => u.length === f.cols.length && u.every((n) => f.cols.includes(n));
+      const one = (cols.length === 1 && cols[0].unique) || (t.uniques || []).some(same);
       const pkWhole = cols.length && cols.every((c) => c.pk) && t.cols.filter((c) => c.pk).length === cols.length;
       const left = required ? '||' : '|o';
       const right = one || pkWhole ? 'o|' : 'o{';
