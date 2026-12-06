@@ -1,0 +1,18 @@
+<section id="db-design">
+<div class="frame">
+<div class="rail"><p class="r">1 왜</p><p class="r">2 어떻게</p><p class="r">3 어디에</p><p class="r">4 시연</p><p class="r">5 근거</p><p class="r on">6 DB</p><p class="r">7 앞으로</p></div>
+<div class="main">
+<h2 class="title">게임 규칙을 표가 지킨다</h2>
+<div class="grid3">
+<div class="card"><h3 class="ch">연결 표 (M:N)</h3><p class="cb">raid_member(판, 자리). 아이 하나는 여러 판, 판 하나에 자리 넷. 빈자리는 봇</p></div>
+<div class="card"><h3 class="ch">셀은 장부로</h3><p class="cb">cell_ledger 에 +60 · −50 줄을 쌓고 잔액은 합계 뷰. 어긋날 수 없고 흐름이 남는다</p></div>
+<div class="card"><h3 class="ch">보스 HP 반정규화</h3><p class="cb">boss_month.hp_left 한 칸. 판이 끝날 때 한 트랜잭션에서 한 번만 뺀다. 여러 파티가 동시에 깎아도 안전</p></div>
+<div class="card"><h3 class="ch">두 번 받기 금지</h3><p class="cb">UNIQUE · 부분 UNIQUE. 같은 판 보상은 한 번, 처음 토벌 치장은 평생 한 번</p></div>
+<div class="card"><h3 class="ch">묶음 외래 키</h3><p class="cb">loadout → student_skill. 아직 안 연 스킬은 QWER 에 끼울 수 없다</p></div>
+<div class="card"><h3 class="ch">인덱스 · 정규형</h3><p class="cb">자주 도는 읽기마다 인덱스(이달 순위 · 우편함 · 접속). 퀴즈 보기는 한 줄씩(제1정규형)</p></div>
+</div>
+<p class="muted">규칙 35개를 실제 PostgreSQL(PGlite)에 넣어 막히는지 확인했다</p>
+</div>
+</div>
+<aside>8:10–8:50. 가장 중요한 건 셋째: 섬 전체 HP 는 원래 모든 판의 딜 합이라 볼 때마다 더하면 판이 쌓일수록 느려진다. 그래서 한 칸에 두고, 판이 끝날 때 한 문장(hp_left = hp_left - 딜)으로 한 번만 뺀다. 같은 판을 두 번 끝내도 다시 빠지지 않는다. 나머지는 "앱이 실수해도 DB가 막는다"로 묶어 말한다.</aside>
+</section>

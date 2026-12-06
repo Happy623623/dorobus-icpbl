@@ -1,0 +1,25 @@
+<section id="db-loop">
+<div class="frame">
+<div class="rail"><p class="r">1 왜</p><p class="r">2 어떻게</p><p class="r">3 어디에</p><p class="r">4 시연</p><p class="r">5 근거</p><p class="r on">6 DB</p><p class="r">7 앞으로</p></div>
+<div class="main">
+<p class="eyebrow">DB 설계 · PostgreSQL 표 23개 · 뷰 4개</p>
+<h2 class="title">고리 한 칸 = 표 묶음 하나</h2>
+<div class="chain" style="align-items:stretch">
+<div class="node line db"><p class="n">미니게임</p><p class="tbl">minigame</p><p class="tbl">minigame_run</p></div>
+<x-shape kind="arrow-right" style="align-self:center"></x-shape>
+<div class="node hot db"><p class="n">내 스킬</p><p class="tbl" style="color:#FBFAFD">skill</p><p class="tbl" style="color:#FBFAFD">student_skill</p><p class="tbl" style="color:#FBFAFD">loadout (QWER)</p></div>
+<x-shape kind="arrow-right" style="align-self:center"></x-shape>
+<div class="node line db"><p class="n">보스 토벌</p><p class="tbl">boss_month</p><p class="tbl">raid · raid_member</p><p class="tbl">quiz_question</p><p class="tbl">quiz_choice · quiz_answer</p></div>
+<x-shape kind="arrow-right" style="align-self:center"></x-shape>
+<div class="node line db"><p class="n">보상</p><p class="tbl">reward_rule</p><p class="tbl">cell_ledger</p><p class="tbl">mailbox</p><p class="tbl">cosmetic · student_cosmetic</p></div>
+</div>
+<div class="back">
+<x-shape kind="arrow-left" style="width:72px; height:36px; background:#D9532F"></x-shape>
+<p class="b hot">다음 달 = boss_month 에 한 줄</p>
+<p class="b">표 모양은 그대로, 지난달 기록도 그대로</p>
+</div>
+<p class="muted">바탕: student · channel · chat_message · report · visit · title · student_title</p>
+</div>
+</div>
+<aside>7:20–8:10. 앞 장의 고리를 그대로 가져와 칸마다 표를 붙였다. 고리가 한 번 돌 때마다 이 표들에 한 줄씩 쌓인다. 시즌(달)이 바뀌어도 새 표를 만들지 않고 boss_month 에 줄 하나만 더한다. ER 전체는 db/ER.md(SQL에서 자동으로 그림).</aside>
+</section>
