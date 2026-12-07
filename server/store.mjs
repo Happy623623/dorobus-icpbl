@@ -110,7 +110,7 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
               ['wheel', SEASON.id, record.target.line, record.target.bulb, record.id, g]);
           }
         }
-        if (s.handoffId) await t.query('UPDATE handoff SET taken_session_id = $1 WHERE id = $2', [s.id, s.handoffId]);
+        if (s.handoffId) await t.query('INSERT INTO handoff_take (handoff_id, session_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [s.handoffId, s.id]);
         for (const r of rewards) {
           // 능력치: 그 자리 분야 경험치 · 빛 조각 (하루 제한 없음). 서버가 가진 값(시연 처음 값 포함)을 그대로 적는다
           if (r.field && r.xpTotal != null) {
@@ -147,11 +147,13 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
       return later('신고', () => db.tx(async (t) => {
         await upsertStudent(t, { id: r.by, name: '신고자' });
         const msg = r.messageId ? (await t.query('SELECT 1 FROM chat_message WHERE id = $1', [r.messageId])).rows.length : 0;
-        // 신고 대상은 메시지 또는 사람 중 하나만 (schema.sql report CHECK). 메시지 신고면 작성자는 chat_message 에서 나온다
-        const target = msg ? null : (r.target || null);
-        if (target) await t.query("INSERT INTO student (id, display_name) VALUES ($1, '신고 대상') ON CONFLICT DO NOTHING", [target]);
-        await t.query('INSERT INTO report (id, reporter_id, target_id, message_id, reason, at) VALUES ($1, $2, $3, $4, $5, $6)',
-          [r.id, r.by, target, msg ? r.messageId : null, r.reason, new Date(r.at).toISOString()]);
+        await t.query('INSERT INTO report (id, reporter_id, reason, at) VALUES ($1, $2, $3, $4)', [r.id, r.by, r.reason, new Date(r.at).toISOString()]);
+        // 대상은 메시지 또는 사람 중 하나 (BCNF 로 나눈 표). 메시지 신고면 작성자는 chat_message 에서 나온다
+        if (msg) await t.query('INSERT INTO report_message (report_id, message_id) VALUES ($1, $2)', [r.id, r.messageId]);
+        else if (r.target) {
+          await t.query("INSERT INTO student (id, display_name) VALUES ($1, '신고 대상') ON CONFLICT DO NOTHING", [r.target]);
+          await t.query('INSERT INTO report_student (report_id, student_id) VALUES ($1, $2)', [r.id, r.target]);
+        }
       }));
     },
     // 지표용 사건 (game.log) — 짝 찾기 · 판 열고 닫기
@@ -162,7 +164,8 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
           await t.query('INSERT INTO match_ticket (id, student_id, template_id, role_wanted, created_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING',
             [d.id, d.pid, d.faultId, d.role, iso(d.at)]);
         } else if (kind === 'ticketDone') {
-          await t.query('UPDATE match_ticket SET session_id = $2, waited_ms = $3, expired_at = $4, cancelled = $5 WHERE id = $1',
+          await t.query('INSERT INTO match_result (ticket_id, session_id, waited_ms, expired_at, cancelled) VALUES ($1, $2, $3, $4, $5) ' +
+            'ON CONFLICT (ticket_id) DO UPDATE SET session_id = EXCLUDED.session_id, waited_ms = EXCLUDED.waited_ms, expired_at = EXCLUDED.expired_at, cancelled = EXCLUDED.cancelled',
             [d.id, d.sessionId || null, Math.max(0, Math.round(d.waitedMs || 0)), d.expired ? iso(d.at) : null, !!d.cancelled]);
         } else if (kind === 'sessionOpen') {
           const s = d.s;
@@ -183,23 +186,23 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
     visit(p, from, to) {
       return later('접속', () => db.tx(async (t) => {
         await upsertStudent(t, p);
-        const day = new Date(from).toISOString().slice(0, 10);
         const sec = Math.max(0, Math.round((to - from) / 1000));
-        await t.query('INSERT INTO visit (student_id, day, first_at, last_at, seconds) VALUES ($1, $2, $3, $4, $5) ' +
-          'ON CONFLICT (student_id, day) DO UPDATE SET last_at = $4, seconds = visit.seconds + $5', [p.id, day, iso(from), iso(to), sec]);
+        // 하루 한 줄: 날짜는 칸이 아니라 first_at 의 UTC 날짜 (schema.sql visit_student_day_idx)
+        await t.query('INSERT INTO visit (student_id, first_at, last_at, seconds) VALUES ($1, $2, $3, $4) ' +
+          "ON CONFLICT (student_id, ((first_at AT TIME ZONE 'UTC')::date)) DO UPDATE SET last_at = EXCLUDED.last_at, seconds = visit.seconds + EXCLUDED.seconds", [p.id, iso(from), iso(to), sec]);
       }));
     },
     // 지표 5개 (기획/17 11절). 잴 수 없는 건 '못 잼'과 까닭을 함께
     async metrics() {
       await q;
       const one = async (sql) => (await db.query(sql)).rows[0];
-      const tk = await one("SELECT count(*) FILTER (WHERE NOT cancelled AND (session_id IS NOT NULL OR expired_at IS NOT NULL))::int AS done, count(*) FILTER (WHERE session_id IS NOT NULL AND (waited_ms IS NULL OR waited_ms <= 30000))::int AS met, count(*) FILTER (WHERE expired_at IS NOT NULL)::int AS timeout FROM match_ticket");
+      const tk = await one("SELECT count(*) FILTER (WHERE NOT cancelled AND (session_id IS NOT NULL OR expired_at IS NOT NULL))::int AS done, count(*) FILTER (WHERE session_id IS NOT NULL AND (waited_ms IS NULL OR waited_ms <= 30000))::int AS met, count(*) FILTER (WHERE expired_at IS NOT NULL)::int AS timeout FROM match_result");
       const ss = await one("SELECT count(*) FILTER (WHERE outcome IS NOT NULL)::int AS closed, count(*) FILTER (WHERE outcome = 'solved')::int AS solved, count(*) FILTER (WHERE outcome = 'handoff')::int AS handoff, count(*)::int AS opened FROM repair_session");
       const gr = await one("SELECT count(*) FILTER (WHERE grade = 'S')::int AS s, count(*) FILTER (WHERE grade = 'A')::int AS a, count(*) FILTER (WHERE grade = 'B')::int AS b FROM session_seat");
       const cl = await one('SELECT COALESCE(sum(delta) FILTER (WHERE delta > 0), 0)::int AS earned, COALESCE(-sum(delta) FILTER (WHERE delta < 0), 0)::int AS spent FROM cell_ledger');
-      const vs = await one('SELECT count(*)::int AS days, COALESCE(round(avg(seconds)), 0)::int AS avg_sec, count(DISTINCT student_id)::int AS kids FROM visit');
+      const vs = await one('SELECT count(*)::int AS days, COALESCE(round(avg(seconds)), 0)::int AS avg_sec, count(DISTINCT student_id)::int AS kids FROM visit_day');
       // 최근 7일(기록된 마지막 날 기준) 안에 2일 이상 들어온 아이 비율
-      const wk = await one('SELECT count(*)::int AS kids, count(*) FILTER (WHERE d >= 2)::int AS twice FROM (SELECT student_id, count(DISTINCT day) AS d FROM visit WHERE day > (SELECT max(day) FROM visit) - 7 GROUP BY student_id) x');
+      const wk = await one('SELECT count(*)::int AS kids, count(*) FILTER (WHERE d >= 2)::int AS twice FROM (SELECT student_id, count(DISTINCT day) AS d FROM visit_day WHERE day > (SELECT max(day) FROM visit_day) - 7 GROUP BY student_id) x');
       const rate = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
       return {
         '짝 만남': { 정의: '짝 찾기 중 30초 안에 짝이 생긴 비율', 목표: 60, 값: rate(tk.met, tk.done), 분자: tk.met, 분모: tk.done, 시간끝: tk.timeout },
