@@ -53,7 +53,7 @@ export function parse(sql) {
 export const GROUPS = [
   { title: '① 개념 · ② 사람 · 능력치 · ③ 섬 · ④ 고장', tables: ['concept', 'student', 'player_stat', 'channel', 'place', 'machine', 'season', 'stage', 'fault_template'] },
   { title: '⑤ 함께 고치기 · ⑥ 보상', tables: ['repair_session', 'session_seat', 'attempt', 'repair_record', 'light_point', 'contribution', 'title', 'student_title', 'cell_ledger'] },
-  { title: '⑦ 짝 찾기 · 이어 하기 · 안전 · 접속', tables: ['match_ticket', 'handoff', 'chat_message', 'report', 'visit', 'island_snapshot'] }
+  { title: '⑦ 짝 찾기 · 이어 하기 · 안전 · 접속', tables: ['match_ticket', 'match_result', 'handoff', 'handoff_take', 'chat_message', 'report', 'report_message', 'report_student', 'visit', 'island_snapshot'] }
 ];
 
 export function mermaid({ tables }, only = null) {
