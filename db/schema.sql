@@ -77,8 +77,7 @@ CREATE TABLE IF NOT EXISTS repair_session (               -- 판 하나 = 둘이
   channel_name text REFERENCES channel(name),
   opened_at    timestamptz NOT NULL,
   closed_at    timestamptz,
-  outcome      text CHECK (outcome IN ('solved', 'left', 'handoff')),
-  UNIQUE (id, template_id)                                -- match_ticket · handoff 의 복합 외래키가 가리키는 짝
+  outcome      text CHECK (outcome IN ('solved', 'left', 'handoff'))
 );
 CREATE TABLE IF NOT EXISTS session_seat (                 -- 판의 손 둘. 이어 하기면 앞사람도 같은 손으로 남는다
   session_id text REFERENCES repair_session(id) ON DELETE CASCADE,
@@ -150,34 +149,35 @@ CREATE TABLE IF NOT EXISTS match_ticket (                 -- 짝 찾기 한 번 
   student_id    text NOT NULL REFERENCES student(id) ON DELETE CASCADE,
   template_id   text NOT NULL REFERENCES fault_template(id),
   role_wanted   text CHECK (role_wanted IN ('circuit', 'code')),
-  created_at    timestamptz NOT NULL DEFAULT now(),
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS match_result (                 -- 짝 찾기가 끝난 결과 (BCNF: 판이 정하는 고장을 티켓 표에 두지 않으려고 나눴다)
+  ticket_id     text PRIMARY KEY REFERENCES match_ticket(id) ON DELETE CASCADE,
   session_id    text REFERENCES repair_session(id),     -- 묶였으면 그 판
-  waited_ms     int CHECK (waited_ms >= 0),
+  waited_ms     int NOT NULL CHECK (waited_ms >= 0),
   expired_at    timestamptz,                            -- 30초 안에 못 묶이면
-  cancelled     boolean NOT NULL DEFAULT false,
-  -- 3NF: id → session_id → template_id. 묶인 판의 고장과 티켓의 고장이 어긋나지 않게 묶는다
-  FOREIGN KEY (session_id, template_id) REFERENCES repair_session(id, template_id)
+  cancelled     boolean NOT NULL DEFAULT false
 );
 CREATE TABLE IF NOT EXISTS visit (                        -- 하루 접속 (지표: 주 2일 이상 접속 · 체류 시간)
   student_id text REFERENCES student(id) ON DELETE CASCADE,
-  day        date NOT NULL,
-  first_at   timestamptz NOT NULL,
+  first_at   timestamptz NOT NULL,                       -- 날짜(day)는 칸으로 두지 않는다 (BCNF: first_at → day) — visit_day 뷰에서
   last_at    timestamptz NOT NULL,
   seconds    int NOT NULL DEFAULT 0 CHECK (seconds >= 0),
-  PRIMARY KEY (student_id, day),
-  -- BCNF: first_at → day (결정자 first_at 이 후보키가 아님). 서버는 UTC 날짜를 쓴다(store.mjs visit)
-  CHECK (day = (first_at AT TIME ZONE 'UTC')::date)
+  PRIMARY KEY (student_id, first_at)
 );
+-- 아이마다 하루 한 줄 (날짜는 서버와 같은 UTC 기준). 칸이 아니라 식 인덱스라 표는 BCNF 그대로
+CREATE UNIQUE INDEX IF NOT EXISTS visit_student_day_idx ON visit (student_id, ((first_at AT TIME ZONE 'UTC')::date));
 CREATE TABLE IF NOT EXISTS handoff (                      -- 내 쪽만 고쳐 두고 일어난 판 (다음 아이가 이어 받음)
   id               text PRIMARY KEY,
   template_id      text NOT NULL REFERENCES fault_template(id),
   filled_role      text NOT NULL CHECK (filled_role IN ('circuit', 'code')),
   left_by          text NOT NULL REFERENCES student(id),
   board            jsonb NOT NULL,
-  left_at          timestamptz NOT NULL,
-  taken_session_id text REFERENCES repair_session(id),
-  -- 3NF: id → taken_session_id → template_id. 이어 받은 판의 고장이 남긴 고장과 같게
-  FOREIGN KEY (taken_session_id, template_id) REFERENCES repair_session(id, template_id)
+  left_at          timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS handoff_take (                 -- 남긴 판을 누가 이어 받았나 (BCNF: 판이 정하는 고장을 handoff 에 두지 않으려고 나눴다)
+  handoff_id text PRIMARY KEY REFERENCES handoff(id) ON DELETE CASCADE,
+  session_id text NOT NULL UNIQUE REFERENCES repair_session(id)
 );
 CREATE TABLE IF NOT EXISTS chat_message (                 -- 가린 뒤의 글만 남긴다
   id           text PRIMARY KEY,
@@ -187,15 +187,20 @@ CREATE TABLE IF NOT EXISTS chat_message (                 -- 가린 뒤의 글�
   masked       boolean NOT NULL,
   at           timestamptz NOT NULL
 );
-CREATE TABLE IF NOT EXISTS report (
+CREATE TABLE IF NOT EXISTS report (                       -- 신고 한 건. 대상은 아래 두 표 중 하나에 (메시지 신고면 작성자는 chat_message 에서)
   id          text PRIMARY KEY,
   reporter_id text NOT NULL REFERENCES student(id),
-  target_id   text REFERENCES student(id),              -- 사람을 신고할 때만. 메시지 신고면 작성자는 chat_message 에서 (3NF)
-  message_id  text REFERENCES chat_message(id),
   reason      text,
   at          timestamptz NOT NULL,
-  handled_at  timestamptz,
-  CHECK (message_id IS NULL OR target_id IS NULL)        -- 신고 대상은 메시지 또는 사람 중 하나만
+  handled_at  timestamptz
+);
+CREATE TABLE IF NOT EXISTS report_message (               -- 메시지를 신고
+  report_id  text PRIMARY KEY REFERENCES report(id) ON DELETE CASCADE,
+  message_id text NOT NULL REFERENCES chat_message(id)
+);
+CREATE TABLE IF NOT EXISTS report_student (               -- 사람을 신고 (메시지 없이)
+  report_id  text PRIMARY KEY REFERENCES report(id) ON DELETE CASCADE,
+  student_id text NOT NULL REFERENCES student(id)
 );
 
 -- 서버가 다시 켜질 때 빨리 되살리는 섬 상태 (정규화된 표에서 다시 계산할 수 있는 캐시)
@@ -227,6 +232,10 @@ CREATE OR REPLACE VIEW player_best AS
   JOIN repair_session rs ON rs.id = ss.session_id
   WHERE ss.grade IS NOT NULL
   GROUP BY ss.student_id, rs.template_id;
+
+-- 하루 접속을 날짜와 함께 (지표 계산용)
+CREATE OR REPLACE VIEW visit_day AS
+  SELECT student_id, (first_at AT TIME ZONE 'UTC')::date AS day, first_at, last_at, seconds FROM visit;
 
 -- 셀 잔액도 장부의 합으로
 CREATE OR REPLACE VIEW cell_balance AS
