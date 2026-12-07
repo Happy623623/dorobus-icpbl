@@ -176,3 +176,18 @@ section.dark { background: #26223A; color: #F7F5FB; }
 .node:nth-of-type(4) { animation-delay: 360ms; }
 .node:nth-of-type(5) { animation-delay: 480ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+/* DB 정규화 장: 단계 · 규칙 · 우리 표에서(전 → 후) */
+.ntab { display: flex; flex-direction: column; gap: 14px; }
+.nrow { display: flex; flex-direction: row; gap: 16px; align-items: stretch; }
+.nrow .c { border-radius: 18px; padding: 16px 22px; font-size: 25px; line-height: 1.4; color: #26223A; margin: 0; box-sizing: border-box; }
+.nrow .nk { width: 150px; flex-shrink: 0; background: #26223A; color: #FBFAFD; font-weight: 700; font-size: 30px; display: flex; align-items: center; justify-content: center; }
+.nrow .nr { width: 330px; flex-shrink: 0; background: #E1DDEA; display: flex; align-items: center; }
+.nrow .nx { flex: 1; background: #ECE9F4; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.nrow .nx p { margin: 0; font-size: 24px; line-height: 1.4; }
+.nrow .nx .bef { color: #5E587A; }
+.nrow .nx .aft { color: #26223A; font-weight: 700; }
+.nrow .nx .aft b, .nrow .nx .bef b { color: #B23F1F; }
+.nrow.hot .nk { background: #D9532F; }
+.nrow.hot .nx { background: #FFE6DD; }
+.nrow.h .c { background: transparent; padding: 0 22px; font-size: 22px; color: #5E587A; font-weight: 700; }
+.nrow.h .nk { background: transparent; color: #5E587A; font-size: 22px; }

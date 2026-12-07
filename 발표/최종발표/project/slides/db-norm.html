@@ -1,0 +1,26 @@
+<section id="db-norm">
+<div class="frame">
+<div class="rail">
+<p class="r">1 왜</p><p class="r2">문제</p><p class="r2">우리가 만든 것</p>
+<p class="r">2 전체 구조</p><p class="r2">한 바퀴</p><p class="r2">도로버스 연결</p>
+<p class="r">3 설계 원칙</p><p class="r2">받은 지적</p><p class="r2">한눈에 보기</p><p class="r2">1 고리</p><p class="r2">2 세 가지 느낌</p><p class="r2">3 혼자지만 함께</p>
+<p class="r">4 시연</p>
+<p class="r">5 운영 · 안전</p><p class="r2">셀 흐름 · 운영자</p><p class="r2">안전 · 품질</p>
+<p class="r on">6 DB 설계</p><p class="r2">고리 = 표</p><p class="r2">표의 관계</p><p class="r2 on">정규화</p><p class="r2">표가 막는 문제</p>
+<p class="r">7 앞으로</p>
+</div>
+<div class="main">
+<p class="eyebrow">DB 설계 · 정규화 1NF → BCNF</p>
+<h2 class="title">같은 사실은 한 곳에만 적는다</h2>
+<div class="ntab">
+<div class="nrow h"><p class="c nk">단계</p><p class="c nr">규칙</p><p class="c nx">우리 표에서 (전 → 후)</p></div>
+<div class="nrow"><p class="c nk">1NF</p><p class="c nr">한 칸에 값 하나</p><div class="c nx"><p class="bef">전: 퀴즈 보기 넷을 배열 한 칸에</p><p class="aft">후: <b>quiz_choice</b> 에 보기 한 줄씩 → 답이 '있는 보기'만 가리킨다</p></div></div>
+<div class="nrow"><p class="c nk">2NF</p><p class="c nr">키의 일부에만 기대는 칸이 없다</p><div class="c nx"><p class="bef">전: 아이가 연 스킬(아이, 스킬)에 스킬 이름까지 · <b>skill_id → 이름</b></p><p class="aft">후: 이름은 <b>skill</b> 표에만, 처음부터 나눠 둠</p></div></div>
+<div class="nrow hot"><p class="c nk">3NF</p><p class="c nr">키 아닌 칸끼리 기대지 않는다</p><div class="c nx"><p class="bef">전: 신고에 글과 대상 아이를 같이 · <b>글 → 쓴 아이</b></p><p class="aft">후: <b>report_message</b> · <b>report_student</b> 로 나눔. 쓴 아이는 채팅 표에서</p></div></div>
+<div class="nrow hot"><p class="c nk">BCNF</p><p class="c nr">무엇을 정하는 칸은 늘 키다</p><div class="c nx"><p class="bef">전: 접속(아이, 날짜)에 들어온 시각도 · <b>시각 → 날짜</b> 인데 시각은 키가 아님</p><p class="aft">후: 날짜 칸을 지우고 키 = (아이, 시각). 하루 한 줄은 날짜 인덱스, 날짜는 뷰 <b>visit_day</b></p></div></div>
+</div>
+<p class="muted">표 25개의 함수 종속을 모두 적어 점검했다 · 일부러 어긴 곳은 하나: 섬 전체 HP 칸 (다음 장)</p>
+</div>
+</div>
+<aside>8:20–9:00. DB 수업 핵심 장. 표마다 '무엇이 무엇을 정하나(함수 종속)'를 적고 단계별로 점검했다. 1NF · 2NF 는 처음 설계 때 나눠 두었고(위 두 줄은 '이렇게 했으면 깨졌다'는 예), 주황 두 줄은 점검에서 실제로 걸려 나눈 표다(팀원 정규화 점검). 신고: 글이 정해지면 쓴 아이가 정해지는데 글은 키가 아니다 = 이행 종속 → 두 표로. 접속: (아이, 날짜)가 키인데 들어온 시각이 날짜를 정한다. 날짜가 키의 일부라 3NF 는 지키지만 BCNF 는 아니다 → 날짜 칸을 지우고 시각을 키로, '하루 한 줄'은 날짜 식 UNIQUE 인덱스로 지킨다. 이미 만든 DB 는 db/migrate-bcnf.sql 한 번. 근거 db/ER.md 판단 10.</aside>
+</section>

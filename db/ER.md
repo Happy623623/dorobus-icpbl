@@ -37,8 +37,8 @@
 8. **보기는 한 줄씩 (제1정규형).** 퀴즈 보기를 배열 한 칸에 몰지 않고 `quiz_choice`(문제, 칸 번호)로 한 줄씩 둔다. 그래서 아이가 선 칸(`quiz_answer`)이 **있는 보기**를 외래 키로 가리키고, '정답은 문제마다 하나'를 부분 UNIQUE 인덱스로 지킨다. 반대로 미니게임 결과(`minigame_run.result`) · 편지 꾸러미(`mailbox.items`)는 `jsonb` 한 칸에 둔다 — 게임마다 모양이 다르고, 그 안을 골라 찾지 않으며(찾는 칸은 밖으로 꺼냄), 통째로 읽고 쓴다.
 9. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(`text_masked`)만 남긴다. 원래 글은 저장하지 않는다. 신고는 그 글(`report_message`)이나 그 아이(`report_student`)를 가리킨다. 파티 말은 정해진 말 번호만 오가서 글 표가 없다. 계정을 지우면 판 기록의 아이 id 만 비고(`ON DELETE SET NULL`) 딜은 남아, 섬 HP 와 어긋나지 않는다.
 10. **모든 표를 BCNF 까지 (1NF → 2NF → 3NF → BCNF).** 표마다 '무엇이 무엇을 정하나'(함수 종속)를 적고, 정하는 쪽이 늘 그 표의 키가 되게 했다. 점검에서 걸린 두 표를 나눴다(팀원의 정규화 점검 `db/normalize-3nf-bcnf` 를 지금 표에 옮김).
-    - `report` 에 글(`message_id`)과 대상 아이(`target_id`)를 같이 두면 `message_id → 쓴 아이` 인데 `message_id` 가 키가 아니다 → `report_message` · `report_student` 로 나눴다. 글 신고면 쓴 아이는 `chat_message` 에서 나온다.
-    - `visit` 에 `day` 칸을 두면 `first_at → day` 인데 `first_at` 이 키가 아니다(3NF 지만 BCNF 아님) → `day` 칸을 지우고 키를 (아이, `first_at`)으로. '하루 한 줄'은 날짜 식 UNIQUE 인덱스가 지키고, 날짜가 필요한 지표는 뷰 `visit_day` 를 읽는다.
+    - `report` 에 글(`message_id`)과 대상 아이(`target_id`)를 같이 두면 `id → message_id → 쓴 아이` 로 키 아닌 칸이 키 아닌 칸을 정한다(이행 종속, 3NF 위반) → `report_message` · `report_student` 로 나눴다. 글 신고면 쓴 아이는 `chat_message` 에서 나온다.
+    - `visit` 에 `day` 칸을 두면 `first_at → day` 인데 `first_at` 이 키가 아니다. `day` 가 키 (아이, `day`)의 일부라 3NF 는 지키지만 BCNF 는 아니다 → `day` 칸을 지우고 키를 (아이, `first_at`)으로. '하루 한 줄'은 날짜 식 UNIQUE 인덱스가 지키고, 날짜가 필요한 지표는 뷰 `visit_day` 를 읽는다.
     - 후보 키가 둘인 표도 BCNF 다: `loadout` 은 (아이, 칸)과 (아이, 스킬)이 모두 키라, 어느 쪽이 정해도 키가 정한다.
     - 이미 만든 DB(`DB_DIR` · `DATABASE_URL`)는 `db/migrate-bcnf.sql` 을 한 번 돌린다.
 11. **일부러 남긴 중복.** `boss_month.hp_left`(판단 3) · `quiz_answer.is_correct`(그때의 정답으로 매긴 결과 — 운영자가 문제를 고쳐도 지난 판 채점이 바뀌지 않게). 한 표 안의 종속이 아니라 표 사이 · 시간에 걸친 중복이라 BCNF 와는 별개다. 어긋나면 원본이 맞다(`hp_left` 는 `raid_member` 딜 합).
