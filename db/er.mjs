@@ -55,7 +55,7 @@ export const GROUPS = [
   { title: '① 미니게임 → ② 스킬 → ③ QWER 장착', tables: ['minigame', 'minigame_run', 'skill', 'student_skill', 'loadout'] },
   { title: '④ 월드 보스 · ⑤ 퀴즈 땅', tables: ['boss_month', 'raid', 'raid_member', 'quiz_question', 'quiz_choice', 'quiz_answer'] },
   { title: '⑥ 보상', tables: ['reward_rule', 'cell_ledger', 'mailbox', 'cosmetic', 'student_cosmetic'] },
-  { title: '바탕 · 다시 왔나 · 안전 · 칭호 (이어서 쓰는 표)', tables: ['student', 'channel', 'chat_message', 'report', 'visit', 'title', 'student_title'] }
+  { title: '바탕 · 다시 왔나 · 안전 · 칭호 (이어서 쓰는 표)', tables: ['student', 'channel', 'chat_message', 'report', 'report_message', 'report_student', 'visit', 'title', 'student_title'] }
 ];
 
 export function mermaid({ tables }, only = null) {

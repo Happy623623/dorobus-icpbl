@@ -26,7 +26,7 @@ const steps = [
   ['섬 자리 표 = 장소 카드 (합치기 준비)', 'node', [join(P, 'tests/island.test.js')]],
   ['섬 접속점 (합치기 준비)', 'node', [join(P, 'tools/check-host.mjs')]],
   ['ER 그림 = schema.sql', 'node', [join(R, 'db/er.mjs'), '--check']],
-  ['서버 (채널 · 채팅 가림 · 이어 하기 · 부하 · 토벌 파티)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs'), join(R, 'server/test/party.test.mjs')]],
+  ['서버 (채널 · 채팅 가림 · 이어 하기 · 부하 · 토벌 파티 · 저장 BCNF 표)', 'node', ['--test', join(R, 'server/test/game.test.mjs'), join(R, 'server/test/live.test.mjs'), join(R, 'server/test/load.test.mjs'), join(R, 'server/test/party.test.mjs'), join(R, 'server/test/store.test.mjs')]],
   ['고장공방 (파이썬)', 'python3', ['-c', "import os,sys,unittest; os.chdir(sys.argv[1]); sys.path.insert(0,sys.argv[1]); r=unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.discover('tests')); sys.exit(0 if r.wasSuccessful() else 1)", join(R, '고장공방')]]
 ];
 if (process.argv.includes('--e2e')) {

@@ -78,8 +78,10 @@ test('셋이 한 채널: 가린 채팅이 나머지 둘에게 1초 안 · 접속
     assert.equal(/abc1234|5678/.test(cm.rows[0].text_masked), false);
     assert.equal(cm.rows[0].masked, true);
     assert.equal(cm.rows[0].student_id, hs[2].me.id);
-    const rp = await srv.store.db.query('SELECT reporter_id, target_id, message_id, reason FROM report');
+    // 글 신고: 대상 글은 report_message, 쓴 아이는 chat_message 에서 (BCNF — report 에 다시 적지 않는다)
+    const rp = await srv.store.db.query('SELECT r.reporter_id, m.student_id AS target_id, rm.message_id, r.reason FROM report r JOIN report_message rm ON rm.report_id = r.id JOIN chat_message m ON m.id = rm.message_id');
     assert.deepEqual(rp.rows, [{ reporter_id: hs[0].me.id, target_id: hs[2].me.id, message_id: msgId, reason: '연락처' }]);
+    assert.equal((await srv.store.db.query('SELECT count(*)::int AS n FROM report_student')).rows[0].n, 0, '글 신고는 사람 신고 표에 안 들어간다');
     const who = await srv.store.db.query('SELECT display_name FROM student WHERE id = $1', [hs[0].me.id]);
     assert.equal(who.rows[0].display_name, '지안', '신고해도 신고자 이름이 바뀌지 않는다');
     const m = await (await fetch('http://localhost:' + srv.port + '/api/metrics')).json();

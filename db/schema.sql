@@ -26,23 +26,30 @@ CREATE TABLE IF NOT EXISTS chat_message (                 -- 가린 뒤의 글�
   masked       boolean NOT NULL,
   at           timestamptz NOT NULL
 );
-CREATE TABLE IF NOT EXISTS report (                       -- 신고 (가리키는 글이 있으면 그 글)
+CREATE TABLE IF NOT EXISTS report (                       -- 신고. 무엇을 신고했나는 아래 두 표 중 하나 (ER.md 판단 10)
   id          text PRIMARY KEY,
   reporter_id text NOT NULL REFERENCES student(id),
-  target_id   text,
-  message_id  text REFERENCES chat_message(id),
   reason      text,
   at          timestamptz NOT NULL,
   handled_at  timestamptz
 );
+CREATE TABLE IF NOT EXISTS report_message (               -- 글을 신고 (쓴 아이는 chat_message 에서 나온다 — 여기 다시 적지 않는다 = BCNF)
+  report_id  text PRIMARY KEY REFERENCES report(id) ON DELETE CASCADE,
+  message_id text NOT NULL REFERENCES chat_message(id)
+);
+CREATE TABLE IF NOT EXISTS report_student (               -- 사람을 신고 (글 없이)
+  report_id  text PRIMARY KEY REFERENCES report(id) ON DELETE CASCADE,
+  student_id text NOT NULL REFERENCES student(id)
+);
 CREATE TABLE IF NOT EXISTS visit (                        -- 하루 접속 (지표: 주 2일 이상 접속 · 체류 시간)
   student_id text REFERENCES student(id) ON DELETE CASCADE,
-  day        date NOT NULL,
-  first_at   timestamptz NOT NULL,
+  first_at   timestamptz NOT NULL,                        -- 날짜(day)는 칸으로 두지 않는다 (first_at → day 라 BCNF 가 깨짐) — 뷰 visit_day 에서
   last_at    timestamptz NOT NULL,
   seconds    int NOT NULL DEFAULT 0 CHECK (seconds >= 0),
-  PRIMARY KEY (student_id, day)
+  PRIMARY KEY (student_id, first_at)
 );
+-- 아이마다 하루 한 줄 (날짜는 서버와 같은 UTC). 칸이 아니라 식 인덱스라 표는 BCNF 그대로
+CREATE UNIQUE INDEX IF NOT EXISTS visit_student_day_idx ON visit (student_id, ((first_at AT TIME ZONE 'UTC')::date));
 CREATE TABLE IF NOT EXISTS title (                        -- 칭호 (칭호북 T) — 운영자 화면 '보상표'가 이름 · 조건 · 목표를 고친다
   id   text PRIMARY KEY,                                  -- 'first-raid' · 'rank-3' …
   name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 16),
@@ -234,6 +241,10 @@ CREATE TABLE IF NOT EXISTS student_cosmetic (             -- 아이가 가진 �
 );
 
 -- ═══════════ 뷰 — 저장하지 않고 원본 표에서 계산한다 ═══════════
+-- 접속한 날 = first_at 의 UTC 날짜 (visit 에 날짜 칸을 두지 않아서)
+CREATE OR REPLACE VIEW visit_day AS
+  SELECT student_id, (first_at AT TIME ZONE 'UTC')::date AS day, first_at, last_at, seconds FROM visit;
+
 -- 셀 잔액 = 장부의 합
 CREATE OR REPLACE VIEW cell_balance AS
   SELECT student_id, sum(delta)::int AS cells FROM cell_ledger GROUP BY student_id;
@@ -272,8 +283,8 @@ CREATE INDEX IF NOT EXISTS raid_member_student_idx ON raid_member (student_id);
 -- 내 스킬 도감: student_skill PK (student_id, skill_id) 의 앞 칸이 student_id 라 따로 만들지 않는다
 -- 우편함 최근 편지: 한 아이의 편지를 새것부터
 CREATE INDEX IF NOT EXISTS mailbox_recent_idx ON mailbox (student_id, sent_at DESC);
--- 접속 지표(최근 7일 · 날마다): visit PK 는 아이가 앞 칸이라 날짜로 고를 때 못 쓴다
-CREATE INDEX IF NOT EXISTS visit_day_idx ON visit (day);
+-- 접속 지표(최근 7일 · 날마다): visit PK 는 아이가 앞 칸이라 날짜로 고를 때 못 쓴다 → 날짜 식 인덱스
+CREATE INDEX IF NOT EXISTS visit_day_idx ON visit (((first_at AT TIME ZONE 'UTC')::date));
 -- 채널 채팅 최근 글
 CREATE INDEX IF NOT EXISTS chat_message_channel_at_idx ON chat_message (channel_name, at DESC);
 -- 오늘 한 미니게임 · 내 최고 기록: 한 아이의 판을 새것부터

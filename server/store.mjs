@@ -2,7 +2,7 @@
 //   DATABASE_URL 이 있으면 진짜 PostgreSQL (pg 패키지, 회사 서버)
 //   없으면 PGlite — PostgreSQL 을 이 프로세스 안에서 돌린다 (설치 0, 같은 SQL). DB_DIR 을 주면 파일로 남는다(재시작해도 유지)
 //   PGlite 도 없으면 메모리 (서버를 끄면 사라짐)
-// 지금 쓰는 표: student · channel · chat_message(가린 글만) · report · visit. 나머지 표는 비어 있다.
+// 지금 쓰는 표: student · channel · chat_message(가린 글만) · report(+ report_message · report_student) · visit. 나머지 표는 비어 있다.
 // 서버 규칙(game.mjs)은 기다리지 않는다 — 쓰기는 줄 세워 차례로 하고, 실패는 로그만 남긴다.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -71,27 +71,32 @@ export async function openStore({ url = null, dir = null } = {}) {
       return later('신고', () => db.tx(async (t) => {
         await upsertStudent(t, { id: r.by, name: r.byName });
         const msg = r.messageId ? (await t.query('SELECT 1 FROM chat_message WHERE id = $1', [r.messageId])).rows.length : 0;
-        await t.query('INSERT INTO report (id, reporter_id, target_id, message_id, reason, at) VALUES ($1, $2, $3, $4, $5, $6)',
-          [r.id, r.by, r.target, msg ? r.messageId : null, r.reason, iso(r.at)]);
+        await t.query('INSERT INTO report (id, reporter_id, reason, at) VALUES ($1, $2, $3, $4)', [r.id, r.by, r.reason, iso(r.at)]);
+        // 대상은 글 또는 사람 하나 (BCNF 로 나눈 표). 글 신고면 쓴 아이는 chat_message 에서 나온다
+        if (msg) await t.query('INSERT INTO report_message (report_id, message_id) VALUES ($1, $2)', [r.id, r.messageId]);
+        else if (r.target) {
+          await t.query("INSERT INTO student (id, display_name) VALUES ($1, '신고 대상') ON CONFLICT DO NOTHING", [r.target]);
+          await t.query('INSERT INTO report_student (report_id, student_id) VALUES ($1, $2)', [r.id, r.target]);
+        }
       }));
     },
     // 하루 접속: 들어온 때 ~ 나간 때를 그날 체류 시간에 더한다
     visit(p, from, to) {
       return later('접속', () => db.tx(async (t) => {
         await upsertStudent(t, p);
-        const day = new Date(from).toISOString().slice(0, 10);
         const sec = Math.max(0, Math.round((to - from) / 1000));
-        await t.query('INSERT INTO visit (student_id, day, first_at, last_at, seconds) VALUES ($1, $2, $3, $4, $5) ' +
-          'ON CONFLICT (student_id, day) DO UPDATE SET last_at = $4, seconds = visit.seconds + $5', [p.id, day, iso(from), iso(to), sec]);
+        // 하루 한 줄: 날짜는 칸이 아니라 first_at 의 UTC 날짜 (schema.sql visit_student_day_idx)
+        await t.query('INSERT INTO visit (student_id, first_at, last_at, seconds) VALUES ($1, $2, $3, $4) ' +
+          "ON CONFLICT (student_id, ((first_at AT TIME ZONE 'UTC')::date)) DO UPDATE SET last_at = EXCLUDED.last_at, seconds = visit.seconds + EXCLUDED.seconds", [p.id, iso(from), iso(to), sec]);
       }));
     },
     // 지표: 지금 재는 곳이 있는 것만 (접속 · 채팅 · 신고)
     async metrics() {
       await q;
       const one = async (sql) => (await db.query(sql)).rows[0];
-      const vs = await one('SELECT count(*)::int AS days, COALESCE(round(avg(seconds)), 0)::int AS avg_sec, count(DISTINCT student_id)::int AS kids FROM visit');
+      const vs = await one('SELECT count(*)::int AS days, COALESCE(round(avg(seconds)), 0)::int AS avg_sec, count(DISTINCT student_id)::int AS kids FROM visit_day');
       // 최근 7일(기록된 마지막 날 기준) 안에 2일 이상 들어온 아이 비율
-      const wk = await one('SELECT count(*)::int AS kids, count(*) FILTER (WHERE d >= 2)::int AS twice FROM (SELECT student_id, count(DISTINCT day) AS d FROM visit WHERE day > (SELECT max(day) FROM visit) - 7 GROUP BY student_id) x');
+      const wk = await one('SELECT count(*)::int AS kids, count(*) FILTER (WHERE d >= 2)::int AS twice FROM (SELECT student_id, count(DISTINCT day) AS d FROM visit_day WHERE day > (SELECT max(day) FROM visit_day) - 7 GROUP BY student_id) x');
       const ch = await one('SELECT count(*)::int AS n, count(*) FILTER (WHERE masked)::int AS masked FROM chat_message');
       const rp = await one('SELECT count(*)::int AS n FROM report');
       return metricsOf({ vs, wk, ch, rp });
