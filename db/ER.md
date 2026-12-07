@@ -27,6 +27,8 @@
 7. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(text_masked)만 남기고, 신고는 메시지를 가리킨다. 음성 표는 없다(처음 만난 아이끼리 음성 없음).
 8. **지표 5개를 표로 잴 수 있게.** 짝 만남(match_ticket) · 한 판 완료율(repair_session.outcome) · 셀 순환(cell_ledger) · 체류(visit) · 주 2일 이상 접속(visit). 계산은 `GET /api/metrics`.
 9. **능력치는 분야마다 한 줄(player_stat).** 아이 × 분야(M·C·I·D)가 기본키라 분야가 늘어도 표 모양이 그대로다. 등급은 판의 자리(session_seat.grade)에, 전구 빛은 전구(light_point.grade)에 둔다 — 다시 고쳐 올릴 수만 있고 내려가지 않는다.
+10. **정규형 점검 (1NF → 2NF → 3NF → BCNF).** 복합키 표는 모두 키 전체에 기대므로 2NF 다. 3NF 를 깨던 이행 종속 셋은 제약으로 묶었다: `match_ticket` · `handoff` 의 고장은 판(`repair_session`)의 고장과 복합 외래키 `(session_id, template_id)` 로 같게 하고, `report` 는 메시지 또는 사람 중 하나만 가리킨다(메시지 신고면 작성자는 `chat_message` 에서 나온다). `visit` 은 `first_at → day` 때문에 3NF 지만 BCNF 는 아니다 — 표를 쪼개는 대신 `CHECK (day = first_at 의 UTC 날짜)` 로 어긋남을 막았다. 이미 만든 DB 는 `db/migrate-normalize.sql` 을 한 번 돌린다.
+11. **일부러 남긴 중복 (반정규화).** `repair_record.seconds` · `attempts`(판 연 시각 · 시험 줄 수로 다시 구할 수 있음), `repair_session.outcome = 'solved'`(기록이 있으면 통과), `student.shards`(잔액), `contribution.points`(누적), `light_point.machine_id`(기록 → 판 → 고장으로도 나옴)는 읽기를 빠르게 하려고 둔다. 어긋나면 기록 표가 맞다.
 
 <!-- ER:START (db/er.mjs 가 만든다. 손으로 고치지 않는다) -->
 
@@ -115,6 +117,7 @@ erDiagram
   channel ||--o{ chat_message : "channel_name"
   student ||--o{ chat_message : "student_id"
   student ||--o{ report : "reporter_id"
+  student |o--o{ report : "target_id"
 ```
 
 ### ⑤ 함께 고치기 · ⑥ 보상
@@ -198,7 +201,9 @@ erDiagram
   title ||--o{ student_title : "title_id"
   student ||--o{ cell_ledger : "student_id"
   repair_session |o--o{ match_ticket : "session_id"
+  repair_session |o--o{ match_ticket : "session_id, template_id"
   repair_session |o--o{ handoff : "taken_session_id"
+  repair_session |o--o{ handoff : "taken_session_id, template_id"
 ```
 
 ### ⑦ 짝 찾기 · 이어 하기 · 안전 · 접속
@@ -243,7 +248,7 @@ erDiagram
   report {
     text id PK
     text reporter_id FK
-    text target_id
+    text target_id FK
     text message_id FK
     text reason
     timestamptz at
@@ -260,13 +265,16 @@ erDiagram
   student ||--o{ match_ticket : "student_id"
   fault_template ||--o{ match_ticket : "template_id"
   repair_session |o--o{ match_ticket : "session_id"
+  repair_session |o--o{ match_ticket : "session_id, template_id"
   student ||--o{ visit : "student_id"
   fault_template ||--o{ handoff : "template_id"
   student ||--o{ handoff : "left_by"
   repair_session |o--o{ handoff : "taken_session_id"
+  repair_session |o--o{ handoff : "taken_session_id, template_id"
   channel ||--o{ chat_message : "channel_name"
   student ||--o{ chat_message : "student_id"
   student ||--o{ report : "reporter_id"
+  student |o--o{ report : "target_id"
   chat_message |o--o{ report : "message_id"
 ```
 
@@ -431,7 +439,7 @@ erDiagram
   report {
     text id PK
     text reporter_id FK
-    text target_id
+    text target_id FK
     text message_id FK
     text reason
     timestamptz at
@@ -468,17 +476,20 @@ erDiagram
   student ||--o{ match_ticket : "student_id"
   fault_template ||--o{ match_ticket : "template_id"
   repair_session |o--o{ match_ticket : "session_id"
+  repair_session |o--o{ match_ticket : "session_id, template_id"
   student ||--o{ visit : "student_id"
   fault_template ||--o{ handoff : "template_id"
   student ||--o{ handoff : "left_by"
   repair_session |o--o{ handoff : "taken_session_id"
+  repair_session |o--o{ handoff : "taken_session_id, template_id"
   channel ||--o{ chat_message : "channel_name"
   student ||--o{ chat_message : "student_id"
   student ||--o{ report : "reporter_id"
+  student |o--o{ report : "target_id"
   chat_message |o--o{ report : "message_id"
 ```
 
-표 24개 · 뷰 3개(concept_book, player_best, cell_balance) · 관계 31개
+표 24개 · 뷰 3개(concept_book, player_best, cell_balance) · 관계 34개
 
 <!-- ER:END -->
 
