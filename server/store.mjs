@@ -147,8 +147,11 @@ export async function openStore({ url = null, dir = null, faults = {} } = {}) {
       return later('신고', () => db.tx(async (t) => {
         await upsertStudent(t, { id: r.by, name: '신고자' });
         const msg = r.messageId ? (await t.query('SELECT 1 FROM chat_message WHERE id = $1', [r.messageId])).rows.length : 0;
+        // 신고 대상은 메시지 또는 사람 중 하나만 (schema.sql report CHECK). 메시지 신고면 작성자는 chat_message 에서 나온다
+        const target = msg ? null : (r.target || null);
+        if (target) await t.query("INSERT INTO student (id, display_name) VALUES ($1, '신고 대상') ON CONFLICT DO NOTHING", [target]);
         await t.query('INSERT INTO report (id, reporter_id, target_id, message_id, reason, at) VALUES ($1, $2, $3, $4, $5, $6)',
-          [r.id, r.by, r.target, msg ? r.messageId : null, r.reason, new Date(r.at).toISOString()]);
+          [r.id, r.by, target, msg ? r.messageId : null, r.reason, new Date(r.at).toISOString()]);
       }));
     },
     // 지표용 사건 (game.log) — 짝 찾기 · 판 열고 닫기
