@@ -191,3 +191,19 @@ section.dark { background: #26223A; color: #F7F5FB; }
 .nrow.hot .nx { background: #FFE6DD; }
 .nrow.h .c { background: transparent; padding: 0 22px; font-size: 22px; color: #5E587A; font-weight: 700; }
 .nrow.h .nk { background: transparent; color: #5E587A; font-size: 22px; }
+/* DB 전체 표 장: 고리 칸마다 묶은 표 25개 · 뷰 5개 (키만) */
+.tall { display: flex; flex-direction: row; gap: 18px; flex: 1; min-height: 0; }
+.tall .tc { flex: 1; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tall .tg { background: #ECE9F4; border-radius: 18px; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 7px; }
+.tall .tg .gh { font-family: 'Jua', 'IBM Plex Sans KR', Arial, sans-serif; font-size: 28px; color: #26223A; margin: 0 0 2px 0; }
+.tall .tg .gh small { font-family: 'IBM Plex Sans KR', Arial, sans-serif; font-size: 18px; color: #5E587A; font-weight: 400; margin-left: 6px; }
+.tall .t { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; color: #26223A; }
+.tall .t.hot { color: #B23F1F; }
+.tall .k { margin: 0 0 3px 0; font-size: 18px; line-height: 1.3; color: #5E587A; }
+.tall .k u { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.tall .tg.key { background: #26223A; }
+.tall .tg.key .gh, .tall .tg.key .t { color: #FBFAFD; }
+.tall .tg.key .gh small, .tall .tg.key .k { color: #C9C4DC; }
+.vrow { display: flex; flex-direction: row; gap: 12px; align-items: center; flex-wrap: wrap; }
+.vrow .vl { margin: 0; font-size: 22px; font-weight: 700; color: #5E587A; }
+.vrow .v { margin: 0; font-size: 19px; background: #E1DDEA; border-radius: 30px; padding: 6px 16px; color: #26223A; }

@@ -1,0 +1,62 @@
+<section id="db-all">
+<div class="frame">
+<div class="rail">
+<p class="r">1 왜</p><p class="r2">문제</p><p class="r2">우리가 만든 것</p>
+<p class="r">2 전체 구조</p><p class="r2">한 바퀴</p><p class="r2">도로버스 연결</p>
+<p class="r">3 설계 원칙</p><p class="r2">받은 지적</p><p class="r2">한눈에 보기</p><p class="r2">1 고리</p><p class="r2">2 세 가지 느낌</p><p class="r2">3 혼자지만 함께</p>
+<p class="r">4 시연</p>
+<p class="r">5 운영 · 안전</p><p class="r2">셀 흐름 · 운영자</p><p class="r2">안전 · 품질</p>
+<p class="r on">6 DB 설계</p><p class="r2 on">전체 표</p><p class="r2">고리 = 표</p><p class="r2">표의 관계</p><p class="r2">정규화</p><p class="r2">표가 막는 문제</p>
+<p class="r">7 앞으로</p>
+</div>
+<div class="main" style="gap:26px">
+<p class="eyebrow">DB 설계 · 전체 표 (PostgreSQL)</p>
+<h2 class="title">표 25개 · 뷰 5개, 전체는 이렇다</h2>
+<div class="tall">
+<div class="tc">
+<div class="tg"><p class="gh">미니게임 <small>2</small></p>
+<p class="t">minigame</p><p class="k"><u>id</u></p>
+<p class="t hot">minigame_run</p><p class="k"><u>id</u> · student_id → · minigame_id →</p></div>
+<div class="tg"><p class="gh">스킬 · QWER <small>3</small></p>
+<p class="t">skill</p><p class="k"><u>id</u> · minigame_id → · base_skill_id →</p>
+<p class="t hot">student_skill</p><p class="k"><u>student_id → · skill_id →</u></p>
+<p class="t hot">loadout</p><p class="k"><u>student_id · slot</u> · skill_id → student_skill</p></div>
+</div>
+<div class="tc">
+<div class="tg"><p class="gh">보스 토벌 <small>3</small></p>
+<p class="t">boss_month</p><p class="k"><u>id</u> · month 하나</p>
+<p class="t hot">raid</p><p class="k"><u>id</u> · boss_month_id →</p>
+<p class="t hot">raid_member</p><p class="k"><u>raid_id → · seat</u> · student_id →</p></div>
+<div class="tg"><p class="gh">퀴즈 땅 <small>3</small></p>
+<p class="t">quiz_question</p><p class="k"><u>id</u></p>
+<p class="t">quiz_choice</p><p class="k"><u>question_id → · no</u></p>
+<p class="t">quiz_answer</p><p class="k"><u>raid_id · seat · question_id</u> → raid_member · quiz_choice</p></div>
+</div>
+<div class="tc">
+<div class="tg"><p class="gh">보상 <small>5</small></p>
+<p class="t">reward_rule</p><p class="k"><u>id</u> · boss_month_id → · title_id → · cosmetic_id →</p>
+<p class="t hot">cell_ledger</p><p class="k"><u>id</u> · student_id → · (아이, 이유, 근거) 하나</p>
+<p class="t hot">mailbox</p><p class="k"><u>id</u> · student_id → · raid_id → · boss_month_id →</p>
+<p class="t">cosmetic</p><p class="k"><u>id</u></p>
+<p class="t">student_cosmetic</p><p class="k"><u>student_id → · cosmetic_id →</u></p></div>
+<div class="tg"><p class="gh">다시 왔나 <small>1</small></p>
+<p class="t">visit</p><p class="k"><u>student_id → · first_at</u></p></div>
+</div>
+<div class="tc">
+<div class="tg key"><p class="gh">아이 · 채팅 · 신고 · 칭호 <small>8</small></p>
+<p class="t">student</p><p class="k"><u>id</u> · 모든 표가 여기로</p>
+<p class="t">channel</p><p class="k"><u>name</u></p>
+<p class="t">chat_message</p><p class="k"><u>id</u> · channel_name → · student_id →</p>
+<p class="t">report</p><p class="k"><u>id</u> · reporter_id →</p>
+<p class="t">report_message</p><p class="k"><u>report_id →</u> · message_id →</p>
+<p class="t">report_student</p><p class="k"><u>report_id →</u> · student_id →</p>
+<p class="t">title</p><p class="k"><u>id</u></p>
+<p class="t">student_title</p><p class="k"><u>student_id → · title_id →</u></p></div>
+</div>
+</div>
+<div class="vrow"><p class="vl">뷰</p><p class="v">cell_balance 셀 잔액</p><p class="v">month_ranking 이달 순위</p><p class="v">skill_card 스킬 숫자</p><p class="v">quiz_stat 정답률</p><p class="v">visit_day 접속한 날</p></div>
+<p class="muted" style="font-size:22px">밑줄 = 기본 키 · → = 외래 키 · <b style="color:#B23F1F">주황</b> = 게임 한 바퀴에 쓰이는 7개 (다음 장) · 칸까지 다 적은 것은 db/schema.sql</p>
+</div>
+</div>
+<aside>7:35–7:45. DB 장을 전체 그림으로 연다. 지금 게임의 표 25개와 뷰 5개를 게임 고리 칸 순서대로 묶었다. 하나씩 읽지 않는다. "전체는 이렇고, 가운데는 아이(student) 표다" 정도만 말하고, 다음 장부터 포인트를 짚는다: 주황 7개가 한 바퀴에 쓰이는 표(다음 장), 그다음 관계 · 정규화 · 제약.</aside>
+</section>
