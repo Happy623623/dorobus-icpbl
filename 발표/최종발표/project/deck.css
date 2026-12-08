@@ -231,3 +231,26 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .pair { padding: 34px 0; }
 .probs { align-items: center; padding-top: 0; }
 .stats { flex: 1; align-items: center; margin-top: 0; }
+
+/* 한 바퀴 장: 원형 도식. 고리 · 화살표는 그림(loop-ring.png, 1390×740), 사진 · 글은 그 위에 */
+.ring { position: relative; width: 1390px; height: 740px; margin-top: -10px; }
+.ring > img.bg { position: absolute; left: 0; top: 0; width: 1390px; height: 740px; }
+.ring .st { position: absolute; display: flex; flex-direction: column; gap: 8px; background: #eaf6fb; border-radius: 20px; }
+.ring .st.side { flex-direction: row; align-items: center; gap: 22px; background: transparent; }
+.ring .st img { width: 220px; height: 130px; object-fit: cover; border-radius: 22px; display: block; }
+.ring .st.hot img { outline: 6px solid #2c9a86; outline-offset: -6px; }
+.ring .st .tx { display: flex; flex-direction: column; gap: 4px; background: #eaf6fb; padding: 4px 8px; border-radius: 14px; }
+.ring .st .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 34px; color: #5b4328; margin: 0; }
+.ring .st.hot .h { color: #2c9a86; }
+.ring .st .d { font-size: 22px; line-height: 1.35; color: #7d6649; margin: 0; }
+.ring .no { position: absolute; left: -14px; top: -14px; width: 48px; height: 48px; border-radius: 24px; background: #ffd94a; color: #5b4328; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; display: flex; align-items: center; justify-content: center; margin: 0; }
+.ring .mid { position: absolute; left: 395px; top: 255px; width: 600px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+.ring .mid .big2 { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 50px; line-height: 1.2; color: #5b4328; margin: 0; }
+.ring .mid .sm { font-size: 24px; line-height: 1.45; color: #7d6649; margin: 0; }
+.ring .lb { position: absolute; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; margin: 0; background: #eaf6fb; padding: 2px 10px; border-radius: 12px; }
+.ring .lb.day { color: #2c9a86; }
+.ring .lb.month { color: #a48b43; }
+.rail { gap: 6px; }
+.rail .r { margin-top: 16px; }
+.rail .r2 { line-height: 1.35; padding-left: 24px; margin-top: 2px; }
+.prob .k2 { font-size: 54px; line-height: 1.2; text-wrap: balance; }
