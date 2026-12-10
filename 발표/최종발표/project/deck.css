@@ -254,3 +254,38 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .rail .r { margin-top: 16px; }
 .rail .r2 { line-height: 1.35; padding-left: 24px; margin-top: 2px; }
 .prob .k2 { font-size: 54px; line-height: 1.2; text-wrap: balance; }
+
+/* 12/10 구성 점검: 달력(문제) · 원칙 장 = 사진 + 두 줄 · 셀 흐름 · 해결 장 제목 */
+.week { display: flex; flex-direction: row; align-items: center; gap: 16px; }
+.week .day { width: 138px; height: 138px; border-radius: 28px; background: rgba(91,67,40,.07); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.week .day p { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 40px; color: #c9b88f; }
+.week .day.on { background: #2c9a86; }
+.week .day.on p { color: #fffdf5; }
+.week .day.on small { font-size: 26px; color: #fffdf5; font-family: 'Noto Sans KR', sans-serif; font-weight: 700; }
+.week .note { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 44px; color: #5b4328; margin: 0 0 0 28px; line-height: 1.25; }
+.week .note b { color: #2c9a86; font-weight: 400; }
+.prob .k2 small { display: block; font-family: 'Noto Sans KR', sans-serif; font-size: 24px; color: #a48b43; font-weight: 700; margin-bottom: 8px; }
+.prow .c1 small { display: block; font-size: 20px; color: #a48b43; font-weight: 700; margin-top: 6px; }
+.pv { display: flex; flex-direction: row; gap: 64px; flex: 1; align-items: center; min-height: 0; }
+.pv .shot { flex: 0 0 760px; display: flex; flex-direction: column; gap: 14px; }
+.pv .shot img { width: 760px; height: 480px; object-fit: contain; border-radius: 24px; background: #fffdf5; }
+.pv .shot img.cover { object-fit: cover; }
+.pv .shot p { font-size: 22px; color: #7d6649; margin: 0; }
+.pv .say { flex: 1; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.pv .say .lab { font-size: 22px; color: #a48b43; font-weight: 700; margin: 0; }
+.pv .say .lab.hot { color: #1f7a69; margin-top: 18px; padding-top: 30px; border-top: 2px solid rgba(91,67,40,.16); }
+.pv .say .s { font-size: 36px; line-height: 1.45; color: #5b4328; margin: 0; }
+.pv .say .s.hot { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 44px; line-height: 1.3; color: #2c9a86; }
+.pv .say .s.hot b { font-weight: 400; color: #1f7a69; }
+.flow { display: flex; flex-direction: column; gap: 14px; }
+.flow .src { display: flex; flex-direction: row; align-items: baseline; gap: 18px; margin: 0; }
+.flow .src .w { font-size: 30px; color: #5b4328; margin: 0; width: 170px; }
+.flow .src .v { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 52px; color: #2c9a86; margin: 0; }
+.flow .src .v small { font-family: 'Noto Sans KR', sans-serif; font-size: 22px; color: #7d6649; margin-left: 8px; }
+.flow .dn { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 56px; line-height: 1; color: #a48b43; margin: 0 0 0 40px; }
+.flow .dst { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 52px; color: #5b4328; margin: 0; }
+.flow .dst small { font-family: 'Noto Sans KR', sans-serif; font-size: 24px; color: #7d6649; margin-left: 10px; }
+.hero-logo.sm { top: 70px; height: 300px; width: 750px; }
+.hero-text .title { font-size: 60px; margin-bottom: 10px; }
+.hero-text.lift { top: 400px; }
+.coverwrap .next { font-size: 30px; line-height: 1.45; color: #ffd94a; margin: 0; }
