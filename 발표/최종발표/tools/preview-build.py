@@ -10,7 +10,7 @@ M = {'6424d7a0c7480e8fc8aff273b8a63994': 'file://' + S + '/logo/logo-jua.png',
      'a0b71140a8ad04eb712925206bca22ea': R + 'cut-rollo-phase2.png', '95a013c4747c122deb787c060aa7f301': R + 'cut-kid.png',
      '26815a60b06547f7a9c5d4991228d21f': R + 'ui-skillbook-crop.png', '0010ec0921e908d684d58536c33c8865': R + 'ui-dashboard-card.png',
      '646d90d1cc0e6b99fe68b0d26e7e1917': R + 'ui-minigame-tab.png', '033773315ef2dbfb415dd14249930158': R + 'ui-acid-rain.png',
-     '96cdeb0713e49dbb968f13f65b0c5c19': R + 'ui-operator.png', 'ea6ab113e60e4fd0f02798262749a0d9': 'file://' + S + '/ring/loop-ring.png',
+     '96cdeb0713e49dbb968f13f65b0c5c19': R + 'ui-operator.png',
      '7ad9e865dd6420d75ab2827615210696': R + 'ui-minigames.png', '3ab52e0e0cb1d6ef01dba11fa7a8aeea': R + 'ui-skillbook.png'}
 old = open(P + '/preview.html', encoding='utf-8').read()
 head = old[:old.index('<section')]
