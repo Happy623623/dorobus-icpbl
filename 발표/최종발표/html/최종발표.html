@@ -303,8 +303,15 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .main.zoom { gap: 26px; position: relative; }
 .zoom .title { padding-right: 300px; }
 .zshot { flex: none; align-self: flex-start; max-width: 100%; border-radius: 28px; overflow: hidden; background: #fffdf5; box-shadow: 0 10px 0 #efe0b8, 0 22px 40px rgba(60,40,10,.12); }
-.zshot img { display: block; height: 610px; width: auto; max-width: 1390px; object-fit: contain; }
-.zline { font-size: 40px; line-height: 1.35; color: #5b4328; margin: 0; }
+.zshot img { display: block; width: 1390px; height: 540px; object-fit: cover; }
+/* ④ 보상 = 사진 두 장(결과 카드 · 치장) */
+.zshot.two { display: flex; flex-direction: row; gap: 0; }
+.zshot.two .za { width: 980px; height: 540px; object-fit: cover; }
+.zshot.two .zb { width: 410px; height: 540px; object-fit: contain; background: #fff2b3; }
+/* 확대 장 아래 설명: 3~4줄로 풀어서(영균 12/12) */
+.zdesc { display: flex; flex-direction: column; gap: 4px; }
+.zdesc p { margin: 0; font-size: 28px; line-height: 1.45; color: #5b4328; }
+.zdesc p b { color: #1f7a69; }
 /* 확대 장 오른쪽 위 '지금 몇 번째 칸' 작은 지도: 순환 장과 같은 한 줄(① ② ③ ④ + 아래로 도는 화살표) */
 .zmap { position: absolute; right: 130px; top: 56px; width: 236px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .zrow { display: flex; flex-direction: row; align-items: center; gap: 0; }
@@ -535,12 +542,10 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="r">5 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<div class="zhead"><p class="ztag a0">시작</p><h2 class="title">모두가 만나는 도로랜드 오픈월드</h2></div>
+<div class="zhead"><p class="ztag a0">시작</p><h2 class="title">쿼터뷰 MMO 오픈월드</h2></div>
 <div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zrow"><p class="zd a1">1</p><div class="zl a1"></div><p class="zd a1">2</p><div class="zl"></div><p class="zd a2">3</p><div class="zl a2"></div><p class="zd a2">4</p></div><svg class="zback" width="236" height="22" viewBox="0 0 236 22" aria-label="④에서 오픈월드로 돌아가는 화살표"><path d="M214 0 V10 Q214 18 206 18 H30 Q22 18 22 10 V8" fill="none" stroke="#c8641e" stroke-width="4" stroke-linecap="round"/><polygon points="22,0 15,10 29,10" fill="#c8641e"/></svg><p class="zcap">시작 · 오픈월드</p></div>
 <div class="zshot"><img src="img/island-plaza.jpg" alt="도로랜드 오픈월드 광장: 관람차 · 하모니아 · 롤러코스터 · 이상 현상 소용돌이" style="object-fit:cover"></div>
-<div class="rf rf-zoom"><p class="k">세계관</p><p class="f">기술과 자연이<br>어우러진 놀이공원</p><p class="c">웹툰 원작 ·<br>회사 섬 지도 배치</p></div>
-<div class="rf rf-zoom rf-z2"><p class="k">월드 보스</p><p class="f">이상 현상으로<br>폭주한 정비동 코스터</p><p class="c">롤러코스터 동쪽 끝<br>나무 터널</p></div>
-<p class="zline">모든 이용자가 한 섬에서 만나고, 놀이기구 6곳에서 미니게임</p>
+<div class="zdesc"><p>모든 이용자가 한 섬에 접속해 만나고, <b>채팅 · 파티</b>로 소통하는 MMO 오픈월드</p><p>섬을 자유롭게 탐험하며 놀이기구 미니게임 · 스킬 사용 · 월드 보스 토벌</p><p>조작: 우클릭 이동 · Q W E R 스킬 (MOBA식 조작, 위에서 내려다보는 쿼터뷰 시점)</p><p><b>세계관 그대로</b>: 회사 웹툰의 도로랜드 설정과 회사 섬 지도 배치를 그대로 구현</p></div>
 </div>
 </div>
 <aside>1:25–1:40. 순환의 시작이자 돌아오는 곳, 도로랜드 오픈월드. 세계관은 회사 웹툰 그대로: 도로랜드는 기술과 자연이 함께 어우러진 신비로운 놀이공원(웹툰 1장). 섬의 장소 배치는 회사가 만든 섬 지도(챕터 5 '보이드의 기록')를 따랐다. 모든 아이가 같은 섬에 들어와 서로 보이고, 놀이기구 6곳에서 미니게임을 한다. 섬을 지키는 코덱스는 '이상 현상'으로 사람들을 시험한다(섬 지도). 이번 달 이상 현상은 정비동(롤러코스터 차량을 손보는 곳)의 코스터가 폭주한 것 = 월드 보스 롤롤이, 롤러코스터 동쪽 끝 나무 터널에 나타난다. 다음 장부터 순환 ①~④.</aside>
@@ -556,10 +561,10 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="r">5 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<div class="zhead"><p class="ztag a1">순환 ①</p><h2 class="title">30초 미니게임 플레이</h2></div>
+<div class="zhead"><p class="ztag a1">순환 ①</p><h2 class="title">놀이기구 미니게임</h2></div>
 <div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zrow"><p class="zd a1 on">1</p><div class="zl a1"></div><p class="zd a1">2</p><div class="zl"></div><p class="zd a2">3</p><div class="zl a2"></div><p class="zd a2">4</p></div><svg class="zback" width="236" height="22" viewBox="0 0 236 22" aria-label="④에서 ①로 돌아가는 화살표"><path d="M214 0 V10 Q214 18 206 18 H30 Q22 18 22 10 V8" fill="none" stroke="#c8641e" stroke-width="4" stroke-linecap="round"/><polygon points="22,0 15,10 29,10" fill="#c8641e"/></svg><p class="zcap">① 미니게임</p></div>
 <div class="zshot"><img src="img/zoom-minigame.jpg" alt="산성비 미니게임 한 판: 떨어지는 낱말을 치고, 오른쪽은 이 판으로 열리는 비 스킬 넷" style="object-fit:contain"></div>
-<p class="zline">미니게임 탭의 산성비와 동일, 완료 시 비 스킬 4개 해금</p>
+<div class="zdesc"><p>섬의 놀이기구 6곳마다 미니게임 1종 (예: 산성비 타자 게임, 한 판 30초~1분)</p><p>완료 보상으로 그 놀이기구 계열 <b>스킬 해금 · 스킬 레벨 업</b></p><p>도로버스 미니게임 탭의 산성비와 같은 게임을 오픈월드 오락기에서 플레이</p></div>
 </div>
 </div>
 <aside>1:25–1:40. 순환 구조의 첫 칸을 크게(민트 = 문제 1 해결). 오픈월드 광장 오락기에서 여는 산성비 판이다. 원래 미니게임 탭에 있던 그 산성비와 같은 게임이지만, 여기서 끝까지 하면 오른쪽 비 스킬 넷이 열리고 레벨이 오른다. 놀이기구 6곳마다 이런 미니게임이 하나씩 있다.</aside>
@@ -575,14 +580,13 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="r">5 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<div class="zhead"><p class="ztag a1">순환 ②</p><h2 class="title">스킬 선택 후 QWER 장착</h2></div>
+<div class="zhead"><p class="ztag a1">순환 ②</p><h2 class="title">스킬 도감 · QWER 장착</h2></div>
 <div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zrow"><p class="zd a1">1</p><div class="zl a1"></div><p class="zd a1 on">2</p><div class="zl"></div><p class="zd a2">3</p><div class="zl a2"></div><p class="zd a2">4</p></div><svg class="zback" width="236" height="22" viewBox="0 0 236 22" aria-label="④에서 ①로 돌아가는 화살표"><path d="M214 0 V10 Q214 18 206 18 H30 Q22 18 22 10 V8" fill="none" stroke="#c8641e" stroke-width="4" stroke-linecap="round"/><polygon points="22,0 15,10 29,10" fill="#c8641e"/></svg><p class="zcap">② 스킬</p></div>
 <div class="zshot"><img src="img/zoom-skill.jpg" alt="스킬 도감: 미니게임 6개의 스킬 계열, 아래 Q W E R 칸" style="object-fit:cover"></div>
-<div class="rf rf-zoom"><p class="k">참고 연구</p><p class="f">유능감 · 자율성이<br>채워질수록 지속</p><p class="c">Ryan · Rigby ·<br>Przybylski (2006)</p></div>
-<p class="zline">미니게임마다 스킬 계열 하나, 반복할수록 레벨 상승</p>
+<div class="zdesc"><p>미니게임 보상으로 해금한 스킬을 <b>스킬 도감(K)</b>에서 한눈에 확인 · 관리</p><p>원하는 스킬 4개를 <b>Q W E R</b> 칸에 장착, 오픈월드 · 토벌 어디서나 사용</p><p>스킬 레벨이 오를수록 스킬 이펙트 모양이 3단계로 변화</p></div>
 </div>
 </div>
-<aside>1:40–1:55. 스킬 도감(K). 줄마다 미니게임 하나의 스킬 계열이고, 연 스킬만 밝다. 위쪽 단축키 칸(Q W E R)에 끌어 넣어 고른다. 미니게임을 다시 할수록 레벨이 오르고 모양이 바뀐다. 오른쪽 스티커 = 근거 연구(Ryan · Rigby · Przybylski 2006, 자기결정성 이론): 잘한다는 느낌(유능감) · 내가 고른다는 느낌(자율성)이 채워질수록 게임을 계속한다 → 레벨 상승 · QWER 선택.</aside>
+<aside>1:40–1:55. 스킬 도감(K). 줄마다 미니게임 하나의 스킬 계열이고, 연 스킬만 밝다. 위쪽 단축키 칸(Q W E R)에 끌어 넣어 고른다. 미니게임을 다시 할수록 레벨이 오르고 모양이 바뀐다.</aside>
 </section>
 
 <section data-n="9" id="step3">
@@ -595,14 +599,13 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="r">5 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<div class="zhead"><p class="ztag a2">순환 ③</p><h2 class="title">4인 파티로 롤롤이 토벌</h2></div>
+<div class="zhead"><p class="ztag a2">순환 ③</p><h2 class="title">4인 파티 월드 보스 토벌</h2></div>
 <div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zrow"><p class="zd a1">1</p><div class="zl a1"></div><p class="zd a1">2</p><div class="zl"></div><p class="zd a2 on">3</p><div class="zl a2"></div><p class="zd a2">4</p></div><svg class="zback" width="236" height="22" viewBox="0 0 236 22" aria-label="④에서 ①로 돌아가는 화살표"><path d="M214 0 V10 Q214 18 206 18 H30 Q22 18 22 10 V8" fill="none" stroke="#c8641e" stroke-width="4" stroke-linecap="round"/><polygon points="22,0 15,10 29,10" fill="#c8641e"/></svg><p class="zcap a2">③ 토벌</p></div>
 <div class="zshot"><img src="img/zoom-raid.jpg" alt="토벌 화면: 가운데 롤롤이, 둘레에 파티 넷, 위에 보스 HP와 섬 전체 HP" style="object-fit:cover"></div>
-<div class="rf rf-zoom"><p class="k">참고 연구</p><p class="f">혼자 플레이해도<br>타인이 보이는 환경 선호</p><p class="c">Ducheneaut 외 (2006)<br>CHI</p></div>
-<p class="zline">빈자리는 봇 충원, 깎은 HP만큼 섬 전체 HP 차감</p>
+<div class="zdesc"><p>세계관: 이상 현상으로 폭주한 정비동 롤러코스터 차량 <b>롤롤이</b> = 이달의 월드 보스</p><p>서버 전체가 <b>보스 HP 하나를 공유</b>, 한 판 토벌할 때마다 공유 HP 감소</p><p>→ 서버의 모든 이용자가 다 함께 보스를 쓰러뜨리는 경험 (4인 파티, 빈자리는 봇)</p><p>보스 기믹: 바닥 공격 피하기 · 2단계 변신 · <b>퀴즈 땅</b>(정답 칸으로 이동 = 학습 문제)</p></div>
 </div>
 </div>
-<aside>1:55–2:10. 토벌 한 판. 가운데가 이번 달 보스 롤롤이, 둘레가 파티 넷(빈자리는 봇). 위 막대가 이번 판 보스 HP, 그 아래 숫자가 섬 전체가 같이 깎는 HP. 아래 칸은 방금 고른 Q W E R 스킬. 오른쪽 스티커 = 근거 연구(Ducheneaut 외 2006, CHI): 여럿이 하는 게임에서도 대부분 혼자 놀지만 남이 보이는 곳을 좋아한다 → 빈자리는 봇, 섬 전체가 HP 하나를 같이 깎는다(중간발표 지적 "친구가 없으면 못 깬다"의 답).</aside>
+<aside>1:55–2:10. 토벌 한 판. 가운데가 이번 달 보스 롤롤이, 둘레가 파티 넷(빈자리는 봇). 위 막대가 이번 판 보스 HP, 그 아래 숫자가 섬 전체가 같이 깎는 HP. 아래 칸은 방금 고른 Q W E R 스킬.</aside>
 </section>
 
 <section data-n="10" id="step4">
@@ -615,10 +618,10 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="r">5 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<div class="zhead"><p class="ztag a2">순환 ④</p><h2 class="title">셀 · 보상 상자 · 순위 획득</h2></div>
+<div class="zhead"><p class="ztag a2">순환 ④</p><h2 class="title">보상 · 강해지는 캐릭터</h2></div>
 <div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zrow"><p class="zd a1">1</p><div class="zl a1"></div><p class="zd a1">2</p><div class="zl"></div><p class="zd a2">3</p><div class="zl a2"></div><p class="zd a2 on">4</p></div><svg class="zback" width="236" height="22" viewBox="0 0 236 22" aria-label="④에서 ①로 돌아가는 화살표"><path d="M214 0 V10 Q214 18 206 18 H30 Q22 18 22 10 V8" fill="none" stroke="#c8641e" stroke-width="4" stroke-linecap="round"/><polygon points="22,0 15,10 29,10" fill="#c8641e"/></svg><p class="zcap a2">④ 보상</p></div>
-<div class="zshot"><img src="img/zoom-reward.jpg" alt="토벌 결과: 내 딜, 섬 전체 HP, 이달 순위, 레벨 업, 셀과 보상 상자" style="object-fit:cover"></div>
-<p class="zline">셀은 상점, 보상 상자는 우편함으로. 매월 1일 새 보스 → 다시 ①</p>
+<div class="zshot two"><img src="img/zoom-reward.jpg" alt="토벌 결과: 내 딜, 섬 전체 HP, 이달 순위, 레벨 업, 셀과 보상 상자" class="za"><img class="zb" src="img/kid-helmet.png" alt="토벌 성공 보상 치장: 롤롤이 헬멧을 쓴 캐릭터"></div>
+<div class="zdesc"><p>토벌 보상: 셀(상점) · 보상 상자(우편함) · 월간 순위 · 칭호, 첫 토벌 성공 시 롤롤이 헬멧</p><p>토벌 경험치로 <b>캐릭터 레벨 업</b>, 레벨마다 스킬 피해 +15% · 체력 +150 = 강해짐</p><p>치장으로 <b>외관 변화</b>, 강해진 만큼 다음 토벌이 쉬워짐</p><p>매월 1일 더 강한 새 보스 → 다시 미니게임으로</p></div>
 </div>
 </div>
 <aside>2:10–2:25. 토벌이 끝나면 결과 카드. 내 딜만큼 섬 전체 HP가 줄고, 이달 순위가 오르고, 레벨이 오른다. 아래 줄이 보상: 셀 +60, 우편함 보상 상자, 칭호. 다음 달엔 더 센 보스가 나와 다시 미니게임으로 돌아간다(앞에서 본 순환 구조). 다음 장: 이 순환 구조가 다시 찾아오게 만드는 근거(게임 연구 두 편).</aside>
