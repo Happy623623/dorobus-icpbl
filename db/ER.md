@@ -38,8 +38,8 @@
 9. **아이 안전은 표에서부터.** 채팅은 가린 뒤의 글(`text_masked`)만 남긴다. 원래 글은 저장하지 않는다. 신고는 그 글(`report_message`)이나 그 아이(`report_student`)를 가리킨다. 파티 말은 정해진 말 번호만 오가서 글 표가 없다. 계정을 지우면 판 기록의 아이 id 만 비고(`ON DELETE SET NULL`) 딜은 남아, 섬 HP 와 어긋나지 않는다.
 10. **모든 표를 BCNF 까지 (1NF → 2NF → 3NF → BCNF).** 표마다 '무엇이 무엇을 정하나'(함수 종속)를 적고, 정하는 쪽이 늘 그 표의 키가 되게 했다. 점검에서 걸린 두 표를 나눴다(팀원의 정규화 점검 `db/normalize-3nf-bcnf` 를 지금 표에 옮김).
     - `report` 에 글(`message_id`)과 대상 아이(`target_id`)를 같이 두면 `id → message_id → 쓴 아이` 로 키 아닌 칸이 키 아닌 칸을 정한다(이행 종속, 3NF 위반) → `report_message` · `report_student` 로 나눴다. 글 신고면 쓴 아이는 `chat_message` 에서 나온다.
-    - `visit` 에 `day` 칸을 두면 `first_at → day` 인데 `first_at` 이 키가 아니다. `day` 가 키 (아이, `day`)의 일부라 3NF 는 지키지만 BCNF 는 아니다 → `day` 칸을 지우고 키를 (아이, `first_at`)으로. '하루 한 줄'은 날짜 식 UNIQUE 인덱스가 지키고, 날짜가 필요한 지표는 뷰 `visit_day` 를 읽는다.
-    - `raid` 에 `boss_month_id` 칸을 두면 `started_at → boss_month_id`(판 날짜가 달 기간에 들어가면 그 달)인데 `started_at` 이 키가 아니다 → `visit.day` 와 같은 모양이라 칸을 지웠다. 판이 든 달은 뷰 `raid_month` 가 날짜로 찾는다(날짜는 한국 시간). 이 종속이 성립하려면 달 기간이 겹치면 안 되므로 `boss_month` 에 겹침 금지(`EXCLUDE`)를 두고, 달 기간 밖의 판은 트리거가 막는다(전엔 `NOT NULL` 외래 키가 막던 것).
+    - `visit` 에 `day` 칸을 두면 `first_at → day` 인데 `first_at` 이 키가 아니다. `day` 가 키 (아이, `day`)의 일부라 3NF 는 지키지만 BCNF 는 아니다 → `day` 칸을 지우고 키를 (아이, `first_at`)으로. '하루 한 줄'은 날짜(한국 시간) 식 UNIQUE 인덱스가 지키고, 날짜가 필요한 지표는 뷰 `visit_day` 를 읽는다.
+    - `raid` 에 `boss_month_id` 칸을 두면 `started_at → boss_month_id`(판 날짜가 달 기간에 들어가면 그 달)인데 `started_at` 이 키가 아니다 → `visit.day` 와 같은 모양이라 칸을 지웠다. 판이 든 달은 뷰 `raid_month` 가 날짜로 찾는다(날짜는 접속 기록 `visit` 과 같은 한국 시간). 이 종속이 성립하려면 달 기간이 겹치면 안 되므로 `boss_month` 에 겹침 금지(`EXCLUDE`)를 두고, 달 기간 밖의 판은 트리거가 막는다(전엔 `NOT NULL` 외래 키가 막던 것).
     - `mailbox.items` 는 물건 여럿을 `jsonb` 배열 한 칸에 담아 1NF 부터 어긋났다 → `mailbox_item` 으로 나눴다(판단 8).
     - 후보 키가 둘인 표도 BCNF 다: `loadout` 은 (아이, 칸)과 (아이, 스킬)이 모두 키라, 어느 쪽이 정해도 키가 정한다.
     - 이미 만든 DB(`DB_DIR` · `DATABASE_URL`)는 `db/migrate-bcnf.sql` 다음에 `db/migrate-raid-mailbox.sql` 을 한 번 돌린다.
