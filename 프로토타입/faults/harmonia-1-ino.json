@@ -1,0 +1,106 @@
+{
+  "order": 23,
+  "id": "harmonia-1-ino",
+  "kit": "arduino",
+  "board": "공작소 도전",
+  "machine": "harmonia",
+  "machineName": "하모니아",
+  "title": "하모니아 첫 음 (공작소)",
+  "star": 3,
+  "fields": {
+    "circuit": "M",
+    "code": "C"
+  },
+  "conceptId": "arduino-tone",
+  "cause": "부저를 다시 끼우다가 잘못 연결된 곳이 생겼어요.",
+  "hintSteps": [
+    "부저 방향과 소리를 내는 코드 한 줄을 살펴봐요. 악보 첫 음은 \"도\"예요.",
+    "부저가 거꾸로 꽂혔고, digitalWrite로는 \"딸깍\" 소리만 나요. 음을 내려면 다른 명령이 필요해요.",
+    "부저 + 다리를 신호선 쪽으로 뒤집고, 코드를 tone(6, 262)로 바꿔 봐요."
+  ],
+  "concepts": [
+    "tone()",
+    "주파수",
+    "부저 방향"
+  ],
+  "part": "buzzer",
+  "light": "#5FD0FF",
+  "file": "harmonia_first_note.ino",
+  "comment": "하모니아 첫 음",
+  "score": {
+    "note": "도",
+    "hz": 262
+  },
+  "initial": {
+    "wirePin": "D6",
+    "gndWire": "GND",
+    "partFlip": true,
+    "resistor": 100,
+    "modePin": 6,
+    "mode": "OUTPUT",
+    "cmd": "digitalWrite",
+    "writePin": 6,
+    "level": "HIGH",
+    "freq": 440
+  },
+  "options": {
+    "wirePin": [
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7"
+    ],
+    "partFlip": [
+      false,
+      true
+    ],
+    "resistor": [
+      100,
+      220,
+      10000
+    ],
+    "modePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "cmd": [
+      "digitalWrite",
+      "tone"
+    ],
+    "writePin": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "level": [
+      "HIGH",
+      "LOW"
+    ],
+    "freq": [
+      196,
+      262,
+      330,
+      440
+    ]
+  },
+  "solutions": [
+    {
+      "id": "tone-262",
+      "label": "tone(6, 262) + 부저 바로",
+      "set": {
+        "partFlip": false,
+        "cmd": "tone",
+        "freq": 262
+      }
+    }
+  ]
+}

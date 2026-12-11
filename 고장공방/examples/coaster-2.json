@@ -7,30 +7,78 @@
   "star": 1,
   "title": "롤러코스터 2번 신호등",
   "cause": "헐거워진 선",
-  "concepts": ["회로 닫기(GND)"],
-  "concept_ids": ["gnd"],
+  "concepts": [
+    "회로 닫기(GND)"
+  ],
+  "concept_ids": [
+    "gnd"
+  ],
   "goal": {},
   "initial": {
-    "circuit": {"wire": "D4", "gnd": "없음", "led": "바로", "resistor": 220},
-    "code": {"mode_pin": 4, "mode": "OUTPUT", "pin": 4, "level": "HIGH"}
+    "circuit": {
+      "wire": "D4",
+      "gnd": "없음",
+      "led": "바로",
+      "resistor": 220
+    },
+    "code": {
+      "mode_pin": 4,
+      "mode": "OUTPUT",
+      "pin": 4,
+      "level": "HIGH"
+    }
   },
   "editable": {
     "circuit": {
-      "wire": ["D3", "D4", "D5"],
-      "gnd": ["GND", "없음"]
+      "wire": [
+        "D3",
+        "D4",
+        "D5"
+      ],
+      "gnd": [
+        "GND",
+        "없음"
+      ]
     },
     "code": {
-      "level": ["HIGH", "LOW"]
+      "level": [
+        "HIGH",
+        "LOW"
+      ]
     }
   },
   "answer": {
-    "circuit": {"gnd": "GND"}
+    "circuit": {
+      "gnd": "GND"
+    }
   },
   "native": [
-    {"when": "idle", "color": "하늘"},
-    {"when": "stuck", "color": "초록", "toward": "circuit.gnd"},
-    {"when": "test_wrong", "color": "노랑"},
-    {"when": "solved", "color": "흰색"}
+    {
+      "when": "idle",
+      "color": "하늘"
+    },
+    {
+      "when": "stuck",
+      "color": "초록",
+      "toward": "circuit.gnd"
+    },
+    {
+      "when": "test_wrong",
+      "color": "노랑"
+    },
+    {
+      "when": "solved",
+      "color": "흰색"
+    }
+  ],
+  "fields": {
+    "circuit": "M",
+    "code": "C"
+  },
+  "hintSteps": [
+    "회로 쪽을 차례로 살펴봐요. 'GND 선' 칸부터 보면 좋아요.",
+    "'GND 선' 칸 값(없음)이 맞지 않아요.",
+    "'GND 선' 칸을 'GND'에 맞춰 봐요."
   ],
   "source": "prototype",
   "notes": "프로토타입/SPEC.md 7-3: GND 선이 빠짐(회로 쪽만), 코드는 맞음, 혼자도 풀 수 있는 연습 고장. 핀 번호는 SPEC에 없어 D4로 정함."

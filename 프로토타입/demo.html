@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도로랜드 토벌 시연</title>
+<meta name="description" content="토벌 시연은 진짜 앱(index.html) 발표 모드로 옮겼어요 — 이 주소는 index.html?present=1 로 넘겨요">
+<!-- 12/4 기획/28 A: 시연 흐름은 앱 하나로(한 길). 주소 뒤 값(gfx 등)은 그대로 넘긴다 -->
+<script>
+(function () {
+  var q = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && !/^present=/.test(p); });
+  q.push('present=1');
+  location.replace('index.html?' + q.join('&') + location.hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=index.html?present=1"></noscript>
+</head>
+<body>
+<p><a href="index.html?present=1">도로랜드 토벌 시연 (발표 모드)</a></p>
+</body>
+</html>

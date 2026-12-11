@@ -18,6 +18,8 @@
   "editable": {"circuit": {칸: [고를 수 있는 값...]}, "code": {...}},  # 판에 칩으로 나오는 칸만
   "answer":   {"circuit": {칸: 값}, "code": {칸: 값}},             # 정답 하나(바꾸는 칸만)
   "native": [{"when": "stuck", "color": "초록", "toward": "circuit.led"}, ...],
+  "fields": {"circuit": "M", "code": "C"},             # 자리마다 오르는 능력치 분야 (M 메이킹 · C 컴퓨팅 · I AI · D 디지털)
+  "hintSteps": ["어디를 볼지", "무엇이 틀렸는지", "답에 가까운 말"],   # 힌트 3단계 (연 수만큼 등급 S·A·B)
   "source": "prototype" | "template:..." | "llm:claude-opus-5-5",
   "notes": "선택"
 }
@@ -46,7 +48,12 @@ CONCEPTS = {
     "light-sensor": "조도 센서(analogRead)",
 }
 
-# 기계 · 단계 → (키트, 이 단계에서 다시 쓰는 수업 개념). 기획/17 5절 표에서 지금 판으로 만들 수 있는 것만.
+# 능력치 분야 (프로토타입/faults/rules.json 과 같은 네 칸). 아두이노 판은 회로 자리 = 메이킹, 코드 자리 = 컴퓨팅
+FIELD_IDS = ("M", "C", "I", "D")
+DEFAULT_FIELDS = {"circuit": "M", "code": "C"}
+HINT_MAX = 120  # 힌트 한 줄 길이 상한 (화면 묶음 검사와 같게)
+
+# 기계 · 단계 → (키트, 이 단계에서 다시 쓰는 개념). 기획/17 5절 표에서 지금 판으로 만들 수 있는 것만.
 CATALOG = {
     ("wheel", 1): ("led", ("digital", "led-direction", "resistor", "gnd")),
     ("wheel", 2): ("motor", ("pwm", "gnd")),
@@ -84,6 +91,31 @@ def concepts_for(machine: str, stage: int) -> tuple:
     return CATALOG[(machine, stage)][1]
 
 
+def _short(label: str) -> str:
+    return label.split("(")[0].strip()
+
+
+def _fit(text: str) -> str:
+    return text if len(text) <= HINT_MAX else text[: HINT_MAX - 1] + "…"
+
+
+def hint_steps(fault: dict) -> list:
+    """정답(answer)에서 힌트 3단계를 만든다 (틀 힌트): ① 어디를 볼지 ② 무엇이 틀렸는지 ③ 답에 가까운 말."""
+    kit = sim.KITS[fault["kit"]]
+    changed = [(side, k, v) for side in ("circuit", "code") for k, v in fault.get("answer", {}).get(side, {}).items()
+               if v != fault["initial"][side][k]]
+    side_ko = {"circuit": "회로 쪽", "code": "코드 쪽"}
+    sides = []
+    for side, _, _ in changed:
+        if side_ko[side] not in sides:
+            sides.append(side_ko[side])
+    first = _short(kit.slot(changed[0][0], changed[0][1]).label) if changed else "판"
+    h1 = f"{'과 '.join(sides) or '판'}을 차례로 살펴봐요. '{first}' 칸부터 보면 좋아요."
+    h2 = " ".join(f"'{_short(kit.slot(s, k).label)}' 칸 값({fault['initial'][s][k]})이 맞지 않아요." for s, k, _ in changed)
+    h3 = " ".join(f"'{_short(kit.slot(s, k).label)}' 칸을 '{v}'에 맞춰 봐요." for s, k, v in changed)
+    return [_fit(h1), _fit(h2 or "시험 기록에서 처음 멈춘 칸을 봐요."), _fit(h3 or "멈춘 칸의 값을 바꿔 봐요.")]
+
+
 def validate(fault: dict) -> list:
     """틀린 곳 목록(비면 통과)."""
     e: list = []
@@ -119,6 +151,18 @@ def validate(fault: dict) -> list:
     cids = fault.get("concept_ids", [])
     if not isinstance(cids, list) or any(c not in CONCEPTS for c in cids):
         e.append(f"concept_ids는 {list(CONCEPTS)} 중에서")
+    # 바깥 학습 레벨은 고장에 담지 않는다 (기획/24). 능력치 분야 · 힌트 3단계는 꼭 있어야
+    if "level" in fault:
+        e.append("level은 쓰지 않아요 (고장은 바깥 학습 레벨과 떨어져 있어요)")
+    fields = fault.get("fields")
+    if not isinstance(fields, dict) or set(fields) != {"circuit", "code"} or any(v not in FIELD_IDS for v in fields.values()):
+        e.append(f"fields는 {{'circuit': 분야, 'code': 분야}} (분야는 {FIELD_IDS} 중 하나)")
+    steps = fault.get("hintSteps")
+    if not (isinstance(steps, list) and len(steps) == 3
+            and all(isinstance(h, str) and h.strip() and len(h) <= HINT_MAX for h in steps)):
+        e.append(f"hintSteps는 글 3개 ({HINT_MAX}자 이하)")
+    if isinstance(fault.get("hints"), list):
+        e.append("힌트 3단계는 hints가 아니라 hintSteps")
     if e or kit_name not in sim.KITS:
         if kit_name not in sim.KITS:
             e.append(f"kit은 {list(sim.KITS)} 중 하나")

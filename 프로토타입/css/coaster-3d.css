@@ -1,0 +1,113 @@
+/* coaster-3d.css — 롤러코스터 레일 나르기 HUD · 덮개. 아기자기한 파스텔(하얀 말랑 판 · 통통한 글자). 판 바깥과 안 섞이게 .c3 안에서만. */
+.c3 {
+  --c3-ink: #4a3f5c; --c3-muted: #8a7f9c; --c3-card: rgba(255, 252, 245, .92); --c3-line: rgba(74, 63, 92, .12);
+  --c3-orange: #ff8f5a; --c3-pink: #ff7eb6; --c3-sky: #5fb8f0; --c3-gold: #ffb627; --c3-bad: #ff5f6d; --c3-ok: #4cc970;
+  --c3-display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 120px); min-height: 320px;
+  border-radius: 24px; overflow: hidden; background: #e8f6ff; color: var(--c3-ink); font: 14px/1.4 var(--c3-display); user-select: none;
+  box-shadow: 0 0 0 4px #fff, 0 12px 0 rgba(74, 63, 92, .08), 0 20px 50px rgba(80, 140, 200, .25);
+}
+.c3 * { box-sizing: border-box; }
+.c3 [hidden] { display: none !important; }
+.c3-canvas, .c3-lines { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.c3-canvas { outline: none; touch-action: none; }
+.c3-lines { pointer-events: none; }
+.c3-hud { position: absolute; inset: 0; pointer-events: none; }
+.c3-tl, .c3-tr, .c3-signals, .c3-gap, .c3-keys, .c3-tip, .c3-quit, .c3-carry {
+  background: var(--c3-card); border-radius: 18px; box-shadow: 0 4px 0 rgba(74, 63, 92, .1), 0 8px 18px rgba(74, 63, 92, .08);
+}
+
+/* 위: 거리(왼쪽) · 신호등 + 레일 여유(가운데) · 속도(오른쪽) */
+.c3-tl { position: absolute; top: 12px; left: 12px; padding: 6px 16px 8px; }
+.c3-dist { display: flex; align-items: baseline; gap: 3px; }
+.c3-dist b { font: 34px/1 var(--c3-display); color: var(--c3-orange); font-variant-numeric: tabular-nums; }
+.c3-dist span { font-size: 16px; color: var(--c3-orange); }
+.c3-dist.record b, .c3-dist.record span { color: var(--c3-gold); }
+.c3-best { font-size: 12px; color: var(--c3-muted); }
+.c3-best b { font-weight: normal; color: var(--c3-ink); }
+.c3-tc { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; width: min(340px, 42%); }
+.c3-signals { display: flex; gap: 6px; align-items: center; padding: 6px 14px; font-size: 13px; color: var(--c3-muted); }
+.c3-signals i { width: 13px; height: 13px; border-radius: 50%; background: #f1dede; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .08); }
+.c3-signals i.on { background: var(--c3-ok); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12), 0 0 0 2px #dff6e5; }
+.c3-signals b { color: var(--c3-ok); font-weight: normal; }
+.c3-gap { width: 100%; display: flex; gap: 8px; align-items: center; padding: 6px 14px; font-size: 12px; color: var(--c3-muted); }
+.c3-bar { flex: 1; height: 10px; border-radius: 6px; background: #efe8e0; overflow: hidden; }
+.c3-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #8be08f, #5fcf6b); transition: width .12s; }
+.c3-bar i.low { background: var(--c3-bad); animation: c3-blink .25s infinite alternate; }
+.c3-tr { position: absolute; top: 12px; right: 12px; padding: 6px 16px 8px; text-align: right; }
+.c3-speed { display: flex; align-items: baseline; gap: 3px; justify-content: flex-end; }
+.c3-speed b { font: 28px/1 var(--c3-display); color: var(--c3-sky); font-variant-numeric: tabular-nums; }
+.c3-speed span { font-size: 13px; color: var(--c3-sky); }
+.c3-speed.hot b, .c3-speed.hot span { color: var(--c3-bad); animation: c3-shiver .08s infinite alternate; }
+@keyframes c3-shiver { to { transform: translateX(1px); } }
+
+.c3-keys { position: absolute; bottom: 14px; right: 12px; padding: 6px 12px; display: flex; gap: 4px 12px; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; max-width: min(560px, 62%); color: var(--c3-muted); }
+.c3-keys b { color: var(--c3-orange); font-weight: normal; }
+/* 아래 왼쪽: 들고 있는 레일 n/3 */
+.c3-carry { position: absolute; bottom: 14px; left: 12px; padding: 6px 12px; display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--c3-muted); }
+.c3-carry b { font: 18px/1 var(--c3-display); color: var(--c3-ink); font-weight: normal; font-variant-numeric: tabular-nums; }
+.c3-carry.full b { color: var(--c3-orange); }
+.c3-stack { display: flex; gap: 3px; }
+.c3-stack i { width: 20px; height: 10px; border-radius: 3px; background: #efe8e0; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .06); }
+.c3-stack i.on { background: linear-gradient(#ff5d6c 0 30%, #c98a56 30% 70%, #ff5d6c 70%); box-shadow: 0 2px 0 rgba(74, 63, 92, .15); }
+.c3-quit ~ .c3-carry { left: 112px; }
+.c3 kbd { font: 11px var(--c3-display); color: var(--c3-ink); background: #fff; border: 1px solid var(--c3-line); border-bottom-width: 3px; border-radius: 6px; padding: 0 5px; }
+.c3-quit { pointer-events: auto; position: absolute; left: 12px; bottom: 14px; color: var(--c3-ink); border: 0; padding: 7px 14px; font: 14px var(--c3-display); cursor: pointer; }
+
+/* 3D 위 글자: 이름표 · 말풍선 · 튀는 글자 · 큰 글자 */
+.c3-labels { position: absolute; inset: 0; overflow: hidden; }
+.c3-name { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.c3-nm { display: inline-block; transform: translate(-50%, -100%); font-size: 13px; padding: 2px 10px; border-radius: 12px; background: var(--pc, #fff); color: #fff; box-shadow: 0 3px 0 rgba(74, 63, 92, .18); }
+.c3-say { position: absolute; left: 0; bottom: 50px; transform: translateX(-50%) scale(.6); opacity: 0; background: #fff; color: var(--c3-ink); border-radius: 14px; padding: 4px 10px; font-size: 13px; box-shadow: 0 3px 0 rgba(74, 63, 92, .12); transition: transform .15s, opacity .15s; }
+.c3-say.on { transform: translateX(-50%) scale(1); opacity: 1; }
+.c3-pop { position: absolute; left: 0; top: 0; margin: -14px 0 0 -16px; font-size: 24px; color: #fff; -webkit-text-stroke: 5px var(--c3-ink); paint-order: stroke fill; white-space: nowrap; will-change: transform; }
+.c3-pop.gold { color: var(--c3-orange); font-size: 26px; -webkit-text-stroke: 6px #fff; }
+.c3-pop.pink { color: var(--c3-pink); font-size: 26px; -webkit-text-stroke: 6px #fff; }
+.c3-pop.bad { color: var(--c3-bad); font-size: 34px; -webkit-text-stroke: 7px #fff; }
+.c3-big { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%) scale(.5); opacity: 0; font: clamp(34px, 7vw, 70px) var(--c3-display); color: var(--c3-orange); -webkit-text-stroke: 10px #fff; paint-order: stroke fill; text-shadow: 0 6px 0 rgba(74, 63, 92, .15); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), opacity .15s; white-space: nowrap; }
+.c3-big.on { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+.c3-big.good { color: var(--c3-ok); }
+.c3-tip { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); padding: 7px 16px; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+.c3-tip.on { opacity: 1; }
+.c3-vignette { position: absolute; inset: 0; box-shadow: inset 0 0 0 0 rgba(255, 95, 109, 0); transition: box-shadow .2s; }
+.c3-vignette.on { box-shadow: inset 0 0 90px 10px rgba(255, 95, 109, .45); animation: c3-pulse .4s infinite alternate; }
+@keyframes c3-blink { to { opacity: .45; } }
+@keyframes c3-pulse { to { box-shadow: inset 0 0 60px 4px rgba(255, 95, 109, .2); } }
+
+/* 터치: ← → 와 큰 탁! 단추 */
+.c3-pad { display: none; pointer-events: none; position: absolute; inset: auto 12px 60px 12px; justify-content: space-between; align-items: end; }
+.c3-pad-walk, .c3-pad-act { display: flex; gap: 10px; align-items: center; pointer-events: auto; }
+.c3-pad button { width: 64px; height: 64px; background: var(--c3-card); color: var(--c3-ink); border: 0; border-radius: 20px; font: 24px var(--c3-display); box-shadow: 0 4px 0 rgba(74, 63, 92, .15); touch-action: none; }
+.c3-pad .act { width: 80px; height: 80px; border-radius: 50%; background: var(--c3-orange); color: #fff; }
+@media (pointer: coarse) { .c3-pad { display: flex; } .c3-keys { display: none; } }
+
+/* 앞 끝 세 갈래 · 뒤 끝에 붙는 작은 키 표 */
+.c3-chip { position: absolute; left: 0; top: 0; margin: -12px 0 0 6px; white-space: nowrap; font-size: 12px; color: var(--c3-ink); background: rgba(255, 252, 245, .9); border-radius: 10px; padding: 1px 6px; box-shadow: 0 2px 0 rgba(74, 63, 92, .12); }
+.c3-chip kbd { font-size: 11px; padding: 0 4px; }
+.c3-chip.bad { opacity: .55; text-decoration: line-through; }
+.c3-chip.tail { margin: 10px 0 0 -40px; background: var(--c3-gold); color: #fff; }
+.c3-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+/* 덮개: 시작 · 끝 카드 */
+.c3-over { pointer-events: auto; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(160, 215, 255, .35); padding: 16px; }
+.c3-card { background: #fffcf5; border-radius: 28px; padding: 22px 28px; max-width: 560px; display: grid; gap: 12px; justify-items: center; text-align: center; box-shadow: 0 0 0 5px #fff, 0 10px 0 rgba(74, 63, 92, .1), 0 24px 50px rgba(74, 63, 92, .18); }
+.c3-card h2 { font: 26px/1.3 var(--c3-display); margin: 0; text-wrap: balance; color: var(--c3-ink); }
+.c3-eyebrow { font-size: 13px; color: #fff; background: var(--c3-sky); padding: 3px 12px; border-radius: 12px; }
+.c3-rules { text-align: left; margin: 0; padding-left: 18px; display: grid; gap: 5px; font-family: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 14px; color: #5e5370; }
+.c3-rules b { font-family: var(--c3-display); font-weight: normal; color: var(--c3-ink); }
+.c3-rules .gold { color: var(--c3-gold); }
+.c3-rules .rail { color: #ff6f7d; }
+.c3-score { display: flex; align-items: baseline; gap: 4px; }
+.c3-score b { font: 68px/1 var(--c3-display); color: var(--c3-orange); }
+.c3-score span { font-size: 24px; color: var(--c3-orange); }
+.c3-rec { font-size: 15px; color: var(--c3-muted); }
+.c3-rec.new { color: #fff; background: var(--c3-gold); padding: 3px 14px; border-radius: 14px; font-size: 18px; }
+.c3-stats { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; color: var(--c3-muted); font-size: 13px; }
+.c3-stats b { font-weight: normal; font-size: 16px; color: var(--c3-ink); }
+.c3-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.c3-btn { background: #fff; color: var(--c3-ink); border: 0; border-radius: 18px; padding: 10px 24px; font: 18px var(--c3-display); cursor: pointer; box-shadow: 0 4px 0 rgba(74, 63, 92, .15); }
+.c3-btn.main { background: var(--c3-orange); color: #fff; box-shadow: 0 5px 0 #e0703c; }
+.c3-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(74, 63, 92, .15); }
+.c3-btn:focus-visible, .c3-quit:focus-visible { outline: 3px solid var(--c3-sky); outline-offset: 3px; }
+@media (max-width: 640px) { .c3-tc { display: none; } .c3-dist b { font-size: 26px; } .c3-speed b { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .c3-vignette.on, .c3-bar i.low { animation: none; } }

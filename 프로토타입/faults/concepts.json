@@ -1,0 +1,31 @@
+{
+  "source": "개념 표 — 분야 묶음 (기획/24 4절). 분야 4칸 = 능력치 M 메이킹 · C 컴퓨팅 · I AI · D 디지털. 고장의 conceptId 는 여기 있어야 한다.",
+  "fields": {
+    "M": [
+      { "id": "light-sensor", "name": "조도센서 회로" },
+      { "id": "ultrasonic", "name": "초음파 센서" },
+      { "id": "ir-sensor", "name": "적외선 센서 · 조건문" },
+      { "id": "arduino-gnd", "name": "회로 닫기(GND)" },
+      { "id": "linkage", "name": "링크 기구" }
+    ],
+    "C": [
+      { "id": "arduino-digital", "name": "디지털 출력" },
+      { "id": "arduino-tone", "name": "tone() · 주파수" },
+      { "id": "api-json", "name": "API · JSON 구조" },
+      { "id": "web-basics", "name": "HTML/CSS/JS" }
+    ],
+    "I": [
+      { "id": "ai-music", "name": "생성형 AI 작곡" },
+      { "id": "supervised-ml", "name": "머신러닝 지도학습" },
+      { "id": "prompt-eng", "name": "프롬프트 엔지니어링" }
+    ],
+    "D": [
+      { "id": "pixel-dots", "name": "도트 매트릭스" },
+      { "id": "space-design", "name": "3D 공간 설계" },
+      { "id": "3d-modeling", "name": "3D 모델링" },
+      { "id": "lighting", "name": "조명" },
+      { "id": "keyframe", "name": "키프레임 애니메이션" },
+      { "id": "visual-design", "name": "시각 디자인" }
+    ]
+  }
+}

@@ -52,6 +52,16 @@ python3 run.py --check examples/harmonia-1.json          # 이미 있는 고장 
 python3 -m unittest discover -s tests -v                 # 테스트
 ```
 
+### 커리큘럼 키트 고장 (10/19 — 회사 커리큘럼 맵에 맞춤)
+
+```bash
+python3 run.py --kit mood --star 2 --n 3          # L3 조도센서(관람차) · sonar = L1 초음파(하모니아) · ir = L5 적외선(롤러코스터)
+python3 run.py --kit sonar --star 3 --n 2 --install   # 통과한 것을 프로토타입/faults/ 에 올리고 화면 묶음을 다시 만든다
+```
+
+- **판정은 한 벌:** 키트 규칙을 파이썬에 다시 쓰지 않는다. 초안만 `forge/kitgen.py` 가 만들고, 정답 찾기 · 두 사람 검사 · 4칸 판정과 실제 동작의 일치는 화면·서버와 같은 JS 엔진(`프로토타입/tools/judge.mjs`)이, 이야기 선은 `story.py` 가 본다. node 가 필요하다.
+- 결과는 `out/kit-faults-<날짜>-<키트>-star<별>.json`. 가능한 상태가 적은 키트(적외선 ★1 = 16상태)는 요청 수보다 적게 나올 수 있고, 그때는 끝 코드 1.
+
 - 같은 날짜·같은 요청이면 같은 결과가 나온다(씨앗 기본값 = 날짜, `--seed`로 바꿈).
 - 같은 날 여러 번 돌리면 `out/faults-YYYYMMDD.json`에 쌓인다(같은 id는 덮어씀).
 - 끝 코드: 0 = 요청한 개수만큼 통과 · 1 = 덜 통과 · 2 = 요청이 틀림 또는 키 없음.

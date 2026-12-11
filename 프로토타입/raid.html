@@ -1,0 +1,83 @@
+<title>월드 보스 토벌</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="css/raid.css">
+<link rel="stylesheet" href="css/minimap.css">
+<link rel="stylesheet" href="css/skillbook.css">
+<link rel="stylesheet" href="css/raid-net.css">
+<style>
+/* 시험판 한 장: 토벌 판이 화면 대부분, 위에 한 줄 설명. 맑은 파스텔 바탕 */
+:root { --bg: #f3e9ff; --ink: #4a3f5c; --muted: #8a7f9c; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: linear-gradient(#e6d8ff, var(--bg) 40%, #fff3ea) fixed, var(--bg); color: var(--ink); font: 15px/1.5 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 12px 18px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 10px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+h1 { font: 26px/1.1 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; margin: 0; color: #ff7e9c; }
+header p { margin: 0; color: var(--muted); font-size: 13px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>월드 보스 토벌</h1>
+    <p>도로랜드 12월 월드 보스 「롤롤이」 · 시험판 · 파티는 가상 친구 셋 · 우클릭 이동 · 우클릭으로 공격 · Q W E R 스킬(누르고 클릭) · D 구르기 · Space 카메라 나에게 · 소리를 켜 주세요</p>
+  </header>
+  <div id="lobby" hidden></div>
+  <div id="raid"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
+<script>window.BABYLON || document.write('<script src="vendor/babylon.js"><\/script>')</script><!-- 인터넷이 없는 발표장: 같은 9.29.0 을 vendor/ 에서(F 12/5) -->
+<script src="js/gfx.js"></script><!-- 그림: 기본 toon(만화 명암 + 테두리) · ?gfx=off 예전 그대로 · ?gfx=hi -->
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.29.0/babylon.glTF2FileLoader.min.js"></script>
+<script>window.BABYLON && !BABYLON.GLTFFileLoader && document.write('<script src="vendor/babylon.glTF2FileLoader.min.js"><\/script>')</script>
+<!-- 무료(CC0) 3D 모델(KayKit 캐릭터 · Kenney 코스터 키트) — 토벌 경기장 · 파티. 출처 assets/cc0/CREDITS.md · http 면 glb 를 바로, file:// 면 묶음 cc0-models.js 를 필요할 때 읽는다(js/models.js, F 12/5) -->
+<script src="js/models.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/data.js"></script><!-- 보스 퀴즈 문제 은행(DL.data.raid.quiz, 기획/31) — 토벌 규칙이 번호로 문제를 고른다 -->
+<script src="js/skill-fx.js"></script>
+<script src="js/minimap.js"></script>
+<script src="js/skillbook.js"></script>
+<script src="js/raid-core.js"></script>
+<script src="js/moba-controls.js"></script>
+<script src="js/raid-3d.js"></script>
+<script src="js/raid-net.js"></script>
+<script>
+(function () {
+  'use strict';
+  // 주소 뒤 ?auto 면 시작 카드 없이 바로 · ?intro=0 이면 보스 등장 오프닝 없이 (시험 · 발표용)
+  var q = new URLSearchParams(location.search);
+  var box = document.getElementById('raid');
+  function solo() {
+    var game = DL.Raid.mount(box, {   // 나 · 파티 · 보스는 시연 기본값(DL.Raid.DEMO)
+      autostart: q.has('auto'),
+      intro: q.get('intro') !== '0',
+      seed: q.has('seed') ? +q.get('seed') : undefined,
+      onEnd: function (r) { window.__raidResult = r; }
+    });
+    DL.raidDebug = { game: function () { return game; }, quiz: function (k) { return game.force('quiz', k); }, transform: function () { return game.force('transform'); } };   // 크롬 시험용(퀴즈 k = 0 O · X · 1 보기 넷 · 2단계 변신 바로)
+  }
+  if (!q.has('net')) { solo(); return; }
+  // ?net=1 — 진짜 파티 시험: 서버(node server/index.mjs)로 열면 방 화면 → 파티장이 시작하면 모두 같은 판. ?name=지안 · ?lv=9 로 아이를 고른다
+  var lobbyEl = document.getElementById('lobby'), play = null;
+  lobbyEl.hidden = false;
+  if (q.has('lv')) DL.RaidNet.profile(function () { var p = DL.Raid.DEMO.player; return { level: +q.get('lv') || p.level, skills: p.skills }; });
+  var lobby = DL.RaidNet.lobby(lobbyEl, {
+    title: '월드 보스 토벌 파티',
+    onSolo: function () { lobby.destroy(); lobbyEl.hidden = true; solo(); },
+    onStart: function (m) {
+      if (play) return;   // 파티장이 다시 시작한 판은 play 가 스스로 바꿔 띄운다
+      lobbyEl.hidden = true;
+      play = DL.RaidNet.play(box, m, {
+        intro: q.get('intro') !== '0',
+        onEnd: function (r) { window.__raidResult = r; },
+        onQuit: function () { play = null; lobbyEl.hidden = false; lobby.refresh(); }
+      });
+    }
+  });
+})();
+</script>

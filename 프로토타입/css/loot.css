@@ -1,0 +1,20 @@
+/* loot.css — 얻은 게 내 몸에 남는 순간 (js/loot.js · 기획/32 작업자 2): 날아와 꽂히는 스킬 아이콘 · 꽂힌 칸이 통 튐 · 인벤토리 치장 */
+.lt-layer { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+.lt-fly { position: absolute; left: 0; top: 0; width: 64px; height: 64px; border-radius: 20px; background: #fff; display: grid; place-items: center;
+  box-shadow: 0 0 0 4px var(--sc, #ff8f5a), 0 0 0 9px color-mix(in srgb, var(--sc, #ff8f5a) 30%, transparent), 0 10px 30px rgba(74, 63, 92, .28), 0 0 40px color-mix(in srgb, var(--sc, #ff8f5a) 70%, transparent); will-change: transform; }
+.lt-fly i { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: color-mix(in srgb, var(--sc, #ff8f5a) 22%, #fff); }
+.lt-fly svg { width: 34px; height: 34px; fill: none; stroke: var(--sc, #ff8f5a); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.d-slot.lt-land, .sb-btn.lt-land { animation: lt-land .8s cubic-bezier(.3, 1.6, .5, 1); }
+.d-slot.lt-land::after { content: ""; position: absolute; inset: -2px; border-radius: 16px; box-shadow: 0 0 0 3px #fff, 0 0 18px 6px var(--sc, #ffd166); animation: lt-ring .8s ease-out forwards; pointer-events: none; }
+@keyframes lt-land { 0% { transform: scale(1.35); } 40% { transform: scale(.9); } 100% { transform: scale(1); } }
+@keyframes lt-ring { from { opacity: 1; } to { opacity: 0; } }
+
+/* 인벤토리(I): 치장 — 그림 · 쓰기/벗기 단추 */
+.inv.cos { border-color: #ffc6d2; }
+.inv.cos.on { border-color: #ff8fa3; box-shadow: 0 0 0 3px #ffe1e8; }
+.inv-pic.cos { background: linear-gradient(150deg, #ffeef2, #fff6e2); }
+.inv-pic.cos svg { width: 72%; }
+.inv .cos-btn { justify-self: start; border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; background: #ff8fa3; color: #fff; }
+.inv .cos-btn.off { background: #f1ecf4; color: #6b5f7a; }
+.inv .cos-btn:focus-visible { outline: 2px solid var(--dorobus, #5B8DEF); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .d-slot.lt-land, .sb-btn.lt-land { animation: none; } }

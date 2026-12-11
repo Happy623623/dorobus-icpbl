@@ -7,34 +7,103 @@
   "star": 3,
   "title": "하모니아 첫 음",
   "cause": "잘못 연결된 곳",
-  "concepts": ["tone()", "주파수", "부저 방향"],
-  "concept_ids": ["tone"],
-  "goal": {"target_freq": 262},
+  "concepts": [
+    "tone()",
+    "주파수",
+    "부저 방향"
+  ],
+  "concept_ids": [
+    "tone"
+  ],
+  "goal": {
+    "target_freq": 262
+  },
   "initial": {
-    "circuit": {"wire": "D6", "gnd": "GND", "buzzer": "거꾸로", "resistor": 0},
-    "code": {"cmd": "digitalWrite", "pin": 6, "level": "HIGH", "freq": 440}
+    "circuit": {
+      "wire": "D6",
+      "gnd": "GND",
+      "buzzer": "거꾸로",
+      "resistor": 0
+    },
+    "code": {
+      "cmd": "digitalWrite",
+      "pin": 6,
+      "level": "HIGH",
+      "freq": 440
+    }
   },
   "editable": {
     "circuit": {
-      "wire": ["D5", "D6", "D7"],
-      "buzzer": ["바로", "거꾸로"]
+      "wire": [
+        "D5",
+        "D6",
+        "D7"
+      ],
+      "buzzer": [
+        "바로",
+        "거꾸로"
+      ]
     },
     "code": {
-      "cmd": ["digitalWrite", "tone"],
-      "pin": [5, 6, 7],
-      "freq": [262, 294, 330, 392, 440]
+      "cmd": [
+        "digitalWrite",
+        "tone"
+      ],
+      "pin": [
+        5,
+        6,
+        7
+      ],
+      "freq": [
+        262,
+        294,
+        330,
+        392,
+        440
+      ]
     }
   },
   "answer": {
-    "circuit": {"buzzer": "바로"},
-    "code": {"cmd": "tone", "freq": 262}
+    "circuit": {
+      "buzzer": "바로"
+    },
+    "code": {
+      "cmd": "tone",
+      "freq": 262
+    }
   },
   "native": [
-    {"when": "idle", "color": "하늘"},
-    {"when": "stuck", "color": "초록", "toward": "circuit.buzzer"},
-    {"when": "stuck", "color": "초록", "toward": "code.cmd"},
-    {"when": "test_wrong", "color": "노랑"},
-    {"when": "solved", "color": "흰색"}
+    {
+      "when": "idle",
+      "color": "하늘"
+    },
+    {
+      "when": "stuck",
+      "color": "초록",
+      "toward": "circuit.buzzer"
+    },
+    {
+      "when": "stuck",
+      "color": "초록",
+      "toward": "code.cmd"
+    },
+    {
+      "when": "test_wrong",
+      "color": "노랑"
+    },
+    {
+      "when": "solved",
+      "color": "흰색"
+    }
+  ],
+  "fields": {
+    "circuit": "M",
+    "code": "C"
+  },
+  "hintSteps": [
+    "회로 쪽과 코드 쪽을 차례로 살펴봐요. '부저 방향' 칸부터 보면 좋아요.",
+    "'부저 방향' 칸 값(거꾸로)이 맞지 않아요. '명령' 칸 값(digitalWrite)이 맞지 않아요. 'tone 주파수' 칸 값(440)이 맞지 않아요.",
+    "'부저 방향' 칸을 '바로'에 맞춰 봐요. '명령' 칸을 'tone'에 맞춰 봐요. 'tone 주파수' 칸을 '262'에 맞춰 봐요."
   ],
   "source": "prototype",
   "notes": "프로토타입/SPEC.md 7-3: 선 D6, 부저 거꾸로(회로), digitalWrite(6, HIGH) → tone(6, 262)(명령 + 주파수 둘). '주파수 둘'을 tone을 고르면 주파수 칩이 440(라)에서 시작하는 것으로 옮김. 기획/17 표의 '저항 대신 선'은 SPEC 7-3에 없어 넣지 않음. 화면: 악보 첫 음 도 (262Hz)."

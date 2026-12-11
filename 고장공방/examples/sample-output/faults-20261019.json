@@ -111,6 +111,15 @@
           "color": "흰색"
         }
       ],
+      "fields": {
+        "circuit": "M",
+        "code": "C"
+      },
+      "hintSteps": [
+        "회로 쪽과 코드 쪽을 차례로 살펴봐요. 'GND 선' 칸부터 보면 좋아요.",
+        "'GND 선' 칸 값(없음)이 맞지 않아요. '명령' 칸 값(digitalWrite)이 맞지 않아요.",
+        "'GND 선' 칸을 'GND'에 맞춰 봐요. '명령' 칸을 'analogWrite'에 맞춰 봐요."
+      ],
       "source": "template:gnd-missing+cmd-digital"
     },
     {
@@ -205,6 +214,15 @@
           "color": "흰색"
         }
       ],
+      "fields": {
+        "circuit": "M",
+        "code": "C"
+      },
+      "hintSteps": [
+        "회로 쪽과 코드 쪽을 차례로 살펴봐요. '모터 선 방향' 칸부터 보면 좋아요.",
+        "'모터 선 방향' 칸 값(거꾸로)이 맞지 않아요. 'pinMode 핀' 칸 값(4)이 맞지 않아요.",
+        "'모터 선 방향' 칸을 '바로'에 맞춰 봐요. 'pinMode 핀' 칸을 '6'에 맞춰 봐요."
+      ],
       "source": "template:motor-reversed+mode-pin-mismatch"
     },
     {
@@ -295,6 +313,15 @@
           "when": "solved",
           "color": "흰색"
         }
+      ],
+      "fields": {
+        "circuit": "M",
+        "code": "C"
+      },
+      "hintSteps": [
+        "회로 쪽과 코드 쪽을 차례로 살펴봐요. '모터 선 방향' 칸부터 보면 좋아요.",
+        "'모터 선 방향' 칸 값(거꾸로)이 맞지 않아요. '명령' 칸 값(digitalWrite)이 맞지 않아요.",
+        "'모터 선 방향' 칸을 '바로'에 맞춰 봐요. '명령' 칸을 'analogWrite'에 맞춰 봐요."
       ],
       "source": "template:motor-reversed+cmd-digital"
     }

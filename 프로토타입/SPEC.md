@@ -4,13 +4,14 @@
 > 이 문서는 **어떻게**: 파일 나눔, 전역 계약(이벤트·상태·API), 화면별 명세, 디자인 토큰. 4명이 동시에 만든다 — **자기 파일만 고치고, 남의 파일은 이 계약대로 있다고 믿고 부른다.**
 
 ## 0. 목표 한 줄
-멘토가 이 파일 하나를 열어 **10분 안에** "어디에 들어가고(마이룸), 둘이 어떻게 고치고, 그게 관람차에 어떻게 쌓이고, 단계가 오르면 뭘 할 수 있고, 여럿이 하는 게임인지"를 **직접 해 보고** 납득하게 만든다. 품질 기준은 "완성작품": 1280×720 노트북 크롬에서 끊김 없이 돌고, 화면이 예쁘고, 막히는 곳·깨진 곳·빈 곳이 없다.
+멘토가 이 파일 하나를 열어 **10분 안에** "어디에 들어가고(마이룸), 미니게임으로 어떤 스킬을 얻고, 그 스킬로 섬의 모두와 이달의 월드 보스를 어떻게 토벌하고, 무엇이 남는지, 운영자는 무엇을 바꿀 수 있는지"를 **직접 해 보고** 납득하게 만든다. 품질 기준은 "완성작품": 1280×720 노트북 크롬에서 끊김 없이 돌고, 화면이 예쁘고, 막히는 곳·깨진 곳·빈 곳이 없다.
 
 ## 1. 기술
 - 브라우저 하나, 빌드 없이 `index.html` 더블클릭(file://)으로 열린다 → **ES 모듈 금지, 클래식 `<script src>`만.** 모든 코드는 전역 `window.DL` 아래에 붙인다.
-- 3D: **Babylon.js 9.29.0** UMD — `https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js` (전역 `BABYLON`). 다른 라이브러리 없음(로더·GUI·머티리얼 라이브러리도 쓰지 않는다. 필요한 건 코어로 만든다: GlowLayer, DefaultRenderingPipeline, ShadowGenerator, DynamicTexture, ParticleSystem, thin instances는 코어에 있다).
+- 3D: **Babylon.js 9.29.0** UMD — `https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js` (전역 `BABYLON`). GUI·머티리얼 라이브러리는 쓰지 않는다(GlowLayer, DefaultRenderingPipeline, ShadowGenerator, DynamicTexture, ParticleSystem, thin instances는 코어에 있다). **12/4 바뀜(기획/28)**: CC0 모델(GLB)을 읽는 로더는 `babylonjs-loaders` 같은 판(9.29.0)을 쓴다. **12/5 F**: 인터넷이 없는 발표장 대비 — CDN 태그 바로 뒤에 `vendor/`(같은 9.29.0 사본: `babylon.js` 8.6MB · `babylon.glTF2FileLoader.min.js` 0.4MB)를 읽는 대체 태그(`window.BABYLON || document.write(...)`). 글꼴은 웹 글꼴이 안 오면 시스템 한글 글꼴(Apple SD Gothic Neo · Malgun Gothic)로. 모델 묶음 `cc0-models.js` 는 `<script>` 로 처음부터 읽지 않는다 — http 면 glb 를 바로, file:// 면 처음 모델이 필요할 때 `js/models.js` 가 붙인다. 자동 품질(느리면 내리고 빨라지면 되돌림)은 `js/gfx.js` `autoQuality` 하나를 섬 · 토벌 · 코스터가 같이 쓴다(`?quality=fixed` 로 끔).
 - 글꼴(Google Fonts 하나의 link): `Do Hyeon`(표시용), `IBM Plex Sans KR` 400·500·700(화면 글자), `IBM Plex Mono` 500(코드만).
-- 외부 이미지·소리 파일 없음. 그림은 SVG·캔버스·3D로 직접 만들고, 소리는 WebAudio로 합성(사용자 클릭 뒤에만).
+- **12/4 바뀜(기획/28 · 영균 "CC0 팩 OK")**: GLB 모델 · 소리 파일을 쓴다(`assets/cc0/` — 팔지 않는 시연, 출처는 그 폴더에). file:// 로는 GLB 를 못 읽으니 **시연은 로컬 서버(`server/`)로 연다**. 파일이 없거나 못 읽으면 지금처럼 코드로 만든 모양 · WebAudio 합성음으로 돌아간다(사용자 클릭 뒤에만).
+- 소리(기획/28 C): CC0 효과음 · 배경음(`assets/cc0/audio/`)을 `js/sound.js`(`DL.Sound`)가 읽는다 — http 로 열 때만(file:// 이면 읽지 않고 합성음). 첫 클릭 · 키 뒤에만 소리, M = 끄기(앱 index.html 은 M 이 지도라 비켜 줌). 효과음 파일은 첫 화면이 다 그려지고 손이 빌 때(또는 첫 클릭) 받는다(12/5 F).
 - 기준 화면 1280×720. 폭 700px 아래에선 줄여 보이되 깨지지 않게(채팅 접기, 판 세로 쌓기). 가로 스크롤 금지.
 - `prefers-reduced-motion`이면 카메라 비행·큰 애니메이션을 짧게 자르거나 바로 넘긴다(`DL.reducedMotion`).
 - localStorage는 쓰지 않아도 된다. 쓰면 반드시 try/catch.
@@ -21,22 +22,26 @@
 | 파일 | 주인 | 내용 |
 |---|---|---|
 | `index.html` | C | 뼈대 DOM, 글꼴·바빌론·스크립트 로드 순서 |
-| `css/base.css` | C | 토큰·글자·공통 부품·대시보드·HUD·채팅·패널·결과·시연 도구 |
-| `js/core.js` | C | `DL` 이름공간, 이벤트 버스, 상태, 유틸, 도트 전광판 그리기(`DL.Dot`) |
-| `js/data.js` | C | 글·숫자 내용(가상 친구, 채팅 대사, 칭호, 보상표, 오늘의 고장 목록 등) |
-| `js/sim.js` | C | 가상 친구 연출(걷기·앉기·채팅·감정표현·다른 고장 해결) |
-| `js/ui.js` | C | 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅, 패널(R·T·I), 결과 카드, 단계 배너, 시즌 화면, 시연 도구, 길잡이 |
-| `js/main.js` | C | 부팅과 흐름 연결(이벤트를 받아 World·Repair·UI를 부름) |
-| `js/world.js` | A | 3D 전부: 마이룸 방, 가상의 섬, 아바타·이름표·말풍선, 관람차·롤러코스터·하모니아·전광판·사파리, 연출 |
-| `js/faults.js` | B | 고장 정의 3개 + 판정 함수 |
-| `js/repair.js` | B | 함께 고치기 판(회로·코드·측정기·확인 신호·가상 시험·네이티·짝 봇) |
-| `css/repair.css` | B | 판 스타일 |
-| `js/pages.js` | D | 멘토 질문별 답 페이지, 운영자 화면(고장 공방·AI 만들기·통계·보상 설정) |
-| `css/pages.css` | D | 위 두 페이지 스타일 |
+| `css/base.css` | C | 토큰·글자·공통 부품·대시보드·HUD·채팅·패널(창 열림 움직임 포함)·시연 도구 |
+| `js/core.js` | C | `DL` 이름공간, 이벤트 버스, 상태, 유틸, 도트 전광판 그리기(`DL.Dot`), 하모니아 밝기(= 이달 보스를 깎은 만큼) |
+| `js/data.js` | C | 글·숫자 내용: 가상 친구 이름, 처음 상태, 토벌 보상(`raid`) · 이번 달 보스(`raid.boss`), 안전(`safety`), 전광판 문구, 감정표현 |
+| `js/ops.js` | C | **운영 숫자 한 곳 `DL.Ops`**(12/4 E단계): 이번 달 보스 · 보상표 · 스킬 숫자 · 안전을 읽고 쓰는 유일한 곳. 아래 9절 |
+| `js/island-data.js` | (만들어짐) | 섬 배치 `DL.ISLAND` — `faults/places.json` 을 `tools/pack-faults.mjs` 가 묶음. 손으로 고치지 않는다 |
+| `js/island.js` | A | 섬 배치(자리 표) · 섬 접속점 `HOST`(3D 섬 밖 화면 코드가 3D 섬에 부탁하는 것, `tools/check-host.mjs` 가 지킴) |
+| `js/ui.js` | C | 화면 전환, 시작·대시보드·마이룸·섬 HUD, 채팅(신고 · 가림), 패널(R·T·I·우편함·이번 달 토벌·메뉴·도움말), 알림, 시연 도구 |
+| `js/main.js` | C | 부팅과 흐름 연결(이벤트를 받아 World·RaidFlow·Pages·UI를 부름) · 3D 를 롤 조작(`controls:'moba'`) · 쿼터뷰로 연다 · 과몰입 안내 |
+| `js/net.js` | C | 서버 붙기(hello · 토큰 = 새로고침 이어 하기) · 채널 · 접속 수 · 채팅 · 신고. 토벌 파티는 `raid-net.js` 가 이 연결을 같이 쓴다 |
+| `js/raid-flow.js` · `css/raid-flow.css` | C | **섬 = 토벌 흐름**(12/4 demo-flow.js 를 앱으로): 섬 HUD(내 판 · 보스 판 · 스킬 칸 · 작은 지도 · 안내), 점검대 → 미니게임 → 스킬, 보스 포털 → 파티 → 토벌 → 결과, 한 달 뒤, 발표 모드(`?present=1` 단계 막대 · N). 아래 8-4 |
+| `js/island-raid.js` | C | 섬 층(12/4 demo-island.js 를 앱 모듈로): 같은 조작 · 스킬 그림 · 작은 이상 현상 · 봇 · 나무 터널 보스 구역 · 전광판 문구 · 마이룸 조작(`roomControls`) |
+| `js/skills.js` · `skill-fx.js` · `moba-controls.js` · `minimap.js` · `skillbook.js` · `coaster-run.js` · `coaster-3d.js` · `raid-core.js` · `raid-3d.js` · `raid-net.js` | 토벌 | 기획/27 3절 계약 그대로(섬 · 토벌이 같이 쓴다) |
+| `js/world.js` · `island-dress.js` · `models.js` · `gfx.js` · `sound.js` | A | 3D 전부: 마이룸 방, 가상의 섬, 아바타·이름표·말풍선, 놀이기구, CC0 모델 · 그림 · 소리 |
+| `js/pages.js` · `css/pages.css` | D | 최종 흐름 · 멘토 질문별 답 페이지, 운영자 화면(토벌 운영 여섯 칸) |
+| `tools/judge.mjs` · `tools/judge/faults.js` · `kits.js` · `faults/*.json` | (고장공방) | 옛 아두이노 고장 판정 엔진과 자료. 앱은 안 쓰고, 고장공방(AI+X 기말, `고장공방/`)이 부른다 — 지우지 않는다 |
 | `tools/build.mjs` | D | 한 파일로 묶기(아래 9절) |
 | `README.md` | D | 여는 법·시연 순서·파일 지도 |
 
-스크립트 로드 순서(index.html): babylon → core → data → faults → world → repair → sim → ui → pages → main. 각 파일은 `(function(){ ... })();`로 감싸고 `DL.X = ...`로만 내보낸다. **다른 파일의 함수는 실행 시점(이벤트·부팅 뒤)에 부른다**(로드 시점에 부르지 않는다).
+스크립트 로드 순서(index.html): babylon → gfx → loaders → cc0-models → models → island-dress → core → sound → skills → data → island-data → ops → island → world → (토벌 모듈) → ui → pages → net → raid-net → island-raid → raid-flow → main. 각 파일은 `(function(){ ... })();`로 감싸고 `DL.X = ...`로만 내보낸다. **다른 파일의 함수는 실행 시점(이벤트·부팅 뒤)에 부른다**(로드 시점에 부르지 않는다).
+12/4 E단계(기획/29)에 옛 점검대 내용(협동 판 `coop-*` · 아두이노 판 `repair` · `kitboard` · 가상 친구 `sim` · 능력치 · 힌트 등급 `flow` · 그 CSS · `coop.html` · 한 파일본 `dist/`)을 지웠다.
 
 ## 3. DOM 뼈대 (C가 index.html에 만든다, 다른 사람은 id로 찾는다)
 
@@ -45,17 +50,18 @@
   <canvas id="world-canvas"></canvas>          <!-- A가 엔진을 붙임. 화면 꽉 채움 -->
   <div id="world-overlay"></div>               <!-- A: 이름표·말풍선·[도와줘]·전구 툴팁 (pointer-events: none, 자식만 auto) -->
   <div id="hud"></div>                         <!-- C: 마이룸·섬 HUD, 채팅 -->
+  <div id="raid-root"></div>                   <!-- C: 섬의 토벌 HUD · 덮개(미니게임 · 파티 · 토벌 · 결과) — raid-flow.js (z 25) -->
   <div id="screen-root"></div>                 <!-- C: 시작·대시보드·결과·시즌 같은 전체 화면 -->
-  <div id="repair-root" hidden></div>          <!-- B: 함께 고치기 판 (채팅 오른쪽 영역) -->
   <div id="page-root" hidden></div>            <!-- D: 멘토 답·운영자 화면 -->
-  <div id="modal-root"></div>                  <!-- C: R·T·I 패널, 사진 카드 등 -->
+  <div id="modal-root"></div>                  <!-- C: R·T·I·우편함·이번 달 토벌 패널, 사진 카드 등 -->
+  <div id="present-root"></div>                <!-- C: 발표 모드 단계 막대(?present=1) (z 66) -->
   <div id="toast-root"></div>                  <!-- C: 알림 -->
   <div id="demo-root"></div>                   <!-- C: 시연 도구 -->
 </div>
 ```
-z 순서: canvas 0 < world-overlay 10 < hud 20 < repair-root 30 < screen-root 40 < page-root 50 < modal-root 60 < toast-root 70 < demo-root 80.
+z 순서: canvas 0 < world-overlay 10 < hud 20 < raid-root 25 < screen-root 40 < page-root 50 < modal-root 60 < present-root 66 < toast-root 70 < demo-root 80.
 
-**채팅 자리**: 섬·마이룸에서 채팅은 왼쪽 아래 고정 폭 340px(`--chat-w`). 판(repair-root)은 `left: calc(var(--chat-w) + 24px)` 부터 오른쪽 끝까지 — **채팅은 판이 열려도 그대로 보인다**(10/5 결정: 큰 채팅 하나, 판이 비켜 앉는다).
+**채팅 자리**: 섬·마이룸에서 채팅은 왼쪽 아래 고정 폭 340px(`--chat-w`) — 큰 채팅 하나(10/5 결정).
 
 ## 4. 전역 계약 — `js/core.js` (C가 만들고 모두가 쓴다)
 
@@ -75,31 +81,19 @@ DL.Dot.ticker(canvas, opts) -> { setMessages(arr), push(msg, {flash:true}), dest
 ```
 `DL.Dot`은 A도 3D 전광판 텍스처(DynamicTexture의 context)에 그대로 쓴다.
 
-### 4-1 상태 모양 (`DL.state`, 처음 값)
+### 4-1 상태 모양 (`DL.state`, 처음 값 = `DL.data.initialState()`)
 ```js
 {
-  screen: 'title',            // title | dashboard | room | island | repair | result | season | page
-  day: 1, dateLabel: '10월 19일 (월)',
-  player: { id:'me', name:'지안', color:'#7CC79A', cells:1000, level:1, contribution:0,
-            playsToday:0, playsCap:3, records:[], titles:[], inventory:[], seat:null },
-  machines: {
-    wheel:    { name:'관람차',     stage:1, progress:87, goal:120, lines:[10,10,9,8,7,9,6,8,7,6,4,3] },
-    coaster:  { name:'롤러코스터', stage:1, progress:54, goal:120, signals:[1,1,0,1,1,0,1,0] },
-    harmonia: { name:'하모니아',   stage:1, progress:41, goal:120 }
-  },
-  online: 23, channel: '가상의 섬 3채널',
-  season: { name:'2026 가을 시즌', week:3, weeks:12 },
-  faultsToday: [  // 전광판·대시보드에 뜨는 오늘의 고장
-    { id:'wheel-3-10',  machine:'wheel',    title:'관람차 3번 줄 마지막 전구', star:2, status:'open', seat:'wheel' },
-    { id:'coaster-2',   machine:'coaster',  title:'롤러코스터 2번 신호등',     star:1, status:'open', seat:'coaster' },
-    { id:'harmonia-1',  machine:'harmonia', title:'하모니아 첫 음',            star:3, status:'open', seat:'harmonia' }
-  ],
-  bulbNames: { 'wheel:1:1':['하준','서윤'], ... }   // 켜진 전구 몇 개에 이름(C가 data에서 채움)
+  screen: 'title',            // title | dashboard | room | island | page
+  player: { id:'me', name:'지안', color:'#7CC79A', cells:1000, level:7, exp:0.62, titles:[], inventory:[], playSec:0,
+            skills:{ dash:{level,xp}, bubble, whirl, tide }, loadout:{ KeyQ, KeyW, KeyE, KeyR }, raidTasks:{},
+            raid:{ myMonth, runs, last, applied, monthDone }, mail:[...], tag },
+  worldBoss: { month:'12월', boss:'롤롤이', hpMax, hpLeft, days, start, end, done, scale },   // 값의 원본 = DL.data.raid.boss (운영자 화면)
+  online: 23, channel: '가상의 섬 3채널'
 }
 ```
-- `machines.X.stage` = **지금 채우는 단계**(1~3). 3단계까지 다 차면 `stage: 4`(= 다 살림).
-- 관람차 `lines[i]` = i+1번 줄에 켜진 전구 수(0~10). 합 = progress(1단계일 때). **3번 줄(index 2)이 9 → 지안이 고치면 10이 되어 3번 곤돌라에 불.**
-- 하모니아 밝기는 따로 저장하지 않는다: `DL.harmoniaLevel()` = 세 기계 `(stage-1 + progress/goal)/3` 평균(0~1, stage 4면 1).
+- 옛 칸(machines · faultsToday · bulbNames · bulbGrades · season · stats · shards · records …)은 12/4 E단계에 지웠다. world.js 는 없으면 기본값으로 그린다.
+- 하모니아 밝기는 따로 저장하지 않는다: `DL.harmoniaLevel()` = 0.5 × (이달 보스를 섬 전체가 깎은 비율), 토벌 완료면 0.5.
 
 ### 4-2 이벤트 이름 (이것만 쓴다)
 | 이벤트 | 누가 보냄 | payload |
@@ -109,13 +103,10 @@ DL.Dot.ticker(canvas, opts) -> { setMessages(arr), push(msg, {flash:true}), dest
 | `world:ready` | A | — |
 | `world:hotspot` | A | `{id, label, near:boolean, enabled:boolean}` 플레이어가 다가가거나 멀어질 때 |
 | `world:use` | A | `{id}` E 키·클릭으로 쓰기 |
-| `world:bulb` | A | `{machine:'wheel', line, bulb, names:[...]}` 전구 클릭 |
-| `world:ride` | A | `{phase:'start'|'top'|'end'}` |
-| `chat:post` | 누구나 | `{from:'민서'|'me'|'system'|'sign', text, kind?:'chat'|'system'|'quick'|'emote'|'help'}` → C가 채팅에 그린다 |
+| `chat:post` | 누구나 | `{from:'민서'|'me'|'system'|'sign', text, kind?:'chat'|'system'|'emote', fromId?, id?}` → C가 채팅에 그린다 |
 | `chat:send` | C | `{text}` 아이가 채팅에 친 글(C가 자기 말풍선을 그린 뒤 보냄) |
-| `repair:solved` | B | `{faultId, machine, line?, bulb?, partner:{id,name}, role, seconds, attempts, concepts:[...], star}` |
-| `repair:closed` | B | `{faultId, solved:boolean}` |
-| `demo` | C | `{kind:'day'|'stage'|'season'|'reset'}` |
+| `ops` | ops.js | `{part:'boss'|'rewards'|'skills'|'safety'}` 운영자 화면이 숫자를 바꿈 → 섬 보스 판 · 3D 전광판 · 스킬 칸 다시 그림(보스면 `state` `{path:'worldBoss'}` 도) |
+| `demo` | C | `{kind:'month'|'reset'}` |
 
 ## 5. World API — `js/world.js` (A)
 
@@ -199,111 +190,67 @@ DL.World = {
 ### 6-8 시작 화면용 비행 (`show('title')`)
 - 사람 없이 섬 둘레를 천천히 도는 카메라(관람차·하모니아·바다가 보이게). 아래 UI는 C가 그린다.
 
-## 7. 함께 고치기 판 (B)
+## 7. 점검대 (12/4 E단계: 옛 함께 고치기 판을 지움)
 
-### 7-1 여는 법
-```js
-DL.Repair.open({ faultId, role:'circuit'|'code', partner:{id, name} })  // main이 부름
-DL.Repair.close()
-DL.Repair.isOpen()
-```
-열리면 `#repair-root`를 보이게 하고 채팅 오른쪽 영역을 채운다. 닫히면 숨긴다. 결과는 4-2의 `repair:solved` / `repair:closed`로만 알린다.
-
-### 7-2 화면
-- **위 띠**: 기계 아이콘 + 고장 이름 + ★ + 원인 문장(원문 말: "잘못 연결된 곳" [L174], "헐거워진" [L414]) · `가상 시험 N회차` · 나(코드 담당) · 짝 칩(민서 · 회로 담당, 짝 커서 색) · [일어나기].
-- **가운데 판(한 화면, 둘이 같이 봄)**:
-  - 왼쪽 **회로판**(SVG, 직접 그림): 도로 보드(도로버스 파랑 기판, 핀 D2~D7·5V·GND 표시), 흰 브레드보드, 부품(LED는 긴 다리 + / 짧은 다리 −가 보이게, 저항은 색띠로 값, 부저, 선). 회로 담당만 만진다: 선 끝 핀 바꾸기(핀을 누르면 그쪽으로 선이 옮겨감), 부품 뒤집기, 저항 값 바꾸기, 빠진 선 꽂기.
-  - 오른쪽 **코드**(아두이노 공작소처럼 줄 번호 있는 밝은 편집기, IBM Plex Mono): 바꿀 수 있는 값만 칩(눌러서 고르기): 핀 번호, `digitalWrite`/`tone`, `HIGH`/`LOW`, 주파수. 코드 담당만 만진다.
-  - 상대 쪽은 살짝 흐리고 자물쇠 + "민서 담당". 누르면 그 자리를 **가리키기**(양쪽 화면에 빛나는 고리 + 채팅에 "여기!").
-  - **측정기**: 판 옆의 작은 멀티미터. 든 사람만 핀·부품 다리에 대 볼 수 있고 화면에 V 숫자. [측정기 넘기기]. 짝이 들고 있으면 짝 커서가 대는 모습이 보인다.
-  - **네이티**: 판 오른쪽 위 작은 불꽃 모양 정령(청록 `#2AA7A0` 바탕). 평소 하늘색(평온). 아이가 고장 근처를 오래 보거나 막히면 초록(호기심)으로 그쪽을 향해 기운다, 틀린 채로 시험하려 하면 노랑(긴장), 다 맞으면 흰색(조화). **말은 하지 않는다.** 빨강·보라 금지.
-- **아래 띠**: 확인 신호 4칸 `코드 → 연결 → 부품 → 출력` (회색 = 아직 연결 안 됨, 노랑 = 확인 신호가 아직 안 옴, 초록 = 확인됨 — 원문 [L2033·L2040]). 빠른 말 버튼(여기! · 내가 할게 · 이거 맞아? · 잠깐 · 좋아! + 상황 문장). [준비] (나) · 짝 준비 표시 · [가상 시험](둘 다 준비해야 눌림).
-- 판 아래 작은 **시험 기록**: "1회차 — 연결에서 확인 신호가 멈췄어요" 처럼 틀린 회차도 남는다(원문 "실패도 적어 둬" 취지 [L1993]).
-
-### 7-3 판정
-- 고장 정의(`faults.js`)마다 `initial` 상태, 누가 무엇을 만지는지(`owners`), 고를 수 있는 값(`options`), 4칸 판정 함수(`checks(state) -> [code, link, parts, output]` 각 true/false)를 둔다.
-- [가상 시험]: 4칸이 0.4초 간격으로 차례로 초록이 되다가 처음 false인 칸에서 노랑으로 멈춘다. 다 초록이면 LED가 켜지거나(관람차·롤러코스터) 부저가 '도'(262Hz)를 낸다(하모니아). "가상 시험 통과 · 진짜 섬에 적용해요" → 1.2초 뒤 `repair:solved` 보내고 닫힘.
-- 고장 3개 (17 5절 표 그대로):
-  - `wheel-3-10` ★2 LED: 선이 D3, 코드는 `pinMode(3, OUTPUT)`·`digitalWrite(5, HIGH)`(핀이 서로 어긋남), LED 거꾸로. 답 = (코드 둘 다 3 + 선 D3) 또는 (코드 둘 다 5 + 선 D5) + LED 바로. `pinMode`와 `digitalWrite`의 핀이 다르면 '코드' 칸, 코드 핀 ≠ 선 핀이면 '연결' 칸에서 멈춘다. 측정: 처음엔 D3·D5 모두 0V, 코드 핀이 맞춰지면 그 핀 5V. **회로 담당 혼자도, 코드 담당 혼자도 못 푼다**(10/19 고장공방 검사기가 옛 설계 '코드 둘 다 5'의 혼자 풀림을 잡아서 바꿈). 저항 220Ω 그대로(바꾸면: 10kΩ = 출력 칸에서 "너무 어두워요"로 멈춤, 100Ω = 통과하지만 기록에 "밝지만 오래 못 가요" 한 줄).
-  - `coaster-2` ★1 LED 신호등: GND 선이 빠짐(회로 쪽만). 코드는 맞음. 혼자도 풀 수 있는 연습 고장 — 짝은 응원만 한다.
-  - `harmonia-1` ★3 부저: 선 D6, 부저 거꾸로(회로), 코드는 `digitalWrite(6, HIGH)` → `tone(6, 262)`로 바꿔야(명령 + 주파수 둘). 화면에 "악보 첫 음: 도 (262Hz)".
-- 개념 태그: `['디지털 출력','핀 번호 맞추기','LED 방향']`, `['회로 닫기(GND)']`, `['tone()','주파수','부저 방향']`.
-
-### 7-4 짝 봇 (가상 친구가 짝일 때)
-- 사람처럼: 1~2초 생각 뒤 말하고, 커서가 움직여 자기 쪽을 만지고, 가끔 측정기를 대 본다. 말은 `chat:post {from: 짝이름, text, kind:'chat'}`로 큰 채팅에 나온다(판 안에 따로 채팅 없음).
-- 아이가 할 일을 빼앗지 않는다: 자기 쪽 고장은 아이가 알려 주거나(빠른 말·가리키기·채팅) 25초 넘게 아무 일이 없을 때만 스스로 고친다. 상대 쪽 정보는 측정해서 알려 준다("D3도 D5도 0V야").
-- 아이가 친 채팅(`chat:send`)에 쉬운 낱말로 반응(숫자·뒤집·선·옮겨·바꿔·준비·고마워·?).
-- 답이 둘일 때 고르게 한다: "3으로 맞출래, 5로 맞출래? 5면 내가 선을 D5로 옮길게" + 빠른 말 두 개.
-- 대본(관람차, 아이=코드 담당 기준) 예:
-  1. 민서: "왔다! 난 회로 볼게. 코드 쪽 부탁해"
-  2. (측정) 민서: "D3도 D5도 0V야. 선은 D3에 꽂혀 있는데… 코드에서 핀이 서로 다른 거 아냐?"
-  3. 아이가 pinMode·digitalWrite를 같은 핀으로 맞춘다. 민서: "3으로 맞출 거면 선은 그대로 둘게 / 5로 맞추면 내가 선을 D5로 옮길게" (빠른 말 두 개로 고르기)
-  4. 시험 → '부품'에서 노랑 → 네이티 초록이 LED 쪽으로 → 민서: "어? LED 다리 긴 쪽이 어디였지?" → 아이 가리키기·"뒤집어 줘" → 민서 뒤집음
-  5. 둘 다 준비 → 통과 → 민서: "됐다!!" + 감정표현
-- 아이가 회로 담당이면 역할을 바꿔 같은 흐름(민서가 코드·측정기).
+섬의 점검대는 **코스터 미니게임**(롤러코스터, `coaster-run.js` · `coaster-3d.js`)과 **월드 보스 토벌**(나무 터널, `raid-core.js` · `raid-3d.js`)로 바뀌었다(영균 12/4). 옛 함께 고치기 판(아두이노 회로 · 코드 · 측정기 · 확인 신호 · 가상 시험 · 짝 봇)과 협동 판 넷은 지웠다 — 근거 · 목록은 `기획/29-옛-내용-걷어내기.md`.
+판정 엔진(`tools/judge/faults.js` · `kits.js`)과 고장 자료(`faults/*.json`)는 고장공방(AI+X 기말)이 `tools/judge.mjs` 로 부르므로 남긴다. 앱은 읽지 않는다.
 
 ## 8. 화면 흐름과 HUD (C)
 
 ### 8-1 시작 (`screen:'title'`, World.show('title') 위)
 - 큰 이름 "도로랜드 가상의 섬"(Do Hyeon), 그 아래 원문 문장 "당신만의 특별한 모험이 시작됩니다." 작게(출처 표시는 멘토 답 페이지에서).
-- 버튼: **직접 해 보기**(→ dashboard) · 멘토님 질문별 답(→ answers) · 운영자 화면(→ operator).
+- 버튼: **직접 해 보기**(→ dashboard) · 멘토님 질문별 답(→ answers) · 최종 흐름(→ answers flow) · 운영자 화면(→ operator).
 - 아래 한 줄: "가상 친구 6명은 컴퓨터가 움직여요 · 숫자는 예시예요 · 오른쪽 아래 시연 도구로 시간을 넘길 수 있어요".
 
 ### 8-2 도로버스 대시보드
 - `자료/화면/02-대시보드.jpeg`를 그대로 따른다: 흰 상단(DOROBUS 로고 = 파란 글자, 셀 1,000 알약·Lv.1·우편함·프로필 "지안"), 탭(대시보드·내 수업·공작소·실제 계정 전환·미니게임), 노랑→연두→하늘 그라데이션 인사 카드 "안녕하세요, 지안님", 수강 1개·과제 0개.
-- **새로 얹는 카드 하나**(작은 "새 카드" 표시): 왼쪽에 도트 전광판(오늘의 고장 흐름), 고장 3개 목록(★, 기계), 오른쪽에 "지금 가상의 섬에 23명", 관람차 1단계 87/120 막대, 버튼 **마이룸에서 들어가기**.
+- **새로 얹는 카드 하나**(“월드 보스” 표시): 이번 달 월드 보스 이름 · 도트 전광판 · 섬 전체 HP 막대 · 딜 순위 1~3위, 오른쪽에 남은 날 · 이달 내 순위 · 내 토벌 판 수 · 지금 섬에 N명, **이번 달 토벌 보기** · **마이룸에서 들어가기**. 값은 `state.worldBoss`(운영자 화면이 바꾸면 바로).
 - 아래 '이번 주 학습 현황' 같은 기존 칸은 흐리게 자리만.
 
 ### 8-3 마이룸 HUD (World.show('room'))
-- 도로버스 마이룸 그대로: 왼쪽 흰 세로 바(프로필 동그라미·집·격자·…·채팅·도움말·설정·나가기 아이콘 — SVG 직접), 오른쪽 위 참가자 알약(사람 아이콘 1), 왼쪽 아래 채팅 입력, 가운데 아래 안내 토스트 "파란 포털로 걸어가면 가상의 섬이에요 (WASD·방향키·클릭)".
-- 메뉴 단축키도 산다: I 인벤토리 · T 칭호북 · R 랭킹 (V 감정표현은 섬에서). 패널은 modal-root.
+- 도로버스 마이룸 그대로: 왼쪽 흰 세로 바(프로필 · 집 · 메뉴 · **우편함(새 편지 수)** · 채팅 · 도움말 · 소리 · 나가기), 오른쪽 위 참가자 알약, 왼쪽 아래 채팅, 가운데 아래 안내 "우클릭으로 걸어요 · 파란 포털로 가면 도로랜드 섬이에요".
+- **조작 = 롤 방식(영균 12/4 "앱 전체")**: 우클릭 = 그 자리로 걷기 · 포털 · 창문 · 선반을 우클릭하면 걸어가 쓴다 · D 구르기 · E 가까운 곳 · 마우스 가두기. WASD · 왼쪽 클릭 걷기는 없다(`IslandRaid.roomControls`).
+- 단축키: I 인벤토리 · T 칭호북 · R 랭킹. 패널은 modal-root.
 
-### 8-4 섬 HUD (World.show('island'))
-- 왼쪽 세로 바(마이룸과 같음, 맨 아래 '마이룸으로').
-- **위 가운데 전광판 띠**: `DL.Dot.ticker` 캔버스, 밤색 바탕 `#141B33`에 호박색 도트. 오늘의 고장과 소식("하준·서윤이 롤러코스터 2번 신호등을 켰어요")이 흐른다. **이 화면의 주인공 장식은 이것 하나.**
-- 오른쪽 위: 참가자 알약(23) · **관람차 미터**: 작은 바퀴 그림(12칸 호, 줄마다 채움 = `lines`) + "1단계 87/120" (Do Hyeon 숫자) · 하모니아 밝기 가는 막대 · 롤러코스터·하모니아 진행 작게.
-- 왼쪽 아래 **큰 채팅 하나**(폭 340px): 메시지 목록(이름 색 점 + 이름 + 말), 시스템 줄(전광판 소식은 호박색 줄), 입력칸 + 감정표현 버튼(V). 전화번호·@아이디 같은 글은 가려 보인다(예: "010-****").
-- 가운데 아래: 핫스폿 안내 "E · 코드석 앉기".
-- 길잡이(왼쪽 위 작게): 도로버스 › 마이룸 › 가상의 섬 › 함께 고치기 › 기록 › 단계 — 지금 단계 강조. 멘토가 어디까지 봤는지 안다.
+### 8-4 섬 = 토벌 흐름 (raid-flow.js · island-raid.js — 기획/27 대본, 기획/28 A)
+- 섬은 쿼터뷰 · 롤 조작(우클릭 이동 · 우클릭 공격 · Q W E R 겨누고 클릭 · D 구르기 · Space 카메라 나에게 · Y 고정 · 가장자리 밀기 · 마우스 가두기). 스킬은 섬에서도 쓴다(작은 이상 현상 · 보여 주기, 남에게 피해 없음).
+- HUD(게임 결로 하나): 왼쪽 위 **내 판**(도로버스 아바타 · Lv · 체력 · 경험치) · 그 아래 **안내** · 오른쪽 위 **보스 판**(이달 월드 보스 HP · 남은 날 · 내 순위, 누르면 이번 달 토벌) · 그 아래 **메뉴 줄**(마이룸 · 메뉴 · 우편함 · 도움말 · 소리 — 앱 왼쪽 바를 섬에서는 줄로) · 아래 가운데 **스킬 칸**(물총 + Q W E R = 도감에서 고른 것 + 책 단추 K) · 오른쪽 아래 **작은 지도** · 왼쪽 아래 **채팅**(봇 말도 가끔 들어온다). 옛 관람차 미터 · 능력치 칩 · 고장 띠 · 길잡이는 섬에 없다.
+- 점검대: **롤러코스터 점검대 = 미니게임(Coaster3D, 짝 민서 봇)** → 과제 → 스킬 해금(물 계열) · 스킬 경험치 크게(이펙트 Lv1 · 5 · 10). 다시 해도 경험치. 관람차 · 하모니아 점검대 = "곧 열려요 — ○○ 미니게임 · ○○ 계열 스킬 (도감에서 보기)". 옛 협동 판 · 아두이노 판으로 가지 않는다.
+- 전광판 · 광장 인포메이션 · 보스 판 = **이번 달 토벌 패널**('raid'): 섬 전체 HP · 남은 날 · 딜 순위 · 순위 보상.
+- 롤러코스터 동쪽 끝 **나무 터널 보스 포털**(섬 지도 32행) → 파티 찾기(4명, 기본 봇 — `DL.RaidNet.lobby(slots, { me, bots, boss, onParty(list), onReady(list) })` 가 있으면 진짜 사람 판을 거기 붙인다, D단계) → **토벌**(`DL.Raid.mount`, 섬에서 고른 단축키 그대로) → **결과**.
+- 결과 → 앱 그릇: 셀 +60(`data.raid.cellsPerRaid`) · **우편함** 보상 상자(받기 → 인벤토리) · 사람 경험치(레벨 업 = 스킬 체급 · 체력) · 이달 내 딜(랭킹 R) · 섬 전체 HP(보스 판 · 3D 전광판 · 대시보드) · 칭호북 T(첫 토벌 · 물살 타는 아이 · 단골 토벌대 · 순위 칭호).
+- 한 달 뒤(발표 모드 · 시연 도구): 토벌 완료 → 딜 순위 보상 편지(우편함) · 순위 칭호 → 다음 달 예고 → 한 바퀴 정리.
 
 ### 8-5 흐름 (main)
-- 대시보드 버튼 → room → `room-portal` 쓰기 → island(첫 진입 때 전광판에 "도로랜드에 오신 것을 환영합니다." [L2298] 한 번).
-- 섬 첫 진입 3초 뒤 민서가 `wheel-seat-circuit`에 앉아 [도와줘], 채팅 "관람차 3번 줄 같이 고칠 사람~ 마지막 하나야".
-- 아이가 빈 자리에 앉으면 → `Repair.open`. 짝이 없는 점검대에 앉으면 채팅에 [도와줘] 띄우고 4~6초 뒤 가까운 가상 친구가 걸어와 앉는다(그때 open).
-- `repair:solved` → 판 닫힘 → `World.lightBulb` → 상태 갱신(진행+1, lines, 셀+30, 기여도+10×★, playsToday+1, 기록 추가, 칭호 진행) → 결과 카드.
-- 결과 카드 → [다른 고장 (오늘 N판 남음)] / [관람차 단계 보기] / [섬으로].
-- 하루 3판을 넘기면 결과에 "오늘 보상은 다 받았어요. 연습 시험은 계속할 수 있어요".
+- 대시보드(이번 달 토벌 카드) → room → `room-portal` → island(첫 진입 때 전광판 환영 한 줄) → `RaidFlow.enter()`. 섬을 떠나면 `RaidFlow.leave()`(덮개 · 미니게임 · 토벌 정리).
+- 섬의 `world:use` 는 섬 층(island-raid.js)이 받는다. main 은 마이룸 장소(포털 · 창문 · 선반)만.
+- 과몰입 안내: 마이룸 · 섬에서 화면이 보이는 동안 `player.playSec` 를 세고, `DL.data.safety.nudgeMin` 분마다 쉬어 가기 알림(막지는 않는다). `DL.Main.tickPlay(초)` = 시험용.
+- 바로 가는 주소: `?screen=title|dashboard|room|island|answers|operator&section=…` · `&panel=` · `&demo=month` · `&tools=open` · `&present=1`.
 
-### 8-6 결과 카드 (시험 기록)
-- 종이 점검표 같은 카드: 날짜·고장·★·짝(이름 둘)·회차("가상 시험 3회차 통과")·걸린 시간·다시 쓴 개념 태그·틀린 회차 한 줄씩. 오른쪽에 "통과" 도장(호박색 원형, 살짝 기울어짐).
-- 보상 줄: 기여도 +20 · 셀 +30 (오늘 1/3) · 관람차 88/120 · 칭호 진행 "첫 불을 켠 사람 1/1 → 받음!".
-- 짝의 이름이 내 기록에, 내 이름이 짝 기록에 남는다는 한 줄.
+### 8-6 발표 모드 (`index.html?present=1`, demo.html 도 여기로 넘긴다)
+- 위 가운데 단계 막대 1~8 + "다음 ▶" · N = 다음 · 건너뛰기. 1 마이룸(시작 → 대시보드 → 마이룸 → 섬, 진짜 앱 화면) · 2 섬 · 3 미니게임 → 새 스킬 · 4 써 보기 · 5 파티 · 6 토벌 · 7 결과 · 8 한 달 뒤. 단계 번호를 누르면 그 단계로.
+- 크롬 시험용 `DL.appDebug` = { hub · model() · step() · phase() · done() · next · go(n) · raid() · rank() · minimap() · loadout() · resetCooldowns() }.
 
-### 8-7 단계 배너·시즌
-- 단계가 열리면 화면 가운데 큰 Do Hyeon 글자 배너: "관람차 2단계 — 이제 돌아요" 같은 것 + 아래 "새로 할 수 있는 것: 직접 타기 · 꼭대기에서 오늘의 고장 위치 보기 · 사진".
-- 꼭대기(`world:ride` top): 사진 버튼(50셀) → `World.screenshot()` → 사진 카드 → 인벤토리에 액자.
-- 시즌 끝: 랭킹 R(기여도 순, 아이 순위 표시), 순위별 보상(상위 10% 금빛 이름표 · 30% 은빛 · 참여 전원 기념물), 기념물 카드 "관람차 미니어처 · 2026 가을 · 지안이 켠 3번 줄" → [내 방에 놓기] → 마이룸으로 가서 선반에 놓임. "기여도·순위는 초기화, 살린 관람차는 그대로".
+### 8-7 시연 도구 (demo-root, 오른쪽 아래, "시연 도구")
+- 한 달 뒤(토벌 완료 · 순위 보상 · 예고) · 처음부터(상태 초기화 + 시작 화면) · 발표 모드 링크. 섬 · 발표 모드에서는 숨긴다(지도 자리 · 단계 막대가 대신).
 
-### 8-8 시연 도구 (demo-root, 오른쪽 아래, 접을 수 있음, "시연 도구" 제목)
-- 다음 날: playsToday 0, 오늘의 고장 새로(같은 3개 다시 열림), 날짜 +1, 가상 친구가 밤사이 몇 개 고쳐 진행이 조금 오름.
-- 일주일 뒤: 관람차 현재 단계를 꽉 채우고 `stageCinematic` → 다음 단계(1→2→3→4). 다 끝나면 비활성 + "시즌 끝을 눌러 보세요".
-- 시즌 끝: 시즌 화면.
-- 처음부터: 상태 초기화 + 시작 화면.
-
-### 8-9 가상 친구 (sim)
-- 민서 `#F7A8B8`, 하준 `#8EC5FF`, 서윤 `#FFD27A`, 도윤 `#B9A6F2`(연보라는 작게만), 예린 `#9AE0C8`, 지호 `#FFB38A`.
-- 하준·서윤은 롤러코스터 점검대에서 고치는 중 → 70초쯤 뒤 통과(`World.lightSignal` + 전광판 소식 + 진행 +1). 도윤은 걸어 다니며 감정표현, 예린은 하모니아 앞, 지호는 늦게 포털로 들어온다.
-- 채팅 대사는 짧고 아이 말투, 안전한 말만. 20~40초마다 하나. 참가자 수는 21~26 사이에서 천천히 오르내린다.
-- 아이가 불을 켜면 근처 친구들이 감정표현(박수·하트)과 "오 3번 줄 다 켜졌다!"
+### 8-8 상태 (DL.state — 저장은 앱 상태 하나, 따로 두지 않는다)
+- `player.level`(사람 Lv, 처음 7) · `exp`(0~1) · `skills{ dash · bubble · whirl · tide: { level, xp } }` · `loadout{ KeyQ.. }` · `raidTasks` · `raid{ myMonth, runs, last, applied, monthDone }` · `mail[{ id, from, title, body, items, cells, read, claimed, at }]` · `titles`(토벌 칭호 id) · `tag`(섬 이름표 '지안 Lv7').
+- `worldBoss{ month, boss, hpMax, hpLeft, days, done, scale }` — 섬 전체가 같이 깎는 HP(서버 없이 꾸민 숫자).
+- 옛 결과 카드 · 단계 배너 · 시즌 화면 · 가상 친구(sim)는 12/4 E단계에 지웠다.
 
 ## 9. 멘토 답·운영자 페이지 (D)
 
 - `DL.Pages.open('answers'|'operator', {section})`, `DL.Pages.close()`. `nav` 이벤트로 열린다(main이 부름).
-- **멘토님 질문별 답**: 밝은 종이 페이지, 합니다체. 내용은 `기획/17` 1·4·6·7·12절을 페이지로(옮겨 적되 페이지답게 다시 짠다). 멘토의 원래 질문을 짧게 인용 → 우리 답 → 핵심 숫자 → **[직접 보기]** 버튼(`nav` {to:'island', focus:'wheel'} 같은 것). 위배되지 않는 선 6개, 보상표, 셀 흐름, 회사에 확인받을 것 3개도.
-- **운영자 화면 — 고장 공방**: 왼쪽 메뉴(AI로 고장 만들기 · 오늘·내일 고장 · 고장 틀 · 통계 · 보상 설정).
-  - AI로 고장 만들기: 기계·단계·개념·난이도 고르기 → [초안 만들기] → 글자가 흘러나오듯 초안 3개(제목·원인 문장·회로 쪽·코드 쪽·정답·네이티 반응) → 자동 검사 4개가 차례로 표시(정답 있음 / 한 사람만으론 못 풂(회로만 2/4·코드만 1/4) / 이야기 선 통과(금지어 0) / 난이도 추정 ★2) → [내일 전광판에 올리기]. **미리 만들어 둔 예시 결과**임을 한 줄로 밝힌다(실제 연결은 파이썬 생성기, AI+X 기말).
-  - 통계: 구역별 체류 시간(막대), 수업 없는 날 접속(선), 셀 얻음·씀(막대 둘). "예시 데이터". `dataviz` 스킬 원칙으로 그린다(SVG 직접, 라이브러리 없음).
-  - 보상 설정: 한 판 셀 30, 하루 3판, ★별 기여도 10/20/30, 단계 목표 = 주간 접속 × 1.5 — 숫자 칸(바꾸면 화면에서만 반영).
+- **최종 흐름 · 멘토님 질문별 답**: 밝은 종이 페이지, 합니다체. 맨 위 최종 흐름(① 한 바퀴 ② 재화 흐름 ③ 성장 셋 ④ 이달의 월드 보스 ⑤ 받은 말 → 바꾼 것 ⑥ 수업과 분리), 그 아래 10/19 · 10/12 질문별 답을 지금 구조(섬 → 미니게임 → 스킬 → 파티 토벌)로. 숫자(셀 · 보상 · 경험치 · 보스 HP)는 `DL.data.raid` · `DL.Skills` · `state.worldBoss` 에서 읽는다.
+- **운영자 화면 — 토벌 운영**(12/4 E단계, 평가 기준 '운영자가 문제 · 보상 · 아이템을 추가 · 수정 · 안전 · 과몰입'): 왼쪽 메뉴 여섯 칸. 숫자는 **`DL.Ops`(ops.js) 한 곳으로만** 읽고 쓴다.
+  - 이번 달 월드 보스: 이름 · 달 · 섬 전체 HP · 남은 HP · 시작 · 끝 · 남은 날 → `DL.data.raid.boss` + `state.worldBoss`. 미리 보기 = 섬 전광판 문구 · HP 막대 · 하루에 깎을 HP.
+  - 보상표: 판마다 셀 · 보상 상자 물건 · 순위 칸(몇 위까지 · 물건) · 토벌 완료 셀 · 칭호 이름 · 목표 → `DL.data.raid`.
+  - 스킬 숫자: 스킬마다 체급 1 피해(`power × attack(1)`) · 쿨타임 · 사거리(물총 사거리는 고정), 미니게임 · 쓰기 경험치 → `DL.Skills`. 스킬 레벨(단계)은 모양만이라 단계마다 같은 숫자.
+  - 보스 퀴즈(기획/31): 문제 은행 — 문제마다 분야(DIMC 넷 · 세계관) · 문제 글(40자) · 보기(O · X 둘 또는 넷, 10자) · 정답 칸. 더하기 · 지우기는 화면의 고칠 목록에서, 저장 = `DL.Ops.setQuiz(목록)` → `DL.data.raid.quiz`(토벌이 판마다 seed 로 O · X 하나 · 보기 넷 하나를 고른다). 미리 보기 = 토벌 화면의 문제 카드 + 바닥 칸.
+  - 안전: 늘 켜짐 셋(파티 말 = 정해진 말만 · 섬 채팅 가림 · 신고 = 바로 가림), 쉬어 가기 안내 분, 보호자 · 선생님이 보는 것 → `DL.data.safety`.
+  - 통계: 참여 · 토벌 판 수 · 평균 딜 · 다시 온 아이(예시) + 이 기기의 지금 숫자.
+  - **바로 반영 계약**: `DL.Ops.setX(값)` → 검사(하나라도 틀리면 아무것도 안 바꿈, `{ok, errors}`) → 쓰기 → `state`(보스) · `ops` 이벤트 → 대시보드(ui.js 다시 그림) · 섬 보스 판 · 3D 전광판 · 스킬 칸(raid-flow.js). 토벌 · 결과 · 우편함 · 칭호북은 쓸 때마다 위 값을 읽는다. 새로고침하면 처음 값(시연 — 실제 서비스는 서버 운영 표). 시험: `tests/ops.test.js` · `tests/e2e/operator.e2e.mjs`.
 - `tools/build.mjs`(node, 의존성 없음): index.html의 `<link rel=stylesheet href=css/..>`와 `<script src=js/..>`를 내용으로 바꿔 넣어 `dist/도로랜드-가상의-섬.html`(완전한 문서) 하나와, `<!doctype>`·`<html>`·`<head>`·`<body>` 껍데기를 벗기고 `<title>`·`<meta name="claude:viewport-fit-sides" ...>`가 맨 앞에 오는 `dist/artifact.html`을 만든다. CDN(바빌론·구글 글꼴)은 그대로 둔다.
 
 ## 10. 디자인 토큰 (`css/base.css`의 :root — 모두 이 이름을 쓴다)

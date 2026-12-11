@@ -1,0 +1,59 @@
+/* minigame-portal.css — 미니게임 모음(minigame-portal.js, 기획/33 2절) · 작은 지도 옆 단추. 게임 메뉴: 큰 카드 · 카드 머리에 기구 색 그림 · 올리면 떠오름.
+   하얀 테두리 말랑 판 · 파스텔(큰 지도 .bm 과 같은 결). 판 바깥과 안 섞이게 .mp · .mp-btn 안에서만 */
+:root { --mp-ink: #4a3f5c; --mp-muted: #8a7f9c; --mp-card: #fffcf5; --mp-line: rgba(74, 63, 92, .12); --mp-font: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+
+/* 작은 지도 바로 위 단추(지도 왼쪽은 스킬 칸 · 도감 단추 자리라 위로) — '한 달 뒤' 단추가 뜨면 그 위로 한 칸 더 */
+.mp-btn { position: absolute; right: 12px; bottom: calc(12px + var(--mm, 200px) + 12px); display: flex; align-items: center; gap: 6px; padding: 9px 14px 9px 11px; border: 0; border-radius: 18px;
+  background: var(--mp-card); color: var(--mp-ink); font: 16px var(--mp-font); cursor: pointer; pointer-events: auto;
+  box-shadow: 0 0 0 3px #fff, 0 4px 0 3px rgba(74, 63, 92, .1), 0 10px 24px rgba(74, 63, 92, .14); transition: transform .15s ease, box-shadow .15s ease; }
+.mp-btn svg { width: 24px; height: 24px; fill: none; stroke: #ff7eb6; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mp-btn svg circle { fill: #ff7eb6; stroke: none; }
+.mp-btn kbd { font: 11px/1 var(--mp-font); padding: 3px 5px; border-radius: 6px; background: var(--mp-ink); color: #fff; }
+.mp-btn:hover, .mp-btn.on { transform: translateY(-2px); }
+.mp-btn.on { box-shadow: 0 0 0 3px #ff7eb6, 0 4px 0 3px rgba(255, 126, 182, .25), 0 10px 24px rgba(74, 63, 92, .14); }
+.d-hud.final .mp-btn { display: none; }
+.d-hud .d-month:not([hidden]) ~ .mp-btn { bottom: calc(12px + var(--mm, 200px) + 86px); }
+@media (max-width: 900px) { .mp-btn span { display: none; } .mp-btn { padding: 9px 10px; } }
+
+/* 큰 판 */
+.mp { position: fixed; inset: 0; z-index: 46; display: grid; place-items: center; padding: 16px; background: rgba(46, 40, 70, .45); color: var(--mp-ink); font: 15px/1.4 var(--mp-font); }
+.mp-box { position: relative; width: min(1180px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; padding: 12px 18px 18px; border-radius: 28px;
+  background: #f4efff; box-shadow: 0 0 0 5px #fff, 0 18px 50px rgba(46, 40, 70, .35); animation: mp-in .22s cubic-bezier(.3, 1.4, .5, 1); }
+.mp-h { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 10px; }
+.mp-h h2 { margin: 0; font: 24px var(--mp-font); font-weight: normal; }
+.mp-x { position: relative; width: 40px; height: 40px; border: 0; border-radius: 14px; background: #fff; font: 26px/1 var(--mp-font); color: var(--mp-ink); cursor: pointer; box-shadow: 0 4px 0 rgba(74, 63, 92, .12); }
+.mp-x kbd { position: absolute; right: -6px; bottom: -6px; font: 11px/1 var(--mp-font); padding: 3px 5px; border-radius: 6px; background: var(--mp-ink); color: #fff; }
+
+/* 카드 */
+.mp-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 16px; }
+@media (max-width: 960px) { .mp-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .mp-grid { grid-template-columns: 1fr; } }
+.mp-card { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: var(--mp-card);
+  box-shadow: 0 0 0 3px #fff, 0 5px 0 3px color-mix(in srgb, var(--fc) 30%, transparent), 0 10px 22px rgba(74, 63, 92, .12); transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), box-shadow .18s ease; }
+.mp-card:hover, .mp-card:has(.mp-go:focus-visible) { transform: translateY(-6px); box-shadow: 0 0 0 3px #fff, 0 9px 0 3px color-mix(in srgb, var(--fc) 40%, transparent), 0 18px 30px rgba(74, 63, 92, .18); }
+.mp-art { position: relative; height: 78px; display: grid; place-items: center; color: color-mix(in srgb, var(--fc) 65%, #3b3350);
+  background: radial-gradient(circle at 25% 20%, rgba(255, 255, 255, .35), transparent 55%), linear-gradient(160deg, color-mix(in srgb, var(--fc) 80%, #fff), var(--fc)); }
+.mp-art svg { width: 128px; height: 72px; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.mp-card:hover .mp-art svg { transform: scale(1.06) rotate(-1.5deg); }
+.mp-time { position: absolute; right: 10px; top: 10px; padding: 3px 10px; border-radius: 12px; background: #fff; color: color-mix(in srgb, var(--fc) 70%, #3b3350); font: 13px var(--mp-font); }
+.mp-time.soon { background: rgba(255, 255, 255, .7); color: var(--mp-muted); }
+.mp-body { display: grid; gap: 5px; padding: 8px 14px 12px; flex: 1; align-content: start; }
+.mp-body h3 { margin: 0; font: 21px var(--mp-font); font-weight: normal; line-height: 1.15; }
+.mp-fam { justify-self: start; padding: 1px 10px; border-radius: 10px; background: color-mix(in srgb, var(--fc) 20%, #fff); color: color-mix(in srgb, var(--fc) 70%, #3b3350); font: 13px var(--mp-font); }
+.mp-line { margin: 0; font: 14px/1.35 'Gowun Dodum', 'Apple SD Gothic Neo', sans-serif; color: var(--mp-muted); }
+.mp-skills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mp-skills li { display: grid; justify-items: center; gap: 1px; }
+.mp-ic { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: #f1edf6; }
+.mp-ic svg { width: 22px; height: 22px; fill: none; stroke: #b3aac2; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mp-skills li.on .mp-ic { background: color-mix(in srgb, var(--sc) 18%, #fff); }
+.mp-skills li.on .mp-ic svg { stroke: var(--sc); }
+.mp-skills small { font: 11px/1.2 var(--mp-font); color: var(--mp-muted); min-height: 1.2em; }
+.mp-go { margin-top: 2px; justify-self: stretch; border: 0; border-radius: 16px; padding: 7px 12px; background: var(--fc); color: #fff; font: 17px var(--mp-font); cursor: pointer;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--fc) 65%, #3b3350); transition: transform .1s ease, box-shadow .1s ease; }
+.mp-go:hover { filter: brightness(1.05); }
+.mp-go:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--fc) 65%, #3b3350); }
+.mp-go:focus-visible, .mp-x:focus-visible, .mp-btn:focus-visible { outline: 3px solid #ff7eb6; outline-offset: 2px; }
+.mp-card:not(.ready) .mp-go { background: #fff; color: color-mix(in srgb, var(--fc) 70%, #3b3350); box-shadow: 0 0 0 2px color-mix(in srgb, var(--fc) 50%, #fff), 0 4px 0 2px color-mix(in srgb, var(--fc) 30%, transparent); }
+
+@keyframes mp-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mp-box, .mp-card, .mp-art svg, .mp-btn { animation: none; transition: none; } .mp-card:hover { transform: none; } }

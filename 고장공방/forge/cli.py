@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import datetime as dt
 import sys
 from collections import Counter
@@ -207,6 +208,37 @@ def _check_files(paths: list) -> int:
     return 0 if ok_all else 1
 
 
+def _kits(a) -> int:
+    """키트 고장(무드등 · 초음파 피아노 · 적외선 신호): 초안 → judge.mjs(화면·서버와 같은 엔진) → 이야기 선 → 통과만 저장(--install 이면 시안에 올림)."""
+    from . import kitgen
+    if a.star is None:
+        print("--star 1~3 이 필요해요")
+        return 2
+    date = a.date or dt.date.today().strftime("%Y%m%d")
+    seed = a.seed if a.seed is not None else int(date)
+    try:
+        res = kitgen.generate(a.kit, a.star, a.n, seed=seed)
+    except kitgen.JudgeUnavailable as e:
+        print(str(e))
+        return 2
+    print(f"고장 공방 · 키트 {a.kit} · ★{a.star} · 초안 {res['drafts']}개 (seed {seed})")
+    for p in res["passed"]:
+        f, v = p["fault"], p["verdict"]
+        c = v["checks"]["consistency"]
+        print(f"  [올림] {f['id']}  {f['title']}  ✓정답 ✓두사람 ✓4칸=실제({c.get('states')}상태) ✓이야기  · 처음: {v['firstLog']}")
+    for r in res["rejected"][:5]:
+        print(f"  [탈락] {r['fault']['id']}  {' · '.join(r['why'])}")
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"kit-faults-{date}-{a.kit}-star{a.star}.json"
+    path.write_text(json.dumps([p["fault"] for p in res["passed"]], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"통과 {len(res['passed'])}개 / 탈락 {len(res['rejected'])}개 · 저장: {path}")
+    if a.install and res["passed"]:
+        paths = kitgen.install([p["fault"] for p in res["passed"]])
+        print("  시안에 올림: " + ", ".join(x.name for x in paths) + " (js/faults-data.js 다시 묶음)")
+    return 0 if len(res["passed"]) >= a.n else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="run.py", description="고장 공방 — AI 고장 생성기 + 자동 검사 4개")
     ap.add_argument("--machine", choices=list(schema.MACHINES))
@@ -221,10 +253,14 @@ def main(argv=None) -> int:
     ap.add_argument("--effort", default=llm.EFFORT, choices=("low", "medium", "high", "xhigh", "max"))
     ap.add_argument("--check", nargs="+", metavar="JSON", help="이미 있는 고장 JSON을 검사만")
     ap.add_argument("--list", action="store_true", help="만들 수 있는 조합 보기")
+    ap.add_argument("--kit", choices=("mood", "sonar", "ir"), help="키트 고장 (mood 조도센서 · sonar 초음파 · ir 적외선) — 판정은 judge.mjs")
+    ap.add_argument("--install", action="store_true", help="--kit: 통과한 고장을 프로토타입/faults/ 에 올리고 화면 묶음을 다시 만든다")
     a = ap.parse_args(argv)
 
     if a.list:
         return _list()
+    if a.kit:
+        return _kits(a)
     if a.check:
         return _check_files(a.check)
     missing = [k for k in ("machine", "stage", "concept", "star") if getattr(a, k) is None]

@@ -40,22 +40,10 @@
   function fallbackState() {
     return {
       screen: 'title',
-      day: 1, dateLabel: '10월 19일 (월)',
-      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, contribution: 0,
-        playsToday: 0, playsCap: 3, records: [], titles: [], inventory: [], seat: null },
-      machines: {
-        wheel: { name: '관람차', stage: 1, progress: 87, goal: 120, lines: [10, 10, 9, 8, 7, 9, 6, 8, 7, 6, 4, 3] },
-        coaster: { name: '롤러코스터', stage: 1, progress: 54, goal: 120, signals: [1, 0, 1, 1, 1, 0, 1, 0] },
-        harmonia: { name: '하모니아', stage: 1, progress: 41, goal: 120 }
-      },
-      online: 23, channel: '가상의 섬 3채널',
-      season: { name: '2026 가을 시즌', week: 3, weeks: 12 },
-      faultsToday: [
-        { id: 'wheel-3-10', machine: 'wheel', title: '관람차 3번 줄 마지막 전구', star: 2, status: 'open', seat: 'wheel' },
-        { id: 'coaster-2', machine: 'coaster', title: '롤러코스터 2번 신호등', star: 1, status: 'open', seat: 'coaster' },
-        { id: 'harmonia-1', machine: 'harmonia', title: '하모니아 첫 음', star: 3, status: 'open', seat: 'harmonia' }
-      ],
-      bulbNames: {}
+      player: { id: 'me', name: '지안', color: '#7CC79A', cells: 1000, level: 1, exp: 0, titles: [], inventory: [], mail: [], playSec: 0, wear: { head: null },
+        skills: {}, loadout: {}, raidTasks: {}, raid: { myMonth: 0, runs: 0, last: null, applied: true } },
+      worldBoss: { month: '12월', boss: '롤롤이', hpMax: 10000000, hpLeft: 10000000, days: 30, done: false, scale: 1 },
+      online: 23, channel: '가상의 섬 3채널'
     };
   }
 
@@ -107,19 +95,13 @@
     DL.emit('state', { path: '*', value: DL.state });
   };
 
-  // 하모니아 밝기 = 세 기계 (stage-1 + progress/goal)/3 의 평균 (0~1)
+  // 하모니아 밝기(0~1, world.js 가 읽는다) = 이달 월드 보스를 섬 전체가 깎은 만큼. 처음 0.2 언저리 → 토벌 완료면 0.5
+  // (12/4 E단계: 옛 관람차 · 롤러코스터 · 하모니아 단계 진행 대신 — 기획/29)
   DL.harmoniaLevel = function () {
-    var m = (DL.state && DL.state.machines) || {};
-    var keys = ['wheel', 'coaster', 'harmonia'];
-    var sum = 0;
-    keys.forEach(function (k) {
-      var x = m[k];
-      if (!x) return;
-      if (x.stage >= 4) { sum += 1; return; }
-      var p = x.goal ? x.progress / x.goal : 0;
-      sum += Math.max(0, Math.min(1, ((x.stage - 1) + p) / 3));
-    });
-    return sum / keys.length;
+    var w = DL.state && DL.state.worldBoss;
+    if (!w || !(w.hpMax > 0)) return 0;
+    var done = w.done ? 1 : 1 - Math.max(0, Math.min(1, w.hpLeft / w.hpMax));
+    return 0.5 * done;
   };
 
   /* ───────────────────────── 움직임 줄이기 ───────────────────────── */
@@ -187,7 +169,17 @@
     $$: function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); },
     fmt: function (n) { return Number(n || 0).toLocaleString('ko-KR'); },
     pick: function (arr) { return arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : undefined; },
-    uid: function () { uidN += 1; return 'dl' + uidN.toString(36) + Math.random().toString(36).slice(2, 6); }
+    uid: function () { uidN += 1; return 'dl' + uidN.toString(36) + Math.random().toString(36).slice(2, 6); },
+    // 열린 판(미니게임 모음 · 큰 지도) 안에서만 Tab 이 돈다: 판 밖(뒤 메뉴 · 채팅)에 있으면 판의 처음으로, 끝에서 넘기면 처음으로(Shift 는 거꾸로). Tab 이 아니면 false (Codex 12/5 G6)
+    trapTab: function (root, e) {
+      if (!root || e.key !== 'Tab') return false;
+      e.preventDefault();
+      var f = Array.prototype.filter.call(root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'), function (n) { return !n.disabled && n.offsetParent !== null; });
+      if (!f.length) { try { root.focus({ preventScroll: true }); } catch (x) { /* */ } return true; }
+      var i = f.indexOf(document.activeElement), k = i < 0 ? (e.shiftKey ? f.length - 1 : 0) : (i + (e.shiftKey ? f.length - 1 : 1)) % f.length;
+      try { f[k].focus({ preventScroll: true }); } catch (x) { /* */ }
+      return true;
+    }
   };
 
   /* ───────────────────────── 소리 (WebAudio, 첫 클릭 뒤에만) ───────────────────────── */
@@ -341,7 +333,7 @@
     } catch (e) { /* 없음 */ }
   }
 
-  var DEF = { rows: 12, on: '#FFC24B', off: 'rgba(255,194,75,.10)', font: '"Do Hyeon"' };
+  var DEF = { rows: 12, on: '#FFC24B', off: 'rgba(255,194,75,.10)', font: '"Do Hyeon", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif' };   // 인터넷이 없어 웹 글꼴이 안 오면 시스템 한글 글꼴로(F 12/5)
 
   function geometry(opts, ctx) {
     var x = opts.x || 0, y = opts.y || 0;

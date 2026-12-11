@@ -1,0 +1,41 @@
+<title>롤러코스터 레일 나르기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="css/coaster-3d.css">
+<style>
+/* 시험판 한 장: 판이 화면 대부분, 위에 한 줄 설명. 맑은 낮 바탕 */
+:root { --bg: #dff1ff; --ink: #4a3f5c; --muted: #8a7f9c; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: linear-gradient(#bfe6ff, var(--bg) 40%, #fff6e6) fixed, var(--bg); color: var(--ink); font: 15px/1.5 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 14px 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 10px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+h1 { font: 26px/1.1 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; margin: 0; color: #ff8f5a; }
+header p { margin: 0; color: var(--muted); font-size: 13px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>롤러코스터 레일 나르기</h1>
+    <p>도로랜드 롤러코스터 점검 · 시험판 · 둘이(짝은 가상 친구 민서) · ←→ 걷기 · 뒤 끝에서 Space 뜯기 · 앞 끝에서 ↑ Space ↓ 놓기 · 소리를 켜 주세요</p>
+  </header>
+  <div id="game"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
+<script>window.BABYLON || document.write('<script src="vendor/babylon.js"><\/script>')</script><!-- 인터넷이 없는 발표장: 같은 9.29.0 을 vendor/ 에서(F 12/5) -->
+<script src="js/sound.js"></script>
+<script src="js/data.js"></script>
+<script src="js/coaster-run.js"></script>
+<script src="js/coaster-3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  var game = DL.Coaster3D.mount(document.getElementById('game'), {
+    me: { name: '나', color: '#ff9f43' }, partner: { name: '민서', color: '#ff7eb6' }
+  });
+  DL.coasterDebug = { game: function () { return game; } };   // 크롬 시험용
+})();
+</script>
