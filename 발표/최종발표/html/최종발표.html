@@ -391,6 +391,28 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .rs .rl.u { color: #1f7a69; }
 .rs .rx { margin: 0; font-size: 26px; line-height: 1.38; color: #5b4328; }
 .rs .rx.u { color: #1f7a69; font-weight: 700; }
+/* 참고 연구 한 장(research, 12/12 2판): Guardiola 2016 한 편 — 왼쪽 논문 요지, 오른쪽 우리 토벌 핵심 고리 */
+.gl { position: absolute; top: 250px; height: 690px; box-sizing: border-box; background: #fffdf5; border-radius: 28px; box-shadow: 0 6px 0 #efe0b8; animation: rise 520ms ease-out both; }
+.gl-l { left: 400px; width: 660px; padding: 30px 34px; display: flex; flex-direction: column; gap: 18px; }
+.gl-r { left: 1090px; width: 700px; animation-delay: 160ms; }
+.gl .gh { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 38px; line-height: 1.15; color: #1f7a69; }
+.gl-r .gh { position: absolute; left: 34px; top: 30px; }
+.gp { display: flex; flex-direction: row; align-items: flex-start; gap: 16px; }
+.gp .gk { flex: none; width: 46px; height: 46px; border-radius: 23px; margin: 0; display: flex; align-items: center; justify-content: center; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; line-height: 1; color: #fffdf5; background: #2c9a86; }
+.gp .gt { margin: 0; font-size: 28px; line-height: 1.4; color: #5b4328; }
+.gex { margin-top: auto; background: #eaf6fb; border-radius: 20px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; }
+.gex .gel { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 26px; color: #a48b43; }
+.gex .get { margin: 0; font-size: 26px; line-height: 1.45; color: #5b4328; }
+.glg { position: absolute; left: 34px; top: 84px; margin: 0; font-size: 24px; color: #7d6649; }
+.glg .li { color: #2c9a86; } .glg .lo { color: #2c9a86; }
+.gring { position: absolute; left: 0; top: 40px; width: 700px; height: 600px; }
+.gn { position: absolute; width: 200px; height: 60px; box-sizing: border-box; margin: 0; display: flex; align-items: center; justify-content: center; border-radius: 30px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 27px; line-height: 1; white-space: nowrap; }
+.gn.i { background: #2c9a86; color: #fffdf5; }
+.gn.o { background: #fffdf5; color: #1f7a69; border: 4px solid #2c9a86; }
+.gn.e { background: #c8641e; color: #fffdf5; }
+.gz { position: absolute; left: 34px; width: 632px; margin: 0; font-size: 26px; line-height: 1.4; color: #5b4328; }
+.gz.z1 { top: 568px; }
+.gz.z2 { top: 618px; }
 /* 재화 · 운영 · 안전 · 학습 한 장(ops): 네 칸 2 × 2 */
 .oc { position: absolute; box-sizing: border-box; width: 680px; height: 322px; background: #fffdf5; border-radius: 28px; padding: 26px 30px; box-shadow: 0 6px 0 #efe0b8; display: flex; flex-direction: column; gap: 12px; animation: rise 520ms ease-out both; }
 .oc.o1 { left: 400px; top: 252px; }
@@ -454,12 +476,28 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="r">4 DB 설계</p>
 <p class="r">5 기대 효과와 확장</p>
 </div>
-<p class="ps-eyebrow" id="ps-eyebrow">설계 근거 · 사례 조사</p>
-<h2 class="ps-title" id="ps-title">순환 구조의 근거가 된 연구 세 편</h2>
-<div class="rs c1"><img src="img/ui-minigames.png" alt="미니게임 모음: 놀이기구 6곳의 미니게임 카드"><div class="rb"><p class="rn">연구 1</p><p class="rt">게임 플레이 고리</p><p class="rc">Guardiola (2016) · ACE</p><p class="rl">핵심 결과</p><p class="rx">몇 분짜리 작은 고리가 모여<br>몇 주짜리 큰 고리를 형성</p><p class="rl u">게임 반영</p><p class="rx u">매일 미니게임 = 작은 고리<br>매월 보스 토벌 = 큰 고리<br>순환 ① → ④</p></div></div>
-<div class="rs c2"><img src="img/ui-skillbook.png" alt="스킬 도감: 스킬별 레벨과 Q W E R 칸"><div class="rb"><p class="rn">연구 2</p><p class="rt">게임의 동기 유발</p><p class="rc">Ryan · Rigby · Przybylski (2006)<br>Motivation and Emotion</p><p class="rl">핵심 결과</p><p class="rx">유능감 · 자율성 · 관계성이<br>충족될수록 지속 의향 상승</p><p class="rl u">게임 반영</p><p class="rx u">유능감 = 스킬 레벨<br>자율성 = QWER 선택<br>관계성 = 파티 · 순환 ② ③</p></div></div>
-<div class="rs c3"><img src="img/raid-arena.jpg" alt="보스 토벌: 파티 넷이 같은 보스를 공략"><div class="rb"><p class="rn">연구 3</p><p class="rt">혼자지만 함께</p><p class="rc">Ducheneaut 외 (2006) · CHI</p><p class="rl">핵심 결과</p><p class="rx">다인 게임에서도 대부분 혼자,<br>타인이 보이는 환경은 선호</p><p class="rl u">게임 반영</p><p class="rx u">빈자리는 봇 충원<br>섬 전체 공동 HP · 순환 ③</p></div></div>
-<aside>1:00–1:30. 해결 방안의 순환 구조를 무엇에 근거해 짰는지(평가 기준 체계성 · 발표 정리 항목 사례 조사). 연구 1 Guardiola 2016: 게임을 플레이어 행동의 고리로 설계 · 분석하는 틀. 몇 분짜리 작은 고리가 모여 몇 주짜리 큰 고리가 된다 → 매일 미니게임 한 판(작은 고리)이 매월 보스 토벌(큰 고리)로 이어지게 겹쳤다. 연구 2 Ryan · Rigby · Przybylski 2006: 자기결정성 이론으로 본 게임 동기(연구 4개). 잘한다(유능감) · 내가 고른다(자율성) · 함께한다(관계성)가 채워질수록 더 재미있어하고 계속하려 한다 → 스킬 레벨 · QWER 선택 · 파티. 연구 3 Ducheneaut 외 2006(CHI): 큰 온라인 게임의 실제 기록 분석. 많은 사람이 대부분 혼자 놀지만 남이 보이는 곳을 좋아한다 → 빈자리는 봇, 섬 전체가 HP 하나를 같이 깎는다(중간발표 지적 "친구가 없으면 못 깬다"의 답). 연구가 우리 게임을 증명했다고 하지 않고, 이 틀로 설계했다고 말한다. 다음 장부터 순환 구조를 칸마다 보여 주고, 해당 칸에 연구 번호가 붙어 있다.</aside>
+<p class="ps-eyebrow" id="ps-eyebrow">참고 연구 · Guardiola (2016), ACE · 게임 디자인 · 분석 방법론</p>
+<h2 class="ps-title" id="ps-title">게임 플레이 고리 모델</h2>
+<div class="gl gl-l">
+<p class="gh">논문 요지</p>
+<div class="gp"><p class="gk">1</p><p class="gt">플레이어 행동(동사)을<br>순서도로 연결한 고리 = 게임 플레이</p></div>
+<div class="gp"><p class="gk">2</p><p class="gt">조작 행동(In Game)<br>+ 머릿속 행동(Out Game: 확인 · 선택)</p></div>
+<div class="gp"><p class="gk">3</p><p class="gt">가장 많이 반복되는 고리 = 핵심 고리<br>확대 = 도전(난이도 변수)<br>축소 = 고리끼리의 연결</p></div>
+<div class="gex"><p class="gel">논문 사례 · Blue Estate</p><p class="get">표적 확인 → 선택 → 조준 → 유지 → 발사<br>한 게임에 약 2,000번 반복</p></div>
+</div>
+<div class="gl gl-r">
+<p class="gh">우리 게임에 적용 · 토벌 핵심 고리</p>
+<p class="glg"><span class="li">■</span> 조작 행동 <span class="lo">□</span> 머릿속 행동</p>
+<svg class="gring" width="700" height="600" viewBox="0 0 700 600" aria-label="토벌 핵심 고리: 공격 범위 확인 → 스킬 선택 → 이동 · 회피 → QWER 시전 → 타격 · 콤보 → 다시 처음, 시계 방향"><circle cx="350" cy="300" r="190" fill="none" stroke="#bfe3d9" stroke-width="10"/><polygon points="12,0 -9,-10 -9,10" fill="#2c9a86" transform="translate(461.7 146.3) rotate(36.0)"/><polygon points="12,0 -9,-10 -9,10" fill="#2c9a86" transform="translate(530.7 358.7) rotate(108.0)"/><polygon points="12,0 -9,-10 -9,10" fill="#2c9a86" transform="translate(350.0 490.0) rotate(180.0)"/><polygon points="12,0 -9,-10 -9,10" fill="#2c9a86" transform="translate(169.3 358.7) rotate(252.0)"/><polygon points="12,0 -9,-10 -9,10" fill="#2c9a86" transform="translate(238.3 146.3) rotate(324.0)"/></svg>
+<p class="gn o" style="left:250px; top:120px">공격 범위 확인</p>
+<p class="gn o" style="left:431px; top:251px">스킬 선택</p>
+<p class="gn i" style="left:362px; top:464px">이동 · 회피</p>
+<p class="gn i" style="left:138px; top:464px">QWER 시전</p>
+<p class="gn e" style="left:69px; top:251px">타격 · 콤보</p>
+<p class="gz z1">확대 → 공격 범위 · 퀴즈 제한 시간 = 난이도 변수</p>
+<p class="gz z2">축소 → 미니게임 · 토벌 고리의 연결 = 순환 구조</p>
+</div>
+<aside>1:00–1:35. 순환 구조를 짠 방법론. Guardiola(2016, ACE 학회)는 게임 디자이너가 만드는 것은 규칙이 아니라 플레이 경험이라고 보고, 그 경험을 '게임 플레이 고리'로 그리는 방법을 제안했다. 1 플레이어가 하는 일을 동사로 적고 순서도로 잇는다. 2 행동은 화면에 드러나는 조작 행동(In Game)과 화면에는 안 보이는 머릿속 행동(Out Game: 확인 · 선택)으로 나눈다. 3 가장 많이 반복되는 고리가 핵심 고리다. 한 행동을 확대하면 크기 · 속도 같은 변수로 난이도를 조절하는 도전이 보이고, 축소하면 여러 핵심 고리가 서로 이어진 모습이 보인다. 논문 사례 Blue Estate(레일 슈팅)의 핵심 고리는 표적 확인 → 선택 → 조준 → 유지 → 발사이고, 한 게임에 약 2,000번 돈다. 이 논문은 업계의 '목표–도전–보상' 고리가 아니라 그보다 훨씬 작은 행동 단위의 고리를 말한다는 점을 분명히 한다. 우리는 같은 방법으로 토벌의 핵심 고리를 그렸다: 공격 범위 확인(머릿속) → 스킬 선택(머릿속) → 이동 · 회피(조작) → QWER 시전(조작) → 타격 · 콤보(결과) → 다시. 확대하면 공격 범위 크기 · 속도와 퀴즈 제한 시간 5초가 난이도 변수, 축소하면 미니게임 고리와 토벌 고리가 이어진 그림이 다음 장의 순환 구조다. "논문이 증명한다"가 아니라 "이 방법으로 설계했다"고 말한다. 질문 대비: 연구 두 편은 뒤 장 스티커(② 스킬 = Ryan 외 2006 유능감 · 자율성, ③ 토벌 = Ducheneaut 외 2006 혼자지만 함께).</aside>
 </section>
 
 <section data-n="5" id="loop">
@@ -487,8 +525,8 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <svg class="lp-back" width="1390" height="80" viewBox="0 0 1390 80" aria-label="④ 보상에서 아래로 돌아 오픈월드로 다시 가는 주황 화살표"><path d="M1261 0 V40 Q1261 58 1243 58 H143 Q125 58 125 40 V22" fill="none" stroke="#c8641e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><polygon points="125,0 107,26 143,26" fill="#c8641e"/></svg>
 <p class="lp-backlb">매월 1일, 더 강한 새 보스 → 다시 섬으로</p>
 <p class="lp-why">더 강한 보스에 대비해 미니게임으로 다시 성장 = 수업 없는 날의 접속 동기</p>
-<div class="rf rf-loop"><p class="k">연구 1</p><p class="f">작은 고리가 모여 큰 고리로</p><p class="c">Guardiola (2016) · ACE</p></div>
-<aside>1:00–1:25. 앞 장 마지막 줄 그대로, 섬 · 미니게임 · 보스 셋이 맞물려 도는 순환 구조. 왼쪽에서 오른쪽으로 읽는다. 시작은 오픈월드: 모든 아이가 같은 섬에 들어와 만난다. ① 섬의 놀이기구에서 미니게임(그림은 산성비) → ② 스킬이 열리고 레벨이 오른다, 도감에서 골라 Q W E R 에 끼운다. 여기까지 민트 = 앞 장 2번, 문제 1 해결. 매일 10~15분 하는 짧은 놀이. → ③ 그 스킬로 파티와 월드 보스를 친다 → ④ 셀 · 헬멧 · 순위. 셀은 도로버스 원래 상점으로 이어져 가구 · 스킨에 쓴다. 여기부터 주황 = 앞 장 3번, 문제 2 해결. 한 달 단위. 아래 화살표: 매달 1일 더 센 새 보스가 나와 다시 섬으로 돌아와 미니게임부터 한다. 다음 네 장은 이 순환을 한 칸씩 크게 보여 준다. 오른쪽 위 스티커가 이 구조의 근거 연구(Guardiola 2016, 플레이어 행동을 고리로 보는 설계 틀: 몇 분의 작은 고리가 모여 몇 주의 큰 고리가 된다).</aside>
+<div class="rf rf-loop"><p class="k">참고 연구</p><p class="f">핵심 고리끼리의 연결을 축소해서 본 그림</p><p class="c">Guardiola (2016) · ACE</p></div>
+<aside>1:00–1:25. 앞 장 마지막 줄 그대로, 섬 · 미니게임 · 보스 셋이 맞물려 도는 순환 구조. 왼쪽에서 오른쪽으로 읽는다. 시작은 오픈월드: 모든 아이가 같은 섬에 들어와 만난다. ① 섬의 놀이기구에서 미니게임(그림은 산성비) → ② 스킬이 열리고 레벨이 오른다, 도감에서 골라 Q W E R 에 끼운다. 여기까지 민트 = 앞 장 2번, 문제 1 해결. 매일 10~15분 하는 짧은 놀이. → ③ 그 스킬로 파티와 월드 보스를 친다 → ④ 셀 · 헬멧 · 순위. 셀은 도로버스 원래 상점으로 이어져 가구 · 스킨에 쓴다. 여기부터 주황 = 앞 장 3번, 문제 2 해결. 한 달 단위. 아래 화살표: 매달 1일 더 센 새 보스가 나와 다시 섬으로 돌아와 미니게임부터 한다. 다음 네 장은 이 순환을 한 칸씩 크게 보여 준다. 오른쪽 위 스티커가 이 구조의 근거 연구(Guardiola 2016: 앞 장에서 그린 핵심 고리들 — 미니게임 고리 · 토벌 고리 — 을 축소해서 서로 이어진 모습으로 본 것이 이 순환 구조).</aside>
 </section>
 
 <section data-n="6" id="step1">
@@ -523,7 +561,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="zhead"><p class="ztag a1">순환 ②</p><h2 class="title">스킬 선택 후 QWER 장착</h2></div>
 <div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zrow"><p class="zd a1">1</p><div class="zl a1"></div><p class="zd a1 on">2</p><div class="zl"></div><p class="zd a2">3</p><div class="zl a2"></div><p class="zd a2">4</p></div><svg class="zback" width="236" height="22" viewBox="0 0 236 22" aria-label="④에서 ①로 돌아가는 화살표"><path d="M214 0 V10 Q214 18 206 18 H30 Q22 18 22 10 V8" fill="none" stroke="#c8641e" stroke-width="4" stroke-linecap="round"/><polygon points="22,0 15,10 29,10" fill="#c8641e"/></svg><p class="zcap">② 스킬</p></div>
 <div class="zshot"><img src="img/zoom-skill.jpg" alt="스킬 도감: 미니게임 6개의 스킬 계열, 아래 Q W E R 칸" style="object-fit:cover"></div>
-<div class="rf rf-zoom"><p class="k">연구 2</p><p class="f">유능감 · 자율성이<br>채워질수록 지속</p><p class="c">Ryan · Rigby ·<br>Przybylski (2006)</p></div>
+<div class="rf rf-zoom"><p class="k">참고 연구</p><p class="f">유능감 · 자율성이<br>채워질수록 지속</p><p class="c">Ryan · Rigby ·<br>Przybylski (2006)</p></div>
 <p class="zline">미니게임마다 스킬 계열 하나, 반복할수록 레벨 상승</p>
 </div>
 </div>
@@ -543,7 +581,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="zhead"><p class="ztag a2">순환 ③</p><h2 class="title">4인 파티로 롤롤이 토벌</h2></div>
 <div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zrow"><p class="zd a1">1</p><div class="zl a1"></div><p class="zd a1">2</p><div class="zl"></div><p class="zd a2 on">3</p><div class="zl a2"></div><p class="zd a2">4</p></div><svg class="zback" width="236" height="22" viewBox="0 0 236 22" aria-label="④에서 ①로 돌아가는 화살표"><path d="M214 0 V10 Q214 18 206 18 H30 Q22 18 22 10 V8" fill="none" stroke="#c8641e" stroke-width="4" stroke-linecap="round"/><polygon points="22,0 15,10 29,10" fill="#c8641e"/></svg><p class="zcap a2">③ 토벌</p></div>
 <div class="zshot"><img src="img/zoom-raid.jpg" alt="토벌 화면: 가운데 롤롤이, 둘레에 파티 넷, 위에 보스 HP와 섬 전체 HP" style="object-fit:cover"></div>
-<div class="rf rf-zoom"><p class="k">연구 3</p><p class="f">혼자 플레이해도<br>타인이 보이는 환경 선호</p><p class="c">Ducheneaut 외 (2006)<br>CHI</p></div>
+<div class="rf rf-zoom"><p class="k">참고 연구</p><p class="f">혼자 플레이해도<br>타인이 보이는 환경 선호</p><p class="c">Ducheneaut 외 (2006)<br>CHI</p></div>
 <p class="zline">빈자리는 봇 충원, 깎은 HP만큼 섬 전체 HP 차감</p>
 </div>
 </div>

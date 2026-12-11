@@ -373,6 +373,28 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .rs .rl.u { color: #1f7a69; }
 .rs .rx { margin: 0; font-size: 26px; line-height: 1.38; color: #5b4328; }
 .rs .rx.u { color: #1f7a69; font-weight: 700; }
+/* 참고 연구 한 장(research, 12/12 2판): Guardiola 2016 한 편 — 왼쪽 논문 요지, 오른쪽 우리 토벌 핵심 고리 */
+.gl { position: absolute; top: 250px; height: 690px; box-sizing: border-box; background: #fffdf5; border-radius: 28px; box-shadow: 0 6px 0 #efe0b8; animation: rise 520ms ease-out both; }
+.gl-l { left: 400px; width: 660px; padding: 30px 34px; display: flex; flex-direction: column; gap: 18px; }
+.gl-r { left: 1090px; width: 700px; animation-delay: 160ms; }
+.gl .gh { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 38px; line-height: 1.15; color: #1f7a69; }
+.gl-r .gh { position: absolute; left: 34px; top: 30px; }
+.gp { display: flex; flex-direction: row; align-items: flex-start; gap: 16px; }
+.gp .gk { flex: none; width: 46px; height: 46px; border-radius: 23px; margin: 0; display: flex; align-items: center; justify-content: center; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; line-height: 1; color: #fffdf5; background: #2c9a86; }
+.gp .gt { margin: 0; font-size: 28px; line-height: 1.4; color: #5b4328; }
+.gex { margin-top: auto; background: #eaf6fb; border-radius: 20px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; }
+.gex .gel { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 26px; color: #a48b43; }
+.gex .get { margin: 0; font-size: 26px; line-height: 1.45; color: #5b4328; }
+.glg { position: absolute; left: 34px; top: 84px; margin: 0; font-size: 24px; color: #7d6649; }
+.glg .li { color: #2c9a86; } .glg .lo { color: #2c9a86; }
+.gring { position: absolute; left: 0; top: 40px; width: 700px; height: 600px; }
+.gn { position: absolute; width: 200px; height: 60px; box-sizing: border-box; margin: 0; display: flex; align-items: center; justify-content: center; border-radius: 30px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 27px; line-height: 1; white-space: nowrap; }
+.gn.i { background: #2c9a86; color: #fffdf5; }
+.gn.o { background: #fffdf5; color: #1f7a69; border: 4px solid #2c9a86; }
+.gn.e { background: #c8641e; color: #fffdf5; }
+.gz { position: absolute; left: 34px; width: 632px; margin: 0; font-size: 26px; line-height: 1.4; color: #5b4328; }
+.gz.z1 { top: 568px; }
+.gz.z2 { top: 618px; }
 /* 재화 · 운영 · 안전 · 학습 한 장(ops): 네 칸 2 × 2 */
 .oc { position: absolute; box-sizing: border-box; width: 680px; height: 322px; background: #fffdf5; border-radius: 28px; padding: 26px 30px; box-shadow: 0 6px 0 #efe0b8; display: flex; flex-direction: column; gap: 12px; animation: rise 520ms ease-out both; }
 .oc.o1 { left: 400px; top: 252px; }
