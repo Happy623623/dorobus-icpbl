@@ -1,4 +1,4 @@
--- 이미 만든 DB(DB_DIR · DATABASE_URL)를 판 달 칸 없는 raid · 한 줄씩 꾸러미(mailbox_item)로 옮긴다. 한 번만 돌린다. 새 DB 는 schema.sql 만으로 된다.
+-- 이미 만든 DB(DB_DIR · DATABASE_URL)를 판 달 칸 없는 raid · 한 줄씩 꾸러미(mailbox_item) · 한국 날짜로 세는 visit 으로 옮긴다. 한 번만 돌린다. 새 DB 는 schema.sql 만으로 된다.
 -- 근거: db/ER.md 판단 8 · 10. migrate-bcnf.sql 다음에 돌린다.
 BEGIN;
 
@@ -53,5 +53,21 @@ INSERT INTO mailbox_item (mailbox_id, name, n)
   GROUP BY mb.id, e->>'name'
   ON CONFLICT DO NOTHING;
 ALTER TABLE mailbox DROP COLUMN items;
+
+-- ④ visit: 하루 = UTC 날짜 → 한국 날짜. 한국 날짜로 같은 날이 된 줄은 하나로 합친다 (처음 들어온 때 · 마지막 나간 때 · 체류 시간 합)
+DROP INDEX IF EXISTS visit_student_day_idx;
+DROP INDEX IF EXISTS visit_day_idx;
+WITH g AS (
+  SELECT student_id, (first_at AT TIME ZONE 'Asia/Seoul')::date AS d, min(first_at) AS f, max(last_at) AS l, sum(seconds) AS s
+  FROM visit GROUP BY 1, 2 HAVING count(*) > 1
+), gone AS (
+  DELETE FROM visit v USING g
+  WHERE v.student_id = g.student_id AND (v.first_at AT TIME ZONE 'Asia/Seoul')::date = g.d AND v.first_at <> g.f
+)
+UPDATE visit v SET last_at = g.l, seconds = g.s FROM g WHERE v.student_id = g.student_id AND v.first_at = g.f;
+CREATE UNIQUE INDEX IF NOT EXISTS visit_student_day_idx ON visit (student_id, ((first_at AT TIME ZONE 'Asia/Seoul')::date));
+CREATE INDEX IF NOT EXISTS visit_day_idx ON visit (((first_at AT TIME ZONE 'Asia/Seoul')::date));
+CREATE OR REPLACE VIEW visit_day AS
+  SELECT student_id, (first_at AT TIME ZONE 'Asia/Seoul')::date AS day, first_at, last_at, seconds FROM visit;
 
 COMMIT;
