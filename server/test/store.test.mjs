@@ -30,8 +30,12 @@ test('신고 · 접속이 나눈 표에 남고 지표가 맞다', async () => {
     [{ report_id: 'rep2', student_id: 'c' }, { report_id: 'rep3', student_id: 'b' }]);
   assert.deepEqual(await rows('SELECT day::text AS day, seconds FROM visit_day ORDER BY day'),
     [{ day: '2026-12-06', seconds: 900 }, { day: '2026-12-07', seconds: 120 }]);
-  // 하루 한 줄은 식 인덱스가 지킨다: 같은 날 다른 시각으로 직접 넣으면 거절
-  await assert.rejects(db.query("INSERT INTO visit (student_id, first_at, last_at) VALUES ('a', '2026-12-06T23:00:00Z', '2026-12-06T23:10:00Z')"));
+  // 하루 한 줄은 식 인덱스가 지킨다: 같은 날(한국 12/6 23시) 다른 시각으로 직접 넣으면 거절
+  await assert.rejects(db.query("INSERT INTO visit (student_id, first_at, last_at) VALUES ('a', '2026-12-06T14:00:00Z', '2026-12-06T14:10:00Z')"));
+  // 날짜는 한국 시간: 12/7 15:30 UTC = 12/8 00:30 KST → 새 날 (UTC 로 셌다면 12/7 줄과 겹쳐 거절됐을 것)
+  await db.query("INSERT INTO visit (student_id, first_at, last_at) VALUES ('a', '2026-12-07T15:30:00Z', '2026-12-07T15:40:00Z')");
+  assert.deepEqual(await rows("SELECT day::text AS day FROM visit_day WHERE first_at = '2026-12-07T15:30:00Z'"), [{ day: '2026-12-08' }]);
+  await db.query("DELETE FROM visit WHERE first_at = '2026-12-07T15:30:00Z'");
   // 신고 대상은 둘 중 하나에만 (글 신고가 사람 표에 새지 않음)
   assert.deepEqual(await rows('SELECT count(*)::int AS n FROM report_message rm JOIN report_student rs USING (report_id)'), [{ n: 0 }]);
 
