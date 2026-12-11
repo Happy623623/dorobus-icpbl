@@ -396,8 +396,17 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .oc.o3 .oh, .oc.o4 .oh { color: #a9531a; }
 .oc .ol { display: flex; flex-direction: column; gap: 6px; }
 .oc .ol p { margin: 0; font-size: 26px; line-height: 1.35; color: #5b4328; }
-/* 기대 효과 장 아래: 운영 · 안전 · 학습 · 확장 네 줄(영균 12/12 — 재화 · 운영 장을 여기에 짧게 합침) */
-.eo { display: flex; flex-direction: column; gap: 12px; padding-top: 22px; border-top: 2px solid rgba(91,67,40,.16); }
-.eor { display: flex; flex-direction: row; align-items: baseline; gap: 22px; }
-.eor .k { flex: none; width: 76px; margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 34px; color: #2c9a86; }
-.eor .v { margin: 0; font-size: 28px; line-height: 1.4; color: #5b4328; }
+/* 마지막 장(영균 12/12): 기대 효과 표 + 운영 · 안전 · 확장 세 칸 */
+.ef-tab { display: flex; flex-direction: column; border-radius: 28px; overflow: hidden; background: #fffdf5; box-shadow: 0 8px 0 #efe0b8; }
+.ef-row { display: grid; grid-template-columns: 240px 1fr 340px; align-items: center; column-gap: 28px; padding: 18px 34px; border-top: 2px solid rgba(91,67,40,.10); }
+.ef-row.h { border-top: 0; background: #e3f4ef; padding: 14px 34px; }
+.ef-row p { word-break: keep-all; margin: 0; font-size: 27px; line-height: 1.4; color: #5b4328; }
+.ef-row .a { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 34px; color: #2c9a86; }
+.ef-row .c { color: #1f7a69; font-weight: 700; }
+.ef-row.h p { font-family: 'Noto Sans KR', sans-serif; font-size: 22px; font-weight: 700; color: #1f7a69; }
+.ef-cols { display: flex; flex-direction: row; gap: 26px; }
+.ef-col { flex: 1; min-width: 0; background: #fffdf5; border-radius: 28px; padding: 24px 30px; box-shadow: 0 8px 0 #efe0b8; }
+.ef-col .k { margin: 0 0 10px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 36px; color: #c8641e; }
+.ef-col ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.ef-col li { word-break: keep-all; position: relative; padding-left: 24px; font-size: 24px; line-height: 1.45; color: #5b4328; }
+.ef-col li::before { content: ""; position: absolute; left: 4px; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: #c8641e; }
