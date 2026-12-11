@@ -359,6 +359,20 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .rf .k { align-self: flex-start; margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 24px; line-height: 1; color: #fffdf5; background: #2c9a86; border-radius: 999px; padding: 7px 14px; }
 .rf .f { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; line-height: 1.3; color: #5b4328; }
 .rf .c { margin: 0; font-size: 24px; line-height: 1.3; color: #7d6649; }
+/* 참고 연구 한 장(research): 연구 세 편을 세 칸으로 — 그림 · 연구 번호 · 이름 · 서지 · 핵심 결과 · 게임 반영 */
+.rs { position: absolute; top: 250px; width: 443px; height: 690px; box-sizing: border-box; display: flex; flex-direction: column; background: #fffdf5; border-radius: 28px; overflow: hidden; box-shadow: 0 6px 0 #efe0b8; animation: rise 520ms ease-out both; }
+.rs.c1 { left: 400px; }
+.rs.c2 { left: 873px; animation-delay: 120ms; }
+.rs.c3 { left: 1346px; animation-delay: 240ms; }
+.rs img { display: block; width: 443px; height: 170px; object-fit: cover; }
+.rs .rb { display: flex; flex-direction: column; gap: 6px; padding: 18px 24px 22px; }
+.rs .rn { align-self: flex-start; margin: 0 0 2px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 24px; line-height: 1; color: #fffdf5; background: #2c9a86; border-radius: 999px; padding: 7px 14px; }
+.rs .rt { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 34px; line-height: 1.2; color: #5b4328; }
+.rs .rc { margin: 0 0 8px; font-size: 24px; line-height: 1.3; color: #7d6649; }
+.rs .rl { margin: 6px 0 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 24px; line-height: 1.2; color: #a48b43; }
+.rs .rl.u { color: #1f7a69; }
+.rs .rx { margin: 0; font-size: 26px; line-height: 1.38; color: #5b4328; }
+.rs .rx.u { color: #1f7a69; font-weight: 700; }
 /* 재화 · 운영 · 안전 · 학습 한 장(ops): 네 칸 2 × 2 */
 .oc { position: absolute; box-sizing: border-box; width: 680px; height: 322px; background: #fffdf5; border-radius: 28px; padding: 26px 30px; box-shadow: 0 6px 0 #efe0b8; display: flex; flex-direction: column; gap: 12px; animation: rise 520ms ease-out both; }
 .oc.o1 { left: 400px; top: 252px; }
