@@ -21,6 +21,7 @@ BLOB = {  # 아티팩트에 올린 그림 id → 원본 파일(그림 폴더 기
   '646d90d1cc0e6b99fe68b0d26e7e1917': ('renders/ui-minigame-tab.png', 'ui-minigame-tab.png'),
   '033773315ef2dbfb415dd14249930158': ('renders/ui-acid-rain.png', 'ui-acid-rain.png'),
   '96cdeb0713e49dbb968f13f65b0c5c19': ('renders/ui-operator.png', 'ui-operator.png'),
+  '1f0a419b5fa6afb47605b1f39b515846': ('renders/cover-final.jpg', 'cover.jpg'),
   '7ad9e865dd6420d75ab2827615210696': ('renders/ui-minigames.png', 'ui-minigames.png'),
   '3ab52e0e0cb1d6ef01dba11fa7a8aeea': ('renders/ui-skillbook.png', 'ui-skillbook.png'),
   'f9aa88b846312114b79015353a6d73b1': ('renders/zoom-minigame.jpg', 'zoom-minigame.jpg'),

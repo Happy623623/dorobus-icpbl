@@ -316,7 +316,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .ps-card .tx { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .ps-card .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 80px; line-height: 1.12; color: #5b4328; margin: 0; }
 .ps-card .d { font-size: 34px; line-height: 1.45; color: #7d6649; margin: 0; }
-.ps-row { position: absolute; left: 400px; width: 960px; height: 156px; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; gap: 24px; background: #fffdf5; border-radius: 28px; padding: 16px 24px 16px 18px; box-shadow: 0 6px 0 #efe0b8; animation: rise 520ms ease-out both; }
+.ps-row { position: absolute; left: 830px; width: 960px; height: 156px; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; gap: 24px; background: #fffdf5; border-radius: 28px; padding: 16px 24px 16px 18px; box-shadow: 0 6px 0 #efe0b8; animation: rise 520ms ease-out both; }
 .ps-row.r1 { top: 250px; animation-delay: 200ms; }
 .ps-row.r2 { top: 418px; animation-delay: 320ms; }
 .ps-row.r3 { top: 586px; animation-delay: 440ms; }
@@ -328,8 +328,8 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .ps-row.a1 .h { color: #1f7a69; }
 .ps-row.a2 .h { color: #a9531a; }
 .ps-row .d { font-size: 24px; line-height: 1.35; color: #5b4328; margin: 0; }
-.ps-isle { position: absolute; left: 1384px; top: 250px; width: 406px; height: 156px; object-fit: cover; border-radius: 28px; animation: rise 520ms ease-out both; animation-delay: 200ms; }
-.ps-mini { position: absolute; left: 1384px; width: 406px; height: 156px; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; gap: 18px; background: #fffdf5; border-radius: 28px; padding: 14px 18px 14px 14px; box-shadow: 0 6px 0 #efe0b8; }
+.ps-isle { position: absolute; left: 400px; top: 250px; width: 406px; height: 156px; object-fit: cover; border-radius: 28px; animation: rise 520ms ease-out both; animation-delay: 200ms; }
+.ps-mini { position: absolute; left: 400px; width: 406px; height: 156px; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; gap: 18px; background: #fffdf5; border-radius: 28px; padding: 14px 18px 14px 14px; box-shadow: 0 6px 0 #efe0b8; }
 .ps-mini.c1 { top: 418px; }
 .ps-mini.c2 { top: 586px; }
 .ps-mini .blk { width: 84px; height: 124px; border-radius: 18px; }
