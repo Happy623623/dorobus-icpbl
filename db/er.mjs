@@ -35,7 +35,7 @@ export function parse(sql) {
       if ((mm = p.match(/^PRIMARY KEY \(([^)]+)\)/))) { pk = mm[1].split(',').map((s) => s.trim()); continue; }
       if ((mm = p.match(/^FOREIGN KEY \(([^)]+)\) REFERENCES (\w+)/))) { fks.push({ cols: mm[1].split(',').map((s) => s.trim()), ref: mm[2] }); continue; }
       if ((mm = p.match(/^UNIQUE \(([^)]+)\)/))) { uniques.push(mm[1].split(',').map((s) => s.trim())); continue; }   // 표 단위 UNIQUE — 관계가 1:1 인지 볼 때 쓴다
-      if (/^CHECK\b/.test(p)) continue;
+      if (/^(CHECK|CONSTRAINT|EXCLUDE)\b/.test(p)) continue;   // 표 단위 조건 (CHECK · 겹침 막기 EXCLUDE) — 그림에는 안 그린다
       const c = p.match(/^(\w+)\s+(\w+)/);
       if (!c) continue;
       const col = { name: c[1], type: c[2], pk: /PRIMARY KEY/.test(p), notNull: /NOT NULL|PRIMARY KEY/.test(p), unique: /\bUNIQUE\b/.test(p) };
@@ -54,7 +54,7 @@ export function parse(sql) {
 export const GROUPS = [
   { title: '① 미니게임 → ② 스킬 → ③ QWER 장착', tables: ['minigame', 'minigame_run', 'skill', 'student_skill', 'loadout'] },
   { title: '④ 월드 보스 · ⑤ 퀴즈 땅', tables: ['boss_month', 'raid', 'raid_member', 'quiz_question', 'quiz_choice', 'quiz_answer'] },
-  { title: '⑥ 보상', tables: ['reward_rule', 'cell_ledger', 'mailbox', 'cosmetic', 'student_cosmetic'] },
+  { title: '⑥ 보상', tables: ['reward_rule', 'cell_ledger', 'mailbox', 'mailbox_item', 'cosmetic', 'student_cosmetic'] },
   { title: '바탕 · 다시 왔나 · 안전 · 칭호 (이어서 쓰는 표)', tables: ['student', 'channel', 'chat_message', 'report', 'report_message', 'report_student', 'visit', 'title', 'student_title'] }
 ];
 

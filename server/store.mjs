@@ -85,9 +85,9 @@ export async function openStore({ url = null, dir = null } = {}) {
       return later('접속', () => db.tx(async (t) => {
         await upsertStudent(t, p);
         const sec = Math.max(0, Math.round((to - from) / 1000));
-        // 하루 한 줄: 날짜는 칸이 아니라 first_at 의 UTC 날짜 (schema.sql visit_student_day_idx)
+        // 하루 한 줄: 날짜는 칸이 아니라 first_at 의 한국 날짜 (schema.sql visit_student_day_idx)
         await t.query('INSERT INTO visit (student_id, first_at, last_at, seconds) VALUES ($1, $2, $3, $4) ' +
-          "ON CONFLICT (student_id, ((first_at AT TIME ZONE 'UTC')::date)) DO UPDATE SET last_at = EXCLUDED.last_at, seconds = visit.seconds + EXCLUDED.seconds", [p.id, iso(from), iso(to), sec]);
+          "ON CONFLICT (student_id, ((first_at AT TIME ZONE 'Asia/Seoul')::date)) DO UPDATE SET last_at = EXCLUDED.last_at, seconds = visit.seconds + EXCLUDED.seconds", [p.id, iso(from), iso(to), sec]);
       }));
     },
     // 지표: 지금 재는 곳이 있는 것만 (접속 · 채팅 · 신고)
@@ -106,6 +106,7 @@ export async function openStore({ url = null, dir = null } = {}) {
 }
 
 function iso(ms) { return new Date(ms).toISOString(); }
+const KST = 9 * 3600000;   // 한국 시간 = UTC + 9 (서머타임 없음)
 
 async function upsertStudent(t, p) {
   await t.query('INSERT INTO student (id, display_name, last_seen_at) VALUES ($1, $2, now()) ' +
@@ -124,7 +125,7 @@ function memoryStore() {
     saveChat(m) { chats.push({ masked: !!m.masked }); },
     saveReport(r) { reports.push(r.id); },
     visit(p, from, to) {
-      const day = new Date(from).toISOString().slice(0, 10);
+      const day = new Date(from + KST).toISOString().slice(0, 10);   // 한국 날짜 (DB 와 같게)
       const k = p.id + '|' + day;
       const v = visits.get(k) || { id: p.id, day, seconds: 0 };
       v.seconds += Math.max(0, Math.round((to - from) / 1000));
