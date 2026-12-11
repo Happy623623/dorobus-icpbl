@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도로랜드 최종 발표</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+html, body { margin: 0; height: 100%; background: #1f2a3a; overflow: hidden; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; margin: -540px 0 0 -960px; transform: scale(var(--s, .5)); overflow: hidden; }
+#stage > section { position: absolute; inset: 0; width: 1920px; height: 1080px; box-sizing: border-box; overflow: hidden; display: none; isolation: isolate; font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; }
+#stage > section.on { display: block; }
+#stage > section > aside { display: none; }
+h1, h2, h3, p { margin: 0; } p, li, h1, h2, h3 { word-break: keep-all; overflow-wrap: break-word; }
+x-shape { display: block; } x-shape[kind=ellipse] { border-radius: 50%; }
+x-shape[kind^=arrow] { clip-path: polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%); } x-shape[kind=arrow-left] { transform: scaleX(-1); }
+svg.xc { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+svg.xc line { stroke: #a48b43; stroke-width: 4; stroke-linecap: round; }
+#notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; background: rgba(20,26,40,.94); color: #f3ead6; font: 18px/1.6 'Noto Sans KR', sans-serif; padding: 16px 24px; box-sizing: border-box; display: none; z-index: 10; }
+#notes.show { display: block; }
+#num { position: fixed; right: 14px; bottom: 10px; font: 14px 'Noto Sans KR', sans-serif; color: rgba(255,255,255,.55); z-index: 11; }
+/* 중간발표 색(하늘 · 갈색 글 · 민트 · 카키 · 버터, 제목 Jua · 본문 Noto Sans KR)에 상자는 최소로.
+   나누기는 글 크기 · 여백 · 얇은 선으로 한다. 칠한 판은 한 장에 '가장 중요한 것' 하나만(.col.warm · .nrow.hot),
+   상자 자체가 뜻인 곳(ER 표 상자)만 테두리를 둔다. */
+section {
+  --ink: #5b4328; --soft: #7d6649; --faint: #b49f7f; --rule: rgba(91,67,40,.16);
+  --mint: #2c9a86; --mint-deep: #1f7a69; --khaki: #a48b43; --butter: #fbe581; --butter-hi: #fff2b3; --sun: #ffd94a;
+  background:
+    radial-gradient(150% 150px at 50% calc(100% + 70px), #d3ecdc 70%, transparent 71%),
+    #eaf6fb;
+  color: #5b4328;
+  font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+  padding: 0;
+}
+b { color: inherit; }
+.frame { display: flex; flex-direction: row; width: 1920px; height: 1080px; }
+.rail { width: 300px; flex-shrink: 0; padding: 96px 20px 0 56px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; border-right: 3px solid rgba(91,67,40,.10); }
+.rail .r { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 26px; color: #b49f7f; margin: 12px 0 0 0; }
+.rail .r2 { font-size: 21px; color: #b49f7f; margin: 0; padding-left: 24px; }
+.rail .r.on { color: #2c9a86; }
+.rail .r2.on { color: #5b4328; font-weight: 700; }
+.rail .r2.on::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 5px; background: #2c9a86; margin: 0 10px 3px -20px; }
+.main { flex: 1; padding: 96px 130px 100px 100px; display: flex; flex-direction: column; gap: 40px; box-sizing: border-box; min-width: 0; }
+.cite { font-size: 22px; color: #7d6649; margin: -16px 0 0 0; }
+
+/* 글자 */
+.eyebrow { font-size: 26px; color: #2c9a86; font-weight: 700; margin: 0 0 -24px 0; }
+.title { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 72px; line-height: 1.16; letter-spacing: -0.5px; color: #5b4328; margin: 0; text-wrap: balance; }
+.body { font-size: 34px; line-height: 1.5; color: #5b4328; margin: 0; }
+.muted { font-size: 26px; line-height: 1.45; color: #7d6649; margin: 0; }
+.list { margin: 0; padding-left: 36px; display: flex; flex-direction: column; gap: 18px; font-size: 32px; line-height: 1.45; color: #5b4328; }
+.list li::marker { color: #2c9a86; }
+
+/* 상황 → 표로 막은 법: 줄 + 얇은 선 */
+.fixes { display: flex; flex-direction: column; gap: 0; }
+.fix { display: flex; flex-direction: row; align-items: center; gap: 24px; padding: 16px 0; border-bottom: 2px solid rgba(91,67,40,.16); }
+.fix .q { width: 540px; flex-shrink: 0; font-size: 27px; color: #7d6649; margin: 0; }
+.fix .a { flex: 1; font-size: 27px; color: #5b4328; font-weight: 700; margin: 0; }
+.fix .a b { color: #2c9a86; }
+.fixhead .h1 { width: 540px; }
+.fix .term { width: 230px; flex-shrink: 0; font-size: 24px; color: #2c9a86; font-weight: 700; margin: 0; }
+.fix x-shape { width: 40px; height: 22px; background: #c9b88f; }
+.fixhead { display: flex; flex-direction: row; gap: 24px; padding-bottom: 6px; border-bottom: 3px solid #a48b43; }
+.fixhead p { font-size: 22px; color: #a48b43; font-weight: 700; margin: 0; }
+
+/* 문제 → 연구 → 원칙 → 구조 표: 줄 + 얇은 선 */
+.ptab { display: flex; flex-direction: column; gap: 0; }
+.prow { display: flex; flex-direction: row; gap: 24px; align-items: center; padding: 22px 0; border-bottom: 2px solid rgba(91,67,40,.16); }
+.prow .c { font-size: 27px; line-height: 1.4; color: #5b4328; margin: 0; box-sizing: border-box; }
+.prow .c1 { width: 300px; color: #7d6649; }
+.prow .c2 { width: 300px; color: #7d6649; font-size: 24px; }
+.prow .c3 { width: 420px; font-weight: 700; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 32px; }
+.prow .c4 { flex: 1; color: #2c9a86; font-weight: 700; }
+.prow.h { padding: 0 0 8px; border-bottom: 3px solid #a48b43; }
+.prow.h .c { font-size: 22px; color: #a48b43; font-weight: 700; font-family: 'Noto Sans KR', sans-serif; }
+.tags { display: flex; flex-direction: column; gap: 14px; }
+.tag { display: flex; flex-direction: row; gap: 20px; align-items: center; }
+.tag .no { width: 150px; flex-shrink: 0; background: #a48b43; color: #fffdf5; border-radius: 30px; padding: 8px 0; text-align: center; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; margin: 0; }
+.tag .tx { font-size: 30px; color: #5b4328; margin: 0; }
+
+/* 원칙 장 아래: 구조의 어디인가 (글자만) */
+.where-in { display: flex; flex-direction: row; align-items: center; gap: 16px; padding-top: 18px; border-top: 2px solid rgba(91,67,40,.16); }
+.where-in .wl { font-size: 22px; color: #a48b43; font-weight: 700; margin: 0 10px 0 0; }
+.where-in .pill { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 30px; margin: 0; color: #c9b88f; }
+.where-in .pill.on { color: #2c9a86; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 8px; }
+.where-in .ar { font-size: 24px; color: #c9b88f; margin: 0; }
+.paper-cols .list { font-size: 28px; gap: 14px; }
+.paper-cols .col { gap: 18px; }
+
+
+/* 해결 장: 그림 위 제목 */
+section.hero { background: #eaf6fb; }
+.hero-img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+.hero-shade { position: absolute; left: 0; top: 0; width: 1300px; height: 1080px; background: linear-gradient(90deg, rgba(255,248,230,0.97) 0%, rgba(255,248,230,0.93) 62%, rgba(255,248,230,0) 100%); }
+.hero-logo { position: absolute; left: 70px; top: 90px; width: 980px; height: 392px; object-fit: contain; }
+.hero-text { position: absolute; left: 128px; top: 560px; width: 820px; display: flex; flex-direction: column; gap: 22px; }
+.hero-text .hl { font-size: 36px; line-height: 1.4; color: #5b4328; margin: 0; }
+.hero-text .hl b { color: #2c9a86; }
+
+/* 장면 그림 */
+.shot { border-radius: 28px; object-fit: cover; }
+.node .thumb { width: 100%; height: 170px; border-radius: 24px; object-fit: cover; }
+.node.pic { padding: 0; }
+
+/* 관계 그림: 상자 = 표 (여기만 테두리) */
+.er { position: relative; width: 1364px; height: 610px; }
+.ebox { position: absolute; width: 300px; height: 140px; border-radius: 24px; background: rgba(255,253,245,.85); border: 3px solid #cdbf9c; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
+.ebox.key { border: 5px solid #2c9a86; background: #fffdf5; }
+.ebox .en { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 26px; font-weight: 700; color: #5b4328; margin: 0; }
+.ebox .ko { font-size: 23px; color: #7d6649; margin: 0; }
+.ebox.key .en { color: #1f7a69; }
+.er x-connector { color: #a48b43; border-width: 4px; }
+
+/* 두 칸: 칠한 판은 강조 칸(warm) 하나만 */
+.cols { display: flex; flex-direction: row; gap: 64px; flex: 1; }
+.col { flex: 1; display: flex; flex-direction: column; gap: 22px; box-sizing: border-box; min-width: 0; }
+.col.grey { padding: 8px 0; }
+.col.warm { background: #fff2b3; border-radius: 40px; padding: 40px 46px; }
+.col .lab { font-size: 22px; color: #a48b43; font-weight: 700; margin: 0; }
+.col .lab.hot { color: #1f7a69; }
+.col .head { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 48px; color: #2c9a86; margin: 0; }
+.col .list { font-size: 30px; gap: 14px; }
+.cols > .col.grey + .col.grey { border-left: 2px solid rgba(91,67,40,.16); padding-left: 48px; margin-left: -16px; }
+
+/* 중간 → 지금: 줄 + 얇은 선 */
+.pairs { display: flex; flex-direction: column; gap: 0; }
+.pair { display: flex; flex-direction: row; align-items: center; gap: 32px; padding: 26px 0; border-bottom: 2px solid rgba(91,67,40,.16); }
+.pair:last-child { border-bottom: 0; }
+.pair .from { width: 560px; font-size: 30px; color: #7d6649; margin: 0; }
+.pair .to { flex: 1; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 38px; color: #5b4328; margin: 0; }
+.pair x-shape { width: 56px; height: 30px; background: #2c9a86; }
+
+/* 논문 카드 (상자 없이) */
+.papers { display: flex; flex-direction: row; gap: 48px; flex: 1; }
+.paper { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.paper .name { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 40px; color: #5b4328; margin: 0; }
+.paper .src { font-size: 22px; color: #a48b43; margin: 0; }
+.paper .what { font-size: 28px; line-height: 1.45; color: #5b4328; margin: 0; }
+.paper .so { margin-top: auto; font-size: 28px; line-height: 1.4; color: #1f7a69; font-weight: 700; }
+
+/* 고리 · 구조 줄: 그림 + 글, 상자 없음. 새로 만든 것 = 민트 테두리 그림 */
+.chain { display: flex; flex-direction: row; align-items: center; gap: 22px; }
+.node { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; box-sizing: border-box; min-width: 0; }
+.node.hot .thumb { outline: 6px solid #2c9a86; outline-offset: -6px; }
+.node.old .thumb { opacity: .9; }
+.node .n { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 44px; margin: 6px 0 0; color: #5b4328; text-align: center; }
+.node.hot .n { color: #2c9a86; }
+.node.old .n { color: #7d6649; }
+.node .s { font-size: 24px; margin: 0; color: #7d6649; text-align: center; }
+.chain x-shape { width: 50px; height: 28px; background: #a48b43; }
+.chain.five { gap: 14px; }
+.chain.five .node .n { font-size: 34px; }
+.chain.five x-shape { width: 40px; height: 22px; }
+.chain x-shape.g { background: #c9b88f; }
+.back { display: flex; flex-direction: row; align-items: center; gap: 22px; padding-top: 22px; border-top: 2px solid rgba(91,67,40,.16); }
+.back .b { font-size: 32px; color: #5b4328; margin: 0; }
+.back .b.hot { color: #2c9a86; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 36px; }
+.legend { display: flex; flex-direction: row; gap: 40px; align-items: center; }
+.legend .sw { width: 30px; height: 30px; border-radius: 10px; }
+.legend .sw.old { background: transparent; border: 4px solid #c9b88f; box-sizing: border-box; }
+.legend .sw.hot { background: transparent; border: 6px solid #2c9a86; box-sizing: border-box; }
+.legend .item { display: flex; flex-direction: row; gap: 14px; align-items: center; }
+.legend .lt { font-size: 24px; color: #7d6649; margin: 0; }
+
+/* DB 고리 = 표: 칸마다 표 이름 (상자 없이, 가운데 강조 칸만 민트 글자) */
+.node.db { justify-content: flex-start; align-self: stretch; padding-top: 10px; border-top: 6px solid #c9b88f; }
+.node.db.hot { border-top-color: #2c9a86; }
+.node .tbl { font-size: 23px; margin: 6px 0 0; color: #1f7a69; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 700; }
+.node.hot .tbl { color: #1f7a69 !important; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; flex: 1; }
+.card { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.card .ch { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 36px; color: #2c9a86; margin: 0; }
+.card .cb { font-size: 27px; line-height: 1.45; color: #5b4328; margin: 0; }
+
+/* 어두운 장 (밤의 섬) */
+section.dark { background: #1c2852; color: #fff8e6; }
+.dark .rail { border-right-color: rgba(255,248,230,.12); }
+.dark .rail .r, .dark .rail .r2 { color: #8f9cc6; }
+.dark .rail .r.on { color: #ffd94a; }
+.dark .title { color: #fff8e6; }
+.dark .eyebrow { color: #ffd94a; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 48px; }
+.step { display: flex; flex-direction: row; gap: 22px; align-items: center; }
+.step .no { width: 60px; height: 60px; border-radius: 18px; background: #ffd94a; color: #5b4328; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 32px; display: flex; align-items: center; justify-content: center; margin: 0; flex-shrink: 0; }
+.step .tx { font-size: 32px; color: #fff8e6; margin: 0; }
+.dark .muted { color: #c8d0ec; }
+
+/* 표지 · 끝 */
+.coverwrap { width: 1920px; height: 1080px; padding: 160px 160px 128px 160px; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px; }
+.big { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 120px; line-height: 1.15; color: #5b4328; margin: 0; }
+.dark .big { color: #fff8e6; }
+.sub { font-size: 40px; line-height: 1.4; color: #7d6649; margin: 0; }
+.dark .sub { color: #c8d0ec; }
+.team { margin-top: auto; font-size: 28px; line-height: 1.5; color: #7d6649; margin-bottom: 0; }
+.dark .team { color: #c8d0ec; }
+.chip { display: inline-block; align-self: flex-start; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; background: #2c9a86; color: #fffdf5; border-radius: 999px; padding: 14px 32px 15px; font-size: 30px; margin: 0; rotate: -3deg; }
+
+.title, .big, .node, .paper, .col, .card { animation: rise 520ms ease-out both; }
+.node:nth-of-type(2), .paper:nth-of-type(2), .col:nth-of-type(2) { animation-delay: 120ms; }
+.node:nth-of-type(3), .paper:nth-of-type(3) { animation-delay: 240ms; }
+.node:nth-of-type(4) { animation-delay: 360ms; }
+.node:nth-of-type(5) { animation-delay: 480ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+
+/* DB 정규화 장: 줄 + 얇은 선, 점검에서 실제로 나눈 두 줄(hot)만 버터 칠 */
+.ntab { display: flex; flex-direction: column; gap: 0; }
+.nrow { display: flex; flex-direction: row; gap: 24px; align-items: center; padding: 16px 0; border-bottom: 2px solid rgba(91,67,40,.16); }
+.nrow .c { font-size: 25px; line-height: 1.4; color: #5b4328; margin: 0; box-sizing: border-box; }
+.nrow .nk { width: 130px; flex-shrink: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 40px; color: #a48b43; }
+.nrow .nr { width: 320px; flex-shrink: 0; color: #7d6649; }
+.nrow .nx { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 10px 18px; margin: -10px 0; border-radius: 20px; }
+.nrow .nx p { margin: 0; font-size: 24px; line-height: 1.4; }
+.nrow .nx .bef { color: #7d6649; }
+.nrow .nx .aft { color: #5b4328; font-weight: 700; }
+.nrow .nx .aft b, .nrow .nx .bef b { color: #1f7a69; }
+.nrow.hot .nk { color: #2c9a86; }
+.nrow.hot .nx { background: #fff2b3; }
+.nrow.h { padding: 0 0 8px; border-bottom: 3px solid #a48b43; }
+.nrow.h .c, .nrow.h .nk { font-family: 'Noto Sans KR', sans-serif; font-size: 22px; color: #a48b43; font-weight: 700; background: transparent; padding: 0; margin: 0; }
+.nrow.h .nx { padding: 0 18px; margin: 0; }
+
+/* DB 전체 표 장: 묶음 이름 아래 선, 표 이름 + 키 (상자 없음) */
+.tall { display: flex; flex-direction: row; gap: 40px; flex: 1; min-height: 0; }
+.tall .tc { flex: 1; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.tall .tg { display: flex; flex-direction: column; gap: 4px; }
+.tall .tg .gh { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; color: #2c9a86; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 3px solid #2c9a86; }
+.tall .tg .gh small { font-family: 'Noto Sans KR', sans-serif; font-size: 18px; color: #7d6649; font-weight: 400; margin-left: 6px; }
+.tall .t { margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 20px; line-height: 1.25; font-weight: 700; color: #5b4328; }
+.tall .t.hot { background: linear-gradient(transparent 55%, #fbe581 55%); align-self: flex-start; padding: 0 4px; margin-left: -4px; }
+.tall .k { margin: 0 0 4px 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; line-height: 1.3; color: #7d6649; }
+.tall .k u { text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: #a48b43; }
+.tall .tg.key .gh { color: #a48b43; border-bottom-color: #a48b43; }
+.vrow { display: flex; flex-direction: row; gap: 10px 26px; align-items: center; flex-wrap: wrap; }
+.vrow .vl { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 26px; color: #a48b43; }
+.vrow .v { margin: 0; font-size: 20px; color: #5b4328; }
+
+/* 목록형 장: 남는 세로 공간 가운데에 놓는다 (위에만 몰려 아래가 비지 않게) */
+.pairs, .fixes, .ptab, .ntab { flex: 1; justify-content: center; }
+.pair { padding: 34px 0; }
+
+/* 한 바퀴 장: 원형 도식. 고리 · 화살표는 그림(loop-ring.png, 1390×740), 사진 · 글은 그 위에 */
+.ring { position: relative; width: 1390px; height: 740px; margin-top: -10px; }
+.ring > img.bg { position: absolute; left: 0; top: 0; width: 1390px; height: 740px; }
+.ring .st { position: absolute; display: flex; flex-direction: column; gap: 8px; background: #eaf6fb; border-radius: 20px; }
+.ring .st.side { flex-direction: row; align-items: center; gap: 22px; background: transparent; }
+.ring .st img { width: 220px; height: 130px; object-fit: cover; border-radius: 22px; display: block; }
+.ring .st.hot img { outline: 6px solid #2c9a86; outline-offset: -6px; }
+.ring .st .tx { display: flex; flex-direction: column; gap: 4px; background: #eaf6fb; padding: 4px 8px; border-radius: 14px; }
+.ring .st .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 34px; color: #5b4328; margin: 0; }
+.ring .st.hot .h { color: #2c9a86; }
+.ring .st .d { font-size: 22px; line-height: 1.35; color: #7d6649; margin: 0; }
+.ring .no { position: absolute; left: -14px; top: -14px; width: 48px; height: 48px; border-radius: 24px; background: #ffd94a; color: #5b4328; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; display: flex; align-items: center; justify-content: center; margin: 0; }
+.ring .mid { position: absolute; left: 395px; top: 255px; width: 600px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+.ring .mid .big2 { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 50px; line-height: 1.2; color: #5b4328; margin: 0; }
+.ring .mid .sm { font-size: 24px; line-height: 1.45; color: #7d6649; margin: 0; }
+.ring .lb { position: absolute; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; margin: 0; background: #eaf6fb; padding: 2px 10px; border-radius: 12px; }
+.ring .lb.day { color: #2c9a86; }
+.ring .lb.month { color: #a48b43; }
+.rail { gap: 6px; }
+.rail .r { margin-top: 16px; }
+.rail .r2 { line-height: 1.35; padding-left: 24px; margin-top: 2px; }
+
+/* 12/10 구성 점검: 달력(문제) · 원칙 장 = 사진 + 두 줄 · 셀 흐름 · 해결 장 제목 */
+.prow .c1 small { display: block; font-size: 20px; color: #a48b43; font-weight: 700; margin-top: 6px; }
+.pv { display: flex; flex-direction: row; gap: 64px; flex: 1; align-items: center; min-height: 0; }
+.pv .shot { flex: 0 0 760px; display: flex; flex-direction: column; gap: 14px; }
+.pv .shot img { width: 760px; height: 480px; object-fit: contain; border-radius: 24px; background: #fffdf5; }
+.pv .shot img.cover { object-fit: cover; }
+.pv .shot p { font-size: 22px; color: #7d6649; margin: 0; }
+.pv .say { flex: 1; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.pv .say .lab { font-size: 22px; color: #a48b43; font-weight: 700; margin: 0; }
+.pv .say .lab.hot { color: #1f7a69; margin-top: 18px; padding-top: 30px; border-top: 2px solid rgba(91,67,40,.16); }
+.pv .say .s { font-size: 36px; line-height: 1.45; color: #5b4328; margin: 0; }
+.pv .say .s.hot { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 44px; line-height: 1.3; color: #2c9a86; }
+.pv .say .s.hot b { font-weight: 400; color: #1f7a69; }
+.flow { display: flex; flex-direction: column; gap: 14px; }
+.flow .src { display: flex; flex-direction: row; align-items: baseline; gap: 18px; margin: 0; }
+.flow .src .w { font-size: 30px; color: #5b4328; margin: 0; width: 170px; }
+.flow .src .v { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 52px; color: #2c9a86; margin: 0; }
+.flow .src .v small { font-family: 'Noto Sans KR', sans-serif; font-size: 22px; color: #7d6649; margin-left: 8px; }
+.flow .dn { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 56px; line-height: 1; color: #a48b43; margin: 0 0 0 40px; }
+.flow .dst { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 52px; color: #5b4328; margin: 0; }
+.flow .dst small { font-family: 'Noto Sans KR', sans-serif; font-size: 24px; color: #7d6649; margin-left: 10px; }
+.hero-logo.sm { top: 70px; height: 300px; width: 750px; }
+.hero-text .title { font-size: 60px; margin-bottom: 10px; }
+.hero-text.lift { top: 400px; }
+.coverwrap .next { font-size: 30px; line-height: 1.45; color: #ffd94a; margin: 0; }
+/* 12/11 문제 장: 제목 = 회사 과제, 문제 둘을 크게 위아래로 */
+.pstack { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0; }
+.ps { display: flex; flex-direction: row; align-items: flex-start; gap: 48px; padding: 44px 0; border-top: 2px solid rgba(91,67,40,.16); }
+.ps:last-child { border-bottom: 2px solid rgba(91,67,40,.16); }
+.ps .no { flex: none; width: 200px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 44px; line-height: 1.5; color: #a48b43; margin: 0; }
+.ps .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 70px; line-height: 1.15; color: #2c9a86; margin: 0 0 16px; }
+.ps .d { font-size: 34px; line-height: 1.45; color: #5b4328; margin: 0; }
+
+</style></head><body>
+<div id="stage">
+<section data-n="1" id="cover" data-transition="fade">
+<x-shape kind="ellipse" style="position:absolute; left:1020px; top:110px; width:860px; height:860px; background:#fff2b3"></x-shape>
+<img src="img/rollo.png" alt="월드 보스 롤롤이" style="position:absolute; left:960px; top:200px; width:900px; height:720px; object-fit:contain">
+<img src="img/kid-helmet.png" alt="롤롤이 헬멧을 쓴 아이 캐릭터" style="position:absolute; left:1480px; top:560px; width:340px; height:425px; object-fit:contain">
+<div class="coverwrap">
+<p class="chip">(주)도로 IC-PBL 최종 발표</p>
+<img src="img/logo.png" alt="도로랜드 섬 월드 보스 토벌" style="width:900px; height:360px; object-fit:contain; margin-left:-32px">
+<p class="sub">수업이 끝난 뒤에도 불이 꺼지지 않는 도로버스</p>
+<p class="team">팀 데베이야 · 김윤호 · 임준우 · 최연우 · 김민규 · 정영균 · 백경운<br>인공지능학과 · 2026. 12.<br>게임 · <a href="https://claude.ai/artifact/H4wJsRijF6eJfmiWzCVsxb" style="color:inherit">claude.ai/artifact/H4wJsRijF6eJfmiWzCVsxb</a></p>
+</div>
+<aside>0:00–0:10. 인사하고 제목만 읽는다. "도로버스 안에 도로랜드 섬과 월드 보스 토벌을 만들었습니다." 오른쪽이 이번 달 보스 롤롤이, 아래가 보스를 잡고 받은 헬멧을 쓴 아이.</aside>
+</section>
+
+<section data-n="2" id="problem">
+<div class="frame">
+<div class="rail">
+<p class="r on">1 문제와 우리 답</p><p class="r2 on">회사 과제와 문제 둘</p><p class="r2">그래서 만든 섬과 월드 보스</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">회사 과제</p>
+<h2 class="title">수업이 끝난 뒤에도<br>불이 꺼지지 않는 도로버스</h2>
+<div class="pstack">
+<div class="ps"><p class="no">문제 1</p><div><p class="h">한 번 하고 끝, 쌓이는 성장이 없다</p><p class="d">수업 밖 놀이는 그때뿐이라 내일 다시 할 까닭이 없다</p></div></div>
+<div class="ps"><p class="no">문제 2</p><div><p class="h">다시 올 동기가 약하다</p><p class="d">셀은 수업에서만 받는다. 얻는 곳도 쓰는 곳도 하나뿐이다</p></div></div>
+</div>
+</div>
+</div>
+<aside>0:10–0:35. 회사가 준 과제 문장을 제목으로 읽는다(DLS 수업은 주 1회라 수업 없는 날 접속이 적다, 안내서). 그 과제가 왜 어려운지 문제 둘을 짚는다. 이 두 문제는 뒤의 원칙 표 첫 칸에 같은 말로 다시 나온다.</aside>
+</section>
+
+<section data-n="3" id="solution" class="hero" data-transition="fade">
+<img class="hero-img" src="img/island-hero.jpg" alt="도로랜드 섬 전체 모습, 가운데 보스 구역 위 보라색 소용돌이">
+<div class="hero-shade"></div>
+<img class="hero-logo sm" src="img/logo.png" alt="도로랜드 섬 월드 보스 토벌">
+<div class="hero-text lift">
+<p class="eyebrow">그래서 우리가 만든 것</p>
+<h2 class="title">섬에서 스킬을 키워,<br>매달 월드 보스를 같이 잡는다</h2>
+<p class="hl"><b>도로랜드 섬</b> · 마이룸 포털로 들어가는 모두의 섬. 놀이기구 미니게임을 깨면 내 스킬이 생기고 세진다</p>
+<p class="hl"><b>월드 보스 토벌</b> · 매달 새 보스가 섬에 나타나고, 섬 전체가 HP 하나를 같이 깎는다</p>
+</div>
+<aside>0:35–1:00. 우리가 만든 섬의 실제 3D 모습. 회사 섬 지도 배치 그대로, 가운데 보라 소용돌이 아래가 이번 달 보스가 있는 나무 터널. 두 줄을 읽는다.</aside>
+</section>
+
+<section data-n="4" id="loop">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r on">2 게임은 이렇게 돈다</p><p class="r2 on">매일 · 매달 하는 일</p><p class="r2">도로버스 어디에 붙였나</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main" style="gap:24px">
+<p class="eyebrow">게임은 이렇게 돈다</p>
+<h2 class="title">매일 스킬을 키우고, 매달 보스를 잡는다</h2>
+<div class="ring">
+<img class="bg" src="img/loop-ring.png" alt="">
+<div class="st side" style="left:585px; top:35px"><p class="no">1</p><img src="img/ui-acid-rain.png" alt="산성비 미니게임 판"><div class="tx"><p class="h">미니게임을 한다</p><p class="d">섬의 놀이기구 6곳, 한 판 30초~1분</p></div></div>
+<div class="st hot" style="left:1050px; top:305px; width:300px"><p class="no">2</p><img src="img/ui-skillbook-crop.png" alt="스킬 도감과 QWER 칸" style="margin:0 auto 0 15px"><div class="tx"><p class="h">스킬이 열리고 세진다</p><p class="d">도감에서 골라 Q W E R 칸에 끼운다</p></div></div>
+<div class="st side" style="left:585px; top:575px"><p class="no">3</p><img src="img/raid-arena.jpg" alt="파티 넷이 롤롤이와 싸우는 토벌"><div class="tx"><p class="h">파티로 월드 보스를 친다</p><p class="d">빈자리는 봇, 섬 전체가 HP 하나를 같이 깎는다</p></div></div>
+<div class="st" style="left:40px; top:305px; width:300px"><p class="no">4</p><img src="img/kid-helmet.png" alt="롤롤이 헬멧을 쓴 아이" style="object-fit:contain; background:#fff2b3; margin:0 auto 0 40px"><div class="tx"><p class="h">보상을 받는다</p><p class="d">셀 · 롤롤이 헬멧 · 이달 순위</p></div></div>
+<p class="lb day" style="left:1075px; top:200px">매일 10~15분</p>
+<p class="lb month" style="left:110px; top:200px">매달 1일 새 보스</p>
+<div class="mid"><p class="big2">새 보스는 더 세다</p><p class="sm">그래서 다시 미니게임으로 스킬을 키운다<br>= 수업 없는 날에도 들어올 이유</p></div>
+</div>
+</div>
+</div>
+<aside>1:00–1:35. 아이가 실제로 하는 일을 시계 방향으로 읽는다. ① 섬의 놀이기구에서 미니게임(그림은 산성비) → ② 스킬이 열리고 레벨이 오른다, 도감에서 골라 Q W E R 에 끼운다 → ③ 그 스킬로 파티와 월드 보스를 친다 → ④ 셀 · 헬멧 · 순위. 위 오른쪽 민트 구간(① → ②)은 매일 10~15분 하는 짧은 놀이, 원 전체는 한 달. 매달 1일 더 센 새 보스가 나와 다시 ①로 돌아온다. 왜 이렇게 짰는지는 3장 '왜 이렇게 만들었나'에서.</aside>
+</section>
+
+<section data-n="5" id="where">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">매일 · 매달 하는 일</p><p class="r2 on">도로버스 어디에 붙였나</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main" style="gap:32px">
+<h2 class="title">도로버스 원래 화면에 이어 붙였다</h2>
+<div class="chain five" style="align-items:stretch">
+<div class="node old pic"><img class="thumb" src="img/ui-dashboard-card.png" alt="대시보드 이번 달 토벌 카드" style="height:130px; object-fit:contain; background:#fffdf5"><p class="n">대시보드</p><p class="s">+ 토벌 카드</p></div>
+<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
+<div class="node old pic"><img class="thumb" src="img/myroom-portal.jpg" alt="마이룸의 파란 포털" style="height:130px"><p class="n">마이룸</p><p class="s">+ 섬 포털</p></div>
+<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
+<div class="node hot pic"><img class="thumb" src="img/island-plaza.jpg" alt="도로랜드 섬 광장" style="height:130px"><p class="n">도로랜드 섬</p><p class="s">미니게임으로 스킬을 얻는 곳</p></div>
+<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
+<div class="node hot pic"><img class="thumb" src="img/raid-arena.jpg" alt="월드 보스 토벌" style="height:130px"><p class="n">보스 토벌</p><p class="s">매달 새 보스를 파티로 잡는 곳</p></div>
+<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
+<div class="node old" style="justify-content:center"><p class="n">상점 · 우편함 · 랭킹</p><p class="s">받은 셀 · 보상 · 순위가 여기로</p></div>
+</div>
+<div class="chain">
+<div class="node old pic"><img class="thumb" src="img/ui-minigame-tab.png" alt="대시보드 미니게임 탭의 산성비 카드" style="height:170px; object-fit:contain; background:#fffdf5"><p class="n">미니게임 탭</p><p class="s">원래 있는 산성비. 혼자 연습하고 기록만 남는다</p></div>
+<x-shape kind="arrow-left" class="g"></x-shape>
+<p class="eyebrow" style="width:160px; text-align:center">같은 게임</p>
+<x-shape kind="arrow-right"></x-shape>
+<div class="node hot pic"><img class="thumb" src="img/ui-acid-rain.png" alt="섬 오락기에서 여는 산성비 판" style="height:170px; object-fit:contain; background:#fffdf5"><p class="n">섬 산성비 오락기</p><p class="s">깨면 비 스킬 4개가 열려 보스에서 쓴다</p></div>
+</div>
+<div class="legend">
+<div class="item"><div class="sw old"></div><p class="lt">도로버스에 원래 있던 것</p></div>
+<div class="item"><div class="sw hot"></div><p class="lt">우리가 새로 만든 것</p></div>
+<p class="lt">회사 스택과 같다: Babylon.js · Node · Socket.IO · PostgreSQL</p>
+</div>
+</div>
+</div>
+<aside>1:35–2:10. 새로 만든 건 섬과 토벌뿐이고, 들어가는 문(대시보드 · 마이룸)과 보상(상점 · 우편함 · 랭킹)은 도로버스 원래 그릇을 쓴다. 아랫줄: 원래 미니게임 탭의 산성비와 섬의 오락기는 같은 게임이다. 탭에서는 혼자 연습하고 기록만 남고, 섬에서 깨면 비 스킬이 열려 보스에서 쓴다. 회사 미니게임이 늘면 섬 기구도 그만큼 늘릴 수 있는 구조.</aside>
+</section>
+
+<section data-n="6" id="pivot">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r on">3 왜 이렇게 만들었나</p><p class="r2 on">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">중간발표 뒤 바꾼 것</p>
+<h2 class="title">받은 지적을 하나씩 구조로 바꿨다</h2>
+<div class="pairs">
+<div class="pair"><p class="from">수업 내용이 들어가 너무 어렵다</p><x-shape kind="arrow-right"></x-shape><p class="to">수업과 떼고, 누구나 하는 미니게임으로</p></div>
+<div class="pair"><p class="from">학습보다 재미가 먼저다</p><x-shape kind="arrow-right"></x-shape><p class="to">재미의 중심을 '내가 세져서 같이 보스를 잡는 것'으로</p></div>
+<div class="pair"><p class="from">친구가 없으면 못 깬다</p><x-shape kind="arrow-right"></x-shape><p class="to">빈자리는 봇, 섬은 모두가 같이 쓴다</p></div>
+<div class="pair"><p class="from">고쳐도 나한테 남는 게 없다</p><x-shape kind="arrow-right"></x-shape><p class="to">미니게임에서 얻은 스킬이 내 것으로 남아 보스에서 쓰인다</p></div>
+</div>
+</div>
+</div>
+<aside>2:10–2:30. 왼쪽은 중간발표 뒤 멘토 · 회사에게 받은 말, 오른쪽은 그래서 바꾼 구조. 설계 원칙의 출발점. 다음 장에서 이 지적들을 문제 → 연구 → 원칙으로 정리하고, 원칙마다 앞에서 본 구조의 어디에 들어갔는지 짚는다.</aside>
+</section>
+
+<section data-n="7" id="principles">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2 on">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<h2 class="title">문제마다 연구를 하나씩 찾아 원칙을 세웠다</h2>
+<div class="ptab">
+<div class="prow h"><p class="c c1">문제</p><p class="c c2">근거 연구</p><p class="c c3">설계 원칙</p><p class="c c4">게임 어디에 넣었나</p></div>
+<div class="prow"><p class="c c1">문제 1. 한 번 하고 끝, 쌓이는 성장이 없다</p><p class="c c2">게임은 되풀이되는 행동의 고리로 짠다<br>Guardiola 2016</p><p class="c c3">원칙 1. 매일 하는 짧은 놀이가 한 달 목표로 이어지게</p><p class="c c4">미니게임에서 키운 스킬로 보스를 잡는다</p></div>
+<div class="prow"><p class="c c1">문제 2. 다시 올 동기가 약하다</p><p class="c c2">잘한다 · 내가 고른다 · 함께한다는 느낌이 게임을 계속하게 한다<br>Ryan 외 2006</p><p class="c c3">원칙 2. 실력이 늘고, 내가 고르고, 같이 하게</p><p class="c c4">스킬 레벨 · 스킬 고르기 · 파티</p></div>
+<div class="prow"><p class="c c1">문제 3. 친구가 없으면 못 깬다<small>중간발표 지적</small></p><p class="c c2">여럿이 하는 게임에서도 대개 혼자 놀지만, 남이 보이는 걸 즐긴다<br>Ducheneaut 외 2006</p><p class="c c3">원칙 3. 혼자 와도 깰 수 있고, 혼자라고 느끼지 않게</p><p class="c c4">빈자리는 봇 · 모두의 섬 · 섬 전체가 HP 하나</p></div>
+</div>
+<p class="muted">다음 세 장에서 원칙을 하나씩: 연구가 알아낸 것과 그래서 게임에 넣은 것</p>
+</div>
+</div>
+<aside>2:30–3:00. 이 장이 발표의 뼈대. 앞에서 말한 문제 둘과 중간발표 지적 하나를 각각 연구 하나로 풀어 설계 원칙 셋을 세웠고, 그 원칙이 게임의 어디에 들어갔는지가 오른쪽 칸이다. 문제 1 · 2 는 첫 장의 두 문제와 같은 말, 문제 3 은 중간발표 지적. 다음 세 장은 원칙 하나씩 게임 화면으로 보여 준다.</aside>
+</section>
+
+<section data-n="8" id="paper1">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2 on">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">설계 원칙 1 / 3 · 풀려는 문제: 한 번 하고 끝, 쌓이는 성장이 없다</p>
+<h2 class="title">원칙 1. 매일 하는 짧은 놀이가 한 달 목표로 이어지게</h2>
+<p class="cite">Guardiola, E. (2016). The Gameplay Loop: a player activity model for game design and analysis. ACE 학회(ACM 게임 · 엔터테인먼트 기술 학회)</p>
+<div class="pv">
+<div class="shot"><img class="" src="img/ui-minigames.png" alt="미니게임 모음: 놀이기구 6곳, 깨면 그 계열 스킬이 열리고 레벨이 오른다"><p>미니게임 모음: 놀이기구 6곳, 깨면 그 계열 스킬이 열리고 레벨이 오른다</p></div>
+<div class="say">
+<p class="lab">연구가 알아낸 것</p>
+<p class="s">몇 분짜리 작은 고리가 모여, 몇 주짜리 큰 고리를 이룬다</p>
+<p class="lab hot">그래서 우리 게임은</p>
+<p class="s hot">매일 미니게임 한 판이 스킬을 키우고,<br>그 스킬로 매달 보스를 잡는다</p>
+</div>
+</div>
+</div>
+</div>
+<aside>3:00–3:20. "게임은 되풀이되는 행동의 고리"라는 연구(Guardiola 2016, 플레이어가 하는 일을 고리로 그려 게임을 설계 · 분석하는 틀). 고리는 한 겹이 아니라 몇 분짜리 작은 고리가 모여 며칠 · 몇 주짜리 큰 고리가 된다. 그 생각을 빌려 하루 고리(미니게임 10~15분 → 스킬)와 한 달 고리(세진 스킬로 보스 → 보상 → 다음 달 새 보스)를 겹쳤다. 화면은 미니게임 모음: 카드마다 그 기구에서 여는 스킬과 레벨이 보인다. 이 연구가 우리 게임을 증명했다고 하지 않고, 이 틀로 설계했다고 말한다.</aside>
+</section>
+
+<section data-n="9" id="paper2">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2 on">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">설계 원칙 2 / 3 · 풀려는 문제: 다시 올 동기가 약하다</p>
+<h2 class="title">원칙 2. 실력이 늘고, 내가 고르고, 같이 하게</h2>
+<p class="cite">Ryan, R. M., Rigby, C. S., &amp; Przybylski, A. (2006). The Motivational Pull of Video Games. Motivation and Emotion, 30(4), 347–363.</p>
+<div class="pv">
+<div class="shot"><img class="" src="img/ui-skillbook.png" alt="스킬 도감: 스킬마다 레벨이 오르고, Q W E R 네 칸에 넣을 스킬을 내가 고른다"><p>스킬 도감: 스킬마다 레벨이 오르고, Q W E R 네 칸에 넣을 스킬을 내가 고른다</p></div>
+<div class="say">
+<p class="lab">연구가 알아낸 것</p>
+<p class="s">잘한다 · 내가 고른다 · 함께한다는 느낌이 채워질수록 더 재미있어하고 또 하고 싶어 한다</p>
+<p class="lab hot">그래서 우리 게임은</p>
+<p class="s hot" style="font-size:38px">잘한다 → 스킬 레벨이 오른다<br>내가 고른다 → Q W E R 네 칸<br>함께한다 → 파티로 같은 보스</p>
+</div>
+</div>
+</div>
+</div>
+<aside>3:20–3:40. 사람이 왜 게임을 계속하는지 자기결정성 이론으로 본 연구(Ryan · Rigby · Przybylski 2006, 연구 4개). 유능감(내가 잘한다) · 자율성(내가 고른다) · 관계성(함께한다)이 채워질수록 더 재미있어하고 또 하고 싶어 했다. 우리 게임에서: 스킬 레벨이 오르면 효과 모양이 바뀌고 보스에 큰 숫자가 뜬다 / QWER 네 칸에 넣을 스킬을 도감에서 내가 고른다(화면 위 줄) / 파티로 같이 싸우고 섬 전체가 HP 하나를 같이 깎는다.</aside>
+</section>
+
+<section data-n="10" id="paper3">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2 on">원칙 3 혼자 와도 깬다</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">설계 원칙 3 / 3 · 풀려는 문제: 친구가 없으면 못 깬다 (중간발표 지적)</p>
+<h2 class="title">원칙 3. 혼자 와도 깰 수 있고, 혼자라고 느끼지 않게</h2>
+<p class="cite">Ducheneaut, N., Yee, N., Nickell, E., &amp; Moore, R. J. (2006). "Alone Together?" Exploring the Social Dynamics of Massively Multiplayer Online Games. CHI 학회, 407–416.</p>
+<div class="pv">
+<div class="shot"><img class="cover" src="img/raid-arena.jpg" alt="보스 토벌: 파티 넷이 같은 보스를 친다. 빈자리는 봇이 채운다"><p>보스 토벌: 파티 넷이 같은 보스를 친다. 빈자리는 봇이 채운다</p></div>
+<div class="say">
+<p class="lab">연구가 알아낸 것</p>
+<p class="s">여럿이 하는 게임에서도 대부분 혼자 놀지만, 남이 보이는 곳에서 노는 것을 즐긴다 ('혼자지만 함께')</p>
+<p class="lab hot">그래서 우리 게임은</p>
+<p class="s hot">빈자리는 봇이 채워 혼자 와도 깨고,<br>같은 섬 · 같은 보스 HP라 혼자가 아니다</p>
+</div>
+</div>
+</div>
+</div>
+<aside>3:40–4:00. 큰 온라인 게임의 실제 플레이 기록을 오래 모아 분석한 연구(Ducheneaut 외 2006, CHI). 여럿이 하는 게임인데도 많은 사람이 대부분 혼자 놀았고, 그래도 그 게임을 고른 까닭은 다른 사람이 보이는 곳에서 노는 것 자체가 즐거워서였다. 중간발표 "친구가 없으면 못 깬다"의 답: 파티 빈자리는 봇이 채운다 / 모두 같은 섬에 있고 다른 아이가 스킬 쓰는 게 보인다 / 섬 전체 HP에 내 딜이 들어가고 순위에 이름이 뜬다.</aside>
+</section>
+
+<section data-n="11" id="demo" class="dark" data-transition="fade">
+<img src="img/lava-cave.jpg" alt="" style="position:absolute; left:0px; top:0px; width:1920px; height:1080px; object-fit:cover">
+<div style="position:absolute; left:0px; top:0px; width:1920px; height:1080px; background:rgba(28,40,82,0.86)"></div>
+<div class="frame" style="position:relative">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r on">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">시연 2분 50초</p>
+<h2 class="title">미니게임부터 보스 · 보상까지 직접 해 본다</h2>
+<div class="steps">
+<div class="step"><p class="no">1</p><p class="tx">대시보드의 토벌 카드를 눌러 마이룸으로</p></div>
+<div class="step"><p class="no">5</p><p class="tx">나무 터널 포털에서 파티를 짠다 (빈자리는 봇)</p></div>
+<div class="step"><p class="no">2</p><p class="tx">마이룸 포털로 도로랜드 섬에 들어간다</p></div>
+<div class="step"><p class="no">6</p><p class="tx">보스 롤롤이와 싸운다 (퀴즈 바닥 · 용암 굴)</p></div>
+<div class="step"><p class="no">3</p><p class="tx">산성비 오락기를 깨고 비 스킬을 얻는다</p></div>
+<div class="step"><p class="no">7</p><p class="tx">셀 · 보상 편지 · 순위를 받는다</p></div>
+<div class="step"><p class="no">4</p><p class="tx">스킬 도감(K)에서 Q W E R 칸에 끼운다</p></div>
+<div class="step"><p class="no">8</p><p class="tx">운영자가 다음 달 보스를 바꾼다</p></div>
+</div>
+<p class="muted">조작은 어디서나 같다: 우클릭 이동 · Q W E R 스킬</p>
+<p class="muted">직접 해 보기 · <a href="https://claude.ai/artifact/H4wJsRijF6eJfmiWzCVsxb" style="color:inherit">claude.ai/artifact/H4wJsRijF6eJfmiWzCVsxb</a></p>
+</div>
+</div>
+<aside>4:00–6:50. 3번은 산성비: 섬 광장 오락기에서 30초 타자를 치고, 끝나면 비 스킬 4개가 열리는 순간을 보여 준다(막히면 P = 다 했다 치고). 4번에서 비 스킬을 QWER에 끼우고 섬에서 한 번 써 본다. 토벌은 2단계 용암 굴까지만 보여 주고 보상으로 넘긴다(막히면 N).</aside>
+</section>
+
+<section data-n="12" id="db-all">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r on">5 DB 설계</p><p class="r2 on">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main" style="gap:26px">
+<p class="eyebrow">DB 설계 · 전체 표 (PostgreSQL)</p>
+<h2 class="title">표 25개는 게임 칸대로 나뉘고, 모두 '아이' 표로 모인다</h2>
+<div class="tall">
+<div class="tc">
+<div class="tg"><p class="gh">미니게임 <small>2</small></p>
+<p class="t">minigame</p><p class="k"><u>id</u></p>
+<p class="t hot">minigame_run</p><p class="k"><u>id</u> · student_id → · minigame_id →</p></div>
+<div class="tg"><p class="gh">스킬 · QWER <small>3</small></p>
+<p class="t">skill</p><p class="k"><u>id</u> · minigame_id → · base_skill_id →</p>
+<p class="t hot">student_skill</p><p class="k"><u>student_id → · skill_id →</u></p>
+<p class="t hot">loadout</p><p class="k"><u>student_id · slot</u> · skill_id → student_skill</p></div>
+</div>
+<div class="tc">
+<div class="tg"><p class="gh">보스 토벌 <small>3</small></p>
+<p class="t">boss_month</p><p class="k"><u>id</u> · month 하나</p>
+<p class="t hot">raid</p><p class="k"><u>id</u> · boss_month_id →</p>
+<p class="t hot">raid_member</p><p class="k"><u>raid_id → · seat</u> · student_id →</p></div>
+<div class="tg"><p class="gh">보스전 퀴즈 <small>3</small></p>
+<p class="t">quiz_question</p><p class="k"><u>id</u></p>
+<p class="t">quiz_choice</p><p class="k"><u>question_id → · no</u></p>
+<p class="t">quiz_answer</p><p class="k"><u>raid_id · seat · question_id</u> → raid_member · quiz_choice</p></div>
+</div>
+<div class="tc">
+<div class="tg"><p class="gh">보상 <small>5</small></p>
+<p class="t">reward_rule</p><p class="k"><u>id</u> · boss_month_id → · title_id → · cosmetic_id →</p>
+<p class="t hot">cell_ledger</p><p class="k"><u>id</u> · student_id → · (아이, 이유, 근거) 하나</p>
+<p class="t hot">mailbox</p><p class="k"><u>id</u> · student_id → · raid_id → · boss_month_id →</p>
+<p class="t">cosmetic</p><p class="k"><u>id</u></p>
+<p class="t">student_cosmetic</p><p class="k"><u>student_id → · cosmetic_id →</u></p></div>
+<div class="tg"><p class="gh">접속 기록 <small>1</small></p>
+<p class="t">visit</p><p class="k"><u>student_id → · first_at</u></p></div>
+</div>
+<div class="tc">
+<div class="tg key"><p class="gh">아이 · 채팅 · 신고 · 칭호 <small>8</small></p>
+<p class="t">student</p><p class="k"><u>id</u> · 모든 표가 여기로</p>
+<p class="t">channel</p><p class="k"><u>name</u></p>
+<p class="t">chat_message</p><p class="k"><u>id</u> · channel_name → · student_id →</p>
+<p class="t">report</p><p class="k"><u>id</u> · reporter_id →</p>
+<p class="t">report_message</p><p class="k"><u>report_id →</u> · message_id →</p>
+<p class="t">report_student</p><p class="k"><u>report_id →</u> · student_id →</p>
+<p class="t">title</p><p class="k"><u>id</u></p>
+<p class="t">student_title</p><p class="k"><u>student_id → · title_id →</u></p></div>
+</div>
+</div>
+<div class="vrow"><p class="vl">뷰</p><p class="v">cell_balance 셀 잔액</p><p class="v">month_ranking 이달 순위</p><p class="v">skill_card 스킬 숫자</p><p class="v">quiz_stat 정답률</p><p class="v">visit_day 접속한 날</p></div>
+<p class="muted" style="font-size:22px">밑줄 = 기본 키 · → = 외래 키 · <mark style="background:#fbe581; color:inherit; padding:0 4px">노랑 밑줄</mark> = 게임 한 번 돌 때 쓰이는 7개 (다음 장) · 칸까지 다 적은 것은 db/schema.sql</p>
+</div>
+</div>
+<aside>7:35–7:45. DB 장을 전체 그림으로 연다. 지금 게임의 표 25개와 뷰 5개를 게임 고리 칸 순서대로 묶었다. 하나씩 읽지 않는다. "전체는 이렇고, 가운데는 아이(student) 표다" 정도만 말하고, 다음 장부터 포인트를 짚는다: 노랑 밑줄 7개가 한 바퀴에 쓰이는 표(다음 장), 그다음 관계 · 정규화 · 제약.</aside>
+</section>
+
+<section data-n="13" id="db-loop">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2 on">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">DB 설계 · 게임에서 생기는 일 → 표</p>
+<h2 class="title">아이가 게임을 한 번 돌면 표마다 한 줄씩 쌓인다</h2>
+<div class="chain" style="align-items:stretch">
+<div class="node line db"><p class="n">미니게임</p><p class="s">지안이가 산성비 1,240점</p><p class="tbl">→ minigame_run</p></div>
+<x-shape kind="arrow-right" style="align-self:center"></x-shape>
+<div class="node hot db"><p class="n">스킬 얻기</p><p class="s">비 스킬 4개가 열림 · Q에 끼움</p><p class="tbl" style="color:#fffdf5">→ student_skill · loadout</p></div>
+<x-shape kind="arrow-right" style="align-self:center"></x-shape>
+<div class="node line db"><p class="n">보스 토벌</p><p class="s">4명이 한 판, 지안이 딜 9만</p><p class="tbl">→ raid · raid_member</p></div>
+<x-shape kind="arrow-right" style="align-self:center"></x-shape>
+<div class="node line db"><p class="n">보상</p><p class="s">+60셀 · 보상 편지</p><p class="tbl">→ cell_ledger · mailbox</p></div>
+</div>
+<div class="back">
+<x-shape kind="arrow-left" style="width:72px; height:36px; background:#a48b43"></x-shape>
+<p class="b hot">다음 달</p>
+<p class="b">이달 보스 표(boss_month)에 한 줄만 더한다. 새 표를 만들지 않는다</p>
+</div>
+<p class="muted">표 25개 중 이 흐름에 쓰이는 건 7개 (예시는 가상의 아이 '지안')</p>
+</div>
+</div>
+<aside>7:45–8:05. 앞에서 본 한 바퀴 고리를 그대로 가져왔다. 아이가 고리를 한 번 돌 때 어느 표에 어떤 줄이 생기는지 예시로 읽는다. 시즌(달)이 바뀌어도 표 구조는 그대로이고 boss_month 에 줄 하나만 더한다. 그래서 매달 새 보스를 운영자가 코드 없이 넣을 수 있다.</aside>
+</section>
+
+<section data-n="14" id="db-er">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2 on">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">DB 설계 · 개념 설계 (ER)</p>
+<h2 class="title">핵심 표 9개는 '아이'로 이어진다</h2>
+<div class="er"><svg class="xc" aria-hidden="true"><defs><marker id="xch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a48b43"/></marker></defs><line x1="150" y1="235" x2="150" y2="140" marker-end="url(#xch)"/><line x1="150" y1="470" x2="150" y2="375" marker-end="url(#xch)"/><line x1="300" y1="305" x2="532" y2="305" marker-end="url(#xch)"/><line x1="682" y1="140" x2="682" y2="235" marker-end="url(#xch)"/><line x1="682" y1="470" x2="682" y2="375" marker-end="url(#xch)"/><line x1="1064" y1="520" x2="832" y2="345" marker-end="url(#xch)"/><line x1="1214" y1="470" x2="1214" y2="375" marker-end="url(#xch)"/><line x1="1214" y1="235" x2="1214" y2="140" marker-end="url(#xch)"/></svg>
+<div class="ebox" style="left:0px; top:0px"><p class="en">skill</p><p class="ko">스킬 목록</p></div>
+<div class="ebox" style="left:0px; top:235px"><p class="en">student_skill</p><p class="ko">아이가 연 스킬 · 레벨</p></div>
+<div class="ebox" style="left:0px; top:470px"><p class="en">loadout</p><p class="ko">QWER 장착</p></div>
+<div class="ebox" style="left:532px; top:0px"><p class="en">cell_ledger</p><p class="ko">셀 장부 (+60, −50 …)</p></div>
+<div class="ebox key" style="left:532px; top:235px"><p class="en">student</p><p class="ko">아이</p></div>
+<div class="ebox" style="left:532px; top:470px"><p class="en">mailbox</p><p class="ko">우편함 편지</p></div>
+<div class="ebox" style="left:1064px; top:0px"><p class="en">boss_month</p><p class="ko">이달 보스 · 섬 전체 HP</p></div>
+<div class="ebox" style="left:1064px; top:235px"><p class="en">raid</p><p class="ko">토벌 한 판</p></div>
+<div class="ebox" style="left:1064px; top:470px"><p class="en">raid_member</p><p class="ko">판의 자리 · 딜 (연결 표)</p></div>
+
+</div>
+<p class="muted">화살표는 '여러 줄 → 한 줄'(N : 1)을 가리킨다. 판의 자리(raid_member)가 아이와 판을 잇는 연결 표다 (한 아이 여러 판 · 한 판 네 자리)</p>
+</div>
+</div>
+<aside>8:05–8:20. ER 다이어그램을 핵심 9개로 줄인 그림. 가운데 '아이'에 스킬 · 셀 · 우편함 · 토벌 기록이 모두 매달린다. 오른쪽 줄: 이달 보스 하나에 판이 여러 개, 판 하나에 자리가 넷. 왼쪽 줄: 아이가 연 스킬만 QWER에 끼울 수 있다(장착이 '아이가 연 스킬'을 가리킨다). 전체 25개 그림은 db/ER.md.</aside>
+</section>
+
+<section data-n="15" id="db-norm">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2 on">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">DB 설계 · 정규화 1NF → BCNF</p>
+<h2 class="title">같은 사실은 한 곳에만 적는다</h2>
+<div class="ntab">
+<div class="nrow h"><p class="c nk">단계</p><p class="c nr">규칙</p><p class="c nx">우리 표에서 (전 → 후)</p></div>
+<div class="nrow"><p class="c nk">1NF</p><p class="c nr">한 칸에 값 하나</p><div class="c nx"><p class="bef">전: 퀴즈 보기 넷을 배열 한 칸에</p><p class="aft">후: <b>quiz_choice</b> 에 보기 한 줄씩 → 답이 '있는 보기'만 가리킨다</p></div></div>
+<div class="nrow"><p class="c nk">2NF</p><p class="c nr">키의 일부에만 기대는 칸이 없다</p><div class="c nx"><p class="bef">전: 아이가 연 스킬(아이, 스킬)에 스킬 이름까지 · <b>skill_id → 이름</b></p><p class="aft">후: 이름은 <b>skill</b> 표에만, 처음부터 나눠 둠</p></div></div>
+<div class="nrow hot"><p class="c nk">3NF</p><p class="c nr">키 아닌 칸끼리 기대지 않는다</p><div class="c nx"><p class="bef">전: 신고에 글과 대상 아이를 같이 · <b>글 → 쓴 아이</b></p><p class="aft">후: <b>report_message</b> · <b>report_student</b> 로 나눔. 쓴 아이는 채팅 표에서</p></div></div>
+<div class="nrow hot"><p class="c nk">BCNF</p><p class="c nr">무엇을 정하는 칸은 늘 키다</p><div class="c nx"><p class="bef">전: 접속(아이, 날짜)에 들어온 시각도 · <b>시각 → 날짜</b> 인데 시각은 키가 아님</p><p class="aft">후: 날짜 칸을 지우고 키 = (아이, 시각). 하루 한 줄은 날짜 인덱스, 날짜는 뷰 <b>visit_day</b></p></div></div>
+</div>
+<p class="muted">표 25개의 함수 종속을 모두 적어 점검했다 · 일부러 어긴 곳은 하나: 섬 전체 HP 칸 (다음 장)</p>
+</div>
+</div>
+<aside>8:20–9:00. DB 수업 핵심 장. 표마다 '무엇이 무엇을 정하나(함수 종속)'를 적고 단계별로 점검했다. 1NF · 2NF 는 처음 설계 때 나눠 두었고(위 두 줄은 '이렇게 했으면 깨졌다'는 예), 노랑 두 줄은 점검에서 실제로 걸려 나눈 표다(팀원 정규화 점검). 신고: 글이 정해지면 쓴 아이가 정해지는데 글은 키가 아니다 = 이행 종속 → 두 표로. 접속: (아이, 날짜)가 키인데 들어온 시각이 날짜를 정한다. 날짜가 키의 일부라 3NF 는 지키지만 BCNF 는 아니다 → 날짜 칸을 지우고 시각을 키로, '하루 한 줄'은 날짜 식 UNIQUE 인덱스로 지킨다. 이미 만든 DB 는 db/migrate-bcnf.sql 한 번. 근거 db/ER.md 판단 10.</aside>
+</section>
+
+<section data-n="16" id="db-design">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2 on">잘못된 데이터 막기</p>
+<p class="r">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">DB 설계 · 제약 · 트랜잭션 · 인덱스</p>
+<h2 class="title">앱이 실수해도 DB가 막는다</h2>
+<div class="fixes">
+<div class="fixhead"><p class="h1">이런 일이 생기면</p><p>표가 이렇게 막는다 · DB 용어</p></div>
+<div class="fix"><p class="q">섬 아이들이 동시에 같은 보스를 깎는다</p><p class="a">보스 HP를 칸 하나에 두고, 판이 끝날 때 한 번에 뺀다 · <b>반정규화 + 트랜잭션</b></p></div>
+<div class="fix"><p class="q">인터넷이 끊겨 '보상 받기'가 두 번 눌린다</p><p class="a">같은 판 보상은 한 줄만 들어간다 · <b>UNIQUE</b></p></div>
+<div class="fix"><p class="q">셀을 어디서 얻고 어디에 썼는지 모른다</p><p class="a">잔액 대신 +60 · −50 기록을 쌓고, 합계로 잔액을 본다 · <b>장부 + 뷰</b></p></div>
+<div class="fix"><p class="q">아직 안 연 스킬을 QWER에 끼우려 한다</p><p class="a">'아이가 연 스킬' 표에 없으면 거절한다 · <b>외래 키</b></p></div>
+<div class="fix"><p class="q">이달 순위를 자주, 많이 본다</p><p class="a">이달 판 · 아이별로 바로 찾는 색인을 둔다 · <b>인덱스</b></p></div>
+</div>
+<p class="muted">규칙 36개를 실제 PostgreSQL(PGlite)에 넣어, 잘못된 줄이 막히는지 확인했다</p>
+</div>
+</div>
+<aside>9:00–9:25. 정규화의 반대로 일부러 어긴 곳 하나부터. 첫 줄이 핵심: 섬 전체 HP 는 원래 모든 판의 딜 합이라, 볼 때마다 더하면 판이 쌓일수록 느려진다. 그래서 HP 를 한 칸에 두고(반정규화) 판이 끝날 때 한 문장(hp_left = hp_left - 딜)으로 한 번만 뺀다. 여러 파티가 동시에 끝내도 서로 덮어쓰지 않고, 같은 판을 두 번 끝내도 다시 빠지지 않는다(트랜잭션). 나머지는 "앱이 실수해도 DB가 막는다"로 묶어 빠르게 읽는다.</aside>
+</section>
+
+<section data-n="17" id="effect">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 DB 설계</p>
+<p class="r on">6 기대 효과와 확장</p>
+</div>
+<div class="main">
+<h2 class="title">기대 효과 셋을 지금 쌓이는 표로 잰다</h2>
+<div class="cols">
+<div class="col grey"><p class="head">성장 경험</p><p class="body">스킬 레벨이 오르고 모양이 바뀐다</p><p class="muted">잴 것: 스킬 레벨 분포 (student_skill)</p></div>
+<div class="col grey"><p class="head">수업 밖 체류</p><p class="body">매달 새 보스, 섬에 친구가 있다</p><p class="muted">잴 것: 주 2일 이상 접속 · 체류 시간 (visit)</p></div>
+<div class="col grey"><p class="head">셀 순환</p><p class="body">판마다 셀, 상점에서 쓴다</p><p class="muted">잴 것: 얻은 곳 · 쓴 곳 (cell_ledger)</p></div>
+</div>
+<div class="back">
+<p class="b hot">확장</p>
+<p class="b">새 놀이기구는 미니게임 한 줄과 스킬 몇 개만 더하면 되고, 다음 달 보스는 보스 표에 한 줄이다. 회사 미니게임도 같은 방식으로 붙는다</p>
+</div>
+</div>
+</div>
+<aside>9:25–9:45. 회사가 말한 기대 효과 셋에 맞춰, 무엇이 그 효과를 만들고 무엇으로 잴지. 아직 아이들 대상 시험은 하지 않았다는 것은 끝 장에서 다음 단계로 말한다.</aside>
+</section>
+
+<section data-n="18" id="end" class="dark">
+<x-shape kind="ellipse" style="position:absolute; left:1100px; top:170px; width:760px; height:760px; background:#263463"></x-shape>
+<img src="img/rollo-phase2.png" alt="2단계로 변신한 롤롤이" style="position:absolute; left:1020px; top:220px; width:860px; height:690px; object-fit:contain">
+<div class="coverwrap">
+<p class="chip">질문 받겠습니다</p>
+<h1 class="big">감사합니다</h1>
+<p class="sub">미니게임으로 세지고, 매달 같이 보스를 잡으러<br>수업 없는 날에도 도로버스에 온다</p>
+<p class="next">다음 단계: 아이들이 직접 써 보며<br>수업 없는 날에도 오는지 잰다 (잴 표는 준비됐다)</p>
+<p class="team">팀 데베이야 · 도로랜드 섬과 월드 보스 토벌<br>직접 해 보기 · <a href="https://claude.ai/artifact/H4wJsRijF6eJfmiWzCVsxb" style="color:inherit">claude.ai/artifact/H4wJsRijF6eJfmiWzCVsxb</a></p>
+</div>
+<aside>9:45–9:50. 한 문장으로 마무리하고, 노란 줄(다음 단계: 아직 아이들 대상 시험은 하지 않았다)을 말한 뒤 질문을 받는다.</aside>
+</section>
+
+</div>
+<div id="notes"></div><div id="num"></div>
+<script>
+var S = [].slice.call(document.querySelectorAll('#stage > section')), cur = 0, typed = '';
+function fit() { document.getElementById('stage').style.setProperty('--s', Math.min(innerWidth / 1920, innerHeight / 1080)); }
+function go(i) {
+  cur = Math.max(0, Math.min(S.length - 1, i));
+  S.forEach(function (s, k) { s.classList.toggle('on', k === cur); });
+  var a = S[cur].querySelector('aside'); document.getElementById('notes').textContent = a ? a.textContent : '';
+  document.getElementById('num').textContent = (cur + 1) + ' / ' + S.length;
+  history.replaceState(null, '', '#' + (cur + 1));
+}
+addEventListener('resize', fit);
+addEventListener('keydown', function (e) {
+  if (/^[0-9]$/.test(e.key)) { typed += e.key; return; }
+  if (e.key === 'Enter' && typed) { go(+typed - 1); typed = ''; return; }
+  typed = '';
+  if (['ArrowRight', 'PageDown', ' '].indexOf(e.key) >= 0) go(cur + 1);
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].indexOf(e.key) >= 0) go(cur - 1);
+  else if (e.key === 'Home') go(0); else if (e.key === 'End') go(S.length - 1);
+  else if (e.key === 'n' || e.key === 'N') document.getElementById('notes').classList.toggle('show');
+  else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  else return;
+  e.preventDefault();
+});
+document.getElementById('stage').addEventListener('click', function (e) { if (!e.target.closest('a')) go(cur + (e.clientX > innerWidth / 2 ? 1 : -1)); });
+fit(); go((+location.hash.slice(1) || 1) - 1);
+</script></body></html>
