@@ -96,8 +96,6 @@ section.hero { background: #eaf6fb; }
 
 /* 장면 그림 */
 .shot { border-radius: 28px; object-fit: cover; }
-.node .thumb { width: 100%; height: 170px; border-radius: 24px; object-fit: cover; }
-.node.pic { padding: 0; }
 
 /* 관계 그림: 상자 = 표 (여기만 테두리) */
 .er { position: relative; width: 1364px; height: 610px; }
@@ -138,26 +136,13 @@ section.hero { background: #eaf6fb; }
 /* 고리 · 구조 줄: 그림 + 글, 상자 없음. 새로 만든 것 = 민트 테두리 그림 */
 .chain { display: flex; flex-direction: row; align-items: center; gap: 22px; }
 .node { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; box-sizing: border-box; min-width: 0; }
-.node.hot .thumb { outline: 6px solid #2c9a86; outline-offset: -6px; }
-.node.old .thumb { opacity: .9; }
 .node .n { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 44px; margin: 6px 0 0; color: #5b4328; text-align: center; }
 .node.hot .n { color: #2c9a86; }
-.node.old .n { color: #7d6649; }
 .node .s { font-size: 24px; margin: 0; color: #7d6649; text-align: center; }
 .chain x-shape { width: 50px; height: 28px; background: #a48b43; }
-.chain.five { gap: 14px; }
-.chain.five .node .n { font-size: 34px; }
-.chain.five x-shape { width: 40px; height: 22px; }
-.chain x-shape.g { background: #c9b88f; }
 .back { display: flex; flex-direction: row; align-items: center; gap: 22px; padding-top: 22px; border-top: 2px solid rgba(91,67,40,.16); }
 .back .b { font-size: 32px; color: #5b4328; margin: 0; }
 .back .b.hot { color: #2c9a86; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 36px; }
-.legend { display: flex; flex-direction: row; gap: 40px; align-items: center; }
-.legend .sw { width: 30px; height: 30px; border-radius: 10px; }
-.legend .sw.old { background: transparent; border: 4px solid #c9b88f; box-sizing: border-box; }
-.legend .sw.hot { background: transparent; border: 6px solid #2c9a86; box-sizing: border-box; }
-.legend .item { display: flex; flex-direction: row; gap: 14px; align-items: center; }
-.legend .lt { font-size: 24px; color: #7d6649; margin: 0; }
 
 /* DB 고리 = 표: 칸마다 표 이름 (상자 없이, 가운데 강조 칸만 민트 글자) */
 .node.db { justify-content: flex-start; align-self: stretch; padding-top: 10px; border-top: 6px solid #c9b88f; }
@@ -289,6 +274,30 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .ps .no { flex: none; width: 200px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 44px; line-height: 1.5; color: #a48b43; margin: 0; }
 .ps .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 70px; line-height: 1.15; color: #2c9a86; margin: 0 0 16px; }
 .ps .d { font-size: 34px; line-height: 1.45; color: #5b4328; margin: 0; }
+/* 12/11 연결 장: 세 층 구조도 — 위 · 아래 = 도로버스 원래 화면(카키 선), 가운데 = 우리가 만든 것(민트 띠 하나) */
+.tri { display: flex; flex-direction: column; gap: 14px; }
+.tr { display: flex; flex-direction: row; align-items: center; gap: 28px; }
+.tl { flex: none; width: 190px; display: flex; flex-direction: column; gap: 4px; }
+.tl .tk { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 34px; color: #5b4328; margin: 0; }
+.tl .tw { font-size: 20px; font-weight: 700; color: #a48b43; margin: 0; }
+.tr.new .tl .tk { color: #1f7a69; }
+.tr.new .tl .tw { color: #2c9a86; }
+.tc { flex: 1; display: flex; flex-direction: row; align-items: center; gap: 22px; min-width: 0; }
+.tr.old .tc { padding: 18px 24px; border: 3px solid #c9b88f; border-radius: 26px; }
+.tc.band { background: #2c9a86; border-radius: 28px; padding: 22px 24px; gap: 14px; }
+.ti { flex: 1; display: flex; flex-direction: row; align-items: center; gap: 18px; min-width: 0; }
+.ti img { flex: none; width: 170px; height: 104px; border-radius: 16px; object-fit: cover; display: block; }
+.ti .n, .tchip .n { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 32px; line-height: 1.15; color: #5b4328; margin: 0; }
+.ti .s, .tchip .s { font-size: 21px; line-height: 1.35; color: #7d6649; margin: 4px 0 0; }
+.band .ti .n { color: #fffdf5; }
+.band .ti .s { color: #d8f3ec; }
+.band .ti { flex-direction: column; align-items: flex-start; gap: 12px; }
+.band .ti img { width: 100%; height: 150px; }
+.band .ti .n { font-size: 34px; }
+.ta { flex: none; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 40px; color: #fbe581; margin: 0; }
+.tdn { margin: 0 0 0 218px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 40px; line-height: 1; color: #a48b43; padding-left: 40px; }
+.tchip { flex: 1; min-width: 0; }
+.tbase { margin: 0; padding-top: 16px; border-top: 2px solid rgba(91,67,40,.16); font-size: 22px; color: #7d6649; }
 
 </style></head><body>
 <div id="stage">
@@ -344,7 +353,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2 on">매일 · 매달 하는 일</p><p class="r2">도로버스 어디에 붙였나</p>
+<p class="r on">2 게임은 이렇게 돈다</p><p class="r2 on">매일 · 매달 하는 일</p><p class="r2">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -372,40 +381,48 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">매일 · 매달 하는 일</p><p class="r2 on">도로버스 어디에 붙였나</p>
+<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">매일 · 매달 하는 일</p><p class="r2 on">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
 <p class="r">6 기대 효과와 확장</p>
 </div>
-<div class="main" style="gap:32px">
-<h2 class="title">도로버스 원래 화면에 이어 붙였다</h2>
-<div class="chain five" style="align-items:stretch">
-<div class="node old pic"><img class="thumb" src="img/ui-dashboard-card.png" alt="대시보드 이번 달 토벌 카드" style="height:130px; object-fit:contain; background:#fffdf5"><p class="n">대시보드</p><p class="s">+ 토벌 카드</p></div>
-<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
-<div class="node old pic"><img class="thumb" src="img/myroom-portal.jpg" alt="마이룸의 파란 포털" style="height:130px"><p class="n">마이룸</p><p class="s">+ 섬 포털</p></div>
-<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
-<div class="node hot pic"><img class="thumb" src="img/island-plaza.jpg" alt="도로랜드 섬 광장" style="height:130px"><p class="n">도로랜드 섬</p><p class="s">미니게임으로 스킬을 얻는 곳</p></div>
-<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
-<div class="node hot pic"><img class="thumb" src="img/raid-arena.jpg" alt="월드 보스 토벌" style="height:130px"><p class="n">보스 토벌</p><p class="s">매달 새 보스를 파티로 잡는 곳</p></div>
-<x-shape kind="arrow-right" class="g" style="align-self:center"></x-shape>
-<div class="node old" style="justify-content:center"><p class="n">상점 · 우편함 · 랭킹</p><p class="s">받은 셀 · 보상 · 순위가 여기로</p></div>
-</div>
-<div class="chain">
-<div class="node old pic"><img class="thumb" src="img/ui-minigame-tab.png" alt="대시보드 미니게임 탭의 산성비 카드" style="height:170px; object-fit:contain; background:#fffdf5"><p class="n">미니게임 탭</p><p class="s">원래 있는 산성비. 혼자 연습하고 기록만 남는다</p></div>
-<x-shape kind="arrow-left" class="g"></x-shape>
-<p class="eyebrow" style="width:160px; text-align:center">같은 게임</p>
-<x-shape kind="arrow-right"></x-shape>
-<div class="node hot pic"><img class="thumb" src="img/ui-acid-rain.png" alt="섬 오락기에서 여는 산성비 판" style="height:170px; object-fit:contain; background:#fffdf5"><p class="n">섬 산성비 오락기</p><p class="s">깨면 비 스킬 4개가 열려 보스에서 쓴다</p></div>
-</div>
-<div class="legend">
-<div class="item"><div class="sw old"></div><p class="lt">도로버스에 원래 있던 것</p></div>
-<div class="item"><div class="sw hot"></div><p class="lt">우리가 새로 만든 것</p></div>
-<p class="lt">회사 스택과 같다: Babylon.js · Node · Socket.IO · PostgreSQL</p>
+<div class="main" style="gap:30px">
+<h2 class="title">도로버스 원래 화면에 이렇게 연결했다</h2>
+<div class="tri">
+<div class="tr old">
+<div class="tl"><p class="tk">들어오는 곳</p><p class="tw">원래 화면</p></div>
+<div class="tc">
+<div class="ti"><img src="img/ui-dashboard-card.png" alt="대시보드의 이번 달 토벌 카드" style="object-fit:contain; background:#fffdf5"><div><p class="n">대시보드</p><p class="s">이번 달 토벌 카드 (보스 HP · 내 순위)</p></div></div>
+<div class="ti"><img src="img/myroom-portal.jpg" alt="마이룸의 파란 포털"><div><p class="n">마이룸</p><p class="s">포털로 도로랜드에 들어간다</p></div></div>
 </div>
 </div>
+<p class="tdn">↓</p>
+<div class="tr new">
+<div class="tl"><p class="tk">노는 곳</p><p class="tw">우리가 만든 것</p></div>
+<div class="tc band">
+<div class="ti"><img src="img/island-plaza.jpg" alt="도로랜드 오픈월드 광장"><div><p class="n">도로랜드 오픈월드</p><p class="s">모두가 같이 쓰는 3D 맵</p></div></div>
+<p class="ta">→</p>
+<div class="ti"><img src="img/ui-minigame-tab.png" alt="미니게임 탭의 산성비 카드" style="object-fit:contain; background:#fffdf5"><div><p class="n">놀이기구 미니게임</p><p class="s">미니게임 탭의 산성비와 같은 게임 · 깨면 스킬</p></div></div>
+<p class="ta">→</p>
+<div class="ti"><img src="img/raid-arena.jpg" alt="월드 보스 토벌"><div><p class="n">월드 보스 토벌</p><p class="s">매달 새 보스를 파티로</p></div></div>
 </div>
-<aside>1:35–2:10. 새로 만든 건 섬과 토벌뿐이고, 들어가는 문(대시보드 · 마이룸)과 보상(상점 · 우편함 · 랭킹)은 도로버스 원래 그릇을 쓴다. 아랫줄: 원래 미니게임 탭의 산성비와 섬의 오락기는 같은 게임이다. 탭에서는 혼자 연습하고 기록만 남고, 섬에서 깨면 비 스킬이 열려 보스에서 쓴다. 회사 미니게임이 늘면 섬 기구도 그만큼 늘릴 수 있는 구조.</aside>
+</div>
+<p class="tdn">↓</p>
+<div class="tr old">
+<div class="tl"><p class="tk">돌아가는 곳</p><p class="tw">원래 화면</p></div>
+<div class="tc">
+<div class="tchip"><p class="n">상점</p><p class="s">받은 셀을 쓴다</p></div>
+<div class="tchip"><p class="n">우편함</p><p class="s">보상 편지</p></div>
+<div class="tchip"><p class="n">랭킹</p><p class="s">이달 딜 순위</p></div>
+<div class="tchip"><p class="n">운영자 화면</p><p class="s">보스 · 보상을 바꾼다</p></div>
+</div>
+</div>
+</div>
+<p class="tbase">밑바탕이 같다: 도로버스 재화 셀 그대로 · 같은 기술 (Babylon.js · Node · Socket.IO · PostgreSQL)</p>
+</div>
+</div>
+<aside>1:35–2:10. 이 장은 우리가 만든 것이 도로버스 어디에 연결됐는지를 세 층으로 보여 준다. 위층 들어오는 곳: 원래 대시보드에 이번 달 토벌 카드가 뜨고, 원래 마이룸의 포털로 도로랜드 오픈월드에 들어간다. 가운데 층(민트)만 우리가 새로 만든 것: 오픈월드 · 놀이기구 미니게임 · 월드 보스 토벌. 미니게임은 원래 미니게임 탭에 있는 산성비와 같은 게임이고, 탭에서는 혼자 연습해 기록만 남지만 오픈월드 오락기에서 깨면 스킬이 열려 보스에서 쓴다. 아래층 돌아가는 곳: 받은 셀은 원래 상점에서 쓰고, 보상은 원래 우편함, 순위는 원래 랭킹, 이달 보스와 보상은 운영자 화면에서 바꾼다. 재화(셀)와 기술은 도로버스와 같아서 회사 서비스로 옮기기 쉽다.</aside>
 </section>
 
 <section data-n="6" id="pivot">
