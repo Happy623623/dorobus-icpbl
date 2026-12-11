@@ -1,26 +1,25 @@
 <section id="db-design">
 <div class="frame">
 <div class="rail">
-<p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
-<p class="r">3 왜 이렇게 만들었나</p>
-<p class="r">4 직접 해 보기</p>
-<p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2 on">잘못된 데이터 막기</p>
-<p class="r">6 기대 효과와 확장</p>
+<p class="r">1 문제와 해결 방안</p>
+<p class="r">2 순환 구조</p>
+<p class="r">3 시연</p>
+<p class="r on">4 DB 설계</p><p class="r2">전체 테이블</p><p class="r2">순환 1회의 데이터 흐름</p><p class="r2">ER 다이어그램</p><p class="r2">정규화 1NF → BCNF</p><p class="r2 on">무결성 제약</p>
+<p class="r">5 기대 효과와 확장</p>
 </div>
 <div class="main">
 <p class="eyebrow">DB 설계 · 제약 · 트랜잭션 · 인덱스</p>
-<h2 class="title">앱이 실수해도 DB가 막는다</h2>
+<h2 class="title">앱 오류도 DB 단에서 차단</h2>
 <div class="fixes">
-<div class="fixhead"><p class="h1">이런 일이 생기면</p><p>표가 이렇게 막는다 · DB 용어</p></div>
-<div class="fix"><p class="q">섬 아이들이 동시에 같은 보스를 깎는다</p><p class="a">보스 HP를 칸 하나에 두고, 판이 끝날 때 한 번에 뺀다 · <b>반정규화 + 트랜잭션</b></p></div>
-<div class="fix"><p class="q">인터넷이 끊겨 '보상 받기'가 두 번 눌린다</p><p class="a">같은 판 보상은 한 줄만 들어간다 · <b>UNIQUE</b></p></div>
-<div class="fix"><p class="q">셀을 어디서 얻고 어디에 썼는지 모른다</p><p class="a">잔액 대신 +60 · −50 기록을 쌓고, 합계로 잔액을 본다 · <b>장부 + 뷰</b></p></div>
-<div class="fix"><p class="q">아직 안 연 스킬을 QWER에 끼우려 한다</p><p class="a">'아이가 연 스킬' 표에 없으면 거절한다 · <b>외래 키</b></p></div>
-<div class="fix"><p class="q">이달 순위를 자주, 많이 본다</p><p class="a">이달 판 · 아이별로 바로 찾는 색인을 둔다 · <b>인덱스</b></p></div>
+<div class="fixhead"><p class="h1">상황</p><p>DB 처리 방식 · 용어</p></div>
+<div class="fix"><p class="q">여러 학생이 동시에 같은 보스를 공략</p><p class="a">보스 HP를 한 칸에 두고, 판 종료 시 한 번에 차감 · <b>반정규화 + 트랜잭션</b></p></div>
+<div class="fix"><p class="q">네트워크 끊김으로 '보상 받기' 중복 요청</p><p class="a">같은 판 보상은 한 행만 허용 · <b>UNIQUE</b></p></div>
+<div class="fix"><p class="q">셀의 획득처 · 사용처 추적 불가</p><p class="a">잔액 대신 +60 · −50 기록을 누적, 합계로 잔액 조회 · <b>장부 + 뷰</b></p></div>
+<div class="fix"><p class="q">해금하지 않은 스킬의 QWER 장착 시도</p><p class="a">'학생 스킬' 테이블에 없으면 거부 · <b>외래 키</b></p></div>
+<div class="fix"><p class="q">월간 순위의 잦은 대량 조회</p><p class="a">월간 판 · 학생별 인덱스 · <b>인덱스</b></p></div>
 </div>
-<p class="muted">규칙 36개를 실제 PostgreSQL(PGlite)에 넣어, 잘못된 줄이 막히는지 확인했다</p>
+<p class="muted">규칙 36개를 실제 PostgreSQL(PGlite)에 적용해 잘못된 행 차단 확인</p>
 </div>
 </div>
-<aside>8:05–8:40. 정규화의 반대로 일부러 어긴 곳 하나부터. 첫 줄이 핵심: 섬 전체 HP 는 원래 모든 판의 딜 합이라, 볼 때마다 더하면 판이 쌓일수록 느려진다. 그래서 HP 를 한 칸에 두고(반정규화) 판이 끝날 때 한 문장(hp_left = hp_left - 딜)으로 한 번만 뺀다. 여러 파티가 동시에 끝내도 서로 덮어쓰지 않고, 같은 판을 두 번 끝내도 다시 빠지지 않는다(트랜잭션). 나머지는 "앱이 실수해도 DB가 막는다"로 묶어 빠르게 읽는다.</aside>
+<aside>8:46–9:25. 대본: "반대로 일부러 정규화를 어긴 곳이 하나 있습니다. 섬 전체 HP입니다. 원래는 모든 판의 딜을 더하면 되지만 판이 쌓일수록 느려지기 때문에, 한 칸에 두고 판이 끝날 때 트랜잭션으로 한 번만 뺍니다. 여러 파티가 동시에 끝내도 서로 덮어쓰지 않습니다. 나머지는 앱이 실수해도 DB가 막게 했습니다. 보상 중복은 UNIQUE로, 셀은 잔액 대신 장부로, 열지 않은 스킬 장착은 외래 키로 막습니다. 이런 규칙 36개를 실제 PostgreSQL에 적용해 확인했습니다."</aside>
 </section>
