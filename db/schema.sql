@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS loadout (
 );
 
 -- ═══════════ ④ 월드 보스 — 한 달에 한 마리, 섬 전체가 같이 깎는 HP ═══════════
-CREATE TABLE IF NOT EXISTS boss_month (                   -- 한 달 = 한 줄 (= 시즌. 새 달은 새 줄, 표 모양은 그대로)
+CREATE TABLE IF NOT EXISTS boss_month (                   -- 한 달 = 한 줄 (= 시즌. 새 달은 새 줄, 표 모양은 그대로). 기간은 겹치지 않는다 → 날짜 하나 = 달 하나
   id         serial PRIMARY KEY,
   month      date NOT NULL UNIQUE CHECK (extract(day FROM month) = 1),       -- 그 달 1일
   boss_name  text NOT NULL CHECK (char_length(boss_name) BETWEEN 1 AND 12),  -- '롤롤이'
@@ -130,11 +130,11 @@ CREATE TABLE IF NOT EXISTS boss_month (                   -- 한 달 = 한 줄 (
   cleared_at timestamptz,                                 -- HP 0 이 된 때 = 이달 토벌 완료 → 순위 보상
   CHECK (hp_left <= max_hp),
   CHECK (ends_on >= starts_on),
-  CHECK (cleared_at IS NULL OR hp_left = 0)               -- 운영자가 HP 를 다시 채우면 완료도 풀어야 한다
+  CHECK (cleared_at IS NULL OR hp_left = 0),              -- 운영자가 HP 를 다시 채우면 완료도 풀어야 한다
+  CONSTRAINT boss_month_no_overlap EXCLUDE USING gist (daterange(starts_on, ends_on, '[]') WITH &&)   -- 두 달의 기간이 겹치지 않는다 (판이 어느 달인지 날짜로 하나만 나오게)
 );
-CREATE TABLE IF NOT EXISTS raid (                         -- 토벌 한 판 = 파티 하나가 들어가 3분 안에 싸운 것
+CREATE TABLE IF NOT EXISTS raid (                         -- 토벌 한 판 = 파티 하나가 들어가 3분 안에 싸운 것. 어느 달인지는 칸으로 두지 않는다 (started_at → 달 이라 BCNF 가 깨짐) — 뷰 raid_month 에서
   id            bigserial PRIMARY KEY,
-  boss_month_id int NOT NULL REFERENCES boss_month(id),
   seed          bigint NOT NULL,                          -- 판 난수 (같은 seed = 같은 퀴즈 · 패턴, 다시 보기)
   started_at    timestamptz NOT NULL DEFAULT now(),
   ended_at      timestamptz,                              -- NULL = 아직 싸우는 중. 끝 표시 = 섬 HP 에 반영했다는 표시
@@ -142,6 +142,17 @@ CREATE TABLE IF NOT EXISTS raid (                         -- 토벌 한 판 = �
   seconds       smallint CHECK (seconds BETWEEN 0 AND 180),                   -- raid-core CFG.timeMax
   CHECK ((ended_at IS NULL) = (outcome IS NULL))
 );
+-- 판은 보스 달 기간 안에만 연다 (전엔 boss_month_id NOT NULL 외래 키가 지키던 것). 날짜는 한국 시간 — 아이들이 보는 달력
+CREATE OR REPLACE FUNCTION raid_in_boss_month() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM boss_month b
+                 WHERE (NEW.started_at AT TIME ZONE 'Asia/Seoul')::date BETWEEN b.starts_on AND b.ends_on) THEN
+    RAISE EXCEPTION '보스 달 기간 밖의 판입니다 (started_at %)', NEW.started_at;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER raid_in_boss_month BEFORE INSERT OR UPDATE OF started_at ON raid
+  FOR EACH ROW EXECUTE FUNCTION raid_in_boss_month();
 CREATE TABLE IF NOT EXISTS raid_member (                  -- 판의 자리 넷 (아이 × 판 = M:N 연결 표, 빈자리는 봇)
   raid_id    bigint REFERENCES raid(id) ON DELETE CASCADE,
   seat       smallint CHECK (seat BETWEEN 0 AND 3),       -- 0 = 파티장 (party.mjs PARTY_MAX 4)
@@ -222,15 +233,20 @@ CREATE TABLE IF NOT EXISTS mailbox (                      -- 우편함 (도로�
   title         text NOT NULL,
   body          text,
   cells         int NOT NULL DEFAULT 0 CHECK (cells BETWEEN 0 AND 5000),
-  items         jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(items) = 'array'),   -- 도로버스 인벤토리로 넘기는 꾸러미 [{ name, n }]
   cosmetic_id   text REFERENCES cosmetic(id),
-  sent_at       timestamptz NOT NULL DEFAULT now(),
+  sent_at       timestamptz NOT NULL DEFAULT now(),       -- 꾸러미(도로버스 인벤토리로 넘기는 물건)는 mailbox_item 에 한 줄씩
   read_at       timestamptz,
   claimed_at    timestamptz,                              -- 받기를 누른 때 (셀은 이때 장부에 reason 'mail' 로)
   CHECK ((kind = 'raid') = (raid_id IS NOT NULL)),
   CHECK ((kind IN ('rank', 'first_clear')) = (boss_month_id IS NOT NULL)),
   UNIQUE (student_id, raid_id),                           -- 판 보상 편지는 판마다 하나
   UNIQUE (student_id, boss_month_id, kind)                -- 순위 편지는 달마다 하나 (NULL 끼리는 겹쳐도 막지 않는다) · 처음 토벌 편지는 아래 인덱스가 평생 하나로
+);
+CREATE TABLE IF NOT EXISTS mailbox_item (                 -- 편지 꾸러미의 물건 하나 = 한 줄 (jsonb 배열 한 칸에 몰지 않는다 = 제1정규형)
+  mailbox_id bigint REFERENCES mailbox(id) ON DELETE CASCADE,
+  name       text CHECK (char_length(name) BETWEEN 1 AND 40),   -- 물건 이름 (reward_rule.item_name 에서)
+  n          smallint NOT NULL CHECK (n BETWEEN 1 AND 99),      -- 몇 개 (reward_rule.item_count 범위)
+  PRIMARY KEY (mailbox_id, name)                          -- 같은 물건은 편지마다 한 줄 (개수는 n 에)
 );
 CREATE TABLE IF NOT EXISTS student_cosmetic (             -- 아이가 가진 치장
   student_id    text REFERENCES student(id) ON DELETE CASCADE,
@@ -249,14 +265,21 @@ CREATE OR REPLACE VIEW visit_day AS
 CREATE OR REPLACE VIEW cell_balance AS
   SELECT student_id, sum(delta)::int AS cells FROM cell_ledger GROUP BY student_id;
 
+-- 판이 든 달 = started_at 의 한국 날짜가 들어가는 보스 달 (raid 에 달 칸을 두지 않아서. 기간이 겹치지 않아 판마다 한 줄)
+CREATE OR REPLACE VIEW raid_month AS
+  SELECT r.id AS raid_id, b.id AS boss_month_id
+  FROM raid r
+  JOIN boss_month b ON (r.started_at AT TIME ZONE 'Asia/Seoul')::date BETWEEN b.starts_on AND b.ends_on;
+
 -- 이달 딜 순위 (전광판 · 랭킹 R · 순위 보상): 끝난 판의 아이 자리 딜을 달마다 더한다. 아이 id 가 없는 봇 자리는 섬 HP 에만 들어가고 순위에는 안 들어간다
 CREATE OR REPLACE VIEW month_ranking AS
-  SELECT r.boss_month_id, m.student_id, sum(m.damage) AS damage, count(*) AS raids,
-         rank() OVER (PARTITION BY r.boss_month_id ORDER BY sum(m.damage) DESC) AS rank
+  SELECT rm.boss_month_id, m.student_id, sum(m.damage) AS damage, count(*) AS raids,
+         rank() OVER (PARTITION BY rm.boss_month_id ORDER BY sum(m.damage) DESC) AS rank
   FROM raid_member m
   JOIN raid r ON r.id = m.raid_id
+  JOIN raid_month rm ON rm.raid_id = r.id
   WHERE m.student_id IS NOT NULL AND r.ended_at IS NOT NULL
-  GROUP BY r.boss_month_id, m.student_id;
+  GROUP BY rm.boss_month_id, m.student_id;
 
 -- 스킬 카드: 계열 스킬은 원본(물) 스킬의 숫자를 자기 자신과 조인해 읽는다
 CREATE OR REPLACE VIEW skill_card AS
@@ -276,8 +299,8 @@ CREATE OR REPLACE VIEW quiz_stat AS
   GROUP BY q.id, q.field, q.kind;
 
 -- ═══════════ 인덱스 — 자주 도는 읽기마다 하나 (속도는 재지 않았다. 고른 까닭만 적는다) ═══════════
--- 이달 딜 순위(month_ranking) · 이달 판 수: 이달 판만 골라 raid_member 와 잇는다 (raid_member 는 PK 앞 칸 raid_id 로 바로 찾음)
-CREATE INDEX IF NOT EXISTS raid_month_idx ON raid (boss_month_id);
+-- 이달 딜 순위(month_ranking) · 이달 판 수: 이달 기간의 판만 골라 raid_member 와 잇는다 (raid_member 는 PK 앞 칸 raid_id 로 바로 찾음) → 판 날짜(한국) 식 인덱스
+CREATE INDEX IF NOT EXISTS raid_day_idx ON raid (((started_at AT TIME ZONE 'Asia/Seoul')::date));
 -- 내 토벌 기록 · 칭호(토벌 판 수): 한 아이의 자리만
 CREATE INDEX IF NOT EXISTS raid_member_student_idx ON raid_member (student_id);
 -- 내 스킬 도감: student_skill PK (student_id, skill_id) 의 앞 칸이 student_id 라 따로 만들지 않는다
