@@ -89,10 +89,6 @@ b { color: inherit; }
 section.hero { background: #eaf6fb; }
 .hero-img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
 .hero-shade { position: absolute; left: 0; top: 0; width: 1300px; height: 1080px; background: linear-gradient(90deg, rgba(255,248,230,0.97) 0%, rgba(255,248,230,0.93) 62%, rgba(255,248,230,0) 100%); }
-.hero-logo { position: absolute; left: 70px; top: 90px; width: 980px; height: 392px; object-fit: contain; }
-.hero-text { position: absolute; left: 128px; top: 560px; width: 820px; display: flex; flex-direction: column; gap: 22px; }
-.hero-text .hl { font-size: 36px; line-height: 1.4; color: #5b4328; margin: 0; }
-.hero-text .hl b { color: #2c9a86; }
 
 /* 장면 그림 */
 .shot { border-radius: 28px; object-fit: cover; }
@@ -222,7 +218,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 
 /* 한 바퀴 장: 원형 도식. 고리 · 화살표는 그림(loop-ring.png, 1390×740), 사진 · 글은 그 위에 */
 .ring { position: relative; width: 1390px; height: 740px; margin-top: -10px; }
-.ring > img.bg { position: absolute; left: 0; top: 0; width: 1390px; height: 740px; }
+.ring > img.bg, .ring > svg.bg { position: absolute; left: 0; top: 0; width: 1390px; height: 740px; }
 .ring .st { position: absolute; display: flex; flex-direction: column; gap: 8px; background: #eaf6fb; border-radius: 20px; }
 .ring .st.side { flex-direction: row; align-items: center; gap: 22px; background: transparent; }
 .ring .st img { width: 220px; height: 130px; object-fit: cover; border-radius: 22px; display: block; }
@@ -263,17 +259,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .flow .dn { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 56px; line-height: 1; color: #a48b43; margin: 0 0 0 40px; }
 .flow .dst { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 52px; color: #5b4328; margin: 0; }
 .flow .dst small { font-family: 'Noto Sans KR', sans-serif; font-size: 24px; color: #7d6649; margin-left: 10px; }
-.hero-logo.sm { top: 70px; height: 300px; width: 750px; }
-.hero-text .title { font-size: 60px; margin-bottom: 10px; }
-.hero-text.lift { top: 400px; }
 .coverwrap .next { font-size: 30px; line-height: 1.45; color: #ffd94a; margin: 0; }
-/* 12/11 문제 장: 제목 = 회사 과제, 문제 둘을 크게 위아래로 */
-.pstack { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0; }
-.ps { display: flex; flex-direction: row; align-items: flex-start; gap: 48px; padding: 44px 0; border-top: 2px solid rgba(91,67,40,.16); }
-.ps:last-child { border-bottom: 2px solid rgba(91,67,40,.16); }
-.ps .no { flex: none; width: 200px; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 44px; line-height: 1.5; color: #a48b43; margin: 0; }
-.ps .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 70px; line-height: 1.15; color: #2c9a86; margin: 0 0 16px; }
-.ps .d { font-size: 34px; line-height: 1.45; color: #5b4328; margin: 0; }
 /* 12/11 연결 장: 세 층 구조도 — 위 · 아래 = 도로버스 원래 화면(카키 선), 가운데 = 우리가 만든 것(민트 띠 하나) */
 .tri { display: flex; flex-direction: column; gap: 14px; }
 .tr { display: flex; flex-direction: row; align-items: center; gap: 28px; }
@@ -313,6 +299,52 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .zd.on { color: #1f7a69; font-weight: 700; }
 .zd.on b { color: #fffdf5; background: #2c9a86; border-radius: 50%; width: 44px; height: 44px; display: grid; place-items: center; font-size: 30px; }
 .ring .lb small { display: block; font-family: 'Noto Sans KR', sans-serif; font-size: 18px; color: #7d6649; margin-top: 2px; }
+/* 12/12 문제 → 답 → 순환 구조: 짝 색 둘. 민트(a1) = 문제 1 · 답 1 · 순환 ①②, 주황(a2) = 문제 2 · 답 2 · 순환 ③④ */
+.pmain { gap: 36px; }
+.ptitle { font-size: 60px; }
+.pq { flex: 1; display: flex; flex-direction: column; gap: 32px; }
+.pc { flex: 1; display: flex; flex-direction: row; align-items: center; gap: 48px; background: #fffdf5; border-radius: 34px; padding: 30px 48px 30px 30px; box-shadow: 0 8px 0 #efe0b8; }
+.blk { flex: none; width: 170px; height: 220px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
+.blk .k { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 40px; line-height: 1; color: #fffdf5; margin: 0; }
+.blk .n { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 130px; line-height: 1; color: #fffdf5; margin: 0; }
+.a1 .blk { background: #2c9a86; }
+.a2 .blk { background: #c8641e; }
+.pc .tx { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.pc .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 80px; line-height: 1.12; color: #5b4328; margin: 0; }
+.pc .d { font-size: 34px; line-height: 1.45; color: #7d6649; margin: 0; }
+.hero-shade.sol-shade { width: 1560px; background: linear-gradient(90deg, rgba(255,248,230,0.98) 0%, rgba(255,248,230,0.95) 70%, rgba(255,248,230,0) 100%); }
+.sol { position: absolute; left: 128px; top: 92px; width: 1180px; display: flex; flex-direction: column; gap: 34px; }
+.sol .title { font-size: 66px; }
+.sol .eyebrow { margin: 0 0 -24px 0; }
+.ans { display: flex; flex-direction: column; gap: 14px; }
+.ans .af { display: flex; flex-direction: row; align-items: center; gap: 16px; padding-left: 4px; }
+.ans .fc { flex: none; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 28px; margin: 0; padding: 2px 16px; border-radius: 22px; border: 3px solid; }
+.ans.a1 .fc { color: #1f7a69; border-color: #2c9a86; }
+.ans.a2 .fc { color: #a9531a; border-color: #c8641e; }
+.ans .ft { font-size: 30px; color: #7d6649; margin: 0; }
+.ans .at { display: flex; flex-direction: row; align-items: center; gap: 36px; background: #fffdf5; border-radius: 30px; padding: 20px 36px 20px 20px; box-shadow: 0 8px 0 #efe0b8; }
+.ans .blk { width: 120px; height: 150px; border-radius: 22px; }
+.ans .blk .k { font-size: 32px; }
+.ans .blk .n { font-size: 92px; }
+.ans .tx { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ans .h { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 50px; line-height: 1.18; margin: 0; }
+.ans.a1 .h { color: #1f7a69; }
+.ans.a2 .h { color: #a9531a; }
+.ans .d { font-size: 28px; line-height: 1.4; color: #5b4328; margin: 0; }
+.ring .st.a1 .no { background: #2c9a86; color: #fffdf5; }
+.ring .st.a2 .no { background: #c8641e; color: #fffdf5; }
+.ring .lb.month { color: #a9531a; }
+.zhead { display: flex; flex-direction: row; align-items: center; gap: 22px; padding-right: 300px; }
+.zhead .title { padding-right: 0; font-size: 66px; }
+.ztag { flex: none; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 38px; line-height: 1; color: #fffdf5; margin: 0; padding: 14px 22px; border-radius: 22px; }
+.ztag.a1 { background: #2c9a86; }
+.ztag.a2 { background: #c8641e; }
+.zring { transform: rotate(45deg); border-color: #2c9a86 #c9b88f #c8641e #c8641e; }
+.zd.a1 { color: #2c9a86; }
+.zd.a2 { color: #c8641e; }
+.zd.a1.on { color: #1f7a69; }
+.zd.a2.on { color: #a9531a; }
+.zd.a2.on b { background: #c8641e; }
 
 </style></head><body>
 <div id="stage">
@@ -332,99 +364,104 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <section data-n="2" id="problem">
 <div class="frame">
 <div class="rail">
-<p class="r on">1 문제와 우리 답</p><p class="r2 on">회사 과제와 문제 둘</p><p class="r2">그래서 만든 섬과 월드 보스</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r on">1 문제와 우리 답</p><p class="r2 on">회사 과제와 문제 둘</p><p class="r2">그래서 만든 순환 구조</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
 <p class="r">6 기대 효과와 확장</p>
 </div>
-<div class="main">
+<div class="main pmain">
 <p class="eyebrow">회사 과제</p>
-<h2 class="title">수업이 끝난 뒤에도<br>불이 꺼지지 않는 도로버스</h2>
-<div class="pstack">
-<div class="ps"><p class="no">문제 1</p><div><p class="h">한 번 하고 끝, 쌓이는 성장이 없다</p><p class="d">수업 밖 놀이는 그때뿐이라 내일 다시 할 까닭이 없다</p></div></div>
-<div class="ps"><p class="no">문제 2</p><div><p class="h">다시 올 동기가 약하다</p><p class="d">셀은 수업에서만 받는다. 얻는 곳도 쓰는 곳도 하나뿐이다</p></div></div>
+<h2 class="title ptitle">수업이 끝난 뒤에도 불이 꺼지지 않는 도로버스</h2>
+<div class="pq">
+<div class="pc a1"><div class="blk"><p class="k">문제</p><p class="n">1</p></div><div class="tx"><p class="h">한 번 하고 끝, 쌓이는 성장이 없다</p><p class="d">수업 밖 놀이는 그때뿐이라 내일 다시 할 까닭이 없다</p></div></div>
+<div class="pc a2"><div class="blk"><p class="k">문제</p><p class="n">2</p></div><div class="tx"><p class="h">다시 올 동기가 약하다</p><p class="d">셀은 수업에서만 받는다. 얻는 곳도 쓰는 곳도 하나뿐이다</p></div></div>
 </div>
 </div>
 </div>
-<aside>0:10–0:35. 회사가 준 과제 문장을 제목으로 읽는다(DLS 수업은 주 1회라 수업 없는 날 접속이 적다, 안내서). 그 과제가 왜 어려운지 문제 둘을 짚는다. 이 두 문제는 뒤의 원칙 표 첫 칸에 같은 말로 다시 나온다.</aside>
+<aside>0:10–0:35. 회사가 준 과제 문장을 먼저 읽는다(DLS 수업은 주 1회라 수업 없는 날 접속이 적다, 안내서). 그 과제가 왜 어려운지 문제 둘을 짚는다. 민트가 문제 1, 주황이 문제 2. 다음 장에서 같은 색 · 같은 번호로 답 1 · 답 2가 나온다. 이 두 문제는 뒤의 원칙 표 첫 칸에 같은 말로 다시 나온다.</aside>
 </section>
 
 <section data-n="3" id="solution" class="hero" data-transition="fade">
-<img class="hero-img" src="img/island-hero.jpg" alt="도로랜드 섬 전체 모습, 가운데 보스 구역 위 보라색 소용돌이">
-<div class="hero-shade"></div>
-<img class="hero-logo sm" src="img/logo.png" alt="도로랜드 섬 월드 보스 토벌">
-<div class="hero-text lift">
-<p class="eyebrow">그래서 우리가 만든 것</p>
-<h2 class="title">섬에서 스킬을 키워,<br>매달 월드 보스를 같이 잡는다</h2>
-<p class="hl"><b>도로랜드 섬</b> · 마이룸 포털로 들어가는 모두의 섬. 놀이기구 미니게임을 깨면 내 스킬이 생기고 세진다</p>
-<p class="hl"><b>월드 보스 토벌</b> · 매달 새 보스가 섬에 나타나고, 섬 전체가 HP 하나를 같이 깎는다</p>
+<img class="hero-img" src="img/island-hero.jpg" alt="우리가 만든 도로랜드 섬의 실제 3D 모습">
+<div class="hero-shade sol-shade"></div>
+<div class="sol">
+<p class="eyebrow">그래서 우리는</p>
+<h2 class="title">스스로 다시 오는<br>순환 구조를 만들었다</h2>
+<div class="ans a1">
+<div class="af"><p class="fc">문제 1</p><p class="ft">한 번 하고 끝, 쌓이는 성장이 없다</p></div>
+<div class="at"><div class="blk"><p class="k">답</p><p class="n">1</p></div><div class="tx"><p class="h">섬의 미니게임으로 내 스킬이 쌓이고 세진다</p><p class="d">할수록 스킬 레벨이 오르고, 오른 스킬은 그대로 남는다</p></div></div>
 </div>
-<aside>0:35–1:00. 우리가 만든 섬의 실제 3D 모습. 회사 섬 지도 배치 그대로, 가운데 보라 소용돌이 아래가 이번 달 보스가 있는 나무 터널. 두 줄을 읽는다.</aside>
+<div class="ans a2">
+<div class="af"><p class="fc">문제 2</p><p class="ft">다시 올 동기가 약하다</p></div>
+<div class="at"><div class="blk"><p class="k">답</p><p class="n">2</p></div><div class="tx"><p class="h">매달 1일 더 센 새 보스, 섬 전체가 같이 잡는다</p><p class="d">그래서 다시 와서 스킬을 키운다. 잡으면 수업 밖에서도 셀을 받는다</p></div></div>
+</div>
+</div>
+<aside>0:35–1:00. 앞 장의 문제 둘에 같은 색 · 같은 번호로 답한다. "그래서 우리는 스스로 다시 오는 순환 구조를 만들었다." 문제 1(민트) → 답 1: 섬의 놀이기구 미니게임을 할수록 내 스킬이 쌓이고 세진다. 문제 2(주황) → 답 2: 매달 1일 더 센 새 보스가 나오고 섬 전체가 HP 하나를 같이 깎는다. 그래서 다시 와서 스킬을 키운다. 오른쪽 그림은 우리가 만든 섬의 실제 3D 모습(회사 섬 지도 배치 그대로). 다음 장에서 답 1 · 답 2가 한 고리로 이어진다.</aside>
 </section>
 
 <section data-n="4" id="loop">
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2 on">한 바퀴</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
+<p class="r on">2 우리가 만든 순환 구조</p><p class="r2 on">순환 전체</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
 <p class="r">6 기대 효과와 확장</p>
 </div>
 <div class="main" style="gap:24px">
-<p class="eyebrow">게임은 이렇게 돈다</p>
-<h2 class="title">매일 스킬을 키우고, 매달 보스를 잡는다</h2>
+<p class="eyebrow">답 1 + 답 2를 한 고리로</p>
+<h2 class="title">스스로 다시 오는 순환 구조</h2>
 <div class="ring">
-<img class="bg" src="img/loop-ring.png" alt="">
-<div class="st side" style="left:585px; top:35px"><p class="no">1</p><img src="img/ui-acid-rain.png" alt="산성비 미니게임 판"><div class="tx"><p class="h">미니게임을 한다</p><p class="d">섬의 놀이기구 6곳, 한 판 30초~1분</p></div></div>
-<div class="st hot" style="left:1050px; top:305px; width:300px"><p class="no">2</p><img src="img/ui-skillbook-crop.png" alt="스킬 도감과 QWER 칸" style="margin:0 auto 0 15px"><div class="tx"><p class="h">스킬이 열리고 세진다</p><p class="d">도감에서 골라 Q W E R 칸에 끼운다</p></div></div>
-<div class="st side" style="left:585px; top:575px"><p class="no">3</p><img src="img/raid-arena.jpg" alt="파티 넷이 롤롤이와 싸우는 토벌"><div class="tx"><p class="h">파티로 월드 보스를 친다</p><p class="d">빈자리는 봇, 섬 전체가 HP 하나를 같이 깎는다</p></div></div>
-<div class="st" style="left:40px; top:305px; width:300px"><p class="no">4</p><img src="img/kid-helmet.png" alt="롤롤이 헬멧을 쓴 아이" style="object-fit:contain; background:#fff2b3; margin:0 auto 0 40px"><div class="tx"><p class="h">보상을 받는다</p><p class="d">셀 · 롤롤이 헬멧 · 이달 순위</p></div></div>
-<p class="lb day" style="left:1075px; top:200px">매일 10~15분</p>
-<p class="lb month" style="left:60px; top:186px">매달 1일 새 보스<small>운영자 화면에서 매달 바꾼다</small></p>
+<svg class="bg" width="1390" height="740" viewBox="0 0 1390 740" aria-label="네 칸을 잇는 고리. 위에서 오른쪽(① → ②)은 민트 = 답 1, 아래에서 왼쪽을 지나 위로(③ → ④ → ①)는 주황 = 답 2"><path d="M695 100 A480 270 0 0 1 1175 370" fill="none" stroke="#2c9a86" stroke-width="14" stroke-linecap="round"/><path d="M1175 370 A480 270 0 0 1 695 640" fill="none" stroke="#c9b88f" stroke-width="8" stroke-linecap="round"/><path d="M695 640 A480 270 0 0 1 215 370 A480 270 0 0 1 695 100" fill="none" stroke="#c8641e" stroke-width="14" stroke-linecap="round"/><polygon points="34,0 -23,-27 -23,27" fill="#2c9a86" transform="translate(1034.4 179.1) rotate(29.4)"/><polygon points="30,0 -21,-24 -21,24" fill="#c9b88f" transform="translate(1034.4 560.9) rotate(150.6)"/><polygon points="34,0 -23,-27 -23,27" fill="#c8641e" transform="translate(355.6 560.9) rotate(-150.6)"/><polygon points="34,0 -23,-27 -23,27" fill="#c8641e" transform="translate(355.6 179.1) rotate(-29.4)"/></svg>
+<div class="st side a1" style="left:585px; top:35px"><p class="no">1</p><img src="img/ui-acid-rain.png" alt="산성비 미니게임 판"><div class="tx"><p class="h">미니게임을 한다</p><p class="d">섬의 놀이기구 6곳, 한 판 30초~1분</p></div></div>
+<div class="st hot a1" style="left:1050px; top:305px; width:300px"><p class="no">2</p><img src="img/ui-skillbook-crop.png" alt="스킬 도감과 QWER 칸" style="margin:0 auto 0 15px"><div class="tx"><p class="h">스킬이 열리고 세진다</p><p class="d">도감에서 골라 Q W E R 칸에 끼운다</p></div></div>
+<div class="st side a2" style="left:585px; top:575px"><p class="no">3</p><img src="img/raid-arena.jpg" alt="파티 넷이 롤롤이와 싸우는 토벌"><div class="tx"><p class="h">파티로 월드 보스를 친다</p><p class="d">빈자리는 봇, 섬 전체가 HP 하나를 같이 깎는다</p></div></div>
+<div class="st a2" style="left:30px; top:290px; width:330px"><p class="no">4</p><img src="img/kid-helmet.png" alt="롤롤이 헬멧을 쓴 아이" style="object-fit:contain; background:#fff2b3; margin:0 auto 0 50px"><div class="tx"><p class="h">보상을 받는다</p><p class="d">셀 → 상점(가구 · 스킨)<br>롤롤이 헬멧 · 이달 순위</p></div></div>
+<p class="lb day" style="left:1060px; top:196px">답 1 · 매일 10~15분</p>
+<p class="lb month" style="left:30px; top:90px">답 2 · 매달 1일 새 보스<small>운영자 화면에서 매달 바꾼다</small></p>
 <div class="mid"><p class="big2">새 보스는 더 세다</p><p class="sm">그래서 다시 미니게임으로 스킬을 키운다<br>= 수업 없는 날에도 들어올 이유</p></div>
 </div>
 </div>
 </div>
-<aside>1:00–1:25. 아이가 실제로 하는 일을 시계 방향으로 읽는다. ① 섬의 놀이기구에서 미니게임(그림은 산성비) → ② 스킬이 열리고 레벨이 오른다, 도감에서 골라 Q W E R 에 끼운다 → ③ 그 스킬로 파티와 월드 보스를 친다 → ④ 셀 · 헬멧 · 순위. 위 오른쪽 민트 구간(① → ②)은 매일 10~15분 하는 짧은 놀이, 원 전체는 한 달. 매달 1일 더 센 새 보스가 나와 다시 ①로 돌아온다. 왜 이렇게 짰는지는 3장 '왜 이렇게 만들었나'에서.</aside>
+<aside>1:00–1:25. 앞 장의 답 1 · 답 2가 한 고리로 이어진 모습. 시계 방향으로 읽는다. ① 섬의 놀이기구에서 미니게임(그림은 산성비) → ② 스킬이 열리고 레벨이 오른다, 도감에서 골라 Q W E R 에 끼운다. 여기까지 민트 = 답 1, 매일 10~15분 하는 짧은 놀이. → ③ 그 스킬로 파티와 월드 보스를 친다 → ④ 셀 · 헬멧 · 순위. 셀은 도로버스 원래 상점으로 이어져 가구 · 스킨에 쓴다. 여기부터 주황 = 답 2, 한 달 단위. 매달 1일 더 센 새 보스가 나와 다시 ①로 돌아온다. 다음 네 장은 이 고리를 한 칸씩 크게 보여 준다. 왜 이렇게 짰는지는 3장 '왜 이렇게 만들었나'에서.</aside>
 </section>
 
 <section data-n="5" id="step1">
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">한 바퀴</p><p class="r2 on">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
+<p class="r on">2 우리가 만든 순환 구조</p><p class="r2">순환 전체</p><p class="r2 on">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
 <p class="r">6 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<h2 class="title">① 놀이기구에서 30초 미니게임을 한다</h2>
-<div class="zmap" aria-label="한 바퀴 중 지금 칸"><div class="zring"></div><p class="zd d1 on"><b>①</b>미니게임</p><p class="zd d2"><b>②</b>스킬</p><p class="zd d3"><b>③</b>토벌</p><p class="zd d4"><b>④</b>보상</p></div>
+<div class="zhead"><p class="ztag a1">순환 ①</p><h2 class="title">놀이기구에서 30초 미니게임을 한다</h2></div>
+<div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zring"></div><p class="zd a1 d1 on"><b>①</b>미니게임</p><p class="zd a1 d2"><b>②</b>스킬</p><p class="zd a2 d3"><b>③</b>토벌</p><p class="zd a2 d4"><b>④</b>보상</p></div>
 <div class="zshot"><img src="img/zoom-minigame.jpg" alt="산성비 미니게임 한 판: 떨어지는 낱말을 치고, 오른쪽은 이 판으로 열리는 비 스킬 넷" style="object-fit:contain"></div>
 <p class="zline">원래 미니게임 탭의 산성비와 같은 게임이다. 오픈월드 오락기에서 끝까지 하면 비 스킬 4개가 열린다</p>
 </div>
 </div>
-<aside>1:25–1:40. 한 바퀴의 첫 칸을 크게. 오픈월드 광장 오락기에서 여는 산성비 판이다. 원래 미니게임 탭에 있던 그 산성비와 같은 게임이지만, 여기서 끝까지 하면 오른쪽 비 스킬 넷이 열리고 레벨이 오른다. 놀이기구 6곳마다 이런 미니게임이 하나씩 있다.</aside>
+<aside>1:25–1:40. 순환 구조의 첫 칸(답 1)을 크게. 오픈월드 광장 오락기에서 여는 산성비 판이다. 원래 미니게임 탭에 있던 그 산성비와 같은 게임이지만, 여기서 끝까지 하면 오른쪽 비 스킬 넷이 열리고 레벨이 오른다. 놀이기구 6곳마다 이런 미니게임이 하나씩 있다.</aside>
 </section>
 
 <section data-n="6" id="step2">
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">한 바퀴</p><p class="r2">① 미니게임</p><p class="r2 on">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
+<p class="r on">2 우리가 만든 순환 구조</p><p class="r2">순환 전체</p><p class="r2">① 미니게임</p><p class="r2 on">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
 <p class="r">6 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<h2 class="title">② 열린 스킬을 골라 Q W E R에 넣는다</h2>
-<div class="zmap" aria-label="한 바퀴 중 지금 칸"><div class="zring"></div><p class="zd d1"><b>①</b>미니게임</p><p class="zd d2 on"><b>②</b>스킬</p><p class="zd d3"><b>③</b>토벌</p><p class="zd d4"><b>④</b>보상</p></div>
+<div class="zhead"><p class="ztag a1">순환 ②</p><h2 class="title">열린 스킬을 골라 Q W E R에 넣는다</h2></div>
+<div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zring"></div><p class="zd a1 d1"><b>①</b>미니게임</p><p class="zd a1 d2 on"><b>②</b>스킬</p><p class="zd a2 d3"><b>③</b>토벌</p><p class="zd a2 d4"><b>④</b>보상</p></div>
 <div class="zshot"><img src="img/zoom-skill.jpg" alt="스킬 도감: 놀이기구 6곳의 스킬 계열, 아래 Q W E R 칸" style="object-fit:cover"></div>
 <p class="zline">놀이기구마다 스킬 계열 하나. 미니게임을 할수록 레벨이 오르고, 오른 스킬은 오픈월드에서도 쓴다</p>
 </div>
@@ -436,15 +473,15 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">한 바퀴</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2 on">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
+<p class="r on">2 우리가 만든 순환 구조</p><p class="r2">순환 전체</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2 on">③ 토벌</p><p class="r2">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
 <p class="r">6 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<h2 class="title">③ 파티 넷이 롤롤이를 같이 친다</h2>
-<div class="zmap" aria-label="한 바퀴 중 지금 칸"><div class="zring"></div><p class="zd d1"><b>①</b>미니게임</p><p class="zd d2"><b>②</b>스킬</p><p class="zd d3 on"><b>③</b>토벌</p><p class="zd d4"><b>④</b>보상</p></div>
+<div class="zhead"><p class="ztag a2">순환 ③</p><h2 class="title">파티 넷이 롤롤이를 같이 친다</h2></div>
+<div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zring"></div><p class="zd a1 d1"><b>①</b>미니게임</p><p class="zd a1 d2"><b>②</b>스킬</p><p class="zd a2 d3 on"><b>③</b>토벌</p><p class="zd a2 d4"><b>④</b>보상</p></div>
 <div class="zshot"><img src="img/zoom-raid.jpg" alt="토벌 화면: 가운데 롤롤이, 둘레에 파티 넷, 위에 보스 HP와 섬 전체 HP" style="object-fit:cover"></div>
 <p class="zline">빈자리는 봇이 채운다. 한 판에서 깎은 HP가 섬 전체 HP 하나에서 빠진다</p>
 </div>
@@ -456,27 +493,27 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">한 바퀴</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2 on">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
+<p class="r on">2 우리가 만든 순환 구조</p><p class="r2">순환 전체</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2 on">④ 보상</p><p class="r2">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
 <p class="r">6 기대 효과와 확장</p>
 </div>
 <div class="main zoom">
-<h2 class="title">④ 셀 · 보상 상자 · 순위를 받는다</h2>
-<div class="zmap" aria-label="한 바퀴 중 지금 칸"><div class="zring"></div><p class="zd d1"><b>①</b>미니게임</p><p class="zd d2"><b>②</b>스킬</p><p class="zd d3"><b>③</b>토벌</p><p class="zd d4 on"><b>④</b>보상</p></div>
+<div class="zhead"><p class="ztag a2">순환 ④</p><h2 class="title">셀 · 보상 상자 · 순위를 받는다</h2></div>
+<div class="zmap" aria-label="순환 구조 중 지금 칸"><div class="zring"></div><p class="zd a1 d1"><b>①</b>미니게임</p><p class="zd a1 d2"><b>②</b>스킬</p><p class="zd a2 d3"><b>③</b>토벌</p><p class="zd a2 d4 on"><b>④</b>보상</p></div>
 <div class="zshot"><img src="img/zoom-reward.jpg" alt="토벌 결과: 내 딜, 섬 전체 HP, 이달 순위, 레벨 업, 셀과 보상 상자" style="object-fit:cover"></div>
 <p class="zline">셀은 원래 상점에서, 보상 상자는 우편함으로. 매달 1일 더 센 새 보스가 나와 다시 ①로 돌아간다</p>
 </div>
 </div>
-<aside>2:10–2:25. 토벌이 끝나면 결과 카드. 내 딜만큼 섬 전체 HP가 줄고, 이달 순위가 오르고, 레벨이 오른다. 아래 줄이 보상: 셀 +60, 우편함 보상 상자, 칭호. 다음 달엔 더 센 보스가 나와 다시 미니게임으로 돌아간다(앞 장의 한 바퀴).</aside>
+<aside>2:10–2:25. 토벌이 끝나면 결과 카드. 내 딜만큼 섬 전체 HP가 줄고, 이달 순위가 오르고, 레벨이 오른다. 아래 줄이 보상: 셀 +60, 우편함 보상 상자, 칭호. 다음 달엔 더 센 보스가 나와 다시 미니게임으로 돌아간다(앞에서 본 순환 구조).</aside>
 </section>
 
 <section data-n="9" id="where">
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r on">2 게임은 이렇게 돈다</p><p class="r2">한 바퀴</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2 on">도로버스 어디에 연결했나</p>
+<p class="r on">2 우리가 만든 순환 구조</p><p class="r2">순환 전체</p><p class="r2">① 미니게임</p><p class="r2">② 스킬</p><p class="r2">③ 토벌</p><p class="r2">④ 보상</p><p class="r2 on">도로버스 어디에 연결했나</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -523,7 +560,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r on">3 왜 이렇게 만들었나</p><p class="r2 on">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -547,7 +584,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2 on">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -571,7 +608,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2 on">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -599,7 +636,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2 on">원칙 2 실력 · 고르기 · 같이</p><p class="r2">원칙 3 혼자 와도 깬다</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -627,7 +664,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r on">3 왜 이렇게 만들었나</p><p class="r2">중간발표 지적과 바꾼 것</p><p class="r2">문제 · 연구 · 원칙 정리</p><p class="r2">원칙 1 매일 놀이 → 한 달 목표</p><p class="r2">원칙 2 실력 · 고르기 · 같이</p><p class="r2 on">원칙 3 혼자 와도 깬다</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -657,7 +694,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame" style="position:relative">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r on">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
@@ -687,7 +724,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r on">5 DB 설계</p><p class="r2 on">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
@@ -742,14 +779,14 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="muted" style="font-size:22px">밑줄 = 기본 키 · → = 외래 키 · <mark style="background:#fbe581; color:inherit; padding:0 4px">노랑 밑줄</mark> = 게임 한 번 돌 때 쓰이는 7개 (다음 장) · 칸까지 다 적은 것은 db/schema.sql</p>
 </div>
 </div>
-<aside>6:20–6:35. DB 장을 전체 그림으로 연다. 지금 게임의 표 25개와 뷰 5개를 게임 고리 칸 순서대로 묶었다. 하나씩 읽지 않는다. "전체는 이렇고, 가운데는 아이(student) 표다" 정도만 말하고, 다음 장부터 포인트를 짚는다: 노랑 밑줄 7개가 한 바퀴에 쓰이는 표(다음 장), 그다음 관계 · 정규화 · 제약.</aside>
+<aside>6:20–6:35. DB 장을 전체 그림으로 연다. 지금 게임의 표 25개와 뷰 5개를 게임 고리 칸 순서대로 묶었다. 하나씩 읽지 않는다. "전체는 이렇고, 가운데는 아이(student) 표다" 정도만 말하고, 다음 장부터 포인트를 짚는다: 노랑 밑줄 7개가 순환 한 번에 쓰이는 표(다음 장), 그다음 관계 · 정규화 · 제약.</aside>
 </section>
 
 <section data-n="17" id="db-loop">
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2 on">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
@@ -775,14 +812,14 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <p class="muted">표 25개 중 이 흐름에 쓰이는 건 7개 (예시는 가상의 아이 '지안')</p>
 </div>
 </div>
-<aside>6:35–6:55. 앞에서 본 한 바퀴 고리를 그대로 가져왔다. 아이가 고리를 한 번 돌 때 어느 표에 어떤 줄이 생기는지 예시로 읽는다. 시즌(달)이 바뀌어도 표 구조는 그대로이고 boss_month 에 줄 하나만 더한다. 그래서 매달 새 보스를 운영자가 코드 없이 넣을 수 있다.</aside>
+<aside>6:35–6:55. 앞에서 본 순환 구조 고리를 그대로 가져왔다. 아이가 고리를 한 번 돌 때 어느 표에 어떤 줄이 생기는지 예시로 읽는다. 시즌(달)이 바뀌어도 표 구조는 그대로이고 boss_month 에 줄 하나만 더한다. 그래서 매달 새 보스를 운영자가 코드 없이 넣을 수 있다.</aside>
 </section>
 
 <section data-n="18" id="db-er">
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2 on">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
@@ -813,7 +850,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2 on">정규화 1NF → BCNF</p><p class="r2">잘못된 데이터 막기</p>
@@ -839,7 +876,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r on">5 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2 on">잘못된 데이터 막기</p>
@@ -866,7 +903,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 <div class="frame">
 <div class="rail">
 <p class="r">1 문제와 우리 답</p>
-<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">2 우리가 만든 순환 구조</p>
 <p class="r">3 왜 이렇게 만들었나</p>
 <p class="r">4 직접 해 보기</p>
 <p class="r">5 DB 설계</p>
