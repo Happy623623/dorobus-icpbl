@@ -26,6 +26,15 @@ const bad = JSON.parse(await b.eval(`JSON.stringify((() => { const r = [];
     const lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.2;
     const n = Math.round(e.getBoundingClientRect().height / lh);
     if (n > 1 && !e.querySelector('br')) r.push(e.closest('section').id + ': ' + n + '줄 — ' + e.textContent.trim().slice(0, 30)); }
+  // 화면(1920 × 1080) 밖으로 나간 글 · 카드 (표지 · 끝 장의 큰 그림은 일부러 넘칠 수 있어 뺀다)
+  for (const sec of document.querySelectorAll('section')) {
+    if (sec.id === 'cover' || sec.id === 'end') continue;
+    const S = sec.getBoundingClientRect();
+    for (const e of sec.querySelectorAll('p, h1, h2, h3, div, img')) {
+      const q = e.getBoundingClientRect();
+      if (q.width && (q.right > S.right + 2 || q.bottom > S.bottom + 2 || q.left < S.left - 2)) r.push(sec.id + ': 화면 밖 — ' + (e.className || e.tagName) + ' ' + (e.textContent || '').trim().slice(0, 20));
+    }
+  }
   for (const e of document.querySelectorAll('section *')) {
     if (getComputedStyle(e).position === 'absolute' && e.scrollHeight > e.clientHeight + 2 && e.clientHeight > 0 && getComputedStyle(e).overflow !== 'visible') r.push(e.closest('section').id + ': 넘침 — ' + (e.className || e.tagName)); }
   return r; })())`));
