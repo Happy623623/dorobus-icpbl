@@ -48,8 +48,8 @@ CREATE TABLE IF NOT EXISTS visit (                        -- 하루 접속 (지�
   seconds    int NOT NULL DEFAULT 0 CHECK (seconds >= 0),
   PRIMARY KEY (student_id, first_at)
 );
--- 아이마다 하루 한 줄 (날짜는 서버와 같은 UTC). 칸이 아니라 식 인덱스라 표는 BCNF 그대로
-CREATE UNIQUE INDEX IF NOT EXISTS visit_student_day_idx ON visit (student_id, ((first_at AT TIME ZONE 'UTC')::date));
+-- 아이마다 하루 한 줄 (날짜는 한국 시간 — 보스 달 raid_month 와 같은 달력). 칸이 아니라 식 인덱스라 표는 BCNF 그대로
+CREATE UNIQUE INDEX IF NOT EXISTS visit_student_day_idx ON visit (student_id, ((first_at AT TIME ZONE 'Asia/Seoul')::date));
 CREATE TABLE IF NOT EXISTS title (                        -- 칭호 (칭호북 T) — 운영자 화면 '보상표'가 이름 · 조건 · 목표를 고친다
   id   text PRIMARY KEY,                                  -- 'first-raid' · 'rank-3' …
   name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 16),
@@ -257,9 +257,9 @@ CREATE TABLE IF NOT EXISTS student_cosmetic (             -- 아이가 가진 �
 );
 
 -- ═══════════ 뷰 — 저장하지 않고 원본 표에서 계산한다 ═══════════
--- 접속한 날 = first_at 의 UTC 날짜 (visit 에 날짜 칸을 두지 않아서)
+-- 접속한 날 = first_at 의 한국 날짜 (visit 에 날짜 칸을 두지 않아서)
 CREATE OR REPLACE VIEW visit_day AS
-  SELECT student_id, (first_at AT TIME ZONE 'UTC')::date AS day, first_at, last_at, seconds FROM visit;
+  SELECT student_id, (first_at AT TIME ZONE 'Asia/Seoul')::date AS day, first_at, last_at, seconds FROM visit;
 
 -- 셀 잔액 = 장부의 합
 CREATE OR REPLACE VIEW cell_balance AS
@@ -307,7 +307,7 @@ CREATE INDEX IF NOT EXISTS raid_member_student_idx ON raid_member (student_id);
 -- 우편함 최근 편지: 한 아이의 편지를 새것부터
 CREATE INDEX IF NOT EXISTS mailbox_recent_idx ON mailbox (student_id, sent_at DESC);
 -- 접속 지표(최근 7일 · 날마다): visit PK 는 아이가 앞 칸이라 날짜로 고를 때 못 쓴다 → 날짜 식 인덱스
-CREATE INDEX IF NOT EXISTS visit_day_idx ON visit (((first_at AT TIME ZONE 'UTC')::date));
+CREATE INDEX IF NOT EXISTS visit_day_idx ON visit (((first_at AT TIME ZONE 'Asia/Seoul')::date));
 -- 채널 채팅 최근 글
 CREATE INDEX IF NOT EXISTS chat_message_channel_at_idx ON chat_message (channel_name, at DESC);
 -- 오늘 한 미니게임 · 내 최고 기록: 한 아이의 판을 새것부터
