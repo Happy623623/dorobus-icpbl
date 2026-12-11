@@ -1,11 +1,27 @@
-<section id="db-design" class="t-paper">
-<div class="pg">
-<div class="head"><p class="pill ">DB 설계 · 제약 · 트랜잭션</p><h2 class="h-title">앱이 실수해도 DB가 막는다</h2></div>
-<div class="bd">
-<div class="lnks" style="gap:16px"><div class="lnk paper"><div class="from"><b>섬 아이들이 동시에 같은 보스를 깎는다</b></div><i class="ar" style="font-size:40px">▶</i><div class="to" style="flex-direction:row; align-items:center; gap:24px"><b style="flex:1; font-size:28px">보스 HP를 칸 하나에 두고, 판이 끝날 때 한 번에 뺀다</b><span class="term">반정규화 + 트랜잭션</span></div></div><div class="lnk paper"><div class="from"><b>인터넷이 끊겨 '보상 받기'가 두 번 눌린다</b></div><i class="ar" style="font-size:40px">▶</i><div class="to" style="flex-direction:row; align-items:center; gap:24px"><b style="flex:1; font-size:28px">같은 판 보상은 한 줄만 들어간다</b><span class="term">UNIQUE</span></div></div><div class="lnk paper"><div class="from"><b>셀을 어디서 얻고 어디에 썼는지 모른다</b></div><i class="ar" style="font-size:40px">▶</i><div class="to" style="flex-direction:row; align-items:center; gap:24px"><b style="flex:1; font-size:28px">잔액 대신 +60 · −50 기록을 쌓고, 합계로 잔액을 본다</b><span class="term">장부 + 뷰</span></div></div><div class="lnk paper"><div class="from"><b>아직 안 연 스킬을 QWER에 끼우려 한다</b></div><i class="ar" style="font-size:40px">▶</i><div class="to" style="flex-direction:row; align-items:center; gap:24px"><b style="flex:1; font-size:28px">'아이가 연 스킬' 표에 없으면 거절한다</b><span class="term">외래 키</span></div></div><div class="lnk paper"><div class="from"><b>이달 순위를 자주, 많이 본다</b></div><i class="ar" style="font-size:40px">▶</i><div class="to" style="flex-direction:row; align-items:center; gap:24px"><b style="flex:1; font-size:28px">이달 판 · 아이별로 바로 찾는 색인을 둔다</b><span class="term">인덱스</span></div></div></div>
-<p class="foot">규칙 36개를 실제 PostgreSQL(PGlite)에 넣어, 잘못된 줄이 막히는지 확인했다</p>
+<section id="db-design">
+<div class="frame">
+<div class="rail">
+<p class="r">1 문제와 우리 답</p>
+<p class="r">2 게임은 이렇게 돈다</p>
+<p class="r">3 왜 이렇게 만들었나</p>
+<p class="r">4 직접 해 보기</p>
+<p class="r">5 셀 · 운영 · 안전</p>
+<p class="r on">6 DB 설계</p><p class="r2">표 25개 전체</p><p class="r2">게임 한 번에 쌓이는 표</p><p class="r2">표끼리 관계 (ER)</p><p class="r2">정규화 1NF → BCNF</p><p class="r2 on">잘못된 데이터 막기</p>
+<p class="r">7 기대 효과와 확장</p>
+</div>
+<div class="main">
+<p class="eyebrow">DB 설계 · 제약 · 트랜잭션 · 인덱스</p>
+<h2 class="title">앱이 실수해도 DB가 막는다</h2>
+<div class="fixes">
+<div class="fixhead"><p class="h1">이런 일이 생기면</p><p>표가 이렇게 막는다 · DB 용어</p></div>
+<div class="fix"><p class="q">섬 아이들이 동시에 같은 보스를 깎는다</p><p class="a">보스 HP를 칸 하나에 두고, 판이 끝날 때 한 번에 뺀다 · <b>반정규화 + 트랜잭션</b></p></div>
+<div class="fix"><p class="q">인터넷이 끊겨 '보상 받기'가 두 번 눌린다</p><p class="a">같은 판 보상은 한 줄만 들어간다 · <b>UNIQUE</b></p></div>
+<div class="fix"><p class="q">셀을 어디서 얻고 어디에 썼는지 모른다</p><p class="a">잔액 대신 +60 · −50 기록을 쌓고, 합계로 잔액을 본다 · <b>장부 + 뷰</b></p></div>
+<div class="fix"><p class="q">아직 안 연 스킬을 QWER에 끼우려 한다</p><p class="a">'아이가 연 스킬' 표에 없으면 거절한다 · <b>외래 키</b></p></div>
+<div class="fix"><p class="q">이달 순위를 자주, 많이 본다</p><p class="a">이달 판 · 아이별로 바로 찾는 색인을 둔다 · <b>인덱스</b></p></div>
+</div>
+<p class="muted">규칙 36개를 실제 PostgreSQL(PGlite)에 넣어, 잘못된 줄이 막히는지 확인했다</p>
 </div>
 </div>
-<div class="pager"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><span>18 / 20</span></div>
 <aside>9:00–9:25. 정규화의 반대로 일부러 어긴 곳 하나부터. 첫 줄이 핵심: 섬 전체 HP 는 원래 모든 판의 딜 합이라, 볼 때마다 더하면 판이 쌓일수록 느려진다. 그래서 HP 를 한 칸에 두고(반정규화) 판이 끝날 때 한 문장(hp_left = hp_left - 딜)으로 한 번만 뺀다. 여러 파티가 동시에 끝내도 서로 덮어쓰지 않고, 같은 판을 두 번 끝내도 다시 빠지지 않는다(트랜잭션). 나머지는 "앱이 실수해도 DB가 막는다"로 묶어 빠르게 읽는다.</aside>
 </section>
