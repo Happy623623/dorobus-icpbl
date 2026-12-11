@@ -302,6 +302,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
    같은 id(pb1 · pb2)인 큰 문제 카드를 답 장의 작은 카드 자리로 줄이며 옮긴다. 목차 · 제목도 같은 id 라 제자리에 있다. */
 .ps-rail { position: absolute; left: 0; top: 0; height: 1080px; }
 .ps-eyebrow { position: absolute; left: 400px; top: 84px; width: 1390px; margin: 0; font-size: 28px; line-height: 1.3; font-weight: 700; color: #2c9a86; }
+.ps-cite { position: absolute; left: 400px; top: 204px; width: 1390px; margin: 0; font-size: 24px; line-height: 1.3; color: #7d6649; }
 .ps-title { position: absolute; left: 400px; top: 122px; width: 1390px; margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-weight: 400; font-size: 66px; line-height: 1.15; letter-spacing: -0.5px; color: #5b4328; }
 .blk { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
 .blk .k, .blk .n { font-family: 'Jua', 'Noto Sans KR', sans-serif; line-height: 1; color: #fffdf5; margin: 0; }
@@ -377,7 +378,7 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .rs .rx { margin: 0; font-size: 26px; line-height: 1.38; color: #5b4328; }
 .rs .rx.u { color: #1f7a69; font-weight: 700; }
 /* 참고 연구 한 장(research, 12/12 2판): Guardiola 2016 한 편 — 왼쪽 논문 요지, 오른쪽 우리 토벌 핵심 고리 */
-.gl { position: absolute; top: 250px; height: 690px; box-sizing: border-box; background: #fffdf5; border-radius: 28px; box-shadow: 0 6px 0 #efe0b8; animation: rise 520ms ease-out both; }
+.gl { position: absolute; top: 258px; height: 682px; box-sizing: border-box; background: #fffdf5; border-radius: 28px; box-shadow: 0 6px 0 #efe0b8; animation: rise 520ms ease-out both; }
 .gl-l { left: 400px; width: 660px; padding: 30px 34px; display: flex; flex-direction: column; gap: 18px; }
 .gl-r { left: 1090px; width: 700px; animation-delay: 160ms; }
 .gl .gh { margin: 0; font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: 38px; line-height: 1.15; color: #1f7a69; }
