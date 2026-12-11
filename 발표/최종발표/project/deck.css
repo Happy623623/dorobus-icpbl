@@ -286,14 +286,14 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .zoom .title { padding-right: 300px; }
 .zshot { flex: none; align-self: flex-start; max-width: 100%; border-radius: 28px; overflow: hidden; background: #fffdf5; box-shadow: 0 10px 0 #efe0b8, 0 22px 40px rgba(60,40,10,.12); }
 .zshot img { display: block; width: 1390px; height: 540px; object-fit: cover; }
-/* ④ 보상 = 사진 두 장(결과 카드 · 치장) */
-.zshot.two { display: flex; flex-direction: row; gap: 0; }
-.zshot.two .za { width: 980px; height: 540px; object-fit: cover; }
-.zshot.two .zb { width: 410px; height: 540px; object-fit: contain; background: #fff2b3; }
-/* 확대 장 아래 설명: 3~4줄로 풀어서(영균 12/12) */
-.zdesc { display: flex; flex-direction: column; gap: 4px; }
-.zdesc p { margin: 0; font-size: 28px; line-height: 1.45; color: #5b4328; }
-.zdesc p b { color: #1f7a69; }
+/* ④ 보상 = 사진 두 장(결과 카드 전체 · 헬멧 씌워지는 장면), 잘림 없이 크게 */
+.zpair { display: flex; flex-direction: row; gap: 18px; align-items: flex-start; }
+.zpair img { display: block; height: 600px; width: auto; border-radius: 28px; box-shadow: 0 10px 0 #efe0b8, 0 22px 40px rgba(60,40,10,.12); }
+/* 확대 장 아래 글: 개조식(영균 12/12) */
+.zdesc { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.zdesc li { position: relative; padding-left: 30px; font-size: 28px; line-height: 1.4; color: #5b4328; }
+.zdesc li::before { content: ""; position: absolute; left: 6px; top: 15px; width: 11px; height: 11px; border-radius: 50%; background: #2c9a86; }
+.zdesc li b { color: #1f7a69; }
 /* 확대 장 오른쪽 위 '지금 몇 번째 칸' 작은 지도: 순환 장과 같은 한 줄(① ② ③ ④ + 아래로 도는 화살표) */
 .zmap { position: absolute; right: 130px; top: 56px; width: 236px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .zrow { display: flex; flex-direction: row; align-items: center; gap: 0; }

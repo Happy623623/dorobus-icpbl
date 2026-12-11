@@ -28,6 +28,8 @@ BLOB = {  # 아티팩트에 올린 그림 id → 원본 파일(그림 폴더 기
   'cef07221c2162a15e4219b4bc786cda1': ('renders/zoom-skill-c.jpg', 'zoom-skill.jpg'),
   '764c5776552fcb5bb0771229259d046e': ('renders/zoom-raid.jpg', 'zoom-raid.jpg'),
   '30780552679f4a4d795aa4c5438b609c': ('renders/zoom-reward-c.jpg', 'zoom-reward.jpg'),
+  '3259a995130215966b55d934c42ec587': ('renders/zoom-reward-card.jpg', 'zoom-reward-card.jpg'),
+  '8d33b4fa8b3baaec70f69e0ff3491982': ('renders/zoom-helmet.jpg', 'zoom-helmet.jpg'),
 }
 deck = json.load(open(P + '/deck.json', encoding='utf-8'))
 os.makedirs(OUT + '/img', exist_ok=True)
