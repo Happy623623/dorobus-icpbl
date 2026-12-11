@@ -21,7 +21,6 @@ BLOB = {  # 아티팩트에 올린 그림 id → 원본 파일(그림 폴더 기
   '646d90d1cc0e6b99fe68b0d26e7e1917': ('renders/ui-minigame-tab.png', 'ui-minigame-tab.png'),
   '033773315ef2dbfb415dd14249930158': ('renders/ui-acid-rain.png', 'ui-acid-rain.png'),
   '96cdeb0713e49dbb968f13f65b0c5c19': ('renders/ui-operator.png', 'ui-operator.png'),
-  '1f0a419b5fa6afb47605b1f39b515846': ('renders/cover-final.jpg', 'cover.jpg'),
   '7ad9e865dd6420d75ab2827615210696': ('renders/ui-minigames.png', 'ui-minigames.png'),
   '3ab52e0e0cb1d6ef01dba11fa7a8aeea': ('renders/ui-skillbook.png', 'ui-skillbook.png'),
   'f9aa88b846312114b79015353a6d73b1': ('renders/zoom-minigame.jpg', 'zoom-minigame.jpg'),
@@ -30,6 +29,8 @@ BLOB = {  # 아티팩트에 올린 그림 id → 원본 파일(그림 폴더 기
   '30780552679f4a4d795aa4c5438b609c': ('renders/zoom-reward-c.jpg', 'zoom-reward.jpg'),
   '3259a995130215966b55d934c42ec587': ('renders/zoom-reward-card.jpg', 'zoom-reward-card.jpg'),
   '8d33b4fa8b3baaec70f69e0ff3491982': ('renders/zoom-helmet.jpg', 'zoom-helmet.jpg'),
+  'bcf11242f4b53da4596711b07b8bb7a0': ('renders/cover-mid.jpg', 'cover.jpg'),
+  '4a7eb80d725b6de2721bbfdb37c79c5b': ('renders/end-mid.jpg', 'end.jpg'),
 }
 deck = json.load(open(P + '/deck.json', encoding='utf-8'))
 os.makedirs(OUT + '/img', exist_ok=True)
