@@ -410,3 +410,21 @@ section.dark { background: #1c2852; color: #fff8e6; }
 .ef-col ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .ef-col li { word-break: keep-all; position: relative; padding-left: 24px; font-size: 24px; line-height: 1.45; color: #5b4328; }
 .ef-col li::before { content: ""; position: absolute; left: 4px; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: #c8641e; }
+
+/* DB 장 13 · 16 (12/12): 전체 ER 다이어그램 · 정규화 현재 상태 */
+.erall{position:relative;width:1400px;height:650px}
+.erall svg.xc2{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.erall svg.xc2 line,.erall svg.xc2 path{stroke:#a48b43;stroke-width:2.5;stroke-linecap:round}
+.erall svg.xc2 line.dash{stroke-dasharray:8 7;stroke:#2c9a86;stroke-width:3}
+.erall .eb{position:absolute;width:215px;height:56px;box-sizing:border-box;border:2.5px solid;border-radius:14px;padding:4px 12px;display:flex;flex-direction:column;justify-content:center}
+.erall .eb.k{border-width:5px}
+.erall .eb .en{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:18px;font-weight:700;color:#5b4328;margin:0;line-height:1.15}
+.erall .eb.k .en{color:#1f7a69;font-size:22px}
+.erall .eb .ko{font-size:15px;color:#7d6649;margin:0;line-height:1.2}
+.erall .dl{position:absolute;margin:0;font-size:15px;color:#2c9a86;font-weight:700}
+.erleg{font-size:20px!important;display:flex;gap:26px;flex-wrap:wrap}
+.erleg .lg{display:inline-flex;align-items:center;gap:8px}
+.erleg i{display:inline-block;width:22px;height:16px;border:2px solid;border-radius:5px}
+#db-norm .nrow .nk{width:190px;white-space:nowrap}
+.nrow .nk .ok{color:#2c9a86;font-size:30px;margin-left:10px}
+.nrow .nx .aft{font-weight:400!important}
