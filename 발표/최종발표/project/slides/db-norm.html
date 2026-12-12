@@ -8,17 +8,14 @@
 <p class="r">5 기대 효과와 확장</p>
 </div>
 <div class="main">
-<p class="eyebrow">DB 설계 · 정규화 1NF → BCNF</p>
-<h2 class="title">같은 사실은 한 곳에만 기록</h2>
+<p class="eyebrow">DB 설계 · 정규화 현재 상태</p>
+<h2 class="title">26개 테이블 모두 BCNF까지 충족</h2>
 <div class="ntab">
-<div class="nrow h"><p class="c nk">단계</p><p class="c nr">규칙</p><p class="c nx">적용 사례 (전 → 후)</p></div>
-<div class="nrow"><p class="c nk">1NF</p><p class="c nr">한 칸에 값 하나</p><div class="c nx"><p class="bef">전: 퀴즈 보기 넷을 배열 한 칸에 저장</p><p class="aft">후: <b>quiz_choice</b>에 보기별 한 행 → 답은 존재하는 보기만 참조</p></div></div>
-<div class="nrow"><p class="c nk">2NF</p><p class="c nr">키의 일부에만 종속된 칸 없음</p><div class="c nx"><p class="bef">전: 학생 스킬(학생, 스킬)에 스킬 이름까지 저장 · <b>skill_id → 이름</b></p><p class="aft">후: 이름은 <b>skill</b> 테이블에만, 처음부터 분리</p></div></div>
-<div class="nrow hot"><p class="c nk">3NF</p><p class="c nr">키가 아닌 칸끼리 종속 없음</p><div class="c nx"><p class="bef">전: 신고에 글과 대상 학생을 함께 저장 · <b>글 → 작성자</b></p><p class="aft">후: <b>report_message</b> · <b>report_student</b>로 분리, 작성자는 채팅 테이블에서 조회</p></div></div>
-<div class="nrow hot"><p class="c nk">BCNF</p><p class="c nr">결정자는 모두 후보 키</p><div class="c nx"><p class="bef">전: 접속(학생, 날짜)에 접속 시각도 저장 · <b>시각 → 날짜</b>, 시각은 키가 아님</p><p class="aft">후: 날짜 칸 삭제, 키 = (학생, 시각). 하루 한 행은 날짜 인덱스로, 날짜는 뷰 <b>visit_day</b>로</p></div></div>
+<div class="nrow h"><p class="c nk">단계</p><p class="c nr">기준</p><p class="c nx">지금 스키마에서 지키는 방법</p></div>
+<div class="nrow"><p class="c nk">1NF<span class="ok">✓</span></p><p class="c nr">한 칸에 값 하나</p><div class="c nx"><p class="aft">퀴즈 보기는 <b>quiz_choice</b>, 편지 꾸러미는 <b>mailbox_item</b>에 한 행씩 저장</p></div></div><div class="nrow"><p class="c nk">2NF<span class="ok">✓</span></p><p class="c nr">키 일부에만 종속된 칸 없음</p><div class="c nx"><p class="aft">복합 키 테이블(<b>student_skill</b> · <b>raid_member</b> · <b>quiz_answer</b>)에는 관계 값만, 이름 · 숫자는 원래 테이블에만</p></div></div><div class="nrow"><p class="c nk">3NF<span class="ok">✓</span></p><p class="c nr">키가 아닌 칸끼리 종속 없음</p><div class="c nx"><p class="aft">신고 대상은 <b>report_message</b> · <b>report_student</b>로 나눠, 글 작성자를 다시 적지 않음</p></div></div><div class="nrow hot"><p class="c nk">BCNF<span class="ok">✓</span></p><p class="c nr">모든 결정자가 후보 키</p><div class="c nx"><p class="aft">시각에서 정해지는 날짜 · 달은 칸으로 두지 않고 뷰로 계산 (<b>visit_day</b> · <b>raid_month</b>)</p></div></div>
 </div>
-<p class="muted">테이블 25개의 함수 종속 전수 점검 · 의도적 예외 1건: 섬 전체 HP 칸 (다음 장)</p>
+<p class="muted">테이블 26개의 함수 종속 전수 점검 · 의도적 예외 1건: 섬 전체 HP 칸 (다음 장)</p>
 </div>
 </div>
-<aside>8:07–8:46. 대본: "정규화는 "같은 사실은 한 곳에만"을 기준으로, 테이블 25개의 함수 종속을 전부 점검했습니다. 1NF와 2NF는 설계 단계에서 지켰습니다. 퀴즈 보기는 보기별 한 행으로, 스킬 이름은 skill 테이블에만 두었습니다. 노란 두 줄은 점검에서 실제로 걸려 고친 것입니다. 신고 테이블은 글이 작성자를 정하는 이행 종속이 있어 두 테이블로 나눴고, 접속 테이블은 키가 아닌 접속 시각이 날짜를 정하는 BCNF 위반이라 날짜 칸을 지우고 시각을 키로 바꿨습니다."</aside>
+<aside>8:07–8:46. 대본: "정규화는 지금 26개 테이블 모두 BCNF까지 만족합니다. 한 칸에는 값 하나만 두고, 퀴즈 보기와 편지 꾸러미는 한 행씩 나눴습니다. 이름과 숫자는 원래 테이블에만 둬서 부분 종속이 없고, 신고 대상은 두 테이블로 나눠 이행 종속도 없습니다. 접속 날짜와 토벌 달처럼 시각에서 정해지는 값은 칸으로 두지 않고 뷰로 계산해서, 모든 결정자가 후보 키입니다."</aside>
 </section>

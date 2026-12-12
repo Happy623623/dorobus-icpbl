@@ -7,54 +7,13 @@
 <p class="r on">4 DB 설계</p><p class="r2 on">전체 테이블</p><p class="r2">순환 1회의 데이터 흐름</p><p class="r2">ER 다이어그램</p><p class="r2">정규화 1NF → BCNF</p><p class="r2">무결성 제약</p>
 <p class="r">5 기대 효과와 확장</p>
 </div>
-<div class="main" style="gap:26px">
-<p class="eyebrow">DB 설계 · 전체 테이블 (PostgreSQL)</p>
-<h2 class="title">테이블 25개, 모두 '학생'으로 연결</h2>
-<div class="tall">
-<div class="tc">
-<div class="tg"><p class="gh">미니게임 <small>2</small></p>
-<p class="t">minigame</p><p class="k"><u>id</u></p>
-<p class="t hot">minigame_run</p><p class="k"><u>id</u> · student_id → · minigame_id →</p></div>
-<div class="tg"><p class="gh">스킬 · QWER <small>3</small></p>
-<p class="t">skill</p><p class="k"><u>id</u> · minigame_id → · base_skill_id →</p>
-<p class="t hot">student_skill</p><p class="k"><u>student_id → · skill_id →</u></p>
-<p class="t hot">loadout</p><p class="k"><u>student_id · slot</u> · skill_id → student_skill</p></div>
+<div class="main" style="gap:22px">
+<p class="eyebrow">DB 설계 · 전체 ER 다이어그램 (PostgreSQL)</p>
+<h2 class="title">테이블 26개, 모두 '학생'으로 연결</h2>
+<div class="erall"><svg class="xc2" width="1400" height="650" aria-hidden="true"><defs><marker id="fk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a48b43"/></marker></defs><line x1="108" y1="273" x2="108" y2="243" marker-end="url(#fk)"/><line x1="218" y1="304" x2="471" y2="304" marker-end="url(#fk)"/><line x1="187" y1="457" x2="502" y2="335" marker-end="url(#fk)"/><line x1="108" y1="427" x2="108" y2="457" marker-end="url(#fk)"/><line x1="108" y1="365" x2="108" y2="335" marker-end="url(#fk)"/><line x1="265" y1="427" x2="187" y2="457" marker-end="url(#fk)"/><line x1="424" y1="365" x2="502" y2="335" marker-end="url(#fk)"/><line x1="424" y1="243" x2="502" y2="273" marker-end="url(#fk)"/><line x1="384" y1="457" x2="542" y2="335" marker-end="url(#fk)"/><line x1="344" y1="519" x2="344" y2="549" marker-end="url(#fk)"/><line x1="582" y1="151" x2="582" y2="273" marker-end="url(#fk)"/><line x1="582" y1="89" x2="582" y2="59" marker-end="url(#fk)"/><line x1="455" y1="28" x2="471" y2="28" marker-end="url(#fk)"/><line x1="384" y1="151" x2="542" y2="273" marker-end="url(#fk)"/><line x1="344" y1="89" x2="344" y2="59" marker-end="url(#fk)"/><line x1="218" y1="120" x2="234" y2="120" marker-end="url(#fk)"/><line x1="929" y1="304" x2="945" y2="304" marker-end="url(#fk)"/><line x1="708" y1="304" x2="692" y2="304" marker-end="url(#fk)"/><line x1="1056" y1="89" x2="1056" y2="59" marker-end="url(#fk)"/><line x1="898" y1="89" x2="976" y2="59" marker-end="url(#fk)"/><line x1="818" y1="151" x2="818" y2="273" marker-end="url(#fk)"/><line x1="929" y1="120" x2="945" y2="120" marker-end="url(#fk)"/><line x1="1292" y1="457" x2="1292" y2="335" marker-end="url(#fk)"/><line x1="1213" y1="519" x2="1135" y2="549" marker-end="url(#fk)"/><line x1="582" y1="457" x2="582" y2="335" marker-end="url(#fk)"/><line x1="779" y1="457" x2="621" y2="335" marker-end="url(#fk)"/><line x1="858" y1="457" x2="1016" y2="335" marker-end="url(#fk)"/><line x1="898" y1="457" x2="1213" y2="335" marker-end="url(#fk)"/><line x1="898" y1="519" x2="976" y2="549" marker-end="url(#fk)"/><line x1="818" y1="549" x2="818" y2="519" marker-end="url(#fk)"/><line x1="1056" y1="519" x2="1056" y2="549" marker-end="url(#fk)"/><line x1="1095" y1="457" x2="1253" y2="335" marker-end="url(#fk)"/><path d="M988 457 C 988 390, 749 372, 692 318" marker-end="url(#fk)" fill="none"/><path d="M1292.5 519 L 1292.5 640 L 344.5 640 L 344.5 613" marker-end="url(#fk)" fill="none"/><path d="M267 59 C 267 90, 207 86, 234 34.0" marker-end="url(#fk)" fill="none"/><line class="dash" x1="1166" y1="304.0" x2="1182" y2="304.0"/></svg><div class="eb" style="left:237px;top:0px;background:#e3f4ef;border-color:#7fc4b5"><p class="en">skill</p><p class="ko">스킬</p></div><div class="eb" style="left:474px;top:0px;background:#e3f4ef;border-color:#7fc4b5"><p class="en">minigame</p><p class="ko">미니게임</p></div><div class="eb" style="left:948px;top:0px;background:#fff6d6;border-color:#d9c27a"><p class="en">quiz_question</p><p class="ko">퀴즈 문제</p></div><div class="eb" style="left:0px;top:92px;background:#e3f4ef;border-color:#7fc4b5"><p class="en">loadout</p><p class="ko">QWER 장착</p></div><div class="eb" style="left:237px;top:92px;background:#e3f4ef;border-color:#7fc4b5"><p class="en">student_skill</p><p class="ko">해금 스킬 · 레벨</p></div><div class="eb" style="left:474px;top:92px;background:#e3f4ef;border-color:#7fc4b5"><p class="en">minigame_run</p><p class="ko">미니게임 한 판</p></div><div class="eb" style="left:711px;top:92px;background:#fff6d6;border-color:#d9c27a"><p class="en">quiz_answer</p><p class="ko">퀴즈 답</p></div><div class="eb" style="left:948px;top:92px;background:#fff6d6;border-color:#d9c27a"><p class="en">quiz_choice</p><p class="ko">퀴즈 보기</p></div><div class="eb" style="left:0px;top:184px;background:#eef0f2;border-color:#b8b0a2"><p class="en">channel</p><p class="ko">채널</p></div><div class="eb" style="left:237px;top:184px;background:#eef0f2;border-color:#b8b0a2"><p class="en">visit</p><p class="ko">접속</p></div><div class="eb" style="left:0px;top:276px;background:#eef0f2;border-color:#b8b0a2"><p class="en">chat_message</p><p class="ko">채팅</p></div><div class="eb k" style="left:474px;top:276px;background:#fffdf5;border-color:#2c9a86"><p class="en">student</p><p class="ko">학생</p></div><div class="eb" style="left:711px;top:276px;background:#fff6d6;border-color:#d9c27a"><p class="en">raid_member</p><p class="ko">판의 자리</p></div><div class="eb" style="left:948px;top:276px;background:#fff6d6;border-color:#d9c27a"><p class="en">raid</p><p class="ko">토벌 한 판</p></div><div class="eb" style="left:1185px;top:276px;background:#fff6d6;border-color:#d9c27a"><p class="en">boss_month</p><p class="ko">월간 보스</p></div><div class="eb" style="left:0px;top:368px;background:#eef0f2;border-color:#b8b0a2"><p class="en">report_message</p><p class="ko">글 신고</p></div><div class="eb" style="left:237px;top:368px;background:#eef0f2;border-color:#b8b0a2"><p class="en">report_student</p><p class="ko">사람 신고</p></div><div class="eb" style="left:0px;top:460px;background:#eef0f2;border-color:#b8b0a2"><p class="en">report</p><p class="ko">신고</p></div><div class="eb" style="left:237px;top:460px;background:#eef0f2;border-color:#b8b0a2"><p class="en">student_title</p><p class="ko">가진 칭호</p></div><div class="eb" style="left:474px;top:460px;background:#fde9dd;border-color:#e0a888"><p class="en">cell_ledger</p><p class="ko">셀 장부</p></div><div class="eb" style="left:711px;top:460px;background:#fde9dd;border-color:#e0a888"><p class="en">mailbox</p><p class="ko">우편함</p></div><div class="eb" style="left:948px;top:460px;background:#fde9dd;border-color:#e0a888"><p class="en">student_cosmetic</p><p class="ko">가진 치장</p></div><div class="eb" style="left:1185px;top:460px;background:#fde9dd;border-color:#e0a888"><p class="en">reward_rule</p><p class="ko">보상표</p></div><div class="eb" style="left:237px;top:552px;background:#eef0f2;border-color:#b8b0a2"><p class="en">title</p><p class="ko">칭호</p></div><div class="eb" style="left:711px;top:552px;background:#fde9dd;border-color:#e0a888"><p class="en">mailbox_item</p><p class="ko">편지 꾸러미</p></div><div class="eb" style="left:948px;top:552px;background:#fde9dd;border-color:#e0a888"><p class="en">cosmetic</p><p class="ko">치장</p></div>
 </div>
-<div class="tc">
-<div class="tg"><p class="gh">보스 토벌 <small>3</small></p>
-<p class="t">boss_month</p><p class="k"><u>id</u> · month 하나</p>
-<p class="t hot">raid</p><p class="k"><u>id</u> · boss_month_id →</p>
-<p class="t hot">raid_member</p><p class="k"><u>raid_id → · seat</u> · student_id →</p></div>
-<div class="tg"><p class="gh">보스전 퀴즈 <small>3</small></p>
-<p class="t">quiz_question</p><p class="k"><u>id</u></p>
-<p class="t">quiz_choice</p><p class="k"><u>question_id → · no</u></p>
-<p class="t">quiz_answer</p><p class="k"><u>raid_id · seat · question_id</u> → raid_member · quiz_choice</p></div>
-</div>
-<div class="tc">
-<div class="tg"><p class="gh">보상 <small>5</small></p>
-<p class="t">reward_rule</p><p class="k"><u>id</u> · boss_month_id → · title_id → · cosmetic_id →</p>
-<p class="t hot">cell_ledger</p><p class="k"><u>id</u> · student_id → · (학생, 사유, 근거) 하나</p>
-<p class="t hot">mailbox</p><p class="k"><u>id</u> · student_id → · raid_id → · boss_month_id →</p>
-<p class="t">cosmetic</p><p class="k"><u>id</u></p>
-<p class="t">student_cosmetic</p><p class="k"><u>student_id → · cosmetic_id →</u></p></div>
-<div class="tg"><p class="gh">접속 기록 <small>1</small></p>
-<p class="t">visit</p><p class="k"><u>student_id → · first_at</u></p></div>
-</div>
-<div class="tc">
-<div class="tg key"><p class="gh">학생 · 채팅 · 신고 · 칭호 <small>8</small></p>
-<p class="t">student</p><p class="k"><u>id</u> · 모든 테이블이 참조</p>
-<p class="t">channel</p><p class="k"><u>name</u></p>
-<p class="t">chat_message</p><p class="k"><u>id</u> · channel_name → · student_id →</p>
-<p class="t">report</p><p class="k"><u>id</u> · reporter_id →</p>
-<p class="t">report_message</p><p class="k"><u>report_id →</u> · message_id →</p>
-<p class="t">report_student</p><p class="k"><u>report_id →</u> · student_id →</p>
-<p class="t">title</p><p class="k"><u>id</u></p>
-<p class="t">student_title</p><p class="k"><u>student_id → · title_id →</u></p></div>
+<p class="muted erleg"><span class="lg"><i style="background:#e3f4ef;border-color:#7fc4b5"></i>미니게임 · 스킬</span><span class="lg"><i style="background:#fff6d6;border-color:#d9c27a"></i>토벌 · 퀴즈</span><span class="lg"><i style="background:#fde9dd;border-color:#e0a888"></i>보상</span><span class="lg"><i style="background:#eef0f2;border-color:#b8b0a2"></i>채팅 · 신고 · 접속 · 칭호</span><span class="lg">→ 외래 키 (N : 1) · 초록 점선 = 뷰 raid_month로 계산 (raid → boss_month)</span></p>
 </div>
 </div>
-<div class="vrow"><p class="vl">뷰</p><p class="v">cell_balance 셀 잔액</p><p class="v">month_ranking 월간 순위</p><p class="v">skill_card 스킬 숫자</p><p class="v">quiz_stat 정답률</p><p class="v">visit_day 접속한 날</p></div>
-<p class="muted" style="font-size:22px">밑줄 = 기본 키 · → = 외래 키 · <mark style="background:#fbe581; color:inherit; padding:0 4px">노랑 밑줄</mark> = 순환 1회에 쓰이는 7개 (다음 장) · 전체 컬럼은 db/schema.sql</p>
-</div>
-</div>
-<aside>7:00–7:14. 대본: "이제 이 게임을 받치는 DB 설계입니다. 테이블은 모두 25개이고, 전부 가운데 학생 테이블로 연결됩니다. 노란 밑줄 일곱 개가 순환 한 번에 쓰이는 테이블입니다."</aside>
+<aside>7:00–7:14. 대본: "이제 DB 설계입니다. 테이블 26개를 전체 ER 다이어그램으로 보면, 모두 가운데 학생 테이블로 이어집니다. 위는 미니게임과 스킬, 오른쪽은 토벌과 퀴즈, 아래는 보상, 왼쪽은 채팅과 신고입니다."</aside>
 </section>
