@@ -384,6 +384,7 @@
       if (ph === 'fight' || ph === 'ready') DL.RaidNet.leave();
       S.raidNet.destroy(); S.raidNet = null;
     }
+    unWinter();   // 다음 달 겨울 연출(8단계)을 걷는다
     ov.innerHTML = ''; ov.className = 'd-ov'; hud.classList.remove('final'); document.body.classList.remove('rl-full');
     if (hub && hub.ready()) { hub.cinematic(false); hub.clearAim(); hub.setInput(true); hub.pause(false); }
     hud.hidden = !S.on; $('[data-month]', root).hidden = true; $('[data-prompt]', root).hidden = true;
@@ -983,23 +984,136 @@
     if (tier.title) got = checkTitles([tier.title]);
     return got;
   }
+  // 다음 달로 넘어가는 연출(영균 12/14 '눈만 오고 장난하냐 → 섬 전체가 움직이게'): ms 동안
+  //   ① 카메라가 롤러코스터 보스 구역 위로 높이 올라 넓게 → ② 이번 달 이상 현상(보라 소용돌이 · 먹구름)이 흩어져 사라짐 →
+  //   ③ 카메라가 관람차(섬 지도 '관람차' 챕터 4 — 언덕 위 태양광 관람차, 자료/도로랜드-섬-지도-2026-10-19.md)로 미끄러져 감 →
+  //   ④ 관람차 둘레에 다음 달 보스의 어두운 소용돌이가 자라남 · 그동안 하늘 · 빛 · 땅이 겨울로(눈 · 차가운 빛 · 하얀 땅)
+  // 계절은 눈 · 색만(회사 CH.5 겨울 캠프의 장소 · 이야기는 쓰지 않는다 — CLAUDE.md 11/9 계절 메모).
+  // 이 단계에서만: 원래 값은 S.winter 에 두고 unWinter(clearStage)가 되돌린다(평소 섬은 그대로)
+  function winter(seq, ms) {
+    var W = DL.World, sc = W && W.scene && W.scene(); if (!sc || S.winter) return Promise.resolve();
+    var B = BABYLON, C3 = B.Color3, V3 = B.Vector3, WH = new C3(0.93, 0.96, 1), cam = sc.activeCamera;
+    var hemi = sc.getLightByName('hemi'), sun = sc.getLightByName('sun');
+    var mats = sc.materials.filter(function (m) { return m.diffuseColor || m.albedoColor; }).map(function (m) {
+      var k = m.diffuseColor ? 'diffuseColor' : 'albedoColor';
+      return { m: m, k: k, c: m[k].clone(), e: m.emissiveColor ? m.emissiveColor.clone() : null, tex: !!(m.diffuseTexture || m.albedoTexture) };
+    });
+    var W0 = S.winter = { mats: mats, fog: sc.fogColor.clone(), dens: sc.fogDensity, hemi: hemi && hemi.diffuse.clone(), hemiG: hemi && hemi.groundColor && hemi.groundColor.clone(), sun: sun && sun.intensity,
+      cam: cam && { r: cam.radius, b: cam.beta, a: cam.alpha, ru: cam.upperRadiusLimit, bl: cam.lowerBetaLimit }, ps: null, sky: [], sw: null, swMats: [] };
+    // 화면 전체 색: 후처리 색 곡선으로 채도를 빼고 푸르게 · 밝게(땅 · 풀이 그림(텍스처)이라 재질 색만으론 하얗게 안 된다)
+    var pipe = (sc.postProcessRenderPipelineManager.supportedPipelines || [])[0], ipp = pipe && pipe.imageProcessing, cur = new B.ColorCurves();
+    if (ipp) { W0.ipp = { p: ipp, on: ipp.colorCurvesEnabled, c: ipp.colorCurves }; ipp.colorCurves = cur; ipp.colorCurvesEnabled = true; cur.globalHue = 210; }
+    // 눈: 섬 가운데 위 넓은 상자에서 떨어지는 흰 점(카메라가 움직여도 보이게 넓게)
+    var tex = new B.DynamicTexture('snowDot', 32, sc, false), cx = tex.getContext();
+    var g = cx.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.fillRect(0, 0, 32, 32); tex.update(); tex.hasAlpha = true;
+    var ps = W0.ps = new B.ParticleSystem('snow', 9000, sc); ps.particleTexture = tex;
+    ps.emitter = new V3(0, 46, 0); ps.minEmitBox = new V3(-95, 0, -95); ps.maxEmitBox = new V3(95, 10, 95);
+    ps.direction1 = new V3(-1.5, -8, -0.5); ps.direction2 = new V3(1.5, -11, 0.5); ps.minEmitPower = 1; ps.maxEmitPower = 1.4; ps.gravity = new V3(0, -1, 0);
+    ps.minSize = 0.35; ps.maxSize = 0.8; ps.minLifeTime = 5; ps.maxLifeTime = 7; ps.emitRate = 0; ps.color1 = new B.Color4(1, 1, 1, 0.95); ps.color2 = new B.Color4(0.9, 0.95, 1, 0.8); ps.colorDead = new B.Color4(1, 1, 1, 0);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; ps.preWarmCycles = 60; ps.preWarmStepOffset = 5; ps.start();
+    var FOG = C3.FromHexString('#cfdff0'), SKYL = C3.FromHexString('#dfe9ff');
+    // 자리: 이번 달 보스 구역(롤러코스터 나무 터널) · 관람차
+    var zone = hub.places.zone || { x: 0, z: 0 }, wheelN = sc.getTransformNodeByName('wheel'), wp = wheelN ? wheelN.position : new V3(0, 0, 0);
+    var bossSky = sc.getTransformNodeByName('boss-sky'), peek = sc.getTransformNodeByName('boss-peek-root');
+    if (bossSky) W0.sky = bossSky.getChildMeshes().map(function (m) { return { m: m, v: m.visibility }; });
+    if (peek) W0.sky = W0.sky.concat(peek.getChildMeshes().map(function (m) { return { m: m, v: m.visibility }; }));   // 고개 내미는 롤롤이도 함께 사라진다
+    // 땅에 내려앉는 눈: 섬 안쪽 평지(높이 0)를 덮는 하얀 판 — 풀 · 길 그림(텍스처)은 재질 색으로 안 하얘지므로
+    var R0 = (DL.ISLAND && DL.ISLAND.size && DL.ISLAND.size.radius) || 58;
+    var snowM = new B.StandardMaterial('winter-snow-m', sc); snowM.disableLighting = true; snowM.emissiveColor = new C3(0.95, 0.97, 1); snowM.alpha = 0; snowM.backFaceCulling = false;
+    var snowD = W0.snow = B.MeshBuilder.CreateDisc('winter-snow', { radius: R0 - 6, tessellation: 96 }, sc); snowD.rotation.x = Math.PI / 2; snowD.position.y = 0.05; snowD.material = snowM; snowD.isPickable = false; W0.snowM = snowM;
+    // 다음 달 소용돌이: 이번 달 것을 본떠 관람차 둘레에 — 자기 재질(어두운 보라)로, 0 에서 자라난다
+    var sw = null, swSpin = [];
+    if (bossSky && wheelN) {
+      sw = W0.sw = bossSky.instantiateHierarchy(null, { doNotInstantiate: true }, function (src, cl) {
+        cl.name = 'next-' + src.name;
+        if (cl.material) {
+          var mm = cl.material.clone('next-' + cl.material.name); W0.swMats.push(mm); cl.material = mm;
+          if (/vortex/.test(src.name)) { mm.emissiveTexture = null; mm.diffuseColor = new C3(0.5, 0.2, 0.85); mm.emissiveColor = new C3(0.25, 0.05, 0.45); mm.alpha = 0.9; swSpin.push(cl); }
+          else if (/glow/.test(src.name)) { mm.emissiveColor = C3.FromHexString('#7a4ec2'); }
+          else if (mm.emissiveColor) { mm.emissiveColor = mm.emissiveColor.scale(0.5); swSpin.push(cl); }
+        }
+      });
+      sw.position.set(wp.x, wp.y, wp.z); sw.scaling.setAll(0.001);
+    }
+    // 카메라: 나를 안 따라가게(free) 두고 보는 자리 · 거리 · 높이를 직접 옮긴다
+    if (W.view) W.view.follow('free');
+    if (cam) { cam.upperRadiusLimit = Math.max(cam.upperRadiusLimit || 0, 110); cam.lowerBetaLimit = Math.min(cam.lowerBetaLimit || 0, 0.4); }
+    var t0 = cam && cam.target ? cam.target.clone() : new V3(0, 0, 0), r0 = cam && cam.radius, b0 = cam && cam.beta, a0 = cam && cam.alpha;
+    var P1 = new V3(zone.x, 4, zone.z), P2 = new V3(wp.x, wp.y + 20, wp.z), cap = $('.d-wcap', ov);
+    function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+    return seq.tween(ms, function (k) {
+      var w = sm((k - 0.05) / 0.95);                       // 겨울: 처음부터 끝까지 서서히
+      var c1 = sm(k / 0.3), c2 = sm((k - 0.42) / 0.36);     // 카메라: ① 보스 구역 위로 높이 → ③ 관람차로
+      if (cam) {
+        var tg = V3.Lerp(V3.Lerp(t0, P1, c1), P2, c2); cam.target.copyFrom(tg);
+        cam.radius = r0 + (88 - r0) * c1 + (80 - 88) * c2;
+        cam.beta = b0 + (0.86 - b0) * c1 + (0.98 - 0.86) * c2;
+        cam.alpha = a0 + 0.35 * c2;
+      }
+      var fade = sm((k - 0.25) / 0.2);                      // ② 이번 달 이상 현상이 흩어진다
+      W0.sky.forEach(function (o) { o.m.visibility = o.v * (1 - fade); });
+      if (sw) {                                              // ④ 다음 달 소용돌이가 자란다
+        var gr = sm((k - 0.55) / 0.4); sw.scaling.setAll(0.001 + 0.8 * gr);
+        swSpin.forEach(function (m, i) { m.rotation.y += (i % 2 ? -0.03 : 0.04); });
+      }
+      mats.forEach(function (o) {
+        C3.LerpToRef(o.c, WH, w * 0.62, o.m[o.k]);
+        if (o.e) C3.LerpToRef(o.e, o.tex ? new C3(0.6, 0.64, 0.72) : new C3(0.34, 0.37, 0.44), w * (o.tex ? 0.85 : 0.7), o.m.emissiveColor);   // 그림(텍스처) 땅 · 풀은 더 하얗게
+      });
+      C3.LerpToRef(W0.fog, FOG, w, sc.fogColor); sc.fogDensity = W0.dens * (1 - 0.3 * w);
+      if (hemi) C3.LerpToRef(W0.hemi, SKYL, w, hemi.diffuse);
+      if (sun) sun.intensity = W0.sun * (1 - 0.25 * w);
+      if (ipp) { cur.globalSaturation = -38 * w; cur.globalDensity = 24 * w; cur.globalExposure = 22 * w; }
+      snowM.alpha = 0.62 * w;
+      ps.emitRate = 1600 * Math.min(1, k * 2.5);
+      if (cap) cap.style.opacity = String(sm((k - 0.78) / 0.12));
+    });
+  }
+  function unWinter() {
+    var W0 = S.winter; if (!W0) return; S.winter = null;
+    var sc = DL.World.scene(), cam = sc && sc.activeCamera, hemi = sc && sc.getLightByName('hemi'), sun = sc && sc.getLightByName('sun');
+    W0.mats.forEach(function (o) { o.m[o.k].copyFrom(o.c); if (o.e) o.m.emissiveColor.copyFrom(o.e); });
+    if (sc) { sc.fogColor.copyFrom(W0.fog); sc.fogDensity = W0.dens; }
+    if (hemi && W0.hemi) hemi.diffuse.copyFrom(W0.hemi); if (sun && W0.sun != null) sun.intensity = W0.sun;
+    if (cam && W0.cam) { cam.radius = W0.cam.r; cam.beta = W0.cam.b; cam.alpha = W0.cam.a; cam.upperRadiusLimit = W0.cam.ru; cam.lowerBetaLimit = W0.cam.bl; }
+    if (DL.World.view) { DL.World.view.follow('auto'); DL.World.view.center(); }
+    W0.sky.forEach(function (o) { o.m.visibility = o.v; });
+    if (W0.sw) W0.sw.dispose(false, false); W0.swMats.forEach(function (m) { m.dispose(false, false); });
+    if (W0.snow) W0.snow.dispose(); if (W0.snowM) W0.snowM.dispose();
+    if (W0.ps) { var t = W0.ps.particleTexture; W0.ps.dispose(); if (t) t.dispose(); }
+    if (W0.ipp) { W0.ipp.p.colorCurves = W0.ipp.c; W0.ipp.p.colorCurvesEnabled = W0.ipp.on; }
+  }
   function stepMonth() {
     return [{
       label: '넘기기', nextLabel: '순위 보상',
       run: function (seq) {
         var p = hub.places.sign; if (p) hub.teleport(p.x, p.z - 3); hud.classList.add('final');
-        overlay('month', '<div class="d-month-card d-card" data-mc><div class="d-cal"><span>' + esc(M.island.month) + '</span><b data-day>13</b></div><p data-mt>한 달 뒤… 섬의 모두가 ' + esc(M.island.boss) + '를 토벌했어요</p>' +
+        // 영균 12/14: '한 달 동안 모두가 깎아'가 자연스럽게 — 날짜가 흐르는 동안 여러 파티의 토벌 성공이 차례로 올라오고(피드) · 이달 판 수가 오르고 · 섬 HP 가 계단처럼 준다
+        overlay('month', '<div class="d-month-card d-card" data-mc><div class="d-mtop"><div class="d-cal"><span>' + esc(M.island.month) + '</span><b data-day>13</b></div>' +
+          '<div class="d-runs"><span>이번 달 토벌</span><div><b data-runs>212</b>판</div><small>섬의 모두가 함께 깎는 중</small></div></div>' +
+          '<p data-mt>한 달 뒤… 섬의 모두가 ' + esc(M.island.boss) + '를 토벌했어요</p><ul class="d-feed" data-feed></ul>' +
           '<div class="d-bar boss big"><i data-mhp style="width:' + (M.island.hpLeft / M.island.hpMax * 100) + '%"></i><span data-mhpt>' + fmt(M.island.hpLeft) + '</span></div>' + contHTML('순위 보상 보기') + '</div>');
         wireCont();
         hub.setInput(false);
         S.month = true;
         var hp0 = M.island.hpLeft, d0 = M.island.days, s0 = M.scale;
-        return seq.tween(1000, function (k) { $('[data-day]', ov).textContent = Math.round(13 + (31 - 13) * k); })
-          .then(function () { return seq.tween(2200, function (k) {
-            M.island.hpLeft = hp0 * (1 - k); M.island.days = Math.max(0, Math.round(d0 * (1 - k))); M.scale = s0 + 0.5 * k;
+        var FEED = [['하린', 31], ['서준', 28], ['유나', 24], ['도하', 33], ['채원', 29], ['시우', 26], ['민서', 35], ['하준', 27], ['예린', 30], ['도윤', 32]], NF = FEED.length, shown = 0;
+        var feed = $('[data-feed]', ov);
+        return seq.tween(4400, function (k) {
+            $('[data-day]', ov).textContent = Math.round(13 + (31 - 13) * k);
+            $('[data-runs]', ov).textContent = fmt(Math.round(212 + (1284 - 212) * k));
+            var q = k * NF, want = Math.min(NF, Math.floor(q) + 1);
+            while (shown < want) {
+              var f = FEED[shown++], li = document.createElement('li');
+              li.innerHTML = '<b>' + f[0] + ' 파티</b><span>토벌 성공</span><em>−' + f[1] + '만</em>';
+              feed.insertBefore(li, feed.firstChild);
+              while (feed.children.length > 4) feed.removeChild(feed.lastChild);
+            }
+            var frac = Math.min(NF, Math.floor(q) + Math.min(1, (q % 1) * 3)) / NF;   // 피드 하나마다 빠르게 줄고 잠깐 멈춘다
+            M.island.hpLeft = hp0 * (1 - frac); M.island.days = Math.max(0, Math.round(d0 * (1 - k))); M.scale = s0 + 0.5 * k;
             $('[data-mhp]', ov).style.width = (M.island.hpLeft / M.island.hpMax * 100) + '%'; $('[data-mhpt]', ov).textContent = fmt(M.island.hpLeft);
             if (Math.random() < 0.3) renderMe();
-          }); })
+          })
           .then(function () {
             M.island.hpLeft = 0; M.island.days = 0; M.island.done = true; S.month = false; finishMonth(); renderMe(); changed();
             var c = $('[data-mc]', ov); c.classList.add('done');
@@ -1030,7 +1144,12 @@
         overlay('teaser', '<div class="d-teaser"><div class="d-eyebrow dark">다음 달 월드 보스 예고</div><div class="d-sil" aria-hidden="true"><i></i><i></i><i></i><b></b>' + [0, 1, 2, 3, 4, 5].map(function (k) { var a = k / 6 * Math.PI * 2 + 0.5; return '<s style="left:' + (117 + Math.cos(a) * 118) + 'px;top:' + (102 + Math.sin(a) * 118) + 'px"></s>'; }).join('') + '</div>' +
           '<h2>1월 · <em>???</em></h2><p>관람차 쪽에서 이상한 빛이 새어 나와요…<br>새 미니게임 · 새 스킬 계열 · 새 보스</p>' + contHTML('한 바퀴 정리') + '</div>');
         wireCont();
-        return seq.wait(1800);
+        return seq.wait(2200).then(function () {   // 예고 카드를 걷고 섬이 겨울로 바뀐다(아래 winter)
+          if (seq.stale) return;
+          ov.className = 'd-ov on winter'; ov.innerHTML = '<div class="d-wcap" style="opacity:0"><b>1월</b> · 다음 보스는 관람차에서</div>' + contHTML('한 바퀴 정리');
+          wireCont();
+          return winter(seq, 8000).then(function () { return seq.wait(1500); });
+        });
       },
       auto: false
     }, {
